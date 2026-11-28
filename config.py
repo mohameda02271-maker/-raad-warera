@@ -16,6 +16,11 @@ def _int(name: str, default: int | None = None) -> int | None:
     return int(val) if val.isdigit() else default
 
 
+def open_access() -> bool:
+    """Default ON: every member may run the owner commands. Set OPEN_ACCESS=off to enforce the owner checks."""
+    return (os.getenv("OPEN_ACCESS") or "on").strip().lower() not in ("0", "off", "false", "no")
+
+
 def owner_role_ids() -> set[int]:
     return _ints("OWNER_ROLE_ID")
 

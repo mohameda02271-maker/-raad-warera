@@ -25,8 +25,10 @@ def run(coro):
 @pytest.fixture(autouse=True)
 def tmp_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    for k in ("OWNER_ROLE_ID", "OWNER_USER_ID"):
+    for k in ("OWNER_ROLE_ID", "OWNER_USER_ID", "OPEN_ACCESS"):
         monkeypatch.delenv(k, raising=False)
+    if "open_default" not in os.environ.get("PYTEST_CURRENT_TEST", ""):
+        monkeypatch.setenv("OPEN_ACCESS", "off")      # permission tests run with restrictions on
     warera.clear_cache()
     store._locks.clear()
     yield
@@ -305,3 +307,32 @@ def test_bot_loads_all_cogs_and_commands():
     names = run(go())
     assert names == sorted(["mu", "link", "unlink", "player", "pill_remind", "pill_remind_all",
                             "help", "mu_roster", "mu_weekly", "mu_sync"])
+
+
+def test_open_default_everyone_allowed(monkeypatch):
+    monkeypatch.delenv("OPEN_ACCESS", raising=False)
+    assert config.open_access() is True
+    assert perms.is_owner(fake_interaction())
+    cog = player.PlayerCog(MagicMock())
+    cmds = {c.name: c for c in cog.get_app_commands()}
+    assert run(cmds["mu_sync"].checks[0](fake_interaction())) is True
+    for off in ("off", "0", "false", "No"):
+        monkeypatch.setenv("OPEN_ACCESS", off)
+        assert config.open_access() is False
+    monkeypatch.setenv("OPEN_ACCESS", "off")
+    assert not perms.is_owner(fake_interaction())
+    monkeypatch.setenv("OWNER_ROLE_ID", "5")
+    assert perms.is_owner(fake_interaction(role_ids=[5]))
+
+
+def test_open_default_link_other_member_allowed(monkeypatch):
+    monkeypatch.delenv("OPEN_ACCESS", raising=False)
+    cog = player.PlayerCog(MagicMock())
+    u = SimpleNamespace(username="Bob", id="a" * 24, mu=None, skills=None)
+    monkeypatch.setattr(warera.user, "get_by_query", AsyncMock(return_value=u))
+    monkeypatch.setattr(player, "_sync_member_roles", AsyncMock(return_value=[]))
+    monkeypatch.setattr(player, "_resolve_guild_member", AsyncMock(return_value=MagicMock()))
+    it = fake_interaction(user_id=1)
+    other = MagicMock(); other.id = 2; other.mention = "<@2>"
+    run(player.PlayerCog.link.callback(cog, it, "Bob", other))
+    assert store.read("data/linked_players.json", {})["2"]["game_username"] == "Bob"

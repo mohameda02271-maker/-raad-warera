@@ -1,4 +1,4 @@
-"""Owner/admin checks. Owner = Administrator permission, a user id in OWNER_USER_ID,
+"""Owner/admin checks. While OPEN_ACCESS is on (default) everyone passes. Owner = Administrator permission, a user id in OWNER_USER_ID,
 or a member holding a role id listed in OWNER_ROLE_ID."""
 import discord
 from discord import app_commands
@@ -7,6 +7,8 @@ import config
 
 
 def is_owner(interaction: discord.Interaction) -> bool:
+    if config.open_access():
+        return True
     user = interaction.user
     if user.id in config.owner_user_ids():
         return True
