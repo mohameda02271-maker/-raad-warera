@@ -385,9 +385,12 @@ async def _assign_mu_role(
     can_manage = bool(me and getattr(getattr(me, "guild_permissions", None), "manage_roles", False))
     top_pos = getattr(getattr(me, "top_role", None), "position", 0) if me else 0
 
-    target_role = discord.utils.find(
-        lambda r: r.name.lower() == role_label.lower() or r.name.lower() == clean_name.lower(),
-        guild.roles,
+    # Never pick a bot/integration role (r.managed): a unit called like the bot ("Kemet-core")
+    # would otherwise match the bot's OWN role, which is always at/above the bot's top position.
+    usable = [r for r in guild.roles if not getattr(r, "managed", False) and r != guild.default_role]
+    target_role = (
+        discord.utils.find(lambda r: r.name.lower() == role_label.lower(), usable)
+        or discord.utils.find(lambda r: r.name.lower() == clean_name.lower(), usable)
     )
 
     if target_role is None:
@@ -404,8 +407,13 @@ async def _assign_mu_role(
             notes.append(f"⚠️ Error creating role `{role_label}`: {exc}")
             return notes
 
-    if not can_manage or target_role.position >= top_pos:
-        notes.append(f"⚠️ Role `{target_role.name}` is above bot or Manage Roles missing")
+    if not can_manage:
+        notes.append("⚠️ البوت ناقصه صلاحية Manage Roles على السيرفر")
+        return notes
+    if target_role.position >= top_pos:
+        notes.append(
+            f"⚠️ رول `{target_role.name}` (مكانه {target_role.position}) فوق رتبة البوت `{getattr(me.top_role, 'name', '?')}` (مكانها {top_pos})"
+        )
         return notes
 
     # إزالة أي رتبة وحدة سابقة مختلفة عن رتبة الوحدة الحالية

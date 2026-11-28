@@ -336,3 +336,48 @@ def test_open_default_link_other_member_allowed(monkeypatch):
     other = MagicMock(); other.id = 2; other.mention = "<@2>"
     run(player.PlayerCog.link.callback(cog, it, "Bob", other))
     assert store.read("data/linked_players.json", {})["2"]["game_username"] == "Bob"
+
+
+def _guild_with_roles(roles, top_role, manage=True):
+    default = roles[0]
+    guild = MagicMock()
+    guild.roles = roles
+    guild.default_role = default
+    guild.me.top_role = top_role
+    guild.me.guild_permissions.manage_roles = manage
+    guild.create_role = AsyncMock(side_effect=lambda name, reason=None: fake_role(name, 1, 99))
+    return guild
+
+
+def test_mu_role_never_uses_bot_managed_role():
+    default = fake_role("@everyone", 0, 1); default.managed = False
+    bot_role = fake_role("Kemet-core", 20, 2); bot_role.managed = True       # the bot's own role, same name as the unit
+    human = fake_role("Kemet core", 5, 3); human.managed = False
+    guild = _guild_with_roles([default, human, bot_role], bot_role)
+    member = MagicMock(); member.roles = [default]; member.display_name = "x"
+    member.add_roles = AsyncMock(); member.remove_roles = AsyncMock()
+    notes = run(player._assign_mu_role(guild, member, "Kemet-core", "muid"))
+    guild.create_role.assert_awaited_once()
+    assert guild.create_role.await_args.kwargs.get("name", guild.create_role.await_args.args[0] if guild.create_role.await_args.args else None) == "MU: Kemet-core"
+    member.add_roles.assert_awaited_once()
+    assert not any("فوق رتبة البوت" in n for n in notes)
+
+
+def test_mu_role_above_bot_names_the_real_cause():
+    default = fake_role("@everyone", 0, 1); default.managed = False
+    bot_role = fake_role("Kemet-core", 5, 2); bot_role.managed = True
+    mu_role = fake_role("MU: Kemet-core", 9, 3); mu_role.managed = False   # human role higher than the bot
+    guild = _guild_with_roles([default, bot_role, mu_role], bot_role)
+    member = MagicMock(); member.roles = [default]
+    notes = run(player._assign_mu_role(guild, member, "Kemet-core", "muid"))
+    assert any("فوق رتبة البوت" in n and "MU: Kemet-core" in n for n in notes)
+
+
+def test_mu_role_manage_roles_missing_message():
+    default = fake_role("@everyone", 0, 1); default.managed = False
+    bot_role = fake_role("Kemet-core", 5, 2); bot_role.managed = True
+    mu_role = fake_role("MU: Kemet-core", 1, 3); mu_role.managed = False
+    guild = _guild_with_roles([default, bot_role, mu_role], bot_role, manage=False)
+    member = MagicMock(); member.roles = [default]
+    notes = run(player._assign_mu_role(guild, member, "Kemet-core", "muid"))
+    assert any("Manage Roles" in n for n in notes)
