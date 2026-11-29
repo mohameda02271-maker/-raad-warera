@@ -423,6 +423,12 @@ details.card>summary{background:transparent;border:0;padding:4px 2px!important;f
 .pk-top .pk-name{font-weight:800;font-size:14px}
 label{font-weight:700}
 @media(max-width:640px){.card-title{font-size:18px!important}}
+
+.xp{font-size:13.5px;line-height:1.75;color:var(--muted);background:rgba(88,166,255,.08);border-inline-start:3px solid var(--blue);border-radius:8px;padding:9px 12px;margin:0 0 14px}
+.xp.s{font-size:12px;line-height:1.55;margin:6px 0 0;padding:5px 9px;font-weight:500}
+.xp .en{display:none;direction:ltr;text-align:left}
+html[data-lang=en] .xp .ar{display:none}
+html[data-lang=en] .xp .en{display:block}
 </style>
 </head>
 <body>
@@ -431,7 +437,7 @@ label{font-weight:700}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.3</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.4</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -748,6 +754,7 @@ label{font-weight:700}
         <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير (متوسط السوق الحي)</span></div>
         <div id="marketGearGrid"></div>
       </div>
+      <div class="card" id="ppRankCard"><div class="card-title"><span>💹 ترتيب الأرباح لكل نقطة إنتاج (PP)</span></div><div id="ppRankBody" class="hint">بيتحسب من أسعار السوق الحية…</div></div>
       <div id="productsContainer"></div>
 
       <div class="empress-box">
@@ -1117,6 +1124,7 @@ function normalizeAr(str){
 }
 
 function navTo(name){
+  try{ if(typeof injectExplanations === 'function') injectExplanations(); }catch(_){}
   document.querySelectorAll('.tab-view').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(el=>{
     el.classList.toggle('active', el.dataset.tab === name);
@@ -1128,6 +1136,7 @@ function navTo(name){
 function toggleLang(){
   state.lang = state.lang === 'ar' ? 'en' : 'ar';
   document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.dataset.lang = state.lang;
   $('langBtn').textContent = state.lang === 'ar' ? 'EN' : 'عربي';
 }
 
@@ -1784,7 +1793,7 @@ async function fetchCompanies(){
     }catch(_){}
     const info = computeCompaniesDailyIncome();
     if($('susCompany') && !$('susCompany').dataset.manual){ $('susCompany').value = Math.max(0, info.factoryIncome).toFixed(2); }
-    try{ renderDashMarketLive(); }catch(_){}
+    try{ renderDashMarketLive(); renderPPRank(); }catch(_){}
     if(list.length){
       $('userCompaniesList').textContent = `🏭 لديك ${list.length} مصنع/شركة · صافي الدخل اليومي الفعلي: $${info.income.toFixed(2)}`;
     }else{
@@ -2418,9 +2427,37 @@ function renderDashMarketLive(){
   $('dashMarket').textContent = `الأربح لكل نقطة إنتاج: ${names[best.code] || best.code}`;
   $('dashMarketSub').textContent = `$${best.perPP.toFixed(2)} / نقطة (بيع $${best.pr.toFixed(2)}${best.inCost > 0 ? ` − خامات $${best.inCost.toFixed(2)}` : ''})` + (pph ? ` · ماكيناتك ${pph} نقطة/ساعة ≈ $${(pph * 24 * best.perPP).toFixed(0)}/يوم لو كلها على الصنف ده` : '');
 }
+function renderPPRank(){
+  const el = $('ppRankBody'); if(!el) return;
+  const P = window.susPrices || {};
+  const names = {}; MARKET_GROUPS.forEach(g => g.items.forEach(([c, n]) => { names[c] = n; }));
+  names.livestock = 'ماشية'; names.mysteriousPlant = 'نبات غامض';
+  const rows = [];
+  Object.entries(COMPANY_RECIPES).forEach(([code, rc]) => {
+    const pr = +P[code] || 0; if(pr <= 0) return;
+    let inCost = 0, ok = true;
+    Object.entries(rc.inputs).forEach(([k, n]) => { const ip = +P[k] || 0; if(ip <= 0) ok = false; inCost += n * ip; });
+    if(!ok) return;
+    rows.push({ code, pr, inCost, rc, perPP: (pr - inCost) / rc.pp });
+  });
+  if(!rows.length){ el.textContent = 'مفيش أسعار لسه، اضغط تحديث في الأسعار الحية.'; return; }
+  rows.sort((a, b) => b.perPP - a.perPP);
+  const mx = rows[0].perPP || 1;
+  const med = rows.map(r => r.perPP).sort((a, b) => a - b)[Math.floor(rows.length / 2)];
+  let html = `<div class="hint" style="margin-bottom:8px">كل صنف بيتحسب: (سعر البيع − تكلفة الخامات) ÷ نقاط الإنتاج اللي بيستهلكها. القيمة المتوسطة لنقطة الإنتاج الآن: <b style="color:var(--gold)">$${med.toFixed(3)}</b></div>`;
+  html += rows.map((r, i) => `<div class="mk-item" style="display:block;margin-bottom:6px;border-color:${i === 0 ? 'var(--green)' : 'var(--line)'}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${i + 1}. ${names[r.code] || r.code}${i === 0 ? ' ⭐' : ''}</b><b dir="ltr" style="color:var(--green)">$${r.perPP.toFixed(3)} / PP</b></div><div class="hint" dir="ltr" style="margin:2px 0">sell $${r.pr.toFixed(3)}${r.inCost > 0 ? ` − materials $${r.inCost.toFixed(3)}` : ''} · ${r.rc.pp} PP</div><div style="height:6px;border-radius:4px;background:#0b1524"><div style="height:6px;border-radius:4px;background:var(--green);width:${Math.max(3, Math.round(r.perPP / mx * 100))}%"></div></div></div>`).join('');
+  const mine = (state.companies || []).filter(c => c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine != null);
+  if(mine.length){
+    const byCode = {}; rows.forEach(r => { byCode[r.code] = r; });
+    let tot = 0;
+    const lines = mine.map(c => { const r = byCode[c.itemCode]; const eng = +c.activeUpgradeLevels.automatedEngine || 0; const day = r ? eng * 24 * r.perPP : 0; tot += day; const st = c.activeUpgradeLevels.storage; return `<div class="pk-cons-item"><span>${names[c.itemCode] || c.itemCode} · ماكينة ${eng} PP/h${st != null ? ` · تخزين L${st}` : ''}${c.isFull ? ' · ⚠️ ممتلئ' : ''}</span><b dir="ltr">$${day.toFixed(2)}/يوم</b></div>`; }).join('');
+    html += `<div class="card-title" style="font-size:16px;margin:16px 0 8px"><span>🏭 مصانعك (حقيقي من حسابك)</span></div>${lines}<div class="hint" style="margin-top:6px">إجمالي الماكينات: <b style="color:var(--green)">$${tot.toFixed(2)}/يوم</b> · ده الإنتاج الآلي بس، من غير شغل العمال.</div>`;
+  }
+  el.innerHTML = html;
+}
 function renderMarketPricesLive(){
   renderGearMarket();
-  try{ renderDashMarketLive(); }catch(_){}
+  try{ renderDashMarketLive(); renderPPRank(); }catch(_){}
   const grid = $('marketLiveGrid'); if(!grid) return;
   const P = window.susPrices || {};
   grid.innerHTML = MARKET_GROUPS.map(g => {
@@ -2627,10 +2664,13 @@ function renderBuilds(){
           <div class="stat-box"><small>💸 تكلفة اليوم</small><strong>$${totalAllCosts.toFixed(2)}</strong><div class="hint">جير + ذخيرة + أكل</div></div>
           <div class="stat-box"><small>💰 دخلك اليومي</small><strong class="blue">${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)}</strong><div class="hint">${facInfo.real ? 'حقيقي من مصانعك' : 'تقدير'}</div></div>
         </div>
+        ${xpHtml('صافي اليوم = دخلك اليومي + عائد المعركة − (جير + ذخيرة + أكل). الضرر المتوقع = متوسط الضربة × عدد الضربات اللي صحتك وأكلك تكفيها. دخلك اليومي حقيقي (من ماكينات مصانعك) لو الحساب اتجاب، وإلا بيبان إنه تقدير.', 'Net today = your daily income + battle reward − (gear + ammo + food). Expected damage = average hit x the number of hits your health and food allow. Daily income is real (from your factory engines) when the account is loaded, otherwise it is labelled an estimate.')}
         ${bountyLine ? `<div class="econ-ledger" style="margin-bottom:10px">${bountyLine}</div>` : ''}
         <div class="card-title" style="font-size:13px;margin:6px 0"><span>🎒 الجير (${window.susAuto && window.susAuto.gear && Object.keys(window.susAuto.gear).length ? 'اللي لابسه فعلا + المقترح للناقص' : 'مقترح من السوق'})</span></div>
+        ${xpHtml('الجير اللي لابسه بنعرضه زي ما هو بالرول والمتانة. القطع الناقصة بنقترحلك مناسب لها من السوق بسعره الحي. «× عدد» = كام قطعة هتحتاج.', 'Gear you wear is shown as-is with its roll and durability. Missing slots get a suggested market pick at its live price. The multiplier is how many pieces you need.', true)}
         <div class="pk-grid2">${slotCards}</div>
         <div class="pk-cons">
+          ${xpHtml('الذخيرة والأكل: عدد الطلقات = عدد الضربات، والأكل بيرجّع صحتك علشان تكمل. السعر من السوق الحي.', 'Ammo and food: one bullet per hit, and food restores health so you can keep going. Prices are live market prices.', true)}
           <div class="pk-cons-item"><span>ذخيرة ×${ammoNeeded.toLocaleString()}</span><b dir="ltr">$${ammoCost.toFixed(2)}</b></div>
           <div class="pk-cons-item"><span>أكل ×${foodNeeded}</span><b dir="ltr">$${foodCost.toFixed(2)}</b></div>
         </div>
@@ -4050,6 +4090,80 @@ recalcAll();
   window.addEventListener('gearopt', draw);
 })();
 
+
+// ===== v5.4: plain-language explanations under every card / section / number (Arabic + English) =====
+function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
+const XP_TITLES = [
+  ['بطاقة اللاعب', 'اكتب اسمك في اللعبة واضغط «جلب البيانات». الموقع بيسحب ليفلك وسكيلاتك والجير اللي لابسه ومصانعك من API اللعبة الرسمي، وبعدها كل التابات بتشتغل على أرقامك أنت.', 'Type your in-game name and press Fetch. RAAD reads your level, skills, equipped gear and companies from the official game API, then every tab uses your own numbers.'],
+  ['نظرة شاملة', 'ملخص سريع لأهم الأرقام. اضغط على أي كارت يفتحلك التاب الخاص بيه بالتفصيل.', 'A quick summary of the key numbers. Tap a card to open its tab.'],
+  ['حاسبة الضرر', 'بتحسب ضربتك: (هجوم السلاح + سكيلاتك) × الذخيرة × الرتبة × بونص المعركة، وفرصة الكريت بتزوّد المتوسط. الأرقام بتتملي من حسابك، وتقدر تغيّرها لو عايز تجرب حاجة.', 'Computes your hit: (weapon attack + your skills) x ammo x rank x battle bonus, and crit chance raises the average. Values are filled from your account; change them to test ideas.'],
+  ['الاستدامة', 'بتقولك الضرب بيكلفك كام. بنجمع تكلفة استهلاك الجير والذخيرة والأكل في اليوم ونقسمها على الضرر. كل ما الرقم أقل، بتضرب بفلوس أقل.', 'Shows what fighting costs you. We add the daily wear on gear plus ammo and food, then divide by the damage. Lower is cheaper.'],
+  ['مخطط الصحة', 'بيحسب هتفضل في المعركة قد إيه قبل ما الصحة والجوع يخلصوا، وتحتاج كام وجبة، حسب الدرع والمراوغة عندك.', 'Estimates how long you can fight before health and hunger run out and how many meals you need, based on your armor and dodge.'],
+  ['جير مخصص', 'جرّب تغيّر أي قطعة وشوف الضرر والتكلفة قبل ما تشتري. ده تجربة بس، مش بيغيّر جيرك الحقيقي.', 'Try swapping any piece and see damage and cost before buying. This is a what-if only; your real gear is unchanged.'],
+  ['محسّن الجير', 'بيجرّب كل توليفات الجير من T1 لـ T6 بأسعار السوق الحية ويقولك أحسن توليفة: أعلى ضرر بأقل تكلفة.', 'Tries every gear combination from T1 to T6 at live prices and shows the best: highest damage for the lowest cost.'],
+  ['البيلد الأنسب', 'اختار نوع البيلد. بنرتبهم حسب قربهم من سكيلاتك الحقيقية، والأنسب فوق. صافي اليوم = دخلك + عائد المعركة − (جير + ذخيرة + أكل).', 'Pick a build type. They are ranked by how well they match your real skills, best first. Net today = your income + battle reward − (gear + ammo + food).'],
+  ['حاسبة أرباح المصانع', 'اختيارية. لو مصانعك اتجابت من حسابك مش محتاجها. بتحسب ربح مصنع من نقاط الإنتاج (PP) والماكينة الآلية والسعر والضريبة.', 'Optional. If your companies were loaded from your account you do not need it. It estimates a factory profit from production points, engine, price and tax.'],
+  ['نقطة تعادل الرواتب', 'بتقولك لو الأجور اللي بتدفعها للعمال أقل من قيمة اللي بيطلّعوه ولا لأ.', 'Tells you whether the wages you pay are below the value your workers produce.'],
+  ['سوق السلع', 'قارن تكلفة أي منتج بسعره في السوق وشوف هامش الربح.', 'Compare a product cost to its market price and see the margin.'],
+  ['أسعار السوق الحية', 'الأسعار دي مباشرة من سوق اللعبة. اضغط تحديث لو عايز أحدث رقم.', 'These are live prices from the game market. Press refresh for the latest.'],
+  ['أسعار الجير', 'متوسط اللي اللاعبين بيدفعوه فعلا لكل نوع ودرجة. من الرمادي (الأضعف) للأحمر (الأقوى).', 'The average players actually pay per type and tier, from grey (weakest) to red (strongest).'],
+  ['ترتيب الأرباح', 'كل صنف بيستهلك نقاط إنتاج (PP). هنا بنرتب الأصناف بالربح لكل نقطة، فتعرف أنهي صنف يستاهل مصانعك.', 'Each item uses production points (PP). Here items are ranked by profit per point so you see which one is worth your factories.'],
+  ['حاسبة القيمة المتوقعة للصناديق', 'بتقارن ٣ اختيارات للصندوق: تبيعه، تفتحه، أو تحوله سكراب، وأنهي أكتر ربح في المتوسط.', 'Compares three options for a case: sell it, open it, or scrap it, and which earns more on average.'],
+  ['مقارنة التصنيع', 'تصنّع بنفسك ولا تشتري جاهز؟ بنقارن تكلفة الخامات والتصنيع بسعر الشراء.', 'Craft it yourself or buy it ready? Compares material and crafting cost with the buy price.'],
+  ['المستشار التكتيكي', 'اسأل عن بيلدك أو دخلك أو الضرر، وهيرد من أرقامك أنت.', 'Ask about your build, income or damage and it answers from your own numbers.'],
+  ['منظومة Spy', 'اكتب اسم أي لاعب أو وحدة أو دولة وشوف جيرهم وسكيلاتهم والضرر المتوقع ومقارنة قوة 1 ضد 1 معاك.', 'Enter any player, unit or country to see gear, skills, expected damage and a 1v1 power comparison with you.'],
+  ['العتاد والمعدات', 'الجير اللي لابسه الهدف ودرجة كل قطعة.', 'The gear the target wears and the tier of each piece.'],
+  ['توزيع المهارات', 'مستوى كل سكيل عند الهدف. بيوضح بيلده بيركز على إيه.', 'The target skill levels. Shows what their build focuses on.'],
+  ['قائمة أعضاء الوحدة', 'أعضاء الوحدة العسكرية مرتبين بالقوة.', 'Military unit members ranked by power.'],
+  ['قائمة المراقبة', 'احفظ لاعبين، وفي كل فحص جديد بنقارن حالتهم بآخر مرة ونقولك إيه اللي اتغير.', 'Save players; on each new scan we compare against the last one and show what changed.']
+];
+const XP_STATS = [
+  ['متوسط ضرر الضربة', 'الضرر المتوقع للضربة العادية بعد كل البونصات.', 'Expected damage of an average hit after all bonuses.'],
+  ['الضربة الحرجة', 'لما الكريت يحصل، الضرر بيتضاعف بنسبة الكريت عندك.', 'When a crit lands, damage is multiplied by your crit damage.'],
+  ['إجمالي ضرر المخزون', 'كل الضرر اللي تقدر تعمله دلوقتي بالصحة والأكل اللي معاك.', 'All the damage you can deal right now with your current health and food.'],
+  ['إجمالي الضرر اليومي', 'الضرر المتوقع في يوم كامل، حسب حالة الحبة.', 'Expected damage over a full day, depending on the pill state.'],
+  ['صافي التكلفة اليومية', 'التكاليف ناقص الدخل في اليوم. لو بالسالب يعني بتكسب.', 'Costs minus income per day. Negative means you earn.'],
+  ['صافي تكلفة كل 1000', 'كام بتدفع علشان تعمل ألف ضرر. أقل أحسن.', 'What you pay for each 1,000 damage. Lower is better.'],
+  ['إجمالي التكاليف', 'استهلاك الجير + الذخيرة + الأكل + الحبة في اليوم.', 'Daily gear wear + ammo + food + pill.'],
+  ['إجمالي الدخل', 'دخل الشركات + تقدير غنايم الضرب. الغنايم تقدير بنموذج ثابت.', 'Company income + an estimate of loot from fighting. Loot is a fixed-model estimate.'],
+  ['الإنتاج اليومي', 'عدد الوحدات اللي المصنع بيطلعها في اليوم.', 'Units the factory produces per day.'],
+  ['صافي الربح اليومي', 'قيمة الإنتاج بعد الضريبة ناقص التكاليف.', 'Production value after tax minus costs.'],
+  ['الربح الشهري', 'الربح اليومي × 30 يوم.', 'Daily profit x 30 days.'],
+  ['الصحة الحالية', 'صحة الهدف دلوقتي.', 'Target health right now.'],
+  ['الجوع الحالي', 'الجوع بيتحول لصحة لما الهدف ياكل.', 'Hunger converts into health when the target eats.'],
+  ['متوسط ضربة الهدف', 'الضرر المتوقع لضربة الهدف من سكيلاته وجيره.', 'Expected hit of the target from their skills and gear.'],
+  ['تقليل الضرر', 'نسبة الضرر اللي الدرع بيمتصها.', 'Share of incoming damage absorbed by armor.'],
+  ['عدد السكان', 'عدد مواطني الدولة.', 'Number of citizens of the country.'],
+  ['الاقتصاد والخزينة', 'فلوس الدولة ودخلها في الساعة.', 'Country treasury and hourly income.'],
+  ['الحلفاء', 'الدول المتحالفة واتفاقيات الدفاع.', 'Allied countries and defence pacts.'],
+  ['القتال والضرر الفعلي', 'متوسط ضرر ضربتك دلوقتي والبونص المفعّل. اضغط للتفاصيل.', 'Your average hit now and the active bonus. Tap for details.'],
+  ['مخطط النزول', 'بيقولك لو نزلت معركة هتكمل لحد إمتى قبل ما الصحة والجوع يخلصوا.', 'Tells you how far you can go in a battle before health and hunger run out.'],
+  ['التجميعة المختارة', 'البيلد المختار ودخل مصانعك وتكلفته وضرره المتوقع.', 'Your chosen build with your factory income, its cost and expected damage.'],
+  ['سوق السلع والمنتجات', 'أحسن صنف تنتجه دلوقتي بالربح لكل نقطة إنتاج.', 'The best item to produce right now by profit per production point.'],
+  ['الرادار الاستخباراتي', 'اكشف جير ومهارات أي لاعب وقارن قوتكم.', 'Scout any player gear and skills and compare strength.']
+];
+function injectExplanations(){
+  document.querySelectorAll('.card-title').forEach(t => {
+    if(t.dataset.xp || t.closest('#buildOutput')) return;
+    const txt = t.textContent;
+    const hit = XP_TITLES.find(x => txt.includes(x[0]));
+    if(!hit) return;
+    t.dataset.xp = '1';
+    t.insertAdjacentHTML('afterend', xpHtml(hit[1], hit[2]));
+  });
+  document.querySelectorAll('.stat-box small').forEach(sm => {
+    const box = sm.parentElement; if(!box || box.dataset.xp) return;
+    const txt = sm.textContent;
+    const hit = XP_STATS.find(x => txt.includes(x[0]));
+    if(!hit) return;
+    box.dataset.xp = '1';
+    box.insertAdjacentHTML('beforeend', xpHtml(hit[1], hit[2], true));
+  });
+  const vg = document.querySelector('.vit-grid');
+  if(vg && !vg.dataset.xp){ vg.dataset.xp = '1'; vg.insertAdjacentHTML('afterend', xpHtml('الأشرطة دي من حسابك لحظتها. الصحة بتنقص مع الضرب، الجوع بيتحول لصحة لما تاكل، والطاقة للشغل. «≈ ضربات متاحة» = كام ضربة تتحمّلها حسب الدرع والمراوغة.', 'Live bars from your account. Health drops as you fight, hunger turns into health when you eat, energy is for working. "Hits available" = how many hits you can take given armor and dodge.')); }
+}
+injectExplanations();
+setTimeout(injectExplanations, 1500);
 </script>
 </body>
 </html>
