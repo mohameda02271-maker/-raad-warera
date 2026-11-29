@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.5</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.6</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2375,15 +2375,16 @@ function runSkillOpt(){
   const goals = [['🥇 أعلى ضرر', sDmg], ['💰 أعلى ربح (ضرر ≥ نصف الحالي)', sProfit], ['⚖️ متوازن (ضرر ≥ 85% من الأعلى، بأقل صافي تكلفة)', sBal2]];
   const best = goals.map(([lab, sc]) => ({ lab, r: tops(sc, 3) }));
   const cols = best.map(x => x.r[0]);
-  const td = 'style="padding:5px 4px;text-align:center;border-bottom:1px solid #2a3441"';
-  const th2 = 'style="padding:5px 4px;text-align:center;border-bottom:2px solid #2a3441;font-size:11px"';
+  const td = 'style="padding:5px 2px;text-align:center;border-bottom:1px solid #2a3441;font-size:11px"';
+  const th2 = 'style="padding:5px 2px;text-align:center;border-bottom:2px solid #2a3441;font-size:10px"';
+  const fK = v => (v < 0 ? '-' : '') + fmtBig(Math.abs(Math.round(v))); const mS = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
   const dcell = (n, o, fn) => { const d = n - o; const col = d > 0 ? 'var(--good)' : d < 0 ? 'var(--bad,#ff6b6b)' : 'inherit'; return `<td ${td}><b style="color:${col}">${fn ? fn(n) : n}</b><div dir="ltr" style="font-size:11px;color:${col}">${d === 0 ? '=' : (d > 0 ? '+' : '') + (fn ? fn(d) : d)}</div></td>`; };
   const skRows = SKO_KEYS.map(k => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${SKO_AR[k]}</td><td ${td}>${cur[k] || 0}</td>${cols.map(r => dcell(r.lv[k] || 0, cur[k] || 0)).join('')}</tr>`).join('');
   const txtRow = (lab, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curCombo, curSim)}</td>${cols.map(r => `<td ${td}>${fn(r.c, r.sim)}</td>`).join('')}</tr>`;
   const mRow = (lab, key, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curSim[key])}</td>${cols.map(r => dcell(r.sim[key], curSim[key], fn)).join('')}</tr>`;
   const alts = best.map(x => x.r.slice(1).map(y => `<div class="hint" style="margin-top:3px">${x.lab.split(' (')[0]} · بديل: ${chg(y.lv)} · ${cmb(y.c)} → ضرر ${f(y.sim.dmg)} · صافي ${m(y.sim.net)}</div>`).join('')).join('');
   const ms = Math.round(performance.now() - t0);
-  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th2}>المهارة</th><th ${th2}>حالتك الحالية</th><th ${th2}>🥇 أعلى ضرر</th><th ${th2}>💰 أعلى ربح</th><th ${th2}>⚖️ متوازن</th></tr></thead><tbody>${skRows}${txtRow('🍽️ الأكل', c => c.f[2])}${txtRow('🔫 الذخيرة', c => c.a[2])}${txtRow('💊 الحبة', c => c.p[0] === 'none' ? 'بدون' : 'يوم الحبة')}${mRow('ضرر يومي', 'dmg', f)}${mRow('ضربات/يوم', 'hits', f)}${mRow('صافي تكلفة/يوم', 'net', m)}${mRow('لكل 1000 ضرر', 'per1k', m)}</tbody></table></div><div class="hint" style="margin-top:6px">كل عمود = بناء مقترح كامل، والرقم الكبير هو المستوى المقترح لكل مهارة وتحته الفرق عن مستواك الحالي (أخضر = زيادة، أحمر = نقص). 💰 أعلى ربح = أقل صافي تكلفة بشرط ضرر ≥ نصف الحالي. ⚖️ متوازن = ضرر ≥ 85% من الأعلى بأقل صافي تكلفة.</div>${alts}<div class="hint" style="margin-top:6px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). الميزانية: ${avail} نقطة مهارة قتالية${fixed ? ` (بعد خصم ${fixed} نقطة في إنتاج/طاقة/إدارة)` : ''}، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
+  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px"><thead><tr><th ${th2} style="width:20%">المهارة</th><th ${th2}>الحالي</th><th ${th2}>🥇 ضرر</th><th ${th2}>💰 ربح</th><th ${th2}>⚖️ متوازن</th></tr></thead><tbody>${skRows}${txtRow('🍽️ الأكل', c => c.f[2])}${txtRow('🔫 الذخيرة', c => c.a[2])}${txtRow('💊 الحبة', c => c.p[0] === 'none' ? 'بدون' : 'يوم الحبة')}${mRow('ضرر يومي', 'dmg', fK)}${mRow('ضربات/يوم', 'hits', fK)}${mRow('صافي تكلفة/يوم', 'net', mS)}${mRow('لكل 1000 ضرر', 'per1k', m)}</tbody></table></div><div class="hint" style="margin-top:6px">كل عمود = بناء مقترح كامل، والرقم الكبير هو المستوى المقترح لكل مهارة وتحته الفرق عن مستواك الحالي (أخضر = زيادة، أحمر = نقص). 💰 أعلى ربح = أقل صافي تكلفة بشرط ضرر ≥ نصف الحالي. ⚖️ متوازن = ضرر ≥ 85% من الأعلى بأقل صافي تكلفة.</div>${alts}<div class="hint" style="margin-top:6px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). الميزانية: ${avail} نقطة مهارة قتالية${fixed ? ` (بعد خصم ${fixed} نقطة في إنتاج/طاقة/إدارة)` : ''}، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
   window.skillOptData = { pool, curSim, ms };
   window.dispatchEvent(new Event('skillopt'));
 }
