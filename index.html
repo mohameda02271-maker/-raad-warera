@@ -2413,10 +2413,8 @@ function renderBuilds(){
   const ammoCost = +(ammoNeeded * mkt.ammoPrice).toFixed(2);
   const foodCost = +(foodNeeded * mkt.foodPrice).toFixed(2);
   const consumablesCost = +(ammoCost + foodCost).toFixed(2);
-  const totalAllCosts = +(plan.gearCost + consumablesCost).toFixed(2);
-  const netAfterRewardAndIncome = +((battleReward + Math.max(0, dailyIncome)) - totalAllCosts).toFixed(2);
-  const costPer1MDmg = totalDamage > 0 ? ((totalAllCosts / totalDamage) * 1000000).toFixed(2) : '0.00';
 
+  const tierChosen = {};
   const slotTargets = {
     weapon: wepPrice,
     chest: chestPrice,
@@ -2428,6 +2426,7 @@ function renderBuilds(){
   const slotCards = ['weapon','helmet','chest','pants','gloves','boots'].map(slot=>{
     let t = slot === 'weapon' ? 3 : 2, bestD = 1e12;
     for(let i = 1; i <= 6; i++){ loadGearPrice(gearCodeOf(slot, i)); const pr = window.gearPriceCache[gearCodeOf(slot, i)]; if(pr > 0){ const d = Math.abs(pr - slotTargets[slot]); if(d < bestD){ bestD = d; t = i; } } }
+    tierChosen[slot] = t;
     const pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
     const rar = slot === 'weapon' ? gearCodeOf(slot, t).toUpperCase() : TIER_RARITY[t];
     const color = TIER_COLOR[t];
@@ -2440,6 +2439,11 @@ function renderBuilds(){
       <div class="pk-cost">الرول المطلوب ~$${(+pr).toFixed(0)} × ${units}</div>
     </div>`;
   }).join('');
+  const liveSetPrice = ['weapon','chest','pants'].reduce((a, sl)=> a + (window.gearPriceCache[gearCodeOf(sl, tierChosen[sl])] || slotTargets[sl]), 0);
+  const gearCostLive = +(plan.setsCount * liveSetPrice).toFixed(2);
+  const totalAllCosts = +(gearCostLive + consumablesCost).toFixed(2);
+  const netAfterRewardAndIncome = +((battleReward + Math.max(0, dailyIncome)) - totalAllCosts).toFixed(2);
+  const costPer1MDmg = totalDamage > 0 ? ((totalAllCosts / totalDamage) * 1000000).toFixed(2) : '0.00';
 
   if($('buildOutput')){
     $('buildOutput').innerHTML = `
@@ -2451,7 +2455,7 @@ function renderBuilds(){
         </div>
 
         <div class="econ-ledger">
-          <div>• تكلفة المعدات (Gear): <b style="color:var(--red)">-$${plan.gearCost.toFixed(2)}</b> (${plan.setsCount} طقم · ${plan.piecesNeeded} قطعة)</div>
+          <div>• تكلفة المعدات (Gear): <b style="color:var(--red)">-$${gearCostLive.toFixed(2)}</b> (${plan.setsCount} طقم · ${plan.piecesNeeded} قطعة)</div>
           <div>• تكلفة المستهلكات (Ammo + Food): <b style="color:var(--red)">-$${consumablesCost.toFixed(2)}</b></div>
           <div>• صافي الدخل اليومي المعتمد: <b style="color:var(--green)">+${dailyIncome.toFixed(2)}$</b> (حد الصرف الآمن: $${plan.sustainableDailyAllowance.toFixed(2)})</div>
           <div>• عائد المعركة المتوقع / كلفة 1M ضرر: <b style="color:var(--gold)">+$${battleReward.toFixed(2)}</b> · <b>$${costPer1MDmg}/1M</b></div>
@@ -2483,7 +2487,7 @@ function renderBuilds(){
           <div class="stat-box">
             <small>🛡️ قطع الجير المطلوبة</small>
             <strong>${plan.piecesNeeded} قطع (${plan.setsCount} طقم)</strong>
-            <div class="hint">تكلفة الجير: $${plan.gearCost} (طقم $${singleSetPrice})</div>
+            <div class="hint">تكلفة الجير: $${gearCostLive.toFixed(2)} (طقم $${liveSetPrice.toFixed(0)} بأسعار السوق الحية)</div>
           </div>
         </div>
 
