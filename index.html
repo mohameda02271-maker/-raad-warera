@@ -1708,6 +1708,19 @@ async function fetchCompanies(){
     const data = await trpc('company.getCompanies', { userId: state.userId });
     const list = Array.isArray(data) ? data : (data?.items || data?.companies || data?.data || []);
     state.companies = list;
+    try{
+      if(!window.susPrices || !Object.keys(window.susPrices).length){
+        const pr = await trpc('itemTrading.getPrices', {});
+        window.susPrices = pr || {};
+      }
+    }catch(_){}
+    try{
+      const det = await Promise.all(list.map(async c => {
+        if(c && typeof c === 'object') return c;
+        try{ const r = await trpc('company.getById', { companyId: String(c) }); return r && (r.company || r); }catch(_){ return null; }
+      }));
+      state.companies = det.filter(Boolean).map(r => ({ ...r, production: +(r.production ?? r.productionPerHour ?? 0), itemCode: r.itemCode }));
+    }catch(_){}
     const info = computeCompaniesDailyIncome();
     if(list.length){
       $('userCompaniesList').textContent = `🏭 لديك ${list.length} مصنع/شركة · صافي الدخل اليومي الفعلي: $${info.income.toFixed(2)}`;
