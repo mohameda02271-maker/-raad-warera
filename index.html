@@ -1555,7 +1555,7 @@ async function fetchPlayer(){
         if(tier < 1) continue;
         let price = 0;
         try { price = Number(await trpc('gameStat.getEquipmentAvgByCode', { itemCode: code })) || 0; } catch(e) {}
-        window.susAuto.gear[slot] = { code, tier, price, skills: (typeof it === 'object' && it.skills) || null };
+        window.susAuto.gear[slot] = { code, tier, price, skills: (typeof it === 'object' && it.skills) || null, state: (typeof it === 'object' && it.state != null) ? Number(it.state) : null, maxState: (typeof it === 'object' && it.maxState != null) ? Number(it.maxState) : null };
       }
     } catch(e) { window.susAuto.gear = null; }
     if(atkSk.ammoPercent != null){
@@ -1875,7 +1875,7 @@ function ensureGearPanel(){
   const sig = JSON.stringify(GEAR_SLOTS.map(s => base[s] ? base[s].code : '-')) + JSON.stringify(window.gearOvr);
   if(window.gearPanelSig === sig) return;
   window.gearPanelSig = sig;
-  box.innerHTML = GEAR_SLOTS.map(slot => `<div><label>${GEAR_SLOT_AR[slot]}</label>${gearSelectHTML(slot)}</div>`).join('');
+  box.innerHTML = GEAR_SLOTS.map(slot => `<div><label>${GEAR_SLOT_AR[slot]}</label>${gearSelectHTML(slot)}${gearRollHTML(slot)}</div>`).join('');
 }
 
 
@@ -1979,6 +1979,24 @@ async function runGearOpt(){
 }
 function applyGearTiers(t){ GEAR_SLOTS.forEach((sl, i) => { window.gearOvr[sl] = t[i]; }); recalcAll(); }
 
+const SKILL_ROLL_AR = { attack:'هجوم', criticalChance:'فرصة كريت', criticalDamages:'ضرر كريت', precision:'دقة', armor:'درع', dodge:'مراوغة' };
+const MOD_ROLL_AR = { atk:'هجوم', critc:'فرصة كريت', critd:'ضرر كريت', prc:'دقة', arm:'درع', ddg:'مراوغة' };
+function fmtRollMap(obj, names){
+  return Object.entries(obj || {}).filter(([k, v]) => Number(v) > 0).map(([k, v]) => `${names[k] || k} +${v}${(k === 'criticalChance' || k === 'critc' || k === 'criticalDamages' || k === 'critd') ? '%' : ''}`).join(' · ');
+}
+function gearRollHTML(slot){
+  const base = (window.susAuto && window.susAuto.gear) || {};
+  const cur = base[slot]; const o = window.gearOvr[slot];
+  const overridden = o != null && !(cur && cur.tier === o) && !(!cur && o === 0);
+  if(overridden){
+    if(o === 0) return `<div class="hint" style="margin-top:3px">بدون قطعة في التجربة</div>`;
+    return `<div class="hint" style="margin-top:3px;color:var(--gold)">رول متوسط T${o}: ${fmtRollMap(GEAR_MODS[slot][o], MOD_ROLL_AR)}</div>`;
+  }
+  if(!cur) return `<div class="hint" style="margin-top:3px">لا توجد قطعة مجهزة</div>`;
+  const roll = cur.skills ? fmtRollMap(cur.skills, SKILL_ROLL_AR) : fmtRollMap((GEAR_MODS[slot] || {})[cur.tier], MOD_ROLL_AR);
+  const dur = (cur.state != null && cur.maxState) ? ` · متانة ${cur.state}/${cur.maxState}` : '';
+  return `<div class="hint" style="margin-top:3px;color:var(--good)">رول قطعتك: ${roll}${dur}</div>`;
+}
 function gearSelectHTML(slot){
   const base = (window.susAuto && window.susAuto.gear) || {};
   const names = slot === 'weapon' ? GEAR_NAMES.weapon : GEAR_NAMES.armor;
