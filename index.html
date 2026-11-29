@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RAAD // رَعـد v5.2 - مركز قيادة WarEra</title>
+<title>RAAD // رَعـد v5.3 - مركز قيادة WarEra</title>
 <style>
 :root{
   --bg:#070d16;--panel:#0f1928;--panel2:#152338;--line:#22344d;
@@ -403,6 +403,26 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
 .chart .legend{display:flex;gap:var(--s4);flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:var(--s2)}
 .chart .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px;vertical-align:middle}
 
+
+/* ===== v5.3 clearer, more prominent titles and sections ===== */
+.card{margin-bottom:22px!important;border-top:3px solid var(--green)!important}
+.card:nth-of-type(even){border-top-color:var(--blue)!important}
+.card-title{font-size:19px!important;font-weight:800!important;line-height:1.35;color:#fff!important;padding:2px 12px 12px!important;margin-bottom:14px!important;border-bottom:1px solid var(--line);border-inline-start:4px solid var(--green);border-radius:2px;letter-spacing:.1px}
+.card:nth-of-type(even)>.card-title{border-inline-start-color:var(--blue)}
+.alert .card-title,.stat-box .card-title,.empress-box .card-title{font-size:16px!important;padding:2px 10px 8px!important;border-inline-start-color:var(--gold);margin:14px 0 10px!important}
+.mk-title{font-size:15px!important;font-weight:800!important;color:#fff!important;background:var(--panel2);border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:8px;padding:6px 10px;margin:14px 0 8px!important}
+details>summary{font-weight:800!important;font-size:15px!important;color:#fff!important;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px!important;list-style:none;display:block}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸ ";color:var(--gold)}
+details[open]>summary::before{content:"▾ "}
+details[open]>summary{border-color:var(--gold)}
+details.card>summary{background:transparent;border:0;padding:4px 2px!important;font-size:17px!important}
+.build-card strong{font-size:16px!important;color:#fff}
+.build-card.selected{box-shadow:0 0 0 1px var(--green) inset}
+.stat-box small{font-size:13px!important;font-weight:700;color:var(--ink)!important;opacity:.85}
+.pk-top .pk-name{font-weight:800;font-size:14px}
+label{font-weight:700}
+@media(max-width:640px){.card-title{font-size:18px!important}}
 </style>
 </head>
 <body>
@@ -411,7 +431,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.2</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.3</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
