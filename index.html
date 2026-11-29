@@ -2376,7 +2376,7 @@ function runSkillOpt(){
   const cols = best.map(x => x.r[0]);
   const td = 'style="padding:5px 4px;text-align:center;border-bottom:1px solid #2a3441"';
   const th2 = 'style="padding:5px 4px;text-align:center;border-bottom:2px solid #2a3441;font-size:11px"';
-  const dcell = (n, o, fn) => { const d = n - o; const col = d > 0 ? 'var(--good)' : d < 0 ? 'var(--bad,#ff6b6b)' : 'inherit'; return `<td ${td}><b style="color:${col}">${fn ? fn(n) : n}</b><div style="font-size:11px;color:${col}">${d === 0 ? '=' : (d > 0 ? '+' : '') + (fn ? fn(d) : d)}</div></td>`; };
+  const dcell = (n, o, fn) => { const d = n - o; const col = d > 0 ? 'var(--good)' : d < 0 ? 'var(--bad,#ff6b6b)' : 'inherit'; return `<td ${td}><b style="color:${col}">${fn ? fn(n) : n}</b><div dir="ltr" style="font-size:11px;color:${col}">${d === 0 ? '=' : (d > 0 ? '+' : '') + (fn ? fn(d) : d)}</div></td>`; };
   const skRows = SKO_KEYS.map(k => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${SKO_AR[k]}</td><td ${td}>${cur[k] || 0}</td>${cols.map(r => dcell(r.lv[k] || 0, cur[k] || 0)).join('')}</tr>`).join('');
   const txtRow = (lab, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curCombo, curSim)}</td>${cols.map(r => `<td ${td}>${fn(r.c, r.sim)}</td>`).join('')}</tr>`;
   const mRow = (lab, key, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curSim[key])}</td>${cols.map(r => dcell(r.sim[key], curSim[key], fn)).join('')}</tr>`;
