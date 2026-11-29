@@ -2368,14 +2368,16 @@ function renderBuilds(){
   const maxKey = SKILL_GRID.reduce((a, [k]) => (chosen.weights[k] || 0) > (chosen.weights[a] || 0) ? k : a, SKILL_GRID[0][0]);
   let used = 0;
   const pointAlloc = {};
-  const allocCards = SKILL_GRID.map(([k, label])=>{
+  SKILL_GRID.forEach(([k])=>{
+    if(k === maxKey) return;
     let w = chosen.weights[k] || 0;
     if(isSust && k === 'Hunger') w = Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500)));
-    const val = k === maxKey ? Math.max(0, pts - used) : Math.max(0, Math.min(pts - used, Math.round(pts * (w / wsum))));
+    const val = Math.max(0, Math.min(pts - used, Math.round(pts * (w / wsum))));
     used += val;
     pointAlloc[k] = val;
-    return `<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${val}</strong></div>`;
-  }).join('');
+  });
+  pointAlloc[maxKey] = Math.max(0, pts - used);
+  const allocCards = SKILL_GRID.map(([k, label])=>`<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${pointAlloc[k] || 0}</strong></div>`).join('');
 
   const hpMax = Math.max(80, +($('inHpMax')?.value || (90 + (pointAlloc.Health || 0) * 6)));
   const hpPct = Math.min(100, Math.max(0, +($('inHpPct')?.value || 100)));
