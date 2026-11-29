@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.5</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.6</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1334,9 +1334,37 @@ async function runPlayerSplit(force){
 }
 
 // ---- speed layer: localStorage TTL cache for slow-changing data + short in-flight dedupe for live data ----
-const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 3*3600e3 };
-const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'company.getCompanies': 8000, 'itemTrading.getPrices': 8000 };
+const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
+const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000 };
 const __trpcMem = {};
+// ---- request scheduler: keeps RAAD under the API limit (100/min anonymous, 200/min with a key) ----
+const __RQ = { q: [], active: 0, starts: [], pausedUntil: 0, total: 0, byProc: {}, timer: null };
+const RQ_PRIO = { 'user.getUserById': 0, 'user.getUserLite': 0, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
+function rqLimit(){ return ($('wareraKey')?.value || '').trim() ? 150 : 75; }
+function rqPump(){
+  if(__RQ.timer){ clearTimeout(__RQ.timer); __RQ.timer = null; }
+  const now = Date.now();
+  __RQ.starts = __RQ.starts.filter(t => now - t < 60000);
+  while(__RQ.q.length && __RQ.active < 6 && now >= __RQ.pausedUntil && __RQ.starts.length < rqLimit()){
+    __RQ.q.sort((a, b) => a.pr - b.pr || a.n - b.n);
+    const j = __RQ.q.shift();
+    __RQ.active++; __RQ.starts.push(Date.now()); __RQ.total++; __RQ.byProc[j.proc] = (__RQ.byProc[j.proc] || 0) + 1;
+    trpcRaw(j.proc, j.input).then(j.res, e => {
+      if(/rate limit|429/i.test(e?.message || '')) __RQ.pausedUntil = Date.now() + 10000;
+      j.rej(e);
+    }).finally(() => { __RQ.active--; rqPump(); });
+  }
+  if(__RQ.q.length){
+    let wait = 300;
+    if(Date.now() < __RQ.pausedUntil) wait = __RQ.pausedUntil - Date.now() + 50;
+    else if(__RQ.starts.length >= rqLimit()) wait = Math.max(300, 60000 - (Date.now() - __RQ.starts[0]) + 50);
+    __RQ.timer = setTimeout(rqPump, wait);
+  }
+}
+let __rqSeq = 0;
+function trpcQueued(proc, input){
+  return new Promise((res, rej) => { __RQ.q.push({ proc, input, res, rej, pr: RQ_PRIO[proc] ?? 5, n: ++__rqSeq }); rqPump(); });
+}
 async function trpc(proc, input={}){
   const k = proc + '|' + JSON.stringify(input);
   const ls = TRPC_LS_TTL[proc], mem = TRPC_MEM_TTL[proc];
@@ -1344,7 +1372,7 @@ async function trpc(proc, input={}){
     try{ const o = JSON.parse(localStorage.getItem('raad_c:' + k) || 'null'); if(o && Date.now() - o.t < ls) return o.d; }catch(_){}
   }
   if(mem){ const m = __trpcMem[k]; if(m && Date.now() - m.t < mem) return m.p; }
-  const pr = trpcRaw(proc, input);
+  const pr = trpcQueued(proc, input);
   if(mem){ __trpcMem[k] = { t: Date.now(), p: pr }; pr.catch(() => { delete __trpcMem[k]; }); }
   if(ls){ pr.then(d => { try{ if(d != null) localStorage.setItem('raad_c:' + k, JSON.stringify({ t: Date.now(), d })); }catch(_){} }).catch(()=>{}); }
   return pr;
