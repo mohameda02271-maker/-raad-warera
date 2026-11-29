@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.0</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.1</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1395,7 +1395,7 @@ const __trpcMem = {};
 function fmtBig(v){
   const n = +v; if(!isFinite(n)) return '0';
   const a = Math.abs(n), sg = n < 0 ? '-' : '';
-  const d = x => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, '');
+  const d = x => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
   if(a >= 1e12) return sg + d(a / 1e12) + 'T';
   if(a >= 1e9) return sg + d(a / 1e9) + 'B';
   if(a >= 1e6) return sg + d(a / 1e6) + 'M';
