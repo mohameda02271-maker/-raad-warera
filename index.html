@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.7</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.8</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1152,7 +1152,7 @@ const EN_PHRASES=Object.entries({"الصحة":"Health","الجوع":"Hunger","ض
 
 const EN_WORDS = new Set(['الصحة','الجوع','ضربات','س','ساعة','ضرر','حبة','مع','من','بعد','بيع','أكل','قطعة','ضربة','الأكل','الحبة','وحدة','نقطة','سكراب','أكياس','خبز','سمك','ورق','خشب','حديد','قمح','ساعات','مربعات','وجبة','خامات','إجمالي','فرق','صندوق','تقدير','ستيك']);
 function enDynamic(raw){
-  let t = raw.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\u066B/g, '.').replace(/\u066C/g, ',').replace(/(\d)\s*م(?![\u0600-\u06FF])/g, '$1 PM').replace(/(\d)\s*ص(?![\u0600-\u06FF])/g, '$1 AM');
+  let t = raw.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\u066B/g, '.').replace(/\u066C/g, ',').replace(/\u060C/g, ',').replace(/(\d)\s*م(?![\u0600-\u06FF])/g, '$1 PM').replace(/(\d)\s*ص(?![\u0600-\u06FF])/g, '$1 AM');
   for(const [a, e] of EN_PHRASES){
     if(t.indexOf(a) < 0) continue;
     if(EN_WORDS.has(a)){ const re = new RegExp('(^|[^\\u0621-\\u064A])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\u0621-\\u064A])', 'g'); t = t.replace(re, (m, p) => p + e); }
@@ -1163,7 +1163,7 @@ function enDynamic(raw){
 let EN_BUSY = false, EN_OBS = null;
 function enTranslateNode(n){
   if(n.nodeType === 3){
-    const raw = n.nodeValue; if(!/[\u0600-\u06FF]/.test(raw)) return;
+    const raw = n.nodeValue; if(!/[\u0600-\u06FF]/.test(raw)) return; if(n.parentElement && n.parentElement.classList.contains('ar')) return;
     const key = EN_NORM(raw); const hit = EN_STATIC[key];
     if(hit){ if(!EN_ORIG.has(n)) EN_ORIG.set(n, raw); n.nodeValue = raw.match(/^\s*/)[0] + hit + raw.match(/\s*$/)[0]; }
     else { const dy = enDynamic(raw); if(dy !== raw){ if(!EN_ORIG.has(n)) EN_ORIG.set(n, raw); n.nodeValue = dy; } }
