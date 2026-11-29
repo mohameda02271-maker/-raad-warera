@@ -400,6 +400,13 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         <button class="btn" onclick="fetchPlayer()">جلب البيانات</button>
       </div>
 
+      <label for="wareraKey" style="margin-top:10px;display:block">مفتاح WarEra API (اختياري، يبدأ بـ wae_ ويُلصق هنا فقط)</label>
+      <div class="row">
+        <input id="wareraKey" type="password" placeholder="wae_..." autocomplete="off" onchange="saveKeys()" oninput="updateKeyStatus()" />
+        <button class="btn btn-ghost btn-sm" type="button" id="keyEye" onclick="toggleKeyVisible()">إظهار</button>
+        <button class="btn btn-sec btn-sm" onclick="saveKeys()">حفظ</button>
+      </div>
+      <div class="hint" id="keyStatus" style="margin-top:4px"></div>
       <div id="keyMisplacedHint" class="alert warn" style="display:none"></div>
       <div class="identity-strip">
         <span class="badge blue" id="badgePlayer"><img id="playerAvatarImg" class="badge-emblem" style="display:none" alt=""> <span id="playerText">👤 اللاعب: غير محدد (Lv.?)</span></span>
@@ -436,7 +443,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
       </div>
 
       <details style="margin-top:10px">
-        <summary style="cursor:pointer;font-size:12px;color:var(--muted)">⚙️ ضبط يدوي للحالة + مفتاح WarEra API (اختياري)</summary>
+        <summary style="cursor:pointer;font-size:12px;color:var(--muted)">⚙️ ضبط يدوي للحالة (اختياري)</summary>
         <div class="grid-3" style="margin-top:10px">
           <div><label>نسبة الصحة الحالية %</label><input type="number" id="inHpPct" value="80" min="0" max="100" oninput="recalcAll()"></div>
           <div><label>أقصى صحة (لحساب الزيادة/ساعة)</label><input type="number" id="inHpMax" value="150" oninput="recalcAll()"></div>
@@ -453,13 +460,6 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
           <div><label>الدولة (تلقائي أو يدوي)</label><input id="inManualCountry" placeholder="مثال: Egypt" oninput="recalcAll()"></div>
           <div><label>الوحدة العسكرية (تلقائي أو يدوي)</label><input id="inManualMu" placeholder="مثال: RAAD Force" oninput="recalcAll()"></div>
         </div>
-        <label for="wareraKey" style="margin-top:10px;display:block">مفتاح WarEra API (اختياري، يبدأ بـ wae_ ويُلصق هنا فقط)</label>
-        <div class="row">
-          <input id="wareraKey" type="password" placeholder="wae_..." autocomplete="off" onchange="saveKeys()" oninput="updateKeyStatus()" />
-          <button class="btn btn-ghost btn-sm" type="button" id="keyEye" onclick="toggleKeyVisible()">إظهار</button>
-          <button class="btn btn-sec btn-sm" onclick="saveKeys()">حفظ</button>
-        </div>
-        <div class="hint" id="keyStatus" style="margin-top:4px"></div>
         <div class="hint" style="margin-top:4px">المفاتيح اختيارية، تُحفظ في متصفحك فقط، ولا تُرسل إلا إلى WarEra API الرسمي (وإلى Google لمفتاح Gemini).</div>
         <div style="margin-top:10px">
           <label>لصق بيانات اللاعب (JSON جاهز من API أو أداة خارجية - اختياري)</label>
