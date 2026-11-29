@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RAAD // رَعـد v5.1 - مركز قيادة WarEra</title>
+<title>RAAD // رَعـد v5.2 - مركز قيادة WarEra</title>
 <style>
 :root{
   --bg:#070d16;--panel:#0f1928;--panel2:#152338;--line:#22344d;
@@ -121,6 +121,15 @@ input:focus,select:focus{outline:none;border-color:var(--blue)}
 .seg-sub{
   display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--muted);
 }
+.vit-grid{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.vit-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:5px}
+.vit-val{font-family:var(--font-num);font-size:12.5px}
+.vit-track{background:#0b1524;border:1px solid var(--line);border-radius:99px;height:16px;overflow:hidden}
+.vit-fill{height:100%;border-radius:99px;transition:width .4s ease}
+.hp-fill{background:linear-gradient(90deg,#1fd672,#0ea84f)}
+.hg-fill{background:linear-gradient(90deg,#ff5f5f,#d42f2f)}
+.en-fill{background:linear-gradient(90deg,#38b6ff,#2f7fd4)}
+.vit-sub{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--muted)}
 .identity-strip{
   display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);
 }
@@ -191,6 +200,17 @@ nav.bottom-nav{
 .mk-txt{display:flex;flex-direction:column;line-height:1.2}
 .mk-txt b{font-size:12px}
 .mk-txt span{font-size:12.5px;color:var(--green);font-weight:800}
+.pk-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.pk-slot{background:#0b1524;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.pk-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
+.pk-name{font-size:12.5px;font-weight:700;color:var(--ink)}
+.pk-rar{font-family:var(--font-num);font-size:12px;font-weight:700;letter-spacing:.5px}
+.pk-dur{font-family:var(--font-num);font-size:10.5px;color:var(--muted)}
+.pk-roll{font-family:var(--font-num);font-size:13.5px;font-weight:700;color:#fff;text-align:left}
+.pk-cost{font-size:11.5px;color:var(--muted);margin-top:4px}
+.pk-cons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.pk-cons-item{background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pk-cons-item b{font-family:var(--font-num);color:var(--green);font-size:11.5px}
 .verdict-pill{display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800;background:#13382c;color:var(--green);border:1px solid #246b53;margin-top:6px}
 .econ-ledger{
   display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#09121e;
@@ -390,7 +410,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.1</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.2</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -428,29 +448,21 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         <span class="badge" id="badgeDebuff">✅ الديبف: لا يوجد</span>
       </div>
 
-      <div style="margin-top:14px">
-        <div class="bar-row">
-          <div class="bar-head">
-            <span>❤️ شريط الصحة (10 مربعات = 10% لكل مربع)</span>
-            <span class="bar-rate" id="hpRateBadge">+15.0 / ساعة</span>
-          </div>
-          <div class="seg-track" id="hpBlocks"></div>
-          <div class="seg-sub">
-            <span id="hpBlocksInfo">8 / 10 مربعات ممتلئة</span>
-            <span id="hpHitsBadge">≈ 22 ضربة متاحة</span>
-          </div>
+      <div class="vit-grid">
+        <div class="vit">
+          <div class="vit-head"><span>❤️ الصحة</span><b class="vit-val" id="hpVal">—</b></div>
+          <div class="vit-track"><div class="vit-fill hp-fill" id="hpFill" style="width:0%"></div></div>
+          <div class="vit-sub"><span id="hpRegen"></span><span id="hpHitsBadge"></span></div>
         </div>
-
-        <div class="bar-row" style="margin-bottom:0">
-          <div class="bar-head">
-            <span>🍖 شريط الجوع (كل مربع = وجبة أكل جاهزة)</span>
-            <span class="bar-rate gold" id="hgRateBadge">+0.8 / ساعة</span>
-          </div>
-          <div class="seg-track hunger-grid" id="hgBlocks"></div>
-          <div class="seg-sub">
-            <span id="hgBlocksInfo">6 / 8 وجبات متاحة</span>
-            <span>كل مربع يسمح بتناول وجبة استشفاء</span>
-          </div>
+        <div class="vit">
+          <div class="vit-head"><span>🍖 الجوع</span><b class="vit-val" id="hgVal">—</b></div>
+          <div class="vit-track"><div class="vit-fill hg-fill" id="hgFill" style="width:0%"></div></div>
+          <div class="vit-sub"><span id="hgRegen"></span><span></span></div>
+        </div>
+        <div class="vit" id="vitEnergy">
+          <div class="vit-head"><span>⚡ الطاقة</span><b class="vit-val" id="enVal">—</b></div>
+          <div class="vit-track"><div class="vit-fill en-fill" id="enFill" style="width:0%"></div></div>
+          <div class="vit-sub"><span id="enRegen"></span><span></span></div>
         </div>
       </div>
 
@@ -992,12 +1004,16 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
 
 <script>
 const BUILD_PRESETS = [
-  { id:'sustainable', name:'🌿 البيلد الاقتصادي المستدام (Income & Budget)', desc:'يوازن تكلفة العتاد والأكل والذخيرة مع دخلك اليومي وميزانيتك لتحقيق أعلى عائد صافٍ', weights:{ Armor:0.32, Health:0.28, Precision:0.22, Hunger:0.18 } },
-  { id:'tank', name:'🛡️ المدرّع الصامد (Tank Frontline)', desc:'أقصى تقليل ضرر وصحة للضرب المستمر في الحروب الطويلة', weights:{ Health:0.35, Armor:0.35, Precision:0.20, Hunger:0.10 } },
-  { id:'assassin', name:'🎯 القناص الحرج (Crit Striker)', desc:'أعلى ضرر انفجاري ودقة للضربات الحاسمة', weights:{ Precision:0.42, Health:0.28, Armor:0.18, Hunger:0.12 } },
-  { id:'looter', name:'💎 صائد الغنائم (Hybrid Loot)', desc:'توازن بين الضرر القوي ورفع فرصة سقوط الصناديق والغنائم', weights:{ LootChance:0.35, Precision:0.28, Health:0.22, Armor:0.15 } },
-  { id:'tycoon', name:'🏭 إمبراطور المصانع (Economy)', desc:'أقصى إنتاجية للمصانع وإدارة العمال وتقليل التكاليف', weights:{ Production:0.48, Management:0.32, Energy:0.12, Health:0.08 } }
+  { id:'sustainable', name:'🌿 البيلد الاقتصادي المستدام (Income & Budget)', desc:'يوازن تكلفة العتاد والأكل والذخيرة مع دخلك اليومي وميزانيتك لتحقيق أعلى عائد صافٍ', weights:{ Armor:0.26, Health:0.22, Precision:0.18, Hunger:0.14, Attack:0.12, Dodge:0.08 } },
+  { id:'tank', name:'🛡️ المدرّع الصامد (Tank Frontline)', desc:'أقصى تقليل ضرر وصحة للضرب المستمر في الحروب الطويلة', weights:{ Health:0.30, Armor:0.28, Dodge:0.16, Precision:0.14, Hunger:0.12 } },
+  { id:'assassin', name:'🎯 القناص الحرج (Crit Striker)', desc:'أعلى ضرر انفجاري ودقة للضربات الحاسمة', weights:{ Precision:0.28, Crit:0.22, CritDmg:0.18, Health:0.18, Attack:0.14 } },
+  { id:'looter', name:'💎 صائد الغنائم (Hybrid Loot)', desc:'توازن بين الضرر القوي ورفع فرصة سقوط الصناديق والغنائم', weights:{ LootChance:0.28, Precision:0.22, Attack:0.18, Health:0.18, Armor:0.14 } },
+  { id:'tycoon', name:'🏭 إمبراطور المصانع (Economy)', desc:'أقصى إنتاجية للمصانع وإدارة العمال وتقليل التكاليف', weights:{ Production:0.40, Management:0.28, Energy:0.14, Health:0.18 } }
 ];
+const SKILL_GRID = [ ['Attack','⚔️ هجوم'], ['Precision','🎯 دقة'], ['Crit','💥 كريت%'], ['CritDmg','🎯 دمج كريت'], ['Armor','🛡️ دروع'], ['Dodge','🏃 مراوغة'], ['Health','❤️ صحة'], ['Hunger','🍖 جوع'], ['LootChance','🎁 صناديق'], ['Production','🏭 شركات'], ['Energy','⚡ طاقة/إنتاج'], ['Management','👔 إدارة'] ];
+const TIER_RARITY = ['','GREY','GREEN','BLUE','PURPLE','GOLD','RED'];
+const TIER_COLOR = ['','#9aa7b8','#3ddc84','#4aa3ff','#b06aff','#ffd54a','#ff5f5f'];
+const SLOT_PK_AR = { weapon:'السلاح', helmet:'الخوذة', gloves:'الجوانتي', chest:'الصدر', pants:'البنطلون', boots:'الجزمة' };
 
 function computeEconomicBuildPlan(budget, dailyIncome, battleReward, spendCapPct, singleSetPrice, goal){
   const safeBudget = Math.max(10, Number(budget) || 0);
@@ -1552,6 +1568,17 @@ async function fetchPlayer(){
     if(h.currentBarValue != null && h.total) $('inHpPct').value = Math.min(100, Math.round((h.currentBarValue/h.total)*100));
     if(g.total != null) $('inHgMax').value = g.total;
     if(g.currentBarValue != null && g.total) $('inHgPct').value = Math.min(100, Math.round((g.currentBarValue/g.total)*100));
+    const en0 = user.skills?.energy || {};
+    const bf0 = user.buffs || {};
+    window.susVitals = {
+      hp: { cur: +h.currentBarValue || 0, max: +h.total || 0, regen: +h.hourlyBarRegen || 0 },
+      hg: { cur: +g.currentBarValue || 0, max: +g.total || 0, regen: +g.hourlyBarRegen || 0 },
+      en: { cur: +en0.currentBarValue || 0, max: +en0.total || 0, regen: +en0.hourlyBarRegen || 0 },
+      debuffEnd: bf0.debuffEndAt ? Date.parse(bf0.debuffEndAt) : 0,
+      debuffCodes: Array.isArray(bf0.debuffCodes) ? bf0.debuffCodes : [],
+      buffEnd: bf0.buffEndAt ? Date.parse(bf0.buffEndAt) : 0,
+      buffCodes: Array.isArray(bf0.buffCodes) ? bf0.buffCodes : []
+    };
     if(a.level != null) $('inArmorSkill').value = a.level;
 
     // Combat stats straight from the public user.getUserById payload (no key needed).
@@ -1823,25 +1850,19 @@ function formatDuration(mins){
   return h > 0 ? `${h} ساعة و ${m} دقيقة` : `${m} دقيقة`;
 }
 
-function renderSegmentedBars(hpPct, hgPct, hgMax, hitsAvailable){
-  const hpFilled = Math.round(hpPct / 10);
-  const lowHp = hpFilled <= 3;
-  $('hpBlocks').innerHTML = Array.from({length:10}, (_, i)=>{
-    const on = i < hpFilled;
-    const cls = on ? (lowHp ? 'seg-cell hp-low' : 'seg-cell hp-on') : 'seg-cell';
-    return `<div class="${cls}" title="${(i+1)*10}%"></div>`;
-  }).join('');
-  $('hpBlocksInfo').textContent = `${hpFilled} / 10 مربعات ممتلئة`;
-  $('hpHitsBadge').textContent = `≈ ${hitsAvailable} ضربة متاحة الآن`;
-
-  const totalHgBlocks = Math.min(12, Math.max(4, Math.round(hgMax)));
-  const hgFilled = Math.round((hgPct / 100) * totalHgBlocks);
-  $('hgBlocks').style.gridTemplateColumns = `repeat(${totalHgBlocks}, 1fr)`;
-  $('hgBlocks').innerHTML = Array.from({length:totalHgBlocks}, (_, i)=>{
-    const on = i < hgFilled;
-    return `<div class="seg-cell ${on ? 'hg-on' : ''}"></div>`;
-  }).join('');
-  $('hgBlocksInfo').textContent = `${hgFilled} / ${totalHgBlocks} وجبات متاحة`;
+function renderVitalBars(o){
+  const set = (pre, v) => {
+    const cur = Math.round(+v.cur || 0), max = Math.round(+v.max || 0);
+    const pct = max > 0 ? Math.min(100, (cur / max) * 100) : 0;
+    $(pre + 'Val').textContent = max > 0 ? `${cur} / ${max}` : '—';
+    $(pre + 'Fill').style.width = pct + '%';
+    const regen = +v.regen || 0;
+    const minsToFull = regen > 0 && cur < max ? Math.ceil(((max - cur) / regen) * 60) : 0;
+    $(pre + 'Regen').textContent = max > 0 ? `+${(+regen).toFixed(regen % 1 ? 1 : 0)} / ساعة` + (minsToFull > 0 ? ` · مكتمل خلال ${formatDuration(minsToFull)}` : ' · ممتلئ ✅') : '';
+  };
+  set('hp', o.hp); set('hg', o.hg); set('en', o.en);
+  $('vitEnergy').style.display = (+o.en.max || 0) > 0 ? '' : 'none';
+  $('hpHitsBadge').textContent = o.hits != null ? `≈ ${o.hits} ضربة متاحة الآن` : '';
 }
 
 // ===== جير مخصص (What-if): نفس جدول مستويات intel.warera.wiki/builder =====
@@ -2102,16 +2123,18 @@ function recalcAll(){
 
   const hpRate = hpMax / 10;
   const hgRate = hgMax / 10;
-  $('hpRateBadge').textContent = `+${hpRate.toFixed(1)} / ساعة`;
-  $('hgRateBadge').textContent = `+${hgRate.toFixed(2)} / ساعة`;
 
-  const hasPill = $('inPillStatus').value === '1';
-  $('badgePill').textContent = hasPill ? '💊 الحبة: مفعّلة الآن' : '💊 الحبة: غير مفعّلة';
+  const V = window.susVitals || {};
+  const nowMs = Date.now();
+  const pillLeft = V.buffEnd && V.buffEnd > nowMs ? Math.ceil((V.buffEnd - nowMs) / 60000) : 0;
+  const hasPill = $('inPillStatus').value === '1' || pillLeft > 0;
+  $('badgePill').textContent = hasPill ? `💊 الحبة: مفعّلة الآن${pillLeft > 0 ? ` (باقي ${formatDuration(pillLeft)})` : ''}` : '💊 الحبة: غير مفعّلة';
   $('badgePill').className = hasPill ? 'badge' : 'badge warn';
 
-  const debuffMins = Math.max(0, +$('inDebuffMins').value || 0);
-  if(debuffMins > 0){
-    $('badgeDebuff').textContent = `⏳ الديبف متبقي: ${formatDuration(debuffMins)}`;
+  const debLeft = V.debuffEnd && V.debuffEnd > nowMs ? Math.ceil((V.debuffEnd - nowMs) / 60000) : Math.max(0, +$('inDebuffMins').value || 0);
+  const debName = (V.debuffCodes || []).length ? (V.debuffCodes.join(', ') + ' ') : '';
+  if(debLeft > 0){
+    $('badgeDebuff').textContent = `☠️ ديبف ${debName}متبقي: ${formatDuration(debLeft)}`;
     $('badgeDebuff').className = 'badge danger';
   }else{
     $('badgeDebuff').textContent = '✅ الديبف: غير نشط';
@@ -2132,7 +2155,12 @@ function recalcAll(){
   const hpNow = hpMax * (hpPct / 100);
   const hgNow = hgMax * (hgPct / 100);
   const hitsAvailable = Math.floor(hpNow / hpPerHit);
-  renderSegmentedBars(hpPct, hgPct, hgMax, hitsAvailable);
+  renderVitalBars({
+    hp: V.hp && V.hp.max ? V.hp : { cur: hpNow, max: hpMax, regen: hpRate },
+    hg: V.hg && V.hg.max ? V.hg : { cur: hgNow, max: hgMax, regen: hgRate },
+    en: V.en || { cur: 0, max: 0, regen: 0 },
+    hits: hitsAvailable
+  });
 
   const atk = Math.max(0, (+$('inAtk').value || 0) + GX.d.atk);
   const crit = Math.max(0, (+$('inCrit').value || 0) + GX.d.critc);
@@ -2283,11 +2311,12 @@ function renderMarketPricesLive(){
   if(stamp) stamp.textContent = Object.keys(P).length ? `آخر تحديث: ${new Date().toLocaleTimeString('ar-EG')} · الأسعار لحظية من سوق WarEra` : '';
 }
 function getMarketPrices(){
+  const live = window.susPrices || {};
   const foodProd = state.products.find(p => /ستيك|steak|خبز|bread|سمك|fish/i.test(p.name));
   const ammoProd = state.products.find(p => /ذخيرة|ammo/i.test(p.name));
   return {
-    foodPrice: foodProd ? +foodProd.sell : 2.85,
-    ammoPrice: ammoProd ? +ammoProd.sell : 1.05
+    foodPrice: +live.cookedFish > 0 ? +live.cookedFish : (foodProd ? +foodProd.sell : 2.85),
+    ammoPrice: +live.ammo > 0 ? +live.ammo : (ammoProd ? +ammoProd.sell : 1.05)
   };
 }
 
@@ -2335,17 +2364,18 @@ function renderBuilds(){
   const battleReward = Math.max(0, +($('inBattleReward')?.value || 260));
   const plan = computeEconomicBuildPlan(budget, dailyIncome, battleReward, spendCapPct, singleSetPrice, goal);
 
-  const entries = Object.entries(chosen.weights);
+  const wsum = SKILL_GRID.reduce((a, [k]) => a + (chosen.weights[k] || 0), 0) || 1;
+  const maxKey = SKILL_GRID.reduce((a, [k]) => (chosen.weights[k] || 0) > (chosen.weights[a] || 0) ? k : a, SKILL_GRID[0][0]);
   let used = 0;
   const pointAlloc = {};
-  const allocCards = entries.map(([k, w], idx)=>{
-    const adjW = isSust && k === 'Hunger' ? Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500))) : w;
-    const rawPts = idx === entries.length - 1 ? Math.max(0, pts - used) : Math.round(pts * (adjW / Object.values(chosen.weights).reduce((a,b)=>a+b,0)));
-    const val = Math.max(0, Math.min(pts - used, rawPts));
+  const allocCards = SKILL_GRID.map(([k, label])=>{
+    let w = chosen.weights[k] || 0;
+    if(isSust && k === 'Hunger') w = Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500)));
+    const val = k === maxKey ? Math.max(0, pts - used) : Math.max(0, Math.min(pts - used, Math.round(pts * (w / wsum))));
     used += val;
     pointAlloc[k] = val;
-    return `<div class="gear-slot"><small>${k}</small><strong style="color:var(--green)">${val} نقطة</strong></div>`;
-  });
+    return `<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${val}</strong></div>`;
+  }).join('');
 
   const hpMax = Math.max(80, +($('inHpMax')?.value || (90 + (pointAlloc.Health || 0) * 6)));
   const hpPct = Math.min(100, Math.max(0, +($('inHpPct')?.value || 100)));
@@ -2385,6 +2415,31 @@ function renderBuilds(){
   const netAfterRewardAndIncome = +((battleReward + Math.max(0, dailyIncome)) - totalAllCosts).toFixed(2);
   const costPer1MDmg = totalDamage > 0 ? ((totalAllCosts / totalDamage) * 1000000).toFixed(2) : '0.00';
 
+  const slotTargets = {
+    weapon: wepPrice,
+    chest: chestPrice,
+    pants: pantsPrice,
+    helmet: Math.max(15, Math.round(chestPrice * 0.7)),
+    gloves: Math.max(12, Math.round(chestPrice * 0.5)),
+    boots: Math.max(12, Math.round(pantsPrice * 0.6))
+  };
+  const slotCards = ['weapon','helmet','chest','pants','gloves','boots'].map(slot=>{
+    let t = slot === 'weapon' ? 3 : 2, bestD = 1e12;
+    for(let i = 1; i <= 6; i++){ const pr = window.gearPriceCache[gearCodeOf(slot, i)]; if(pr > 0){ const d = Math.abs(pr - slotTargets[slot]); if(d < bestD){ bestD = d; t = i; } } }
+    loadGearPrice(gearCodeOf(slot, t));
+    const pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
+    const rar = slot === 'weapon' ? gearCodeOf(slot, t).toUpperCase() : TIER_RARITY[t];
+    const color = TIER_COLOR[t];
+    const units = plan.setsCount;
+    const m = GEAR_MODS[slot][t] || {};
+    const rollEN = [m.atk ? `ATK ${m.atk}` : '', m.critc ? `CRIT% ${m.critc}` : '', m.critd ? `CDMG% ${m.critd}` : '', m.prc ? `PRC% ${m.prc}` : '', m.arm ? `ARM ${m.arm}` : '', m.ddg ? `DDG ${m.ddg}` : ''].filter(Boolean).join(' · ');
+    return `<div class="pk-slot" style="border-color:${color}">
+      <div class="pk-top"><span class="pk-name">${SLOT_PK_AR[slot]} ·</span><span class="pk-rar" style="color:${color}" dir="ltr">${rar}</span></div>
+      <div class="pk-roll" dir="ltr">${rollEN}</div>
+      <div class="pk-cost">الرول المطلوب ~$${(+pr).toFixed(0)} × ${units}</div>
+    </div>`;
+  }).join('');
+
   if($('buildOutput')){
     $('buildOutput').innerHTML = `
       <div class="alert ok" style="background:#0c1e2e;border-color:#26527a;color:var(--ink)">
@@ -2401,7 +2456,12 @@ function renderBuilds(){
           <div>• عائد المعركة المتوقع / كلفة 1M ضرر: <b style="color:var(--gold)">+$${battleReward.toFixed(2)}</b> · <b>$${costPer1MDmg}/1M</b></div>
         </div>
 
-        <div class="spy-grid" style="margin-bottom:12px">${allocCards.join('')}</div>
+        <div class="pk-grid2">${slotCards}</div>
+
+        <div class="pk-cons">
+          <div class="pk-cons-item"><span>ذخيرة وسط ×${ammoNeeded.toLocaleString()}</span><b dir="ltr">$${ammoCost.toFixed(2)} · $${mkt.ammoPrice.toFixed(3)}/طلقة</b></div>
+          <div class="pk-cons-item"><span>سمك مطبوخ ×${foodNeeded}</span><b dir="ltr">$${foodCost.toFixed(2)} · HP +${Math.round(foodHealPct * 100)}%</b></div>
+        </div>
 
         <div class="grid-4" style="margin-bottom:12px">
           <div class="stat-box">
@@ -2426,12 +2486,9 @@ function renderBuilds(){
           </div>
         </div>
 
-        <div class="spy-grid">
-          <div class="gear-slot"><small>🔫 السلاح (سعر $${wepPrice})</small><strong>رول ${r.wepLow}–${r.wepHigh}</strong></div>
-          <div class="gear-slot"><small>🦺 الصدر (سعر $${chestPrice})</small><strong>دفاع ${r.chestLow} أو ${r.chestHigh}</strong></div>
-          <div class="gear-slot"><small>👖 البنطال (سعر $${pantsPrice})</small><strong>دفاع ${r.pantsLow}–${r.pantsHigh}</strong></div>
-          <div class="gear-slot"><small>💰 إجمالي التكلفة / الصافي</small><strong style="color:${netAfterRewardAndIncome>=0?'var(--green)':'var(--red)'}">$${totalAllCosts.toFixed(2)} (${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)})</strong></div>
-        </div>
+        <div class="card-title" style="font-size:13px;margin-bottom:8px;margin-top:4px"><span>توزيعة نقاط السكيلات (الليفل + البرستيج)</span></div>
+        <div class="spy-grid">${allocCards}</div>
+        <div class="hint" style="margin-top:8px">💰 إجمالي التكلفة / الصافي: <strong style="color:${netAfterRewardAndIncome>=0?'var(--green)':'var(--red)'}">$${totalAllCosts.toFixed(2)} (${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)})</strong></div>
       </div>
     `;
   }
