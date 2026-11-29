@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.3</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.4</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1739,7 +1739,7 @@ async function fetchPlayer(){
     if(sk.precision?.level != null) setNum('inPrec', Math.min(10, sk.precision.level));
     window.susSkills = {};
     ['attack','precision','criticalChance','criticalDamages','armor','dodge','health','hunger','lootChance','production','energy','management'].forEach(k=>{ window.susSkills[k] = +(sk[k]?.level) || 0; });
-    { const realPts = Object.values(window.susSkills).reduce((a,b)=>a+b,0);
+    { const realPts = Math.max(skillSpent(window.susSkills), (state.playerLevel || 1) * 4);
       if($('inSkillPts')){ $('inSkillPts').value = realPts; $('inSkillPts').dataset.manual = '1'; }
       if(sk.health?.total != null) setNum('inHpMax', sk.health.total);
       if(sk.hunger?.total != null) setNum('inHgMax', sk.hunger.total);
@@ -2752,6 +2752,26 @@ function getMarketPrices(){
   };
 }
 
+// Real skill rules from gameConfig.getGameConfig: level L costs L points (cumulative L(L+1)/2), max level 10,
+// some skills unlock at player level 5 (health, armor, crit chance) or 10 (hunger, dodge, crit damage).
+const SKILL_UNLOCK = { Health:5, Armor:5, Crit:5, Hunger:10, Dodge:10, CritDmg:10 };
+function skillSpent(levels){ return Object.values(levels).reduce((a, l) => a + (+l || 0) * ((+l || 0) + 1) / 2, 0); }
+function allocSkillPoints(weights, budget, playerLvl){
+  const keys = SKILL_GRID.map(x => x[0]); const lv = {}; keys.forEach(k => { lv[k] = 0; });
+  let left = Math.max(0, Math.floor(budget));
+  for(let guard = 0; guard < 400; guard++){
+    let best = null, bs = 0;
+    keys.forEach(k => {
+      const w = weights[k] || 0, nxt = lv[k] + 1;
+      if(w <= 0 || nxt > 10 || nxt > left || (SKILL_UNLOCK[k] || 1) > playerLvl) return;
+      const sc = w / nxt; if(sc > bs){ bs = sc; best = k; }
+    });
+    if(!best) break;
+    lv[best]++; left -= lv[best];
+  }
+  return { lv, left };
+}
+
 function renderBuilds(){
   const lvl = Math.max(1, +(state.playerLevel || 1));
   const maxByLevel = lvl * 4;
@@ -2810,26 +2830,17 @@ function renderBuilds(){
   let allocCards, allocSource;
   if(window.susSkills){
     SKILL_GRID.forEach(([k])=>{ pointAlloc[k] = window.susSkills[SK2GRID[k]] || 0; });
-    used = Object.values(pointAlloc).reduce((a,b)=>a+b,0);
+    used = skillSpent(pointAlloc);
     allocCards = SKILL_GRID.map(([k, label])=>`<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${pointAlloc[k]}</strong></div>`).join('');
     allocSource = 'سكيلاتك الحقيقية من الـAPI';
   }else{
-    const wsum = SKILL_GRID.reduce((a, [k]) => a + (chosen.weights[k] || 0), 0) || 1;
-    const maxKey = SKILL_GRID.reduce((a, [k]) => (chosen.weights[k] || 0) > (chosen.weights[a] || 0) ? k : a, SKILL_GRID[0][0]);
-    SKILL_GRID.forEach(([k])=>{
-      if(k === maxKey) return;
-      let w = chosen.weights[k] || 0;
-      if(isSust && k === 'Hunger') w = Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500)));
-      const val = Math.max(0, Math.min(pts - used, Math.round(pts * (w / wsum))));
-      used += val;
-      pointAlloc[k] = val;
-    });
-    pointAlloc[maxKey] = Math.max(0, pts - used);
+    const W = {}; SKILL_GRID.forEach(([k]) => { let w = chosen.weights[k] || 0; if(isSust && k === 'Hunger') w = Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500))); W[k] = w; });
+    const al = allocSkillPoints(W, pts, lvl); Object.assign(pointAlloc, al.lv); used = skillSpent(al.lv);
     allocCards = SKILL_GRID.map(([k, label])=>`<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${pointAlloc[k] || 0}</strong></div>`).join('');
     allocSource = 'توزيعة مقترحة (اجلب بياناتك لتظهر سكيلاتك الحقيقية)';
   }
 
-  const hpMax = Math.max(80, +($('inHpMax')?.value || (90 + (pointAlloc.Health || 0) * 6)));
+  const hpMax = Math.max(100, +($('inHpMax')?.value || (100 + (pointAlloc.Health || 0) * 10)));
   const hpPct = Math.min(100, Math.max(0, +($('inHpPct')?.value || 100)));
   const hpCur = hpMax * (hpPct / 100);
 
@@ -2838,7 +2849,7 @@ function renderBuilds(){
   const totalArmor = armorSkillVal + gearArmor;
   const hpPerHit = calcHpPerHit(totalArmor, (window.susAuto && window.susAuto.dodge) || 0);
 
-  const hgMax = Math.max(4, +($('inHgMax')?.value || (4 + Math.floor((pointAlloc.Hunger || 0) / 4))));
+  const hgMax = Math.max(4, +($('inHgMax')?.value || (4 + (pointAlloc.Hunger || 0))));
   const foodHealPct = (+($('inFoodType')?.value || 15)) / 100;
   const healPerFood = Math.max(8, hpMax * foodHealPct);
   const foodNeeded = Math.max(1, Math.min(hgMax * 2, Math.ceil((hpMax * 0.75) / healPerFood)));
@@ -2927,7 +2938,7 @@ function renderBuilds(){
     const netCol = netAfterRewardAndIncome >= 0 ? 'var(--green)' : 'var(--red)';
     $('buildOutput').innerHTML = `
       <div class="alert ok" style="background:#0c1e2e;border-color:#26527a;color:var(--ink)">
-        <div style="margin-bottom:10px"><strong style="color:var(--green)">⚡ البيلد المختار: ${dn}</strong> <span class="hint">· ${pts} نقطة ${window.susSkills ? '(حقيقية من حسابك)' : ''}</span></div>
+        <div style="margin-bottom:10px"><strong style="color:var(--green)">⚡ البيلد المختار: ${dn}</strong> <span class="hint">· ${Math.round(used)} نقطة مصروفة من ${pts} ${window.susSkills ? '(سكيلاتك الحقيقية)' : '(كل مستوى بيكلّف رقمه: 1 ثم 2 ثم 3... والحد الأقصى 10)'}</span></div>
         <div class="grid-4" style="margin-bottom:10px">
           <div class="stat-box"><small>صافي اليوم</small><strong style="color:${netCol}">${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</strong><div class="hint">دخل − تكاليف</div></div>
           <div class="stat-box"><small>💥 الضرر المتوقع</small><strong class="red">${fmtBig(totalDamage)}</strong><div class="hint">${Math.round(avgHit).toLocaleString()} × ${totalHits} ضربة</div></div>
