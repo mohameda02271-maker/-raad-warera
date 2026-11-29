@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.9</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.0</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -753,8 +753,8 @@ html[data-lang=en] .xp .en{display:block}
         </div>
         <div class="hint" id="marketLiveStamp" style="margin-bottom:8px"></div>
         <div id="marketLiveGrid"></div>
-        <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير (متوسط السوق، مش أقل سعر معروض)</span></div>
-        <div class="hint" style="margin-bottom:6px">الـ API الرسمي مفيهوش قايمة عروض أو أوردرات للجير (القطع بتتباع كعروض فردية)، وبيدّي بس متوسط سعر كل قطعة. السعر الفعلي في السوق ممكن يختلف حسب الرول والمتانة، فاعتبر الأرقام تقدير.</div>
+        <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير <span id="gearPriceSrc"></span></span></div>
+        <div class="hint" style="margin-bottom:6px">لو حاطط مفتاح الـ API: السعر = وسيط (median) آخر 30 بيعة فعلية للقطعة من سجل المعاملات، والعدد مكتوب تحت كل سعر. من غير مفتاح: متوسط السوق (مش أقل سعر معروض) لأن الـ API مفيهوش قايمة عروض. السعر الفعلي ممكن يختلف حسب الرول والمتانة.</div>
         <div id="marketGearGrid"></div>
       </div>
       <div class="card" id="orderBookCard"><div class="card-title"><span>📒 دفتر الأوامر الحقيقي (مين بيشتري ومين بيبيع)</span></div>
@@ -1343,7 +1343,7 @@ async function runPlayerSplit(force){
 }
 
 // ---- speed layer: localStorage TTL cache for slow-changing data + short in-flight dedupe for live data ----
-const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
+const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'transaction.getPaginatedTransactions': 30*60e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
 const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000, 'tradingOrder.getTopOrders': 20000 };
 const __trpcMem = {};
 function fmtBig(v){
@@ -1757,7 +1757,7 @@ async function fetchPlayer(){
         if(tier < 1) continue;
         gearList.push({ slot, it, code, tier, price: 0 });
       }
-      await Promise.all(gearList.map(async g => { try { g.price = Number(await trpc('gameStat.getEquipmentAvgByCode', { itemCode: g.code })) || 0; } catch(e) {} }));
+      await Promise.all(gearList.map(async g => { try { g.price = await fetchGearPrice(g.code); } catch(e) {} }));
       gearList.forEach(({ slot, it, code, tier, price }) => {
         window.susAuto.gear[slot] = { code, tier, price, skills: (typeof it === 'object' && it.skills) || null, state: (typeof it === 'object' && it.state != null) ? Number(it.state) : null, maxState: (typeof it === 'object' && it.maxState != null) ? Number(it.maxState) : null };
       });
@@ -2083,10 +2083,25 @@ window.gearOvr = window.gearOvr || {};
 window.gearPriceCache = window.gearPriceCache || {};
 window.gearPricePending = window.gearPricePending || {};
 function gearCodeOf(slot, t){ return slot === 'weapon' ? GEAR_NAMES.weapon[t] : slot + t; }
+window.gearPriceMeta = window.gearPriceMeta || {};
+async function fetchGearPrice(code){
+  const avgP = async () => { window.gearPriceMeta[code] = { src: 'avg' }; return Number(await trpc('gameStat.getEquipmentAvgByCode', { itemCode: code })) || 0; };
+  if(!($('wareraKey')?.value || '').trim()) return avgP();
+  try{
+    const d = await trpc('transaction.getPaginatedTransactions', { itemCode: code, transactionType: 'itemMarket', limit: 30 });
+    const pr = (d?.items || []).map(x => Number(x.money) / Math.max(1, Number(x.quantity) || 1)).filter(v => v > 0).sort((a, b) => a - b);
+    if(pr.length >= 3){
+      const m = pr.length % 2 ? pr[(pr.length - 1) / 2] : (pr[pr.length / 2 - 1] + pr[pr.length / 2]) / 2;
+      window.gearPriceMeta[code] = { src: 'sales', n: pr.length, lo: pr[0], hi: pr[pr.length - 1] };
+      return m;
+    }
+  }catch(_){}
+  return avgP();
+}
 function loadGearPrice(code){
   if(window.gearPriceCache[code] != null || window.gearPricePending[code]) return;
   window.gearPricePending[code] = true;
-  trpc('gameStat.getEquipmentAvgByCode', { itemCode: code }).then(v => { if(Number(v) > 0) window.gearPriceCache[code] = Number(v); }).catch(() => {}).finally(() => { delete window.gearPricePending[code]; recalcAll(); if(typeof renderMarketPricesLive === 'function') renderMarketPricesLive(); });
+  fetchGearPrice(code).then(v => { if(Number(v) > 0) window.gearPriceCache[code] = Number(v); }).catch(() => {}).finally(() => { delete window.gearPricePending[code]; recalcAll(); if(typeof renderMarketPricesLive === 'function') renderMarketPricesLive(); });
 }
 function gearEffective(){
   const A = window.susAuto || {}; const base = A.gear || {};
@@ -2177,7 +2192,7 @@ async function runGearOpt(){
       if(!missing.length) break;
       if(attempt) await new Promise(r => setTimeout(r, 600 * attempt));
       for(let i = 0; i < missing.length; i += 6){
-        await Promise.all(missing.slice(i, i + 6).map(async ([sl, t, c]) => { try{ const v = Number(await trpc('gameStat.getEquipmentAvgByCode', { itemCode: c })) || 0; if(v > 0) window.gearPriceCache[c] = v; }catch(e){} }));
+        await Promise.all(missing.slice(i, i + 6).map(async ([sl, t, c]) => { try{ const v = await fetchGearPrice(c); if(v > 0) window.gearPriceCache[c] = v; }catch(e){} }));
       }
     }
     const stillMissing = codes.filter(([sl, t, c]) => !(window.gearPriceCache[c] > 0));
@@ -2502,13 +2517,15 @@ function gearChip(iconCode, label, t, priceSlot){
   loadGearPrice(priceCode);
   const pr = window.gearPriceCache[priceCode];
   const color = TIER_COLOR[t];
-  return `<div class="mk-item" style="border-color:${color}"><img src="https://media.warera.io/images/items/${iconCode}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b style="color:${color}" dir="ltr">${label}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span></div></div>`;
+  return `<div class="mk-item" style="border-color:${color}"><img src="https://media.warera.io/images/items/${iconCode}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b style="color:${color}" dir="ltr">${label}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span>${(window.gearPriceMeta[priceCode]||{}).src === 'sales' ? `<small style="opacity:.65;font-size:9px">آخر ${window.gearPriceMeta[priceCode].n} بيعة</small>` : ''}</div></div>`;
 }
 function renderGearMarket(){
   const el = $('marketGearGrid'); if(!el) return;
   const armorRows = [['helmet','🪖 الخوذ'],['chest','🦺 الصدر'],['gloves','🧤 الجوانتي'],['pants','👖 البنطلون'],['boots','🥾 الجزمة']].map(([slot, title])=>
     `<div class="mk-group"><div class="mk-title">${title}</div><div class="mk-row">${[1,2,3,4,5,6].map(t=>gearChip(slot, TIER_RARITY[t], t, slot)).join('')}</div></div>`).join('');
   el.innerHTML = `<div class="mk-group"><div class="mk-title">🔫 الأسلحة</div><div class="mk-row">${['knife','gun','rifle','sniper','tank','jet'].map((code,i)=>gearChip(code, code.toUpperCase(), i + 1)).join('')}</div></div>` + armorRows;
+  const ms = Object.values(window.gearPriceMeta || {}); const nS = ms.filter(m => m.src === 'sales').length;
+  const sp = $('gearPriceSrc'); if(sp) sp.textContent = nS ? '· من آخر بيعات فعلية (وسيط)' : '· متوسط السوق';
 }
 function renderDashMarketLive(){
   const P = window.susPrices || {};
