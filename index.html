@@ -2425,8 +2425,7 @@ function renderBuilds(){
   };
   const slotCards = ['weapon','helmet','chest','pants','gloves','boots'].map(slot=>{
     let t = slot === 'weapon' ? 3 : 2, bestD = 1e12;
-    for(let i = 1; i <= 6; i++){ const pr = window.gearPriceCache[gearCodeOf(slot, i)]; if(pr > 0){ const d = Math.abs(pr - slotTargets[slot]); if(d < bestD){ bestD = d; t = i; } } }
-    loadGearPrice(gearCodeOf(slot, t));
+    for(let i = 1; i <= 6; i++){ loadGearPrice(gearCodeOf(slot, i)); const pr = window.gearPriceCache[gearCodeOf(slot, i)]; if(pr > 0){ const d = Math.abs(pr - slotTargets[slot]); if(d < bestD){ bestD = d; t = i; } } }
     const pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
     const rar = slot === 'weapon' ? gearCodeOf(slot, t).toUpperCase() : TIER_RARITY[t];
     const color = TIER_COLOR[t];
