@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.6</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.7</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1341,21 +1341,48 @@ const __trpcMem = {};
 const __RQ = { q: [], active: 0, starts: [], pausedUntil: 0, total: 0, byProc: {}, timer: null };
 const RQ_PRIO = { 'user.getUserById': 0, 'user.getUserLite': 0, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
 function rqLimit(){ return ($('wareraKey')?.value || '').trim() ? 150 : 75; }
+async function rqBatchSend(jobs){
+  // tRPC batch: many procedures in ONE HTTP request (the API counts it as 1 request toward the limit).
+  const key = ($('wareraKey')?.value || '').trim();
+  const headers = { 'Accept': 'application/json' };
+  if(key){ headers['x-api-key'] = key; headers['Authorization'] = 'Bearer ' + key; }
+  const inputs = {}; jobs.forEach((j, i) => { inputs[i] = j.input || {}; });
+  const url = 'https://api2.warera.io/trpc/' + jobs.map(j => j.proc).join(',') + '?batch=1&input=' + encodeURIComponent(JSON.stringify(inputs));
+  const res = await fetchWithTimeout(url, { headers, mode: 'cors' }, 9000);
+  const rem = res.headers.get('ratelimit-remaining'), reset = res.headers.get('ratelimit-reset');
+  if(rem != null){ __RQ.remaining = +rem; if(+rem <= 3) __RQ.pausedUntil = Date.now() + (+reset || 10) * 1000 + 200; }
+  const arr = JSON.parse(await res.text());
+  if(!Array.isArray(arr) || arr.length !== jobs.length) throw new Error('batch shape');
+  return arr;
+}
+function rqRun(jobs){
+  __RQ.active++; __RQ.starts.push(Date.now()); __RQ.http = (__RQ.http || 0) + 1;
+  jobs.forEach(j => { __RQ.total++; __RQ.byProc[j.proc] = (__RQ.byProc[j.proc] || 0) + 1; });
+  const single = j => trpcRaw(j.proc, j.input).then(j.res, e => {
+    if(/rate limit|429/i.test(e?.message || '')) __RQ.pausedUntil = Date.now() + 10000;
+    j.rej(e);
+  });
+  let p;
+  if(jobs.length === 1) p = single(jobs[0]);
+  else p = rqBatchSend(jobs).then(arr => {
+    arr.forEach((el, i) => {
+      const j = jobs[i];
+      if(el && el.error){ const m = el.error?.message || el.error?.json?.message || 'batch error'; if(/rate limit|429/i.test(m)) __RQ.pausedUntil = Date.now() + 10000; j.rej(new Error(m)); }
+      else { try{ j.res(unwrapTrpcData(el)); }catch(e){ j.rej(e); } }
+    });
+  }).catch(() => Promise.all(jobs.map(single)));
+  p.finally(() => { __RQ.active--; rqPump(); });
+}
 function rqPump(){
   if(__RQ.timer){ clearTimeout(__RQ.timer); __RQ.timer = null; }
   const now = Date.now();
   __RQ.starts = __RQ.starts.filter(t => now - t < 60000);
-  while(__RQ.q.length && __RQ.active < 6 && now >= __RQ.pausedUntil && __RQ.starts.length < rqLimit()){
+  while(__RQ.q.length && __RQ.active < 4 && now >= __RQ.pausedUntil && __RQ.starts.length < rqLimit()){
     __RQ.q.sort((a, b) => a.pr - b.pr || a.n - b.n);
-    const j = __RQ.q.shift();
-    __RQ.active++; __RQ.starts.push(Date.now()); __RQ.total++; __RQ.byProc[j.proc] = (__RQ.byProc[j.proc] || 0) + 1;
-    trpcRaw(j.proc, j.input).then(j.res, e => {
-      if(/rate limit|429/i.test(e?.message || '')) __RQ.pausedUntil = Date.now() + 10000;
-      j.rej(e);
-    }).finally(() => { __RQ.active--; rqPump(); });
+    rqRun(__RQ.q.splice(0, 8));
   }
   if(__RQ.q.length){
-    let wait = 300;
+    let wait = 150;
     if(Date.now() < __RQ.pausedUntil) wait = __RQ.pausedUntil - Date.now() + 50;
     else if(__RQ.starts.length >= rqLimit()) wait = Math.max(300, 60000 - (Date.now() - __RQ.starts[0]) + 50);
     __RQ.timer = setTimeout(rqPump, wait);
@@ -1363,7 +1390,7 @@ function rqPump(){
 }
 let __rqSeq = 0;
 function trpcQueued(proc, input){
-  return new Promise((res, rej) => { __RQ.q.push({ proc, input, res, rej, pr: RQ_PRIO[proc] ?? 5, n: ++__rqSeq }); rqPump(); });
+  return new Promise((res, rej) => { __RQ.q.push({ proc, input, res, rej, pr: RQ_PRIO[proc] ?? 5, n: ++__rqSeq }); if(!__RQ.timer) __RQ.timer = setTimeout(rqPump, 30); });
 }
 async function trpc(proc, input={}){
   const k = proc + '|' + JSON.stringify(input);
