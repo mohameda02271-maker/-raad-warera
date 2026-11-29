@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.2</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.3</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -3603,10 +3603,8 @@ async function runWarsIntelScan(){
 async function runLiveBattlesScan(){
   $('spyStatus').textContent = '🔥 جاري الاتصال برادار المعارك الحية في السيرفر...';
   try{
-    const battles = await getActiveBattlesLive(true);
+    const [battles, cMap, regs] = await Promise.all([getActiveBattlesLive(true), getCountriesMap(), getRegionsLive()]);
     if(!battles.length) throw new Error('لا توجد معارك جارية حالياً في اللعبة.');
-    const cMap = await getCountriesMap();
-    const regs = await getRegionsLive();
     battles.sort((x, y) => (battleSideDamage(y, 'attacker') + battleSideDamage(y, 'defender')) - (battleSideDamage(x, 'attacker') + battleSideDamage(x, 'defender')));
     $('liveBattlesList').innerHTML = battles.slice(0, 20).map(b => {
       const attId = b.attacker?.country, defId = b.defender?.country;
