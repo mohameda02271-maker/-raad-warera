@@ -654,6 +654,11 @@ html[data-lang=en] .xp .en{display:block}
         <p class="hint">يجرّب كل توليفة (سلاح + خوذة + قفازات + صدر + بنطلون + حذاء) من T1 إلى T6 (6^6 = 46,656 توليفة) بمهاراتك الحالية ومتوسط أسعار السوق (مش أقل سعر معروض، لأن الـ API مفيهوش قايمة عروض الجير) ونفس نموذج يوم الحبة المختار أعلاه. الهدف مثل الـbuilder: أقل صافي تكلفة لكل 1000 ضرر مقابل أعلى ضرر (frontier)، مع أعلى ضرر وأرخص خيار وأكبر زيادة ضرر لكل دولار إضافي مقارنة بجيرك الحالي.</p>
         <div id="gearOptOut"></div>
       </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border,#2a3441)">
+        <div class="card-title" style="margin-bottom:8px"><span>🧪 محسّن المهارات: بحث في آلاف البنايات</span><button class="btn btn-blue btn-sm" id="skillOptBtn" onclick="runSkillOpt()">🔍 ابحث عن أفضل توزيع</button></div>
+        <p class="hint">يولّد مئات التوزيعات لنقاط المهارة ويحسّنها، مع توليفات الأكل والذخيرة والحبة، ويقيّم كل واحدة بنفس نموذج الحساب، ثم يعرض أفضل 3 لكل هدف (أعلى ضرر، أعلى ربح، متوازن).</p>
+        <div id="skillOptOut"></div>
+      </div>
     </div></details>
     <div class="card">
       <div class="card-title">
@@ -2305,6 +2310,76 @@ async function runGearOpt(){
 }
 function applyGearTiers(t){ GEAR_SLOTS.forEach((sl, i) => { window.gearOvr[sl] = t[i]; }); recalcAll(); }
 
+// ===== محسّن المهارات والمستهلكات: بحث عن آلاف التوزيعات وتقييم كل واحدة بنفس نموذج simulateGear =====
+const SKO_KEYS = ['attack','precision','criticalChance','criticalDamages','armor','dodge','health','hunger','lootChance'];
+const SKO_UNLOCK = { health:5, armor:5, criticalChance:5, hunger:10, dodge:10, criticalDamages:10 };
+const SKO_AR = { attack:'هجوم', precision:'دقة', criticalChance:'كريت%', criticalDamages:'ضرر كريت', armor:'درع', dodge:'مراوغة', health:'صحة', hunger:'جوع', lootChance:'غنائم' };
+const SKO_EN = { attack:'Attack', precision:'Precision', criticalChance:'Crit %', criticalDamages:'Crit dmg', armor:'Armor', dodge:'Dodge', health:'Health', hunger:'Hunger', lootChance:'Loot' };
+function skoRng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function runSkillOpt(){
+  const out = $('skillOptOut'); const S = window.skillCtx;
+  if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً (محتاج سكيلاتك الحقيقية).', 'Fetch a player first (real skills are needed).'); return; }
+  const t0 = performance.now();
+  const { ctx, st, GX, hpMax, hgMax, lvl, budget } = S; const cur = window.susSkills; const P = window.susPrices || {};
+  const foods = [[10,'bread','خبز','Bread'],[15,'steak','ستيك','Steak'],[20,'cookedFish','سمك','Fish']].filter(x => +P[x[1]] > 0);
+  const ammos = [[0,'','بدون','None'],[10,'lightAmmo','خفيفة','Light'],[20,'ammo','عادية','Normal'],[40,'heavyAmmo','ثقيلة','Heavy']].filter(x => x[0] === 0 || +P[x[1]] > 0);
+  const pills = [['none','بدون حبة','No pill'],['cycle','حبة (يوم الحبة)','Pill day']];
+  const combos = []; foods.forEach(f => ammos.forEach(a => pills.forEach(p => combos.push({ f, a, p }))));
+  const fixed = ['production','energy','management'].reduce((s, k) => s + (cur[k] || 0) * ((cur[k] || 0) + 1) / 2, 0);
+  const avail = Math.max(0, Math.floor(budget - fixed));
+  const cost = l => l * (l + 1) / 2;
+  const evalC = (lv, c) => {
+    const d = k => (lv[k] || 0) - (cur[k] || 0);
+    const st2 = { atk: st.atk + 25 * d('attack'), crit: st.crit + 5 * d('criticalChance'), critd: st.critd + 20 * d('criticalDamages'), prc: st.prc + 5 * d('precision'), arm: st.arm + 6 * d('armor'), ddg: st.ddg + 4 * d('dodge') };
+    const hp2 = hpMax + 10 * d('health'), hg2 = hgMax + d('hunger');
+    const ctx2 = { ...ctx, hasGear: true, hpRate: hp2 / 10, hgRate: hg2 / 10, healPerFood: hp2 * c.f[0] / 100, foodPrice: +P[c.f[1]] || 0, ammo: c.a[0], ammoPrice: c.a[0] ? +P[c.a[1]] : 0, loot: (ctx.loot || 0) + 2 * d('lootChance') };
+    return simulateGear(ctx2, st2, GX.eff, c.p[0]);
+  };
+  const curCombo = { f: foods.find(x => x[0] === (+$('inFoodType').value || 15)) || foods[0], a: ammos.find(x => x[0] === (ctx.ammo || 0)) || ammos[0], p: pills.find(x => x[0] === (S.mode === 'none' ? 'none' : 'cycle')) || pills[1] };
+  const curSim = evalC(cur, curCombo);
+  const rnd = skoRng(20260101); const seen = new Map(); const pool = [];
+  const keyOf = (lv, c) => SKO_KEYS.map(k => lv[k] || 0).join(',') + '|' + c.f[0] + c.a[0] + c.p[0];
+  const addC = (lv, c) => { const key = keyOf(lv, c); if(seen.has(key)) return seen.get(key); const sim = evalC(lv, c); const r = { lv: { ...lv }, c, sim }; seen.set(key, r); pool.push(r); return r; };
+  const greedy = (w) => { const lv = {}; SKO_KEYS.forEach(k => { lv[k] = 0; }); let left = avail;
+    for(let g = 0; g < 200; g++){ let best = null, bs = 0; SKO_KEYS.forEach(k => { const nx = lv[k] + 1; if(nx > 10 || nx > left || (SKO_UNLOCK[k] || 1) > lvl || w[k] <= 0) return; const sc = w[k] / nx; if(sc > bs){ bs = sc; best = k; } }); if(!best) break; lv[best]++; left -= lv[best]; }
+    return lv; };
+  // 1) توزيعات عشوائية بأوزان مختلفة × كل توليفات الأكل والذخيرة والحبة
+  const cl = combos.length; const NW = 400;
+  for(let i = 0; i < NW; i++){ const w = {}; SKO_KEYS.forEach(k => { w[k] = Math.pow(rnd(), 1.6) + 0.01; }); const lv = greedy(w); const c = combos[Math.floor(rnd() * cl)]; addC(lv, c); }
+  addC(cur, curCombo);
+  combos.forEach(c => addC(cur, c));
+  // 2) تحسين محلي: انقل نقطة من مهارة لأخرى طالما الهدف يتحسن
+  const hill = (start, score) => { let best = start, bsc = score(best); for(let it = 0; it < 60; it++){ let imp = null, isc = bsc;
+      SKO_KEYS.forEach(a => { if(!best.lv[a]) return; SKO_KEYS.forEach(b => { if(a === b) return; const lv = { ...best.lv }; lv[a]--; let left = avail - SKO_KEYS.reduce((s, k) => s + cost(lv[k]), 0); if(lv[b] + 1 > 10 || (SKO_UNLOCK[b] || 1) > lvl || cost(lv[b] + 1) - cost(lv[b]) > left) return; lv[b]++; const r = addC(lv, best.c); const sc = score(r); if(sc > isc + 1e-9){ isc = sc; imp = r; } }); });
+      let fill = null; SKO_KEYS.forEach(b => { const left = avail - SKO_KEYS.reduce((s, k) => s + cost(best.lv[k]), 0); if(best.lv[b] < 10 && (SKO_UNLOCK[b] || 1) <= lvl && best.lv[b] + 1 <= left){ const lv = { ...best.lv }; lv[b]++; const r = addC(lv, best.c); const sc = score(r); if(sc > isc + 1e-9){ isc = sc; fill = r; } } });
+      const nxt = fill || imp; if(!nxt) break; best = nxt; bsc = isc; }
+    combos.forEach(c => { const r = addC(best.lv, c); const sc = score(r); if(sc > bsc){ best = r; bsc = sc; } });
+    return best; };
+  const sDmg = r => r.sim.dmg;
+  const sorted0 = pool.slice().sort((a, b) => sDmg(b) - sDmg(a));
+  for(let i = 0; i < 6; i++) hill(sorted0[i], sDmg);
+  const maxDmg = pool.reduce((m, r) => Math.max(m, r.sim.dmg), 0);
+  const sProfit = r => (r.sim.dmg >= 0.5 * curSim.dmg ? 1e9 : 0) - r.sim.net + (r.sim.dmg >= 0.5 * curSim.dmg ? 0 : r.sim.dmg - 1e9);
+  const sBal = r => (r.sim.dmg >= 0.85 * maxDmg ? 1e9 : 0) - r.sim.net + (r.sim.dmg >= 0.85 * maxDmg ? 0 : r.sim.dmg - 1e9);
+  [sProfit, sBal].forEach(sc => { const s = pool.slice().sort((a, b) => sc(b) - sc(a)); for(let i = 0; i < 4; i++) hill(s[i], sc); });
+  const tops = (sc, n) => pool.slice().sort((a, b) => sc(b) - sc(a)).slice(0, n);
+  const maxDmg2 = pool.reduce((m, r) => Math.max(m, r.sim.dmg), 0);
+  const sBal2 = r => (r.sim.dmg >= 0.85 * maxDmg2 ? 1e9 : 0) - r.sim.net + (r.sim.dmg >= 0.85 * maxDmg2 ? 0 : r.sim.dmg - 1e9);
+  const f = v => Math.round(v).toLocaleString(); const m = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
+  const th = 'style="padding:4px 6px;text-align:right;border-bottom:1px solid #2a3441;white-space:nowrap"';
+  const lvTxt = lv => SKO_KEYS.filter(k => lv[k]).map(k => `${SKO_AR[k]} ${lv[k]}`).join(' · ');
+  const chg = lv => { const a = SKO_KEYS.filter(k => (lv[k] || 0) !== (cur[k] || 0)).map(k => `${SKO_AR[k]} ${cur[k] || 0}→${lv[k] || 0}`); return a.length ? a.join('، ') : 'نفس مهاراتك'; };
+  const cmb = c => `${c.f[2]} · ذخيرة ${c.a[2]} · ${c.p[1]}`;
+  const dl = (v, b, fn) => { const d = v - b; return `<span style="color:${d >= 0 ? 'var(--good)' : 'var(--bad,#ff6b6b)'}">${d >= 0 ? '+' : ''}${fn(d)}</span>`; };
+  const goals = [['🥇 أعلى ضرر', sDmg], ['💰 أعلى ربح (ضرر ≥ نصف الحالي)', sProfit], ['⚖️ متوازن (ضرر ≥ 85% من الأعلى، بأقل صافي تكلفة)', sBal2]];
+  const rows = [];
+  goals.forEach(([lab, sc]) => tops(sc, 3).forEach((r, i) => { const s = r.sim; rows.push(`<tr${i ? ' style="opacity:.85"' : ''}><td ${th}>${i ? '' : lab}</td><td ${th}>${lvTxt(r.lv)}<br><span class="hint">${chg(r.lv)}</span><br><span class="hint">${cmb(r.c)}</span></td><td ${th}>${f(s.dmg)}<br>${dl(s.dmg, curSim.dmg, f)}</td><td ${th}>${f(s.hits)}</td><td ${th}>${m(s.net)}<br>${dl(s.net, curSim.net, m)}</td><td ${th}>${m(s.per1k)}</td></tr>`); }));
+  const ms = Math.round(performance.now() - t0);
+  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>الهدف</th><th ${th}>توزيع المهارات والمستهلكات</th><th ${th}>ضرر يومي</th><th ${th}>ضربات/يوم</th><th ${th}>صافي تكلفة/يوم</th><th ${th}>لكل 1000 ضرر</th></tr></thead><tbody><tr style="opacity:.8"><td ${th}>حالتك الحالية</td><td ${th}>${lvTxt(cur)}<br><span class="hint">${cmb(curCombo)}</span></td><td ${th}>${f(curSim.dmg)}</td><td ${th}>${f(curSim.hits)}</td><td ${th}>${m(curSim.net)}</td><td ${th}>${m(curSim.per1k)}</td></tr>${rows.join('')}</tbody></table></div><div class="hint" style="margin-top:4px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). الميزانية: ${avail} نقطة مهارة قتالية${fixed ? ` (بعد خصم ${fixed} نقطة في إنتاج/طاقة/إدارة)` : ''}، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
+  window.skillOptData = { pool, curSim, ms };
+  window.dispatchEvent(new Event('skillopt'));
+}
+
 const SKILL_ROLL_AR = { attack:'هجوم', criticalChance:'فرصة كريت', criticalDamages:'ضرر كريت', precision:'دقة', armor:'درع', dodge:'مراوغة' };
 const MOD_ROLL_AR = { atk:'هجوم', critc:'فرصة كريت', critd:'ضرر كريت', prc:'دقة', arm:'درع', ddg:'مراوغة' };
 function fmtRollMap(obj, names){
@@ -2505,6 +2580,7 @@ function recalcAll(){
   const dayHealthTotal = dayHealthRegen + dayFoodHealth;
   const dayHungerPortions = dayHours * hgRate;
   window.gearCtx = { ctx, st, eff: GX.eff, mode: pillMode, sim };
+  window.skillCtx = { ctx, st, GX, hpMax, hgMax, lvl: Math.max(1, +(state.playerLevel || 1)), budget: Math.max(0, +($('inSkillPts') && $('inSkillPts').value || 0)) || Math.max(1, +(state.playerLevel || 1)) * 4, mode: pillMode };
   { const f = v => Math.round(v).toLocaleString();
     const st2 = [['بدون حبة (24 س)','none'],['نافذة البفّ فقط (8 س، ضربات 8 ساعات فقط)','buff'],['يوم الحبة (كل ضربات اليوم داخل نافذة 8 س)','cycle'],['للمقارنة فقط: ضربات موزعة 8 س بفّ + 16 س ديبف','spread']].map(([n,k]) => { const e = simulateGear(ctx, st, GX.eff, k); return `${n}: ${f(e.hits)} ضربة · ${f(e.dmg)} ضرر`; });
     $('pillCompare').textContent = st2.join(' | '); }
