@@ -2447,7 +2447,7 @@ function renderBuilds(){
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
           <strong style="color:var(--green)">⚡ ${chosen.name} · ${pts} نقطة · ميزانية $${budget}</strong>
           <span class="badge blue">💰 دخل يومي: ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} (${facInfo.source})</span>
-          <span class="badge ${netAfterRewardAndIncome>=0?'':'danger'}">صافي الجولة: ${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</span>
+          <span class="badge ${netAfterRewardAndIncome>=0?'':'danger'}">صافي اليوم (دخل ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} + معركة +$${battleReward.toFixed(0)} − تكاليف $${totalAllCosts.toFixed(2)}): ${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</span>
         </div>
 
         <div class="econ-ledger">
