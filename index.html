@@ -2270,7 +2270,8 @@ function renderMarketPricesLive(){
   grid.innerHTML = MARKET_GROUPS.map(g => {
     const chips = g.items.map(([code, name]) => {
       const pr = +P[code];
-      return `<div class="mk-item"><img src="https://media.warera.io/images/items/${code}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b>${name}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span></div></div>`;
+      const fmt = pr > 0 ? '$' + (pr < 1 ? pr.toFixed(3) : pr.toFixed(2)) : '—';
+      return `<div class="mk-item"><img src="https://media.warera.io/images/items/${code}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b>${name}</b><span>${fmt}</span></div></div>`;
     }).join('');
     return `<div class="mk-group"><div class="mk-title">${g.title}</div><div class="mk-row">${chips}</div></div>`;
   }).join('');
