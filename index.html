@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.2</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.3</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2372,10 +2372,13 @@ function runSkillOpt(){
   const cmb = c => `${c.f[2]} · ذخيرة ${c.a[2]} · ${c.p[1]}`;
   const dl = (v, b, fn) => { const d = v - b; return `<span style="color:${d >= 0 ? 'var(--good)' : 'var(--bad,#ff6b6b)'}">${d >= 0 ? '+' : ''}${fn(d)}</span>`; };
   const goals = [['🥇 أعلى ضرر', sDmg], ['💰 أعلى ربح (ضرر ≥ نصف الحالي)', sProfit], ['⚖️ متوازن (ضرر ≥ 85% من الأعلى، بأقل صافي تكلفة)', sBal2]];
-  const rows = [];
-  goals.forEach(([lab, sc]) => tops(sc, 3).forEach((r, i) => { const s = r.sim; rows.push(`<tr${i ? ' style="opacity:.85"' : ''}><td ${th}>${i ? '' : lab}</td><td ${th}>${lvTxt(r.lv)}<br><span class="hint">${chg(r.lv)}</span><br><span class="hint">${cmb(r.c)}</span></td><td ${th}>${f(s.dmg)}<br>${dl(s.dmg, curSim.dmg, f)}</td><td ${th}>${f(s.hits)}</td><td ${th}>${m(s.net)}<br>${dl(s.net, curSim.net, m)}</td><td ${th}>${m(s.per1k)}</td></tr>`); }));
+  const grid = r => `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0">${SKO_KEYS.map(k => { const n = r.lv[k] || 0, o = cur[k] || 0, d = n - o; const col = d > 0 ? 'var(--good)' : d < 0 ? 'var(--bad,#ff6b6b)' : 'inherit'; return `<div style="border:1px solid #2a3441;border-radius:8px;padding:5px 6px;text-align:center"><div class="hint">${SKO_AR[k]}</div><div style="font-size:11px;opacity:.75">الحالي ${o}</div><div style="font-size:16px;font-weight:800;color:${col}">المقترح ${n}</div><div style="font-size:12px;color:${col}">${d > 0 ? '+' : ''}${d || '='}</div></div>`; }).join('')}</div>`;
+  const met = (s) => `<div style="font-size:12px;line-height:1.7">ضرر يومي: <b>${f(s.dmg)}</b> ${dl(s.dmg, curSim.dmg, f)} · ضربات/يوم: <b>${f(s.hits)}</b> · صافي تكلفة/يوم: <b>${m(s.net)}</b> ${dl(s.net, curSim.net, m)} · لكل 1000 ضرر: <b>${m(s.per1k)}</b></div>`;
+  const cards = goals.map(([lab, sc]) => { const t = tops(sc, 3); const r = t[0];
+    const alts = t.slice(1).map(x => `<div class="hint" style="margin-top:4px">بديل: ${chg(x.lv)} · ${cmb(x.c)} → ضرر ${f(x.sim.dmg)} · صافي ${m(x.sim.net)}</div>`).join('');
+    return `<div style="border:1px solid #2a3441;border-radius:12px;padding:10px;margin-bottom:10px"><div style="font-weight:800;margin-bottom:4px">${lab}</div><div class="hint">نقاط المهارة المقترحة (بجانب كل مهارة مستواها الحالي):</div>${grid(r)}<div style="font-size:12px;margin-bottom:4px">🍽️ الأكل: <b>${r.c.f[2]}</b> · 🔫 الذخيرة: <b>${r.c.a[2]}</b> · 💊 <b>${r.c.p[1]}</b></div>${met(r.sim)}${alts}</div>`; }).join('');
   const ms = Math.round(performance.now() - t0);
-  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>الهدف</th><th ${th}>توزيع المهارات والمستهلكات</th><th ${th}>ضرر يومي</th><th ${th}>ضربات/يوم</th><th ${th}>صافي تكلفة/يوم</th><th ${th}>لكل 1000 ضرر</th></tr></thead><tbody><tr style="opacity:.8"><td ${th}>حالتك الحالية</td><td ${th}>${lvTxt(cur)}<br><span class="hint">${cmb(curCombo)}</span></td><td ${th}>${f(curSim.dmg)}</td><td ${th}>${f(curSim.hits)}</td><td ${th}>${m(curSim.net)}</td><td ${th}>${m(curSim.per1k)}</td></tr>${rows.join('')}</tbody></table></div><div class="hint" style="margin-top:4px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). الميزانية: ${avail} نقطة مهارة قتالية${fixed ? ` (بعد خصم ${fixed} نقطة في إنتاج/طاقة/إدارة)` : ''}، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
+  out.innerHTML = `<div style="border:1px dashed #2a3441;border-radius:12px;padding:10px;margin-bottom:10px;opacity:.85"><div style="font-weight:800">حالتك الحالية</div><div class="hint">${lvTxt(cur)} · ${cmb(curCombo)}</div>${met(curSim)}</div>${cards}<div class="hint" style="margin-top:4px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). الميزانية: ${avail} نقطة مهارة قتالية${fixed ? ` (بعد خصم ${fixed} نقطة في إنتاج/طاقة/إدارة)` : ''}، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
   window.skillOptData = { pool, curSim, ms };
   window.dispatchEvent(new Event('skillopt'));
 }
