@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.0</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.2</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -553,6 +553,7 @@ html[data-lang=en] .xp .en{display:block}
         </div>
       </div>
     </div>
+    <div class="card" id="standingCard"><div class="card-title"><span>🏅 ترتيبك في اللعبة</span></div><div id="standingBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان يظهر ترتيبك.</div></div>
   </section>
 
   <!-- TAB 2: COMBAT & H&H PLANNER -->
@@ -1343,10 +1344,20 @@ async function runPlayerSplit(force){
 const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
 const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000, 'tradingOrder.getTopOrders': 20000 };
 const __trpcMem = {};
+function fmtBig(v){
+  const n = +v; if(!isFinite(n)) return '0';
+  const a = Math.abs(n), sg = n < 0 ? '-' : '';
+  const d = x => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, '');
+  if(a >= 1e12) return sg + d(a / 1e12) + 'T';
+  if(a >= 1e9) return sg + d(a / 1e9) + 'B';
+  if(a >= 1e6) return sg + d(a / 1e6) + 'M';
+  if(a >= 1e4) return sg + d(a / 1e3) + 'K';
+  return sg + Math.round(a).toLocaleString();
+}
 function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
 // ---- request scheduler: keeps RAAD under the API limit (100/min anonymous, 200/min with a key) ----
 const __RQ = { q: [], active: 0, starts: [], pausedUntil: 0, total: 0, byProc: {}, timer: null };
-const RQ_PRIO = { 'gameConfig.getDates': 0, 'user.getUserById': 0, 'user.getUserLite': 0, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
+const RQ_PRIO = { 'gameConfig.getDates': 0, 'user.getUserById': 0, 'user.getUserLite': 0, 'ranking.getRankingAround': 4, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
 function rqLimit(){ return ($('wareraKey')?.value || '').trim() ? 150 : 75; }
 async function rqBatchSend(jobs){
   // tRPC batch: many procedures in ONE HTTP request (the API counts it as 1 request toward the limit).
@@ -1771,6 +1782,7 @@ async function fetchPlayer(){
 
     $('profileMsg').textContent = `✅ تم سحب بيانات ${user.username || 'اللاعب'} (Lv.${state.playerLevel}).`;
     await fetchCompanies();
+    try{ renderStanding(); }catch(_){}
     recalcAll();
   }catch(err){
     const typedLv = Math.max(1, Math.floor(Number($('homeLevelInput')?.value || $('inPlayerLevel')?.value || state.playerLevel || 1)));
@@ -2373,10 +2385,10 @@ function recalcAll(){
 
   $('outAvgHit').textContent = Math.round(finalAvg).toLocaleString();
   $('outCritHit').textContent = Math.round(finalCrit).toLocaleString();
-  $('outTotalDmg').textContent = Math.round(totalDmg).toLocaleString();
+  $('outTotalDmg').textContent = fmtBig(Math.round(totalDmg));
 
   $('dashDmg').textContent = `${Math.round(finalAvg).toLocaleString()} ضرر / ضربة`;
-  $('dashBonus').textContent = `البونص المفعّل: +${bonusPct}% · مخزون: ${Math.round(totalDmg).toLocaleString()}`;
+  $('dashBonus').textContent = `البونص المفعّل: +${bonusPct}% · مخزون: ${fmtBig(Math.round(totalDmg))}`;
 
   const hrs = Math.max(1, +$('inHoursLeft').value || 4);
   const foodPct = +$('inFoodType').value || 15;
@@ -2406,7 +2418,7 @@ function recalcAll(){
   { const f = v => Math.round(v).toLocaleString();
     const st2 = [['بدون حبة (24 س)','none'],['نافذة البفّ فقط (8 س، ضربات 8 ساعات فقط)','buff'],['يوم الحبة (كل ضربات اليوم داخل نافذة 8 س)','cycle'],['للمقارنة فقط: ضربات موزعة 8 س بفّ + 16 س ديبف','spread']].map(([n,k]) => { const e = simulateGear(ctx, st, GX.eff, k); return `${n}: ${f(e.hits)} ضربة · ${f(e.dmg)} ضرر`; });
     $('pillCompare').textContent = st2.join(' | '); }
-  $('outDailyDmg').textContent = Math.round(dayDmg).toLocaleString();
+  $('outDailyDmg').textContent = fmtBig(Math.round(dayDmg));
   $('dailyDmgHint').textContent = `بافتراض ${Math.round(dayHits).toLocaleString()} ضربة · ${Math.round(dayHealthTotal).toLocaleString()} HP متاحة (${Math.round(dayHealthRegen).toLocaleString()} من تجديد الصحة + ${Math.round(dayFoodHealth).toLocaleString()} من ${Math.round(dayHungerPortions)} وجبة) ÷ ${calcHpPerHit(totalArmor, dodgeTot)} HP لكل ضربة`;
   {
     const money = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -2564,6 +2576,17 @@ async function renderOrderBook(force){
     const row = (x, col) => `<div class="pk-cons-item"><span>${(+x.quantity).toLocaleString()} قطعة</span><b dir="ltr" style="color:${col}">$${(+x.price).toFixed(3)}</b></div>`;
     el.innerHTML = `<div class="pk-grid2"><div><div class="hint" style="color:var(--green);margin-bottom:4px">🟢 أوامر الشراء (اللي هتاخده لو بعت فورا)</div>${buy.map(x => row(x, 'var(--green)')).join('') || '<div class="hint">مفيش</div>'}</div><div><div class="hint" style="color:var(--red);margin-bottom:4px">🔴 أوامر البيع (اللي هتدفعه لو اشتريت فورا)</div>${sell.map(x => row(x, 'var(--red)')).join('') || '<div class="hint">مفيش</div>'}</div></div>` + (spread != null ? `<div class="hint" style="margin-top:8px">أحسن شراء <b>$${bb.toFixed(3)}</b> · أحسن بيع <b>$${bs.toFixed(3)}</b> · الفرق (spread) <b style="color:var(--gold)">${spread.toFixed(1)}%</b></div>` : '');
   }catch(e){ el.textContent = '⚠️ تعذّر جلب الأوامر (حد طلبات الـ API). جرّب بعد شوية.'; }
+}
+
+async function renderStanding(){
+  const el = $('standingBody'); if(!el || !state.userId) return;
+  const tierAr = { bronze:'برونزي', silver:'فضي', gold:'ذهبي', platinum:'بلاتيني', diamond:'ماسي', master:'ماستر' };
+  const get = async (type) => { try{ const a = await trpc('ranking.getRankingAround', { rankingType: type, entityId: state.userId }); const arr = Array.isArray(a) ? a : (a?.items || []); const me = arr.find(x => String(x.user) === String(state.userId)); if(!me) return null; const above = arr.filter(x => x.rank < me.rank).sort((p, q) => q.rank - p.rank)[0]; return { me, above }; }catch(_){ return null; } };
+  const [w, all] = await Promise.all([get('weeklyUserDamages'), get('userDamages')]);
+  if(!w && !all){ el.innerHTML = '⚠️ تعذّر جلب الترتيب دلوقتي.'; return; }
+  const n = v => fmtBig(Math.round(+v || 0));
+  const line = (title, r) => { if(!r) return ''; const gap = r.above ? Math.max(0, r.above.value - r.me.value) : 0; return `<div class="pk-cons-item"><span>${title}</span><b dir="ltr">#${r.me.rank.toLocaleString()} · ${tierAr[r.me.tier] || r.me.tier}</b></div><div class="hint" style="margin:0 0 8px">الضرر: <b>${n(r.me.value)}</b>${r.above ? ` · عشان تطلع مركز محتاج <b style="color:var(--gold)">${n(gap + 1)}</b> ضرر زيادة` : ''}</div>`; };
+  el.innerHTML = xpHtml('ده ترتيبك الحقيقي بين كل اللاعبين من الـ API. الأسبوعي بيتصفّر كل أسبوع. «عشان تطلع مركز» = الضرر اللي ناقصك علشان تعدي اللي قدامك.', 'Your real rank among all players from the API. Weekly resets every week. The gap is the damage you need to pass the player right above you.') + line('⚔️ ضرر الأسبوع', w) + line('🏆 إجمالي الضرر', all);
 }
 function renderPPRank(){
   const el = $('ppRankBody'); if(!el) return;
@@ -2798,7 +2821,7 @@ function renderBuilds(){
         <div style="margin-bottom:10px"><strong style="color:var(--green)">⚡ البيلد المختار: ${dn}</strong> <span class="hint">· ${pts} نقطة ${window.susSkills ? '(حقيقية من حسابك)' : ''}</span></div>
         <div class="grid-4" style="margin-bottom:10px">
           <div class="stat-box"><small>صافي اليوم</small><strong style="color:${netCol}">${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</strong><div class="hint">دخل − تكاليف</div></div>
-          <div class="stat-box"><small>💥 الضرر المتوقع</small><strong class="red">${totalDamage.toLocaleString()}</strong><div class="hint">${Math.round(avgHit).toLocaleString()} × ${totalHits} ضربة</div></div>
+          <div class="stat-box"><small>💥 الضرر المتوقع</small><strong class="red">${fmtBig(totalDamage)}</strong><div class="hint">${Math.round(avgHit).toLocaleString()} × ${totalHits} ضربة</div></div>
           <div class="stat-box"><small>💸 تكلفة اليوم</small><strong>$${totalAllCosts.toFixed(2)}</strong><div class="hint">جير + ذخيرة + أكل</div></div>
           <div class="stat-box"><small>💰 دخلك اليومي</small><strong class="blue">${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)}</strong><div class="hint">${facInfo.real ? 'حقيقي من مصانعك' : 'تقدير'}</div></div>
         </div>
@@ -3409,15 +3432,15 @@ async function runMuScan(){
     const countDisplay = data.members.length || data.declaredCount;
     $('muScanCountBadge').textContent = `👥 ${countDisplay} عضو`;
     $('muScanReadyBadge').textContent = `⚔️ جاهز للضرب الآن: ${data.readyCount} / ${data.members.length}`;
-    $('muTotalBurstDmg').textContent = data.totalBurst.toLocaleString();
-    $('muSingleSalvoDmg').textContent = data.singleSalvo.toLocaleString();
+    $('muTotalBurstDmg').textContent = fmtBig(data.totalBurst);
+    $('muSingleSalvoDmg').textContent = fmtBig(data.singleSalvo);
     $('muAvgHpPct').textContent = `${data.avgHp}%`;
-    $('muTotalHitsLeft').textContent = `إجمالي الضربات المتاحة الآن: ${data.totalHits.toLocaleString()} ضربة`;
+    $('muTotalHitsLeft').textContent = `إجمالي الضربات المتاحة الآن: ${fmtBig(data.totalHits)} ضربة`;
 
     const metaParts = [];
     if(data.id) metaParts.push(`ID: <b>${escapeHtml(data.id)}</b>`);
     if(data.hqLevel != null) metaParts.push(`مستوى المقر (HQ): <b>Lv.${escapeHtml(data.hqLevel)}</b>`);
-    if(data.totalDamageStat > 0) metaParts.push(`إجمالي ضرر الوحدة التراكمي: <b>${data.totalDamageStat.toLocaleString()}</b>`);
+    if(data.totalDamageStat > 0) metaParts.push(`إجمالي ضرر الوحدة التراكمي: <b>${fmtBig(data.totalDamageStat)}</b>`);
     $('muExtraMeta').innerHTML = metaParts.join(' &nbsp;•&nbsp; ');
 
     if(!data.members.length){
@@ -3471,7 +3494,7 @@ async function runMuVsMu(){
     $('muVsTitle').textContent = `⚔️ ${ally.name} ضد ${enemy.name}`;
     $('muVsAllyBar').style.width = allyShare + '%';
     $('muVsEnemyBar').style.width = (100 - allyShare) + '%';
-    $('muVsSubText').textContent = `${ally.name}: ${ally.totalBurst.toLocaleString()} ضرر فوري (${allyShare}%) · ${enemy.name}: ${enemy.totalBurst.toLocaleString()} ضرر فوري (${100 - allyShare}%)`;
+    $('muVsSubText').textContent = `${ally.name}: ${fmtBig(ally.totalBurst)} ضرر فوري (${allyShare}%) · ${enemy.name}: ${fmtBig(enemy.totalBurst)} ضرر فوري (${100 - allyShare}%)`;
     $('muVsVerdict').textContent = ally.totalBurst >= enemy.totalBurst ? `✅ تفوق ناري لـ ${ally.name}` : `⚠️ تفوق ناري لـ ${enemy.name}`;
     $('muVsVerdict').className = ally.totalBurst >= enemy.totalBurst ? 'badge' : 'badge danger';
 
@@ -3482,8 +3505,8 @@ async function runMuVsMu(){
           <strong style="font-size:15px;color:${i===0?'var(--green)':'var(--red)'}">${escapeHtml(u.name)}</strong>
         </div>
         <div class="hint" style="color:var(--ink)">
-          • الضرر الفوري الكلي: <b>${u.totalBurst.toLocaleString()}</b><br>
-          • ضربة الرشقة الواحدة: <b>${u.singleSalvo.toLocaleString()}</b><br>
+          • الضرر الفوري الكلي: <b>${fmtBig(u.totalBurst)}</b><br>
+          • ضربة الرشقة الواحدة: <b>${fmtBig(u.singleSalvo)}</b><br>
           • المقاتلون الجاهزون الآن: <b>${u.readyCount} / ${u.members.length}</b> (متوسط صحة ${u.avgHp}%)
         </div>
       </div>
@@ -3563,8 +3586,8 @@ async function runWarsIntelScan(){
             <div class="vs-enemy" style="width:${100 - attPct}%"></div>
           </div>
           <div class="seg-sub">
-            <span>${escapeHtml(attName)}: <b>${attDmg.toLocaleString()}</b> ضرر (${attPct}%) · معارك فائزة: ${+(w.attacker?.wonBattlesCount || 0)}</span>
-            <span>${escapeHtml(defName)}: <b>${defDmg.toLocaleString()}</b> ضرر (${100 - attPct}%) · معارك فائزة: ${+(w.defender?.wonBattlesCount || 0)}</span>
+            <span>${escapeHtml(attName)}: <b>${fmtBig(attDmg)}</b> ضرر (${attPct}%) · معارك فائزة: ${+(w.attacker?.wonBattlesCount || 0)}</span>
+            <span>${escapeHtml(defName)}: <b>${fmtBig(defDmg)}</b> ضرر (${100 - attPct}%) · معارك فائزة: ${+(w.defender?.wonBattlesCount || 0)}</span>
           </div>
           <div class="hint" style="margin-top:6px;color:var(--green)">🏆 المتقدم حالياً في الحرب: <b>${escapeHtml(leader)}</b></div>
         </div>
@@ -3605,10 +3628,10 @@ async function runLiveBattlesScan(){
             <div class="vs-enemy" style="width:${100 - attPct}%"></div>
           </div>
           <div class="seg-sub">
-            <span>المهاجم: <b>${attDmg.toLocaleString()}</b> (${attPct}%)</span>
-            <span>المدافع: <b>${defDmg.toLocaleString()}</b> (${100 - attPct}%)</span>
+            <span>المهاجم: <b>${fmtBig(attDmg)}</b> (${attPct}%)</span>
+            <span>المدافع: <b>${fmtBig(defDmg)}</b> (${100 - attPct}%)</span>
           </div>
-          <div class="hint" style="margin-top:6px">الجولة ${rn} (الفوز بـ ${b.roundsToWin || 2}) · الجولات: ${attWon}–${defWon} · ضربات: ${(+(b.attacker?.hitCount || 0)).toLocaleString()} / ${(+(b.defender?.hitCount || 0)).toLocaleString()}${created !== null ? ` · بدأت منذ ${created} د` : ''}</div>
+          <div class="hint" style="margin-top:6px">الجولة ${rn} (الفوز بـ ${b.roundsToWin || 2}) · الجولات: ${attWon}–${defWon} · ضربات: ${fmtBig(+(b.attacker?.hitCount || 0))} / ${fmtBig(+(b.defender?.hitCount || 0))}${created !== null ? ` · بدأت منذ ${created} د` : ''}</div>
         </div>
       `;
     }).join('');
@@ -3805,11 +3828,11 @@ async function runCountryIntel(){
     const dailyIncome = incomeTotal !== null ? incomeTotal * 24 : null;
 
     const ecoHeadline = wealthNum !== null
-      ? `$${Math.round(wealthNum).toLocaleString()}`
+      ? `$${fmtBig(Math.round(wealthNum))}`
       : (moneyNum !== null ? `$${moneyNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : 'غير معلن');
     const ecoParts = [];
-    if(wealthNum !== null) ecoParts.push(`الخزينة ≈ $${Math.round(wealthNum).toLocaleString()} (تصنيف ثروة الدولة، يتحدث دورياً)`);
-    if(dailyIncome !== null) ecoParts.push(`الدخل اليومي ≈ $${Math.round(dailyIncome).toLocaleString()}`);
+    if(wealthNum !== null) ecoParts.push(`الخزينة ≈ $${fmtBig(Math.round(wealthNum))} (تصنيف ثروة الدولة، يتحدث دورياً)`);
+    if(dailyIncome !== null) ecoParts.push(`الدخل اليومي ≈ $${fmtBig(Math.round(dailyIncome))}`);
     if(moneyNum !== null) ecoParts.push(`الرصيد النقدي: $${moneyNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
     if(goldNum !== null) ecoParts.push(`الذهب: ${goldNum.toLocaleString()}`);
     $('cIntelGold').textContent = ecoHeadline;
