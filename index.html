@@ -200,7 +200,7 @@ nav.bottom-nav{
 }
 .app-footer a:hover{color:var(--green);text-decoration:underline}
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <style id="rdcss">
 /* shared structure, colours come from the theme variables */
 :root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px}
@@ -320,7 +320,7 @@ td .btn::before{content:"✓";font-weight:900}
   --btn:linear-gradient(135deg,#22e5ee,#9b7bff);--btn-ink:#08030f;--btn-hover:0 8px 24px #22e5ee40;
   --chip-good-bg:#0e2a35;--chip-good:#22e5ee;--chip-good-bd:#1b5a6b;--chip-cost-bg:#32112f;--chip-cost-bd:#7a2a6d;
   --shadow:0 20px 50px -20px #000a;--r:26px;--ri:14px;
-  --font:"Baloo Bhaijaan 2","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+  --font:"Cairo","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
 }
 body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%),radial-gradient(50% 35% at 5% 25%,#ff5fd233 0%,transparent 60%),radial-gradient(45% 30% at 80% 70%,#22e5ee22 0%,transparent 60%),#0b0414;background-attachment:fixed}
 .card{backdrop-filter:blur(14px);transition:transform .2s ease,border-color .2s}
@@ -3288,17 +3288,18 @@ async function runCountryIntel(){
 
     const moneyNum = extractNumericMetric(country.money ?? country.treasury ?? country.bank ?? country.balance ?? country.funds ?? country.resources?.money, ['money','usd','cash','balance','amount','value']);
     const goldNum = extractNumericMetric(country.gold ?? country.goldTreasury ?? country.treasury?.gold ?? country.resources?.gold, ['gold','amount','value']);
-    const ecoNum = extractNumericMetric(country.economy ?? country.gdp ?? country.economyPoints ?? country.economicIndex ?? country.development ?? country.rankings?.economyScore, ['economy','gdp','points','value','total']);
+    const wealthNum = extractNumericMetric(country.rankings?.countryWealth?.value);
+    const incomeTotal = country.income && Number(country.income.total) > 0 ? Number(country.income.total) : null;
+    const dailyIncome = incomeTotal !== null ? incomeTotal * 24 : null;
 
-    const ecoHeadline = moneyNum !== null
-      ? `$${moneyNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
-      : (ecoNum !== null ? ecoNum.toLocaleString(undefined, { maximumFractionDigits: 2 }) : (goldNum !== null ? `${goldNum.toLocaleString()} Gold` : 'غير معلن'));
+    const ecoHeadline = wealthNum !== null
+      ? `$${Math.round(wealthNum).toLocaleString()}`
+      : (moneyNum !== null ? `$${moneyNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : 'غير معلن');
     const ecoParts = [];
-    if(moneyNum !== null) ecoParts.push(`الخزينة: $${moneyNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
+    if(wealthNum !== null) ecoParts.push(`الخزينة ≈ $${Math.round(wealthNum).toLocaleString()} (تصنيف ثروة الدولة، يتحدث دورياً)`);
+    if(dailyIncome !== null) ecoParts.push(`الدخل اليومي ≈ $${Math.round(dailyIncome).toLocaleString()}`);
+    if(moneyNum !== null) ecoParts.push(`الرصيد النقدي: $${moneyNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
     if(goldNum !== null) ecoParts.push(`الذهب: ${goldNum.toLocaleString()}`);
-    if(ecoNum !== null) ecoParts.push(`الاقتصاد: ${ecoNum.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
-    { const cw = country.rankings?.countryWealth?.value; if(cw) ecoParts.push(`ثروة الدولة: $${Math.round(cw).toLocaleString()}`); }
-    if(country.income && Number(country.income.total) > 0) ecoParts.push(`دخل الدولة اليومي: $${Number(country.income.total).toLocaleString(undefined, { maximumFractionDigits: 1 })}`);
     $('cIntelGold').textContent = ecoHeadline;
     $('cIntelEcoSub').textContent = ecoParts.length ? ecoParts.join(' · ') : 'بيانات الاقتصاد من السيرفر';
 
@@ -3311,15 +3312,20 @@ async function runCountryIntel(){
     $('cIntelAlliesSub').textContent = `التحالف: ${allianceName}` + (pactNames.length ? ` · دفاع مشترك: ${pactNames.length}` : '') + (bilateralNames.length ? ` · حلفاء ثنائيين: ${bilateralNames.length}` : '');
 
     const taxVal = extractNumericMetric(country.taxes?.income ?? country.tax ?? country.workTax ?? country.productionTax);
+    const taxMgr = extractNumericMetric(country.taxes?.manager);
+    const taxMkt = extractNumericMetric(country.taxes?.market);
+    const taxLine = taxVal === null ? '-' : `${taxVal}%` + (taxMgr !== null ? ` · مدير: ${taxMgr}%` : '') + (taxMkt !== null ? ` · سوق: ${taxMkt}%` : '');
     const currVal = country.currency || country.currencyCode || country.code || '-';
+    const GOV_AR = { federation:'اتحاد', republic:'جمهورية', plutocracy:'بلوتوقراطية', homelandFront:'الجبهة الوطنية', autocracy:'حكم فردي', provisional:'حكومة مؤقتة' };
+    const govVal = country.govType ? (GOV_AR[country.govType] || String(country.govType)) : '-';
     const extraCards = [
       { label: '🏛️ التحالف / الكتلة', val: allianceName },
       { label: '👥 عدد السكان', val: popText },
       { label: '⚔️ الوار / الحروب', val: warPopText },
       { label: '📈 الاقتصاد / الخزينة', val: ecoHeadline },
       { label: '💱 العملة / الرمز', val: String(currVal) },
-      { label: '🧾 ضريبة الدخل', val: taxVal === null ? '-' : `${taxVal}%` },
-      { label: '🏛️ نظام الحكم', val: country.govType ? String(country.govType) : '-' }
+      { label: '🧾 ضريبة الدخل', val: taxLine },
+      { label: '🏛️ نظام الحكم', val: govVal }
     ];
     $('cIntelExtraGrid').innerHTML = extraCards.map(item => `
       <div class="gear-slot"><small>${item.label}</small><strong style="color:var(--ink)">${escapeHtml(item.val)}</strong></div>
@@ -3342,7 +3348,7 @@ async function runCountryIntel(){
     $('cIntelDetails').innerHTML = `
       <div>• <b>الاسم والدولة:</b> ${escapeHtml(cName)} &nbsp;|&nbsp; <b>الحلف:</b> ${escapeHtml(allianceName)} &nbsp;|&nbsp; <b>السكان:</b> ${popText} &nbsp;|&nbsp; <b>الأقاليم:</b> ${regVal}</div>
       <div>• <b>الوار في السكان والحروب:</b> ${warPopText} (${warsWithNames.length ? 'في حرب مع ' + warsWithNames.length + ' دولة' : warsCount + ' حرب نشطة'} · ${liveWarsN} معركة جارية الآن${warPopRatio})</div>
-      <div>• <b>الاقتصاد:</b> ${ecoParts.length ? ecoParts.join(' · ') : ecoHeadline} &nbsp;|&nbsp; <b>العملة/الرمز:</b> ${escapeHtml(currVal)} &nbsp;|&nbsp; <b>الضريبة:</b> ${taxVal === null ? '-' : taxVal + '%'}</div>
+      <div>• <b>الاقتصاد:</b> ${ecoParts.length ? ecoParts.join(' · ') : ecoHeadline} &nbsp;|&nbsp; <b>العملة/الرمز:</b> ${escapeHtml(currVal)} &nbsp;|&nbsp; <b>الضرائب (عامل/مدير/سوق):</b> ${taxLine}</div>
       ${regionNamesLine}
       ${allyNamesLine}
       ${warNamesLine}
