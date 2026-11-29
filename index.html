@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.1</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.3</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -754,7 +754,7 @@ html[data-lang=en] .xp .en{display:block}
         <div class="hint" id="marketLiveStamp" style="margin-bottom:8px"></div>
         <div id="marketLiveGrid"></div>
         <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير <span id="gearPriceSrc"></span></span></div>
-        <div class="hint" style="margin-bottom:6px">لو حاطط مفتاح الـ API: السعر = وسيط (median) آخر 30 بيعة فعلية للقطعة من سجل المعاملات، والعدد مكتوب تحت كل سعر. من غير مفتاح: متوسط السوق (مش أقل سعر معروض) لأن الـ API مفيهوش قايمة عروض. السعر الفعلي ممكن يختلف حسب الرول والمتانة.</div>
+        <div class="hint" style="margin-bottom:6px">لو حاطط مفتاح الـ API: السعر الكبير = وسيط آخر 100 بيعة فعلية للقطعة، والرقم الصغير تحته هو عدد البيعات ومدى السعر من أضعف رول لأقوى رول (لأن القطعة الأقوى بتتباع أغلى فعلاً). جيرك اللي لابسه بيتسعّر حسب الرول بتاعه بالظبط، والجير المقترح بيظهر معاه سعر الرول الواطي والعالي. المتانة: كل القطع المتباعة كانت متانتها 100%، فمفيش أثر للمتانة في البيانات وبتتجاهل. من غير مفتاح: متوسط السوق (مش أقل سعر معروض) لأن الـ API مفيهوش قايمة عروض. السعر الفعلي ممكن يختلف حسب الرول والمتانة.</div>
         <div id="marketGearGrid"></div>
       </div>
       <div class="card" id="orderBookCard"><div class="card-title"><span>📒 دفتر الأوامر الحقيقي (مين بيشتري ومين بيبيع)</span></div>
@@ -1757,7 +1757,7 @@ async function fetchPlayer(){
         if(tier < 1) continue;
         gearList.push({ slot, it, code, tier, price: 0 });
       }
-      await Promise.all(gearList.map(async g => { try { g.price = await fetchGearPrice(g.code); } catch(e) {} }));
+      await Promise.all(gearList.map(async g => { try { g.price = await fetchGearPrice(g.code, rollSum(typeof g.it === 'object' ? g.it.skills : null)); } catch(e) {} }));
       gearList.forEach(({ slot, it, code, tier, price }) => {
         window.susAuto.gear[slot] = { code, tier, price, skills: (typeof it === 'object' && it.skills) || null, state: (typeof it === 'object' && it.state != null) ? Number(it.state) : null, maxState: (typeof it === 'object' && it.maxState != null) ? Number(it.maxState) : null };
       });
@@ -2084,20 +2084,43 @@ window.gearPriceCache = window.gearPriceCache || {};
 window.gearPricePending = window.gearPricePending || {};
 function gearCodeOf(slot, t){ return slot === 'weapon' ? GEAR_NAMES.weapon[t] : slot + t; }
 window.gearPriceMeta = window.gearPriceMeta || {};
-async function fetchGearPrice(code){
+window.gearModels = window.gearModels || {};
+function rollSum(sk){ return sk ? Object.values(sk).reduce((a, v) => a + (Number(v) || 0), 0) : 0; }
+function priceAtRoll(code, roll){
+  const m = window.gearModels[code]; if(!m) return 0;
+  if(!m.fit || !(roll > 0)) return m.med;
+  const r = Math.min(m.maxR, Math.max(m.minR, roll));
+  return Math.min(m.maxP * 1.25, Math.max(m.minP * 0.9, m.a + m.b * r));
+}
+async function fetchGearPrice(code, roll){
   const avgP = async () => { window.gearPriceMeta[code] = { src: 'avg' }; return Number(await trpc('gameStat.getEquipmentAvgByCode', { itemCode: code })) || 0; };
   if(!($('wareraKey')?.value || '').trim()) return avgP();
   try{
-    const d = await trpc('transaction.getPaginatedTransactions', { itemCode: code, transactionType: 'itemMarket', limit: 30 });
-    const pr = (d?.items || []).map(x => Number(x.money) / Math.max(1, Number(x.quantity) || 1)).filter(v => v > 0).sort((a, b) => a - b);
-    if(pr.length >= 3){
-      const m = pr.length % 2 ? pr[(pr.length - 1) / 2] : (pr[pr.length / 2 - 1] + pr[pr.length / 2]) / 2;
-      window.gearPriceMeta[code] = { src: 'sales', n: pr.length, lo: pr[0], hi: pr[pr.length - 1] };
-      return m;
+    const d = await trpc('transaction.getPaginatedTransactions', { itemCode: code, transactionType: 'itemMarket', limit: 100 });
+    const S = (d?.items || []).map(x => ({ r: rollSum(x.item?.skills), p: Number(x.money) / Math.max(1, Number(x.quantity) || 1) })).filter(x => x.p > 0);
+    if(S.length >= 3){
+      const ps = S.map(x => x.p).sort((a, b) => a - b);
+      const med = ps.length % 2 ? ps[(ps.length - 1) / 2] : (ps[ps.length / 2 - 1] + ps[ps.length / 2]) / 2;
+      const rs = S.map(x => x.r).filter(v => v > 0);
+      const model = { med, n: S.length, minP: ps[0], maxP: ps[ps.length - 1], fit: false, minR: 0, maxR: 0, a: med, b: 0 };
+      if(rs.length >= 12 && new Set(rs).size >= 3){
+        const R = S.filter(x => x.r > 0), mx = R.reduce((a, x) => a + x.r, 0) / R.length, my = R.reduce((a, x) => a + x.p, 0) / R.length;
+        const sxx = R.reduce((a, x) => a + (x.r - mx) ** 2, 0), syy = R.reduce((a, x) => a + (x.p - my) ** 2, 0), sxy = R.reduce((a, x) => a + (x.r - mx) * (x.p - my), 0);
+        const corr = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
+        if(corr >= 0.3 && sxx > 0){
+          model.fit = true; model.b = sxy / sxx; model.a = my - model.b * mx; model.corr = corr;
+          model.minR = Math.min(...rs); model.maxR = Math.max(...rs);
+          model.lo = priceAtRoll2(model, model.minR); model.hi = priceAtRoll2(model, model.maxR);
+        }
+      }
+      window.gearModels[code] = model;
+      window.gearPriceMeta[code] = { src: 'sales', n: S.length, lo: model.lo, hi: model.hi, fit: model.fit };
+      return roll > 0 ? priceAtRoll(code, roll) : med;
     }
   }catch(_){}
   return avgP();
 }
+function priceAtRoll2(m, r){ return Math.min(m.maxP * 1.25, Math.max(m.minP * 0.9, m.a + m.b * r)); }
 function loadGearPrice(code){
   if(window.gearPriceCache[code] != null || window.gearPricePending[code]) return;
   window.gearPricePending[code] = true;
@@ -2278,15 +2301,17 @@ function renderGearRows(ctx, st, GX, mode, sim, money){
     const w = without(slot);
     const dHit = w ? sim.hit - w.hit : 0, dDay = w ? sim.dmg - w.dmg : 0;
     const flag = window.gearOvr[slot] != null && (!(window.susAuto && window.susAuto.gear && window.susAuto.gear[slot]) || window.susAuto.gear[slot].tier !== window.gearOvr[slot]) ? ' ⚠️' : '';
-    rowsHtml.push(`<tr><td ${th}>${GEAR_SLOT_AR[slot]}${flag}</td><td ${th}>${g.code} (T${g.tier})<br>${gearSelectHTML(slot)}</td><td ${th}>${money(g.price)}</td><td ${th}>+${f(dHit)} / ضربة<br>+${f(dDay)} / يوم</td><td ${th}>${r.dur.toFixed(1)} نقطة متانة/يوم (${(r.decay * 100).toFixed(0)}% معدل)</td><td ${th}>${money(r.cost)}</td><td ${th}>${money(r.scrapQty * ctx.scrapPrice)}</td></tr>`);
+    rowsHtml.push(`<tr><td ${th}>${GEAR_SLOT_AR[slot]}${flag}</td><td ${th}>${g.code} (T${g.tier})<br>${gearSelectHTML(slot)}</td><td ${th}>${money(g.price)}</td><td ${th}>+${f(dHit)} / ضربة<br>+${f(dDay)} / يوم</td><td ${th}>${r.dur.toFixed(1)} نقطة متانة/يوم (${(r.decay * 100).toFixed(0)}% معدل)<br><b>≈ ${(r.dur / 100).toFixed(2)} قطعة/يوم</b></td><td ${th}>${money(r.cost)}</td><td ${th}>${money(r.scrapQty * ctx.scrapPrice)}</td></tr>`);
   });
   const noA = simulateGear({ ...ctx, ammo: 0 }, st, GX.eff, mode);
   rowsHtml.push(`<tr><td ${th}>الذخيرة</td><td ${th}>${(window.susAuto && window.susAuto.ammoCode) || '—'} (+${ctx.ammo}%)</td><td ${th}>${money(ctx.ammoPrice)} / وحدة</td><td ${th}>+${f(sim.hit - noA.hit)} / ضربة<br>+${f(sim.dmg - noA.dmg)} / يوم</td><td ${th}>${f(sim.hits)} وحدة/يوم</td><td ${th}>${money(sim.ammoCost)}</td><td ${th}>—</td></tr>`);
   rowsHtml.push(`<tr><td ${th}>الأكل</td><td ${th}>${({10:'bread',15:'steak',20:'cookedFish'})[+$('inFoodType').value] || ''}</td><td ${th}>${money(ctx.foodPrice)} / وجبة</td><td ${th}>يحوّل الجوع لصحة: +${f(sim.dmg * (ctx.hgRate * ctx.healPerFood) / (ctx.hpRate + ctx.hgRate * ctx.healPerFood))} / يوم</td><td ${th}>${(sim.hrs * ctx.hgRate).toFixed(1)} وجبة/يوم</td><td ${th}>${money(sim.foodCost)}</td><td ${th}>—</td></tr>`);
   const noP = simulateGear(ctx, st, GX.eff, 'none');
   rowsHtml.push(`<tr><td ${th}>الحبة</td><td ${th}>cocain</td><td ${th}>${money(ctx.pillPrice)}</td><td ${th}>${sim.pillCost > 0 ? `+${f(sim.hit - noP.hit)} / ضربة<br>${sim.dmg - noP.dmg >= 0 ? '+' : ''}${f(sim.dmg - noP.dmg)} / يوم` : 'غير مستخدمة في هذه الحالة'}</td><td ${th}>مرة واحدة/يوم</td><td ${th}>${money(sim.pillCost)}</td><td ${th}>—</td></tr>`);
-  rowsHtml.push(`<tr style="font-weight:700"><td ${th}>المجموع</td><td ${th} colspan="2">${f(sim.hits)} ضربة/يوم</td><td ${th}>${f(sim.hit)} / ضربة<br>${f(sim.dmg)} / يوم</td><td ${th}></td><td ${th}>${money(sim.cost)}</td><td ${th}>${money(sim.scrapInc)}</td></tr>`);
-  el.innerHTML = `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>البند</th><th ${th}>الكود / المستوى</th><th ${th}>السعر</th><th ${th}>أثره على الضرر</th><th ${th}>الاستهلاك</th><th ${th}>التكلفة/يوم</th><th ${th}>سكراب (دخل)</th></tr></thead><tbody>${rowsHtml.join('')}</tbody></table></div><div class="hint" style="margin-top:4px">كل صف يخص قطعة من جيرك الفعلي (من ملفك). أثر الضرر = الفرق عند إزالة القطعة وحدها. غيّر أي صف من القائمة لتجربة ماذا لو (⚠️ = معدّل).</div>`;
+  rowsHtml.push(`<tr style="font-weight:700"><td ${th}>المجموع</td><td ${th} colspan="2">${f(sim.hits)} ضربة/يوم</td><td ${th}>${f(sim.hit)} / ضربة<br>${f(sim.dmg)} / يوم</td><td ${th}><b>≈ ${(sim.rows.reduce((a, x) => a + x.dur, 0) / 100).toFixed(2)} قطعة جير/يوم</b></td><td ${th}>${money(sim.cost)}</td><td ${th}>${money(sim.scrapInc)}</td></tr>`);
+  const gearPcs = sim.rows.reduce((a, x) => a + x.dur, 0) / 100, gearUse = sim.rows.reduce((a, x) => a + x.cost, 0);
+  const gearNote = `<div class="hint" style="margin-top:8px">🔧 <b>استهلاك الجير:</b> كل قطعة ليها 100 نقطة متانة وكل ضربة بتاكل نقطة من السلاح (والدروع بتاكل أقل حسب المراوغة). بمعدل ${f(sim.hits)} ضربة في اليوم بتستهلك حوالي <b>${gearPcs.toFixed(2)} قطعة جير</b> بتكلفة <b>${money(gearUse)}</b> في اليوم (عدد القطع × سعر كل قطعة، وسعر قطعتك على حسب رولها لو حاطط مفتاح الـ API). ده داخل في التكلفة الكلية/يوم تحت. معدل الاستهلاك لكل ضربة هو نموذج رعد (الـ API مفيهوش رقم المتانة لكل ضربة)؛ ومتانة القطع المتباعة في السوق كلها 100%.</div>`;
+  el.innerHTML = `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>البند</th><th ${th}>الكود / المستوى</th><th ${th}>السعر</th><th ${th}>أثره على الضرر</th><th ${th}>الاستهلاك</th><th ${th}>التكلفة/يوم</th><th ${th}>سكراب (دخل)</th></tr></thead><tbody>${rowsHtml.join('')}</tbody></table></div><div class="hint" style="margin-top:4px">كل صف يخص قطعة من جيرك الفعلي (من ملفك). أثر الضرر = الفرق عند إزالة القطعة وحدها. غيّر أي صف من القائمة لتجربة ماذا لو (⚠️ = معدّل).</div>${gearNote}`;
 }
 
 // صيغة الضرر الموحدة (مطابقة لتلميح اللعبة ولـ warera-war-planner):
@@ -2517,7 +2542,7 @@ function gearChip(iconCode, label, t, priceSlot){
   loadGearPrice(priceCode);
   const pr = window.gearPriceCache[priceCode];
   const color = TIER_COLOR[t];
-  return `<div class="mk-item" style="border-color:${color}"><img src="https://media.warera.io/images/items/${iconCode}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b style="color:${color}" dir="ltr">${label}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span>${(window.gearPriceMeta[priceCode]||{}).src === 'sales' ? `<small style="opacity:.65;font-size:9px">آخر ${window.gearPriceMeta[priceCode].n} بيعة</small>` : ''}</div></div>`;
+  return `<div class="mk-item" style="border-color:${color}"><img src="https://media.warera.io/images/items/${iconCode}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b style="color:${color}" dir="ltr">${label}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span>${(window.gearPriceMeta[priceCode]||{}).src === 'sales' ? `<small style="opacity:.65;font-size:9px">آخر ${window.gearPriceMeta[priceCode].n} بيعة${window.gearPriceMeta[priceCode].fit ? ' · $' + window.gearPriceMeta[priceCode].lo.toFixed(0) + '–$' + window.gearPriceMeta[priceCode].hi.toFixed(0) : ''}</small>` : ''}</div></div>`;
 }
 function renderGearMarket(){
   const el = $('marketGearGrid'); if(!el) return;
@@ -2856,12 +2881,11 @@ function renderBuilds(){
     let t, pr, rollEN, tag;
     if(eq && eq.tier >= 1){
       t = eq.tier;
-      if(eq.price) window.gearPriceCache[eq.code] = eq.price;
       pr = eq.price || window.gearPriceCache[eq.code] || slotTargets[slot];
       const m0 = GEAR_MODS[slot][t] || {};
       rollEN = eq.skills ? Object.entries(eq.skills).filter(([k,v])=>+v>0).map(([k,v])=>`${SKILL_EN[k]||k} ${v}`).join(' · ')
         : [m0.atk ? `ATK ${m0.atk}` : '', m0.critc ? `CRIT% ${m0.critc}` : '', m0.critd ? `CDMG% ${m0.critd}` : '', m0.prc ? `PRC% ${m0.prc}` : '', m0.arm ? `ARM ${m0.arm}` : '', m0.ddg ? `DDG ${m0.ddg}` : ''].filter(Boolean).join(' · ');
-      tag = `جيرك الحالي${(eq.state != null && eq.maxState) ? ` · متانة ${eq.state}/${eq.maxState}` : ''}`;
+      { const mm = window.gearPriceMeta[eq.code] || {}; tag = `جيرك الحالي${(eq.state != null && eq.maxState) ? ` · متانة ${eq.state}/${eq.maxState}` : ''}${mm.src === 'sales' ? (mm.fit ? ' · السعر حسب رولك' : ' · وسيط المبيعات') : ' · متوسط السوق'}`; }
     }else{
       t = slot === 'weapon' ? 3 : 2;
       let bestD = 1e12;
@@ -2869,7 +2893,7 @@ function renderBuilds(){
       pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
       const m = GEAR_MODS[slot][t] || {};
       rollEN = [m.atk ? `ATK ${m.atk}` : '', m.critc ? `CRIT% ${m.critc}` : '', m.critd ? `CDMG% ${m.critd}` : '', m.prc ? `PRC% ${m.prc}` : '', m.arm ? `ARM ${m.arm}` : '', m.ddg ? `DDG ${m.ddg}` : ''].filter(Boolean).join(' · ');
-      tag = 'رول مقترح من السوق';
+      { const mm = window.gearPriceMeta[gearCodeOf(slot, t)] || {}; tag = 'رول مقترح من السوق' + (mm.fit ? ` · سعر رول واطي $${mm.lo.toFixed(2)} / رول عالي $${mm.hi.toFixed(2)}` : ''); }
     }
     tierChosen[slot] = t;
     const code2 = eq && eq.tier >= 1 ? eq.code : gearCodeOf(slot, t);
