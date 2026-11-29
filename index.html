@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.7</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.8</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2376,18 +2376,39 @@ function runSkillOpt(){
   const cmb = c => `${c.f[2]} · ذخيرة ${c.a[2]} · ${c.p[1]}`;
   const dl = (v, b, fn) => { const d = v - b; return `<span style="color:${d >= 0 ? 'var(--good)' : 'var(--bad,#ff6b6b)'}">${d >= 0 ? '+' : ''}${fn(d)}</span>`; };
   const goals = [['🥇 أعلى ضرر', sDmg], ['💰 أعلى ربح (ضرر ≥ نصف الحالي)', sProfit], ['⚖️ متوازن (ضرر ≥ 85% من الأعلى، بأقل صافي تكلفة)', sBal2]];
-  const best = goals.map(([lab, sc]) => ({ lab, r: tops(sc, 3) }));
-  const cols = best.map(x => x.r[0]);
-  const td = 'style="padding:5px 2px;text-align:center;border-bottom:1px solid #2a3441;font-size:11px"';
-  const th2 = 'style="padding:5px 2px;text-align:center;border-bottom:2px solid #2a3441;font-size:10px"';
-  const fK = v => (v < 0 ? '-' : '') + fmtBig(Math.abs(Math.round(v))); const mS = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
-  const dcell = (n, o, fn) => { const d = n - o; const col = d > 0 ? 'var(--good)' : d < 0 ? 'var(--bad,#ff6b6b)' : 'inherit'; return `<td ${td}><b style="color:${col}">${fn ? fn(n) : n}</b><div dir="ltr" style="font-size:11px;color:${col}">${d === 0 ? '=' : (d > 0 ? '+' : '') + (fn ? fn(d) : d)}</div></td>`; };
-  const skRows = SKO_KEYS.map(k => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${SKO_AR[k]}</td><td ${td}>${cur[k] || 0}</td>${cols.map(r => dcell(r.lv[k] || 0, cur[k] || 0)).join('')}</tr>`).join('');
-  const txtRow = (lab, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curCombo, curSim)}</td>${cols.map(r => `<td ${td}>${fn(r.c, r.sim)}</td>`).join('')}</tr>`;
-  const mRow = (lab, key, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curSim[key])}</td>${cols.map(r => dcell(r.sim[key], curSim[key], fn)).join('')}</tr>`;
-  const alts = best.map(x => x.r.slice(1).map(y => `<div class="hint" style="margin-top:3px">${x.lab.split(' (')[0]} · بديل: ${chg(y.lv)} · ${cmb(y.c)} → ضرر ${f(y.sim.dmg)} · صافي ${m(y.sim.net)}</div>`).join('')).join('');
+  const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
+  const NAMES = { attack:['الهجوم','Attack'], precision:['الدقة','Precision'], criticalChance:['الكريت%','Crit %'], criticalDamages:['ضرر الكريت','Crit dmg'], armor:['الدرع','Armor'], dodge:['المراوغة','Dodge'], health:['الصحة','Health'], hunger:['الجوع','Hunger'], lootChance:['الغنائم','Loot'] };
+  const FOOD_EN = { 'خبز':'Bread', 'ستيك':'Steak', 'سمك':'Fish' }, AMMO_EN = { 'بدون':'no ammo', 'خفيفة':'light ammo', 'عادية':'normal ammo', 'ثقيلة':'heavy ammo' };
+  const mK = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
+  const kK = v => (v < 0 ? '-' : '') + fmtBig(Math.abs(Math.round(v)));
+  const pct = (v, b) => b > 0 ? Math.round((v / b - 1) * 100) : 0;
+  const specs = [
+    { id:'dmg', ico:'🥇', ar:'أعلى ضرر', en:'Max damage', c1:'#a78bfa', c2:'#58a6ff', sc:sDmg, dar:'أقوى ضرر ممكن، بس هتصرف أكتر.', den:'Strongest possible damage, but you will spend more.' },
+    { id:'profit', ico:'💰', ar:'أعلى ربح', en:'Max profit', c1:'#2ee59d', c2:'#58a6ff', sc:sProfit, dar:'أقل تكلفة (ممكن تكسب)، والضرر بيقل.', den:'Lowest cost (may even earn), but damage drops.' },
+    { id:'bal', ico:'⚖️', ar:'متوازن', en:'Balanced', c1:'#f5b942', c2:'#a78bfa', sc:sBal2, dar:'قريب من أعلى ضرر وبتكلفة أقل منه.', den:'Close to max damage, cheaper than it.' }
+  ];
+  const cardsH = specs.map(sp => { const r = tops(sp.sc, 1)[0]; const s = r.sim;
+    const ch = SKO_KEYS.filter(k => (r.lv[k] || 0) !== (cur[k] || 0)).sort((x, y) => Math.abs((r.lv[y] || 0) - (cur[y] || 0)) - Math.abs((r.lv[x] || 0) - (cur[x] || 0)));
+    const chips = ch.map(k => { const o = cur[k] || 0, n = r.lv[k] || 0, up = n > o; const col = up ? '#2ee59d' : '#ff5f6d'; return `<span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${col}66;background:${col}1a;color:${col};border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;margin:2px">${B(NAMES[k][0], NAMES[k][1])} <span dir="ltr">${o}→${n}</span></span>`; }).join('') || `<span class="hint">${B('نفس مهاراتك', 'Same skills')}</span>`;
+    const todoAr = ch.length ? ch.map(k => `${(r.lv[k] || 0) > (cur[k] || 0) ? 'ارفع' : 'نزّل'} ${NAMES[k][0]} لـ ${r.lv[k] || 0}`).join('، ') : 'سيب المهارات زي ما هي';
+    const todoEn = ch.length ? ch.map(k => `${(r.lv[k] || 0) > (cur[k] || 0) ? 'Raise' : 'Lower'} ${NAMES[k][1]} to ${r.lv[k] || 0}`).join(', ') : 'Keep your skills as they are';
+    const pc = pct(s.dmg, curSim.dmg);
+    const big = (labAr, labEn, v, sub, col) => `<div style="flex:1;min-width:0;text-align:center"><div style="font-size:10.5px;opacity:.7">${B(labAr, labEn)}</div><div style="font-size:20px;font-weight:800;color:${col || 'inherit'};font-family:'IBM Plex Mono',monospace" dir="ltr">${v}</div><div style="font-size:10.5px;opacity:.8" dir="ltr">${sub}</div></div>`;
+    return `<div style="border-radius:16px;padding:1.5px;background:linear-gradient(135deg,${sp.c1},${sp.c2});margin-bottom:12px"><div style="border-radius:15px;background:#150a26;padding:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><div style="font-size:17px;font-weight:800">${sp.ico} ${B(sp.ar, sp.en)}</div><div class="hint" style="font-size:11px">${B(sp.dar, sp.den)}</div></div>
+      <div style="display:flex;gap:6px;margin:10px 0;padding:8px 4px;border-radius:12px;background:#ffffff0a">${big('ضرر/يوم', 'Damage/day', kK(s.dmg), (pc >= 0 ? '+' : '') + pc + '%', pc >= 0 ? '#2ee59d' : '#ff5f6d')}${big('صافي تكلفة/يوم', 'Net cost/day', mK(s.net), (s.net - curSim.net >= 0 ? '+' : '') + mK(s.net - curSim.net), s.net - curSim.net <= 0 ? '#2ee59d' : '#f5b942')}${big('لكل 1000 ضرر', 'Per 1000 dmg', mK(s.per1k), '', '')}</div>
+      <div style="margin:6px 0">${chips}</div>
+      <div style="font-size:12.5px;margin:6px 0">🍽️ ${B(r.c.f[2], FOOD_EN[r.c.f[2]] || r.c.f[2])} · 🔫 ${B(r.c.a[2] === 'بدون' ? 'بدون ذخيرة' : 'ذخيرة ' + r.c.a[2], AMMO_EN[r.c.a[2]] || '')} · 💊 ${B(r.c.p[0] === 'none' ? 'بدون حبة' : 'حبة', r.c.p[0] === 'none' ? 'No pill' : 'Pill')}</div>
+      <div style="font-size:13px;font-weight:700;margin-top:8px;padding:8px 10px;border-radius:10px;background:${sp.c1}22">👉 ${B(todoAr, todoEn)}</div>
+    </div></div>`; }).join('');
+  const sumAr = `حالتك دلوقتي: ضرر ${kK(curSim.dmg)}/يوم بصافي تكلفة ${mK(curSim.net)}/يوم. كل بناء تحت بيغيّر الضرر والتكلفة، اختار اللي يناسب فلوسك.`;
+  const sumEn = `Right now: ${kK(curSim.dmg)} damage/day at ${mK(curSim.net)}/day net cost. Each build below changes damage and cost, pick the one that fits your money.`;
   const ms = Math.round(performance.now() - t0);
-  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px"><thead><tr><th ${th2} style="width:20%">المهارة</th><th ${th2}>الحالي</th><th ${th2}>🥇 ضرر</th><th ${th2}>💰 ربح</th><th ${th2}>⚖️ متوازن</th></tr></thead><tbody>${skRows}${txtRow('🍽️ الأكل', c => c.f[2])}${txtRow('🔫 الذخيرة', c => c.a[2])}${txtRow('💊 الحبة', c => c.p[0] === 'none' ? 'بدون' : 'يوم الحبة')}${mRow('ضرر يومي', 'dmg', fK)}${mRow('ضربات/يوم', 'hits', fK)}${mRow('صافي تكلفة/يوم', 'net', mS)}${mRow('لكل 1000 ضرر', 'per1k', m)}</tbody></table></div><div class="hint" style="margin-top:6px">كل عمود = بناء مقترح كامل، والرقم الكبير هو المستوى المقترح لكل مهارة وتحته الفرق عن مستواك الحالي (أخضر = زيادة، أحمر = نقص). 💰 أعلى ربح = أقل صافي تكلفة بشرط ضرر ≥ نصف الحالي. ⚖️ متوازن = ضرر ≥ 85% من الأعلى بأقل صافي تكلفة.</div>${alts}<div class="hint" style="margin-top:6px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). نقاطك الكلية: ${totalPts} · ثابتة (شركات/إنتاج/طاقة/إدارة): ${fixed} · موزّعة على القتال: ${avail} (الحالي ${curSpent}). كل بناء بيستخدم نفس العدد ولا يزيد عنه، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
+  out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}</style><div class="sko">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="badge">${B('نقاطك', 'Your points')} ${totalPts}</span><span class="badge">${B('ثابتة', 'Fixed')} ${fixed}</span><span class="badge blue">${B('للقتال', 'For combat')} ${avail}</span></div>
+    <div style="font-size:14px;font-weight:700;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid #a78bfa66;background:#a78bfa14">${B(sumAr, sumEn)}</div>
+    ${cardsH}
+    <div class="hint" style="font-size:11px">${B(`تقدير من نموذج رعد (مش محاكاة معركة). كل بناء بنفس عدد نقاطك (${avail}). إعادة التوزيع في اللعبة ممكن تكلّف. جرّبت ${pool.length.toLocaleString()} بناء في ${ms}ms.`, `Estimate from RAAD's model (not a battle simulation). Every build uses your exact ${avail} combat points. Respeccing in game may cost. Tried ${pool.length.toLocaleString()} builds in ${ms}ms.`)}</div></div>`;
   window.skillOptData = { pool, curSim, ms };
   window.dispatchEvent(new Event('skillopt'));
 }
