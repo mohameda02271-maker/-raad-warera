@@ -183,6 +183,14 @@ nav.bottom-nav{
 .alert.warn{background:#382612;border:1px solid #69461d;color:#ffd58a}
 .alert.ok{background:#11332a;border:1px solid #256856;color:#a7f3d0}
 .empress-box{background:#0b1524;border:1px solid #264870;border-radius:12px;padding:12px;margin-top:12px}
+.mk-group{margin-bottom:10px}
+.mk-title{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.mk-row{display:flex;flex-wrap:wrap;gap:8px}
+.mk-item{display:flex;align-items:center;gap:8px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:118px}
+.mk-item img{width:30px;height:30px;object-fit:contain}
+.mk-txt{display:flex;flex-direction:column;line-height:1.2}
+.mk-txt b{font-size:12px}
+.mk-txt span{font-size:12.5px;color:var(--green);font-weight:800}
 .verdict-pill{display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800;background:#13382c;color:var(--green);border:1px solid #246b53;margin-top:6px}
 .econ-ledger{
   display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#09121e;
@@ -688,6 +696,14 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         <button class="btn btn-sec btn-sm" onclick="addProduct()">+ إضافة منتج</button>
       </div>
       <p class="hint" style="margin-bottom:12px">قارن بين تكلفة التصنيع/الشراء وسعر البيع في السوق لكل منتج لمعرفة أعلى هامش ربح صافي وتحديث أسعار الأكل والذخيرة.</p>
+      <div class="empress-box" style="margin-top:0;margin-bottom:14px">
+        <div class="card-title" style="margin-bottom:8px;font-size:13.5px">
+          <span>📊 أسعار السوق الحية (مباشرة من WarEra)</span>
+          <button class="btn btn-sec btn-sm" onclick="loadMarketPricesLive(true)">🔄 تحديث</button>
+        </div>
+        <div class="hint" id="marketLiveStamp" style="margin-bottom:8px"></div>
+        <div id="marketLiveGrid"></div>
+      </div>
       <div id="productsContainer"></div>
 
       <div class="empress-box">
@@ -2231,6 +2247,36 @@ function syncGoalPreset(){
   renderBuilds();
 }
 
+const MARKET_GROUPS = [
+  { title:'🎁 الصناديق', items:[['case2','صندوق أحمر'],['case1','صندوق أخضر'],['woodenCase','صندوق خشبي']] },
+  { title:'🛠️ التصنيع', items:[['scraps','سكراب']] },
+  { title:'💊 البفات', items:[['cocain','حبة كوكايين'],['coca','ورقة كوكا']] },
+  { title:'🔫 الذخيرة', items:[['heavyAmmo','ذخيرة ثقيلة'],['ammo','ذخيرة وسط'],['lightAmmo','ذخيرة خفيفة'],['lead','رصاص (خام)']] },
+  { title:'🍖 الأكل', items:[['cookedFish','سمك مطهي'],['steak','ستيك'],['bread','خبز'],['fish','سمك'],['grain','قمح']] },
+  { title:'🧱 البناء', items:[['concrete','خرسانة'],['steel','ستيل'],['limestone','حجر جيري'],['iron','حديد'],['paper','ورق'],['wood','خشب']] },
+  { title:'🛢️ الوقود', items:[['oil','برميل نفط'],['petroleum','بترول']] }
+];
+async function loadMarketPricesLive(manual){
+  try{
+    const j = await fetch('https://api2.warera.io/trpc/itemTrading.getPrices').then(r => r.json());
+    window.susPrices = (j && j.result && j.result.data) || window.susPrices || {};
+    renderMarketPricesLive();
+    recalcAll();
+  }catch(e){ const st = $('marketLiveStamp'); if(st && manual) st.textContent = '⚠️ تعذّر تحديث الأسعار الآن'; }
+}
+function renderMarketPricesLive(){
+  const grid = $('marketLiveGrid'); if(!grid) return;
+  const P = window.susPrices || {};
+  grid.innerHTML = MARKET_GROUPS.map(g => {
+    const chips = g.items.map(([code, name]) => {
+      const pr = +P[code];
+      return `<div class="mk-item"><img src="https://media.warera.io/images/items/${code}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b>${name}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span></div></div>`;
+    }).join('');
+    return `<div class="mk-group"><div class="mk-title">${g.title}</div><div class="mk-row">${chips}</div></div>`;
+  }).join('');
+  const stamp = $('marketLiveStamp');
+  if(stamp) stamp.textContent = Object.keys(P).length ? `آخر تحديث: ${new Date().toLocaleTimeString('ar-EG')} · الأسعار لحظية من سوق WarEra` : '';
+}
 function getMarketPrices(){
   const foodProd = state.products.find(p => /ستيك|steak|خبز|bread|سمك|fish/i.test(p.name));
   const ammoProd = state.products.find(p => /ذخيرة|ammo/i.test(p.name));
@@ -3674,7 +3720,7 @@ loadKeys();
 trpc('user.getUserLite', { userId: '6a8c8fe0ce8d67de63e1420c' }).then(u => { const n = u && (u.username || u.user?.username); if(n) $('footerName').textContent = n; try{ const img = resolvePlayerAvatar(u.user && !u.username ? u.user : u); const im = $('footerAvatar'); if(img){ im.onerror = () => { im.style.display = 'none'; }; im.onload = () => { im.style.display = 'inline-block'; }; im.src = img; } }catch(_){} }).catch(() => {});
 document.querySelectorAll('.sus-in').forEach(el => { const v = localStorage.getItem('raad_sus_' + el.id); if(v !== null) el.value = v; });
 setInterval(() => { const S = window.susAuto; if(S && S.debuffEnd && !S.expired && Date.now() > S.debuffEnd) recalcAll(); }, 30000);
-fetch('https://api2.warera.io/trpc/itemTrading.getPrices').then(r => r.json()).then(j => { window.susPrices = j?.result?.data || {}; recalcAll(); }).catch(() => {});
+loadMarketPricesLive();
 calcEmpressEco();
 calcCaseEV();
 calcCraftVsBuy();
