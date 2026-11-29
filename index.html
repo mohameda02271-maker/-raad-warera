@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.3</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.4</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -554,6 +554,7 @@ html[data-lang=en] .xp .en{display:block}
       </div>
     </div>
     <div class="card" id="standingCard"><div class="card-title"><span>🏅 ترتيبك في اللعبة</span></div><div id="standingBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان يظهر ترتيبك.</div></div>
+    <div class="card" id="countryMuCard"><div class="card-title"><span>🛡️ أقوى الوحدات العسكرية (MU) في دولتك</span></div><div id="countryMuBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان تظهر وحدات دولتك.</div></div>
   </section>
 
   <!-- TAB 2: COMBAT & H&H PLANNER -->
@@ -1654,6 +1655,7 @@ async function fetchPlayer(){
     }
     if(user?.user && !user.username) user = user.user;
     state.userId = user._id || user.id;
+    state.countryId = (user.country && (user.country._id || user.country.id)) || (typeof user.country === 'string' ? user.country : '') || user.countryId || '';
     // start the live per-player calls now so they run while country / MU / avatar load
     trpc('inventory.fetchCurrentEquipment', { userId: state.userId }).catch(()=>{});
     trpc('company.getCompanies', { userId: state.userId }).catch(()=>{});
@@ -1783,6 +1785,7 @@ async function fetchPlayer(){
     $('profileMsg').textContent = `✅ تم سحب بيانات ${user.username || 'اللاعب'} (Lv.${state.playerLevel}).`;
     await fetchCompanies();
     try{ renderStanding(); }catch(_){}
+    try{ renderCountryMus(); }catch(_){}
     recalcAll();
   }catch(err){
     const typedLv = Math.max(1, Math.floor(Number($('homeLevelInput')?.value || $('inPlayerLevel')?.value || state.playerLevel || 1)));
@@ -2576,6 +2579,30 @@ async function renderOrderBook(force){
     const row = (x, col) => `<div class="pk-cons-item"><span>${(+x.quantity).toLocaleString()} قطعة</span><b dir="ltr" style="color:${col}">$${(+x.price).toFixed(3)}</b></div>`;
     el.innerHTML = `<div class="pk-grid2"><div><div class="hint" style="color:var(--green);margin-bottom:4px">🟢 أوامر الشراء (اللي هتاخده لو بعت فورا)</div>${buy.map(x => row(x, 'var(--green)')).join('') || '<div class="hint">مفيش</div>'}</div><div><div class="hint" style="color:var(--red);margin-bottom:4px">🔴 أوامر البيع (اللي هتدفعه لو اشتريت فورا)</div>${sell.map(x => row(x, 'var(--red)')).join('') || '<div class="hint">مفيش</div>'}</div></div>` + (spread != null ? `<div class="hint" style="margin-top:8px">أحسن شراء <b>$${bb.toFixed(3)}</b> · أحسن بيع <b>$${bs.toFixed(3)}</b> · الفرق (spread) <b style="color:var(--gold)">${spread.toFixed(1)}%</b></div>` : '');
   }catch(e){ el.textContent = '⚠️ تعذّر جلب الأوامر (حد طلبات الـ API). جرّب بعد شوية.'; }
+}
+
+async function renderCountryMus(){
+  const el = $('countryMuBody'); if(!el || !state.countryId) return;
+  el.textContent = '⏳ بجمع ترتيب الوحدات من السيرفر...';
+  try{
+    const items = [];
+    let cursor = null, total = 0;
+    for(let i = 0; i < 4; i++){
+      const inp = { rankingType: 'muDamages', limit: 50 }; if(cursor) inp.cursor = cursor;
+      const d = await trpc('ranking.getRankingPage', inp);
+      (d?.items || []).forEach(x => items.push(x));
+      total = d?.ranking?.count || total;
+      cursor = d?.nextCursor; if(!cursor) break;
+    }
+    const mus = await Promise.all(items.map(x => trpc('mu.getById', { muId: String(x.mu) }).then(m => ({ x, m })).catch(() => null)));
+    const failed = mus.filter(r => !r).length;
+    const mine = mus.filter(r => r && r.m && String(r.m.country) === String(state.countryId)).slice(0, 10);
+    if(!mine.length){ el.textContent = 'مفيش وحدات من دولتك ضمن أقوى ' + items.length + ' وحدة في اللعبة.'; return; }
+    const cMap = await getCountriesMap().catch(() => ({}));
+    const cn = cMap[state.countryId]?.name || '';
+    el.innerHTML = `<div class="hint" style="margin-bottom:6px">${escapeHtml(cn)} · مرتبة بإجمالي الضرر (كل الوقت) · من أقوى ${items.length} وحدة من ${total} في اللعبة${failed ? ' · تعذّر جلب ' + failed : ''}</div>` +
+      mine.map((r, k) => `<div class="pk-cons-item"><span>#${k + 1} ${escapeHtml(r.m.name || '?')} <small style="opacity:.6">(عالمياً #${r.x.rank} · ${(r.m.members || []).length} عضو)</small></span><b dir="ltr">${fmtBig(r.x.value)}</b></div>`).join('');
+  }catch(e){ el.textContent = '⚠️ تعذّر جلب الترتيب (حد طلبات الـ API). جرّب بعد شوية.'; }
 }
 
 async function renderStanding(){
