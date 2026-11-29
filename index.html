@@ -1666,6 +1666,7 @@ async function fetchPlayer(){
   }
 }
 
+const COMPANY_RECIPES = { grain:{pp:1,inputs:{}}, limestone:{pp:1,inputs:{}}, lead:{pp:1,inputs:{}}, petroleum:{pp:1,inputs:{}}, mysteriousPlant:{pp:1,inputs:{}}, iron:{pp:1,inputs:{}}, livestock:{pp:20,inputs:{}}, fish:{pp:40,inputs:{}}, steel:{pp:10,inputs:{iron:10}}, concrete:{pp:10,inputs:{limestone:10}}, oil:{pp:1,inputs:{petroleum:1}}, bread:{pp:10,inputs:{grain:10}}, steak:{pp:20,inputs:{livestock:1}}, cookedFish:{pp:40,inputs:{fish:1}}, lightAmmo:{pp:1,inputs:{lead:1}}, ammo:{pp:4,inputs:{lead:4}}, heavyAmmo:{pp:16,inputs:{lead:16}}, pill:{pp:200,inputs:{mysteriousPlant:200}} };
 function computeCompaniesDailyIncome(){
   let factoryIncome = 0;
   let realData = false;
@@ -1678,9 +1679,13 @@ function computeCompaniesDailyIncome(){
       if(!Number.isNaN(explicit)){
         factoryIncome += explicit;
         realData = true;
-      }else if(+c.production > 0 && c.itemCode){
+      }else if(c.itemCode && c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine != null){
+        // production field = PP stored in the company (accumulates), NOT an hourly rate. Real passive rate = automated engine level PP/h (wiki: L1..L7 = 1..7 PP/h).
         const pr = +liveP[c.itemCode] || 0;
-        if(pr > 0){ factoryIncome += (+c.production) * 24 * pr; realData = true; }
+        const rc = COMPANY_RECIPES[c.itemCode] || { pp: 1, inputs: {} };
+        const inCost = Object.entries(rc.inputs).reduce((a,[k,n]) => a + n * (+liveP[k] || 0), 0);
+        const pph = +c.activeUpgradeLevels.automatedEngine || 0;
+        if(pr > 0){ factoryIncome += (pph * 24 / rc.pp) * (pr - inCost); realData = true; }
       }else{
         const pp = +(c.ppPerHour ?? c.productionPoints ?? c.pp ?? (+$('inFacPP').value || 24));
         const ae = +(c.automatedEngineLevel ?? c.aeLevel ?? c.ae ?? (+$('inFacAE').value || 0));
@@ -1692,7 +1697,7 @@ function computeCompaniesDailyIncome(){
         factoryIncome += (pp * 24 * mult) * price * (1 - tax / 100) - cost;
       }
     });
-    sourceLabel = realData ? `${state.companies.length} مصنع (إيراد حقيقي: إنتاج × سعر السوق، قبل الأجور)` : `${state.companies.length} مصنع (تقديري من الحقول اليدوية)`;
+    sourceLabel = realData ? `${state.companies.length} مصنع (حقيقي: الماكينة الآلية لكل مصنع × سعر السوق − الخامات، بدون شغل العمال)` : `${state.companies.length} مصنع (تقديري من الحقول اليدوية)`;
   }else{
     if(state.userId){
       factoryIncome = 0; realData = true;
