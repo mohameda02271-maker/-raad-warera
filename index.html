@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.8</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.9</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -650,7 +650,7 @@ html[data-lang=en] .xp .en{display:block}
       <div class="hint" id="gearSummary" style="margin-top:10px"></div>
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border,#2a3441)">
         <div class="card-title" style="margin-bottom:8px"><span>🏆 محسّن الجير: أعلى ضرر بأقل تكلفة</span><button class="btn btn-blue btn-sm" id="gearOptBtn" onclick="runGearOpt()">🔍 ابحث عن أفضل جير</button></div>
-        <p class="hint">يجرّب كل توليفة (سلاح + خوذة + قفازات + صدر + بنطلون + حذاء) من T1 إلى T6 (6^6 = 46,656 توليفة) بمهاراتك الحالية وأسعار السوق الحية ونفس نموذج يوم الحبة المختار أعلاه. الهدف مثل الـbuilder: أقل صافي تكلفة لكل 1000 ضرر مقابل أعلى ضرر (frontier)، مع أعلى ضرر وأرخص خيار وأكبر زيادة ضرر لكل دولار إضافي مقارنة بجيرك الحالي.</p>
+        <p class="hint">يجرّب كل توليفة (سلاح + خوذة + قفازات + صدر + بنطلون + حذاء) من T1 إلى T6 (6^6 = 46,656 توليفة) بمهاراتك الحالية ومتوسط أسعار السوق (مش أقل سعر معروض، لأن الـ API مفيهوش قايمة عروض الجير) ونفس نموذج يوم الحبة المختار أعلاه. الهدف مثل الـbuilder: أقل صافي تكلفة لكل 1000 ضرر مقابل أعلى ضرر (frontier)، مع أعلى ضرر وأرخص خيار وأكبر زيادة ضرر لكل دولار إضافي مقارنة بجيرك الحالي.</p>
         <div id="gearOptOut"></div>
       </div>
     </div></details>
@@ -753,7 +753,8 @@ html[data-lang=en] .xp .en{display:block}
         </div>
         <div class="hint" id="marketLiveStamp" style="margin-bottom:8px"></div>
         <div id="marketLiveGrid"></div>
-        <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير (متوسط السوق الحي)</span></div>
+        <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير (متوسط السوق، مش أقل سعر معروض)</span></div>
+        <div class="hint" style="margin-bottom:6px">الـ API الرسمي مفيهوش قايمة عروض أو أوردرات للجير (القطع بتتباع كعروض فردية)، وبيدّي بس متوسط سعر كل قطعة. السعر الفعلي في السوق ممكن يختلف حسب الرول والمتانة، فاعتبر الأرقام تقدير.</div>
         <div id="marketGearGrid"></div>
       </div>
       <div class="card" id="orderBookCard"><div class="card-title"><span>📒 دفتر الأوامر الحقيقي (مين بيشتري ومين بيبيع)</span></div>
@@ -4394,7 +4395,7 @@ const XP_TITLES = [
   ['الاستدامة', 'بتقولك الضرب بيكلفك كام. بنجمع تكلفة استهلاك الجير والذخيرة والأكل في اليوم ونقسمها على الضرر. كل ما الرقم أقل، بتضرب بفلوس أقل.', 'Shows what fighting costs you. We add the daily wear on gear plus ammo and food, then divide by the damage. Lower is cheaper.'],
   ['مخطط الصحة', 'بيحسب هتفضل في المعركة قد إيه قبل ما الصحة والجوع يخلصوا، وتحتاج كام وجبة، حسب الدرع والمراوغة عندك.', 'Estimates how long you can fight before health and hunger run out and how many meals you need, based on your armor and dodge.'],
   ['جير مخصص', 'جرّب تغيّر أي قطعة وشوف الضرر والتكلفة قبل ما تشتري. ده تجربة بس، مش بيغيّر جيرك الحقيقي.', 'Try swapping any piece and see damage and cost before buying. This is a what-if only; your real gear is unchanged.'],
-  ['محسّن الجير', 'بيجرّب كل توليفات الجير من T1 لـ T6 بأسعار السوق الحية ويقولك أحسن توليفة: أعلى ضرر بأقل تكلفة.', 'Tries every gear combination from T1 to T6 at live prices and shows the best: highest damage for the lowest cost.'],
+  ['محسّن الجير', 'بيجرّب كل توليفات الجير من T1 لـ T6 بمتوسط أسعار السوق (مش أقل سعر معروض) ويقولك أحسن توليفة: أعلى ضرر بأقل تكلفة.', 'Tries every gear combination from T1 to T6 at average market prices (not the lowest listing) and shows the best: highest damage for the lowest cost.'],
   ['البيلد الأنسب', 'اختار نوع البيلد. بنرتبهم حسب قربهم من سكيلاتك الحقيقية، والأنسب فوق. صافي اليوم = دخلك + عائد المعركة − (جير + ذخيرة + أكل).', 'Pick a build type. They are ranked by how well they match your real skills, best first. Net today = your income + battle reward − (gear + ammo + food).'],
   ['حاسبة أرباح المصانع', 'اختيارية. لو مصانعك اتجابت من حسابك مش محتاجها. بتحسب ربح مصنع من نقاط الإنتاج (PP) والماكينة الآلية والسعر والضريبة.', 'Optional. If your companies were loaded from your account you do not need it. It estimates a factory profit from production points, engine, price and tax.'],
   ['نقطة تعادل الرواتب', 'بتقولك لو الأجور اللي بتدفعها للعمال أقل من قيمة اللي بيطلّعوه ولا لأ.', 'Tells you whether the wages you pay are below the value your workers produce.'],
