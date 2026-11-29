@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.4</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.5</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -644,6 +644,12 @@ html[data-lang=en] .xp .en{display:block}
 
   <!-- TAB 3: MULTIPLE BUILDS & FACTORIES -->
   <section id="tab-build" class="tab-view">
+    <div class="card" id="skillOptCard" style="border-color:var(--purple,#a855f7)">
+      <div class="card-title" style="margin-bottom:8px"><span>🧪 محسّن المهارات: مقارنة بنائك الحالي بأفضل البنايات</span></div>
+      <p class="hint">يجرّب آلاف توزيعات نقاط المهارة مع الأكل والذخيرة والحبة، ويعرض لك جنب بنائك الحالي: أعلى ضرر، أعلى ربح، ومتوازن، مع فرق كل مهارة.</p>
+      <button class="btn btn-blue" id="skillOptBtn" style="width:100%;margin:8px 0" onclick="runSkillOpt()">🔍 ابحث عن أفضل توزيع</button>
+      <div id="skillOptOut"></div>
+    </div>
     <details class="card"><summary style="cursor:pointer;font-weight:800">🔧 تجربة جير مخصص (متقدم، اختياري)</summary><div id="gearCard" style="margin-top:10px">
       <div class="card-title"><span>🎒 جير مخصص (What-if) · نفس تسميات intel.warera.wiki/builder</span><button class="btn btn-sm" onclick="resetGearOvr()">↩️ رجوع لجيري من الملف</button></div>
       <p class="hint" style="margin-bottom:10px">الافتراضي هو الجير المُجهَّز فعلاً من ملفك. اختر سلاحاً أو قطعة بمستوى مختلف لتجربة ماذا لو: يتبدّل أثر القطعة في الضرر لكل ضربة (سلاح: هجوم + فرصة كريت، خوذة: ضرر الكريت، قفازات: دقة، صدر/بنطلون: درع، حذاء: مراوغة) ويُحسب استهلاك الجير والسكراب بسعر القطعة الحي. أرقام كل مستوى هي المتوسط عند المبنى (الـbuilder)، وعند اختيار نفس مستوى قطعتك المُجهَّزة تبقى أرقامها الفعلية.</p>
@@ -653,11 +659,6 @@ html[data-lang=en] .xp .en{display:block}
         <div class="card-title" style="margin-bottom:8px"><span>🏆 محسّن الجير: أعلى ضرر بأقل تكلفة</span><button class="btn btn-blue btn-sm" id="gearOptBtn" onclick="runGearOpt()">🔍 ابحث عن أفضل جير</button></div>
         <p class="hint">يجرّب كل توليفة (سلاح + خوذة + قفازات + صدر + بنطلون + حذاء) من T1 إلى T6 (6^6 = 46,656 توليفة) بمهاراتك الحالية ومتوسط أسعار السوق (مش أقل سعر معروض، لأن الـ API مفيهوش قايمة عروض الجير) ونفس نموذج يوم الحبة المختار أعلاه. الهدف مثل الـbuilder: أقل صافي تكلفة لكل 1000 ضرر مقابل أعلى ضرر (frontier)، مع أعلى ضرر وأرخص خيار وأكبر زيادة ضرر لكل دولار إضافي مقارنة بجيرك الحالي.</p>
         <div id="gearOptOut"></div>
-      </div>
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border,#2a3441)">
-        <div class="card-title" style="margin-bottom:8px"><span>🧪 محسّن المهارات: بحث في آلاف البنايات</span><button class="btn btn-blue btn-sm" id="skillOptBtn" onclick="runSkillOpt()">🔍 ابحث عن أفضل توزيع</button></div>
-        <p class="hint">يولّد مئات التوزيعات لنقاط المهارة ويحسّنها، مع توليفات الأكل والذخيرة والحبة، ويقيّم كل واحدة بنفس نموذج الحساب، ثم يعرض أفضل 3 لكل هدف (أعلى ضرر، أعلى ربح، متوازن).</p>
-        <div id="skillOptOut"></div>
       </div>
     </div></details>
     <div class="card">
