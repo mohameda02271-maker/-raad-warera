@@ -1351,7 +1351,7 @@ function fmtBig(v){
   if(a >= 1e12) return sg + d(a / 1e12) + 'T';
   if(a >= 1e9) return sg + d(a / 1e9) + 'B';
   if(a >= 1e6) return sg + d(a / 1e6) + 'M';
-  if(a >= 1e4) return sg + d(a / 1e3) + 'K';
+  if(a >= 1e3) return sg + d(a / 1e3) + 'K';
   return sg + Math.round(a).toLocaleString();
 }
 function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
