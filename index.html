@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.9.1</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.0</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -754,6 +754,10 @@ html[data-lang=en] .xp .en{display:block}
         <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير (متوسط السوق الحي)</span></div>
         <div id="marketGearGrid"></div>
       </div>
+      <div class="card" id="orderBookCard"><div class="card-title"><span>📒 دفتر الأوامر الحقيقي (مين بيشتري ومين بيبيع)</span></div>
+        <div id="obXp"></div>
+        <div class="row" style="margin:8px 0"><select id="obItem" onchange="renderOrderBook()" style="flex:1"></select><button class="btn btn-sec btn-sm" onclick="renderOrderBook(true)">🔄</button></div>
+        <div id="obBody" class="hint">اختار صنف…</div></div>
       <div class="card" id="moversCard"><div class="card-title"><span>📈 أكتر الأصناف حركة في الأسعار</span></div><div id="moversBody" class="hint">بيتحسب من أسعار السوق الحية…</div></div>
       <div class="card" id="ppRankCard"><div class="card-title"><span>💹 ترتيب الأرباح لكل نقطة إنتاج (PP)</span></div><div id="ppRankBody" class="hint">بيتحسب من أسعار السوق الحية…</div></div>
       <div id="productsContainer"></div>
@@ -1126,6 +1130,7 @@ function normalizeAr(str){
 }
 
 function navTo(name){
+  if(name === 'market'){ try{ renderOrderBook(); }catch(_){} }
   if(name === 'ai'){ try{ if(!window.__advShown || window.__advShown !== state.userId){ if(window.susSkills){ window.__advShown = state.userId; setTimeout(() => appendMsg(advisorText('all'), 'ai'), 50); } } }catch(_){} }
   try{ if(typeof injectExplanations === 'function') injectExplanations(); }catch(_){}
   document.querySelectorAll('.tab-view').forEach(el=>el.classList.remove('active'));
@@ -1336,7 +1341,7 @@ async function runPlayerSplit(force){
 
 // ---- speed layer: localStorage TTL cache for slow-changing data + short in-flight dedupe for live data ----
 const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
-const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000 };
+const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000, 'tradingOrder.getTopOrders': 20000 };
 const __trpcMem = {};
 function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
 // ---- request scheduler: keeps RAAD under the API limit (100/min anonymous, 200/min with a key) ----
@@ -2541,6 +2546,25 @@ function renderMovers(){
   if(!rows.length){ el.innerHTML = hdr + `<div class="hint">مفيش صنف اتحرك أكتر من 0.5% خلال ${age}.</div>`; return; }
   el.innerHTML = hdr + `<div class="hint" style="margin:6px 0">المقارنة مع لقطة من ${age}</div>` + rows.map(r => `<div class="pk-cons-item"><span>${names[r.c] || r.c} · $${r.a.toFixed(3)} → $${r.b.toFixed(3)}</span><b dir="ltr" style="color:${r.pct >= 0 ? 'var(--green)' : 'var(--red)'}">${r.pct >= 0 ? '▲' : '▼'} ${Math.abs(r.pct).toFixed(1)}%</b></div>`).join('');
 }
+
+async function renderOrderBook(force){
+  const sel = $('obItem'); if(!sel) return;
+  const names = {}; try{ MARKET_GROUPS.forEach(g => g.items.forEach(([c, n]) => { names[c] = n; })); }catch(_){}
+  if(!sel.options.length){
+    const codes = Object.keys(COMPANY_RECIPES);
+    sel.innerHTML = codes.map(c => `<option value="${c}">${names[c] || c}</option>`).join('');
+    $('obXp').innerHTML = xpHtml('دي أوامر البيع والشراء الفعلية في السوق دلوقتي. «أحسن سعر بيع» هو أقل سعر حد بيبيع بيه، و«أحسن سعر شراء» هو أعلى سعر حد مستعد يشتري بيه. الفرق بينهم هو الـ spread. لو بتبيع بسرعة بتاخد سعر الشراء، ولو بتستنى بتحط أمر بيع وتاخد أعلى.', 'These are the real live buy and sell orders. Best sell = lowest ask, best buy = highest bid. The gap is the spread. Selling instantly gets you the bid; waiting with your own sell order gets you more.', true);
+  }
+  const code = sel.value; const el = $('obBody'); el.textContent = '⏳ بجيب الأوامر…';
+  try{
+    const o = await trpc('tradingOrder.getTopOrders', { itemCode: code, limit: 5 });
+    const buy = (o.buyOrders || []).slice(0, 4), sell = (o.sellOrders || []).slice(0, 4);
+    const bb = buy[0]?.price, bs = sell[0]?.price;
+    const spread = (bb > 0 && bs > 0) ? ((bs - bb) / bs * 100) : null;
+    const row = (x, col) => `<div class="pk-cons-item"><span>${(+x.quantity).toLocaleString()} قطعة</span><b dir="ltr" style="color:${col}">$${(+x.price).toFixed(3)}</b></div>`;
+    el.innerHTML = `<div class="pk-grid2"><div><div class="hint" style="color:var(--green);margin-bottom:4px">🟢 أوامر الشراء (اللي هتاخده لو بعت فورا)</div>${buy.map(x => row(x, 'var(--green)')).join('') || '<div class="hint">مفيش</div>'}</div><div><div class="hint" style="color:var(--red);margin-bottom:4px">🔴 أوامر البيع (اللي هتدفعه لو اشتريت فورا)</div>${sell.map(x => row(x, 'var(--red)')).join('') || '<div class="hint">مفيش</div>'}</div></div>` + (spread != null ? `<div class="hint" style="margin-top:8px">أحسن شراء <b>$${bb.toFixed(3)}</b> · أحسن بيع <b>$${bs.toFixed(3)}</b> · الفرق (spread) <b style="color:var(--gold)">${spread.toFixed(1)}%</b></div>` : '');
+  }catch(e){ el.textContent = '⚠️ تعذّر جلب الأوامر (حد طلبات الـ API). جرّب بعد شوية.'; }
+}
 function renderPPRank(){
   const el = $('ppRankBody'); if(!el) return;
   const P = window.susPrices || {};
@@ -3007,6 +3031,7 @@ let spySnapshots = JSON.parse(localStorage.getItem('raad_spy_snapshots') || '{}'
 
 function setSpyMode(mode){
   spyMode = mode;
+  if(mode === 'battles'){ setTimeout(() => { try{ if(!$('liveBattlesList').innerHTML.trim()) runLiveBattlesScan(); }catch(_){} }, 100); }
   const btns = { player:'modePlayerBtn', mu:'modeMuBtn', muvsmu:'modeMuvsMuBtn', wars:'modeWarsBtn', battles:'modeBattlesBtn', country:'modeCountryBtn', alliance:'modeAllianceBtn' };
   Object.entries(btns).forEach(([k, id]) => $(id)?.classList.toggle('active', k === mode));
 
