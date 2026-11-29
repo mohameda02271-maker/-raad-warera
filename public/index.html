@@ -6,7 +6,7 @@
 <title>رعد — حرب العالم</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1.8.0">
+<link rel="stylesheet" href="style.css?v=1.9.0">
 </head>
 <body>
 <div id="app">
@@ -49,7 +49,15 @@
       <div id="bars"></div>
     </header>
 
-    <div id="ticker"><button id="hud-chat" type="button" title="الشات">💬</button><button id="hud-bell" type="button" title="التنبيهات">🔔<b class="hidden">0</b></button><span>أهلًا بيك في رعد وار</span></div>
+    <div id="ticker"><span>أهلًا بيك في رعد وار</span></div>
+    <div id="rail">
+      <button data-rail="notifs" type="button" title="تنبيهات">🔔<span>تنبيهات</span><b class="hidden">0</b></button>
+      <button data-rail="chat" type="button" title="شات">💬<span>شات</span><b class="hidden">0</b></button>
+      <button data-rail="daily" type="button" title="مكافأة">🎁<span>مكافأة</span><b class="hidden">0</b></button>
+      <button data-rail="wars" type="button" title="حروب">⚔<span>حروب</span><b class="hidden">0</b></button>
+      <button data-rail="market" type="button" title="سوق">🛒<span>سوق</span><b class="hidden">0</b></button>
+      <button data-rail="ranks" type="button" title="رتب">🏅<span>رتب</span><b class="hidden">0</b></button>
+    </div>
     <div id="feed"></div>
 
     <div id="sheet" class="hidden">
@@ -75,6 +83,6 @@
     </nav>
   </div>
 </div>
-<script src="app.js?v=1.8.0"></script>
+<script src="app.js?v=1.9.0"></script>
 </body>
 </html>

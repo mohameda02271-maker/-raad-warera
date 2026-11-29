@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '1.8.0';
+const CLIENT_VERSION = '1.9.0';
 let S = null, MAP = null;
 let selCountry = null;
 let battle = { warId: null, ammo: 'none' };
@@ -383,6 +383,44 @@ document.addEventListener('focusout', () => {
   }, 0);
 });
 
+function updateBadges() {
+  const y = S.you, c = S.countries[y.country] || {};
+  const unread = (S.notifs || []).filter(n => !n.read).length;
+  const warN = (S.wars || []).filter(w => w.from === y.country || w.to === y.country).length;
+  const mktN = (S.market || []).length;
+  const govN = ((c.laws || []).filter(l => l.status === 'open').length) + (c.election && c.election.closesAt ? 1 : 0);
+  const dailyN = y.daily && !y.daily.claimedToday ? 1 : 0;
+  const counts = { war: warN, market: mktN, gov: govN, home: dailyN };
+  [...$('#dock').children].forEach(b => {
+    const n = counts[b.dataset.tab] || 0;
+    let badge = b.querySelector('.dockbadge');
+    if (!badge) { badge = document.createElement('b'); badge.className = 'dockbadge'; b.appendChild(badge); }
+    badge.textContent = n > 9 ? '9+' : n;
+    badge.classList.toggle('hidden', !n);
+  });
+  const rail = $('#rail');
+  if (rail) {
+    const set = (k, n) => { const b = rail.querySelector(`[data-rail="${k}"] b`); if (b) { b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hidden', !n); } };
+    set('notifs', unread); set('daily', dailyN); set('wars', warN); set('market', mktN);
+    if (!rail.dataset.bound) {
+      rail.dataset.bound = 1;
+      rail.querySelectorAll('[data-rail]').forEach(btn => btn.onclick = () => {
+        const k = btn.dataset.rail;
+        if (k === 'notifs') openPanel('notifs');
+        else if (k === 'chat') openPanel('chat');
+        else if (k === 'news') openPanel('news');
+        else if (k === 'wars') { curTab = 'war'; render(true); }
+        else if (k === 'market') { curTab = 'market'; mktTab = 'mkt'; render(true); }
+        else if (k === 'ranks') { ranksOpen = true; curTab = 'war'; render(true); }
+        else if (k === 'daily') {
+          if (S.you.daily && !S.you.daily.claimedToday) api('/api/daily').then(r => { flash(`مكافأة اليوم ${r.streak}: ${r.reward} ج`, 'good'); refresh(); }).catch(e => flash(e.message, 'miss'));
+          else { curTab = 'home'; render(true); }
+        }
+      });
+    }
+  }
+}
+
 function render(force) {
   if (!S || !S.you.country) return;
   const y = S.you;
@@ -417,6 +455,7 @@ function render(force) {
 
   /* dock + sheet visibility */
   [...$('#dock').children].forEach(x => x.classList.toggle('on', x.dataset.tab === curTab));
+  updateBadges();
   const sheetOpen = curTab !== 'map' || !!selCountry;
   $('#sheet').classList.toggle('hidden', !sheetOpen);
   ['map', 'home', 'war', 'gov', 'market', 'admin'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== curTab));
@@ -548,7 +587,7 @@ function companiesBlock() {
       <div class="kv"><span>العمال</span><b>${co.employees.length}/${co.slots}</b></div>
       <div class="kv"><span>إجمالي الإنتاج</span><b>${fmt(co.totalOut)}</b></div>
       <div class="wagerow"><label>أجر الوردية</label><input type="number" min="1" value="${co.wage}" data-wage="${co.id}"><button class="cyan" data-setwage="${co.id}" type="button">حفظ</button></div>
-      ${co.employees.map(n => `<div class="regionrow"><span>👤 ${esc(n)}</span><button class="ghost" data-fire="${co.id}:${esc(n)}" type="button">فصل</button></div>`).join('') || '<p class="hint">مفيش عمال — أي حد من دولتك يقدر يشتغل عندك.</p>'}
+      ${co.employees.map(n => `<div class="regionrow"><span>${av(n)}${esc(n)}</span><button class="ghost" data-fire="${co.id}:${esc(n)}" type="button">فصل</button></div>`).join('') || '<p class="hint">مفيش عمال — أي حد من دولتك يقدر يشتغل عندك.</p>'}
     </div>`;
   }
   h += `<div class="grid3">${Object.entries(types).map(([k, t]) => `<div class="shopitem">${t.icon} ${esc(t.name)}<span class="have">${esc(t.desc)}</span><b>${fmt(t.cost)} ج</b><button data-cocreate="${k}" type="button">افتح شركة</button></div>`).join('')}</div>`;
@@ -702,7 +741,7 @@ function tugBar(w) {
 }
 function rankRow(r, i) {
   const cn = r.country && MAP.defs[r.country] ? MAP.defs[r.country].name : (r.country || '');
-  return `<div class="rankrow"><span class="rr-n">${i + 1}</span><span class="rr-l">${r.level}</span><b>${esc(r.name)}</b><span class="rr-c">${esc(cn)}</span><b class="rr-d">${fmt(r.dmg)}</b></div>`;
+  return `<div class="rankrow"><span class="rr-n">${i + 1}</span><span class="rr-l">${r.level}</span><b>${av(r.name)}${esc(r.name)}</b><span class="rr-c">${flag(r.country)}${esc(cn)}</span><b class="rr-d">${fmt(r.dmg)}</b></div>`;
 }
 function renderWar() {
   const el = $('#tab-war'), y = S.you, sh = S.shop;
@@ -832,7 +871,7 @@ function renderWar() {
       const mine = inWar(w);
       const myOrder = w.orders && w.orders[y.country];
       return `<div class="card battlecard ${mine ? 'mine' : ''}" data-open="${w.id}">
-        <h4><span class="side ${frameClass(w, w.from)}">${esc(nm(w.from))}</span> × <span class="side ${frameClass(w, w.to)}">${esc(nm(w.to))}</span> — ${esc(w.regionName || '')}</h4>
+        <h4><span class="side ${frameClass(w, w.from)}">${flag(w.from)}${esc(nm(w.from))}</span> × <span class="side ${frameClass(w, w.to)}">${flag(w.to)}${esc(nm(w.to))}</span> — ${esc(w.regionName || '')}</h4>
         <div class="row" style="justify-content:space-between;align-items:center"><span>الجولة ${Math.min(w.round, 3)}/3 ${roundsDots(w)}</span>
         ${myOrder ? `<span class="pill orderbadge">أوامر +${[5, 10, 15][myOrder.priority - 1] || 0}%</span>` : ''}
         ${mine ? '<span class="pill">حربك</span>' : ''}</div>
@@ -841,6 +880,12 @@ function renderWar() {
     };
     if (myWars.length) h += `<h3>معاركك <span class="pill">حمراء = عدو — زرقاء = حليف أو انت</span></h3>` + myWars.map(card).join('');
     if (otherWars.length) h += `<h3>معارك العالم</h3>` + otherWars.map(card).join('');
+    if (!myWars.length && !otherWars.length) {
+      // nothing empty: fill the quiet war screen with the world ranking and what starts a war
+      h += `<h3>أقوى المقاتلين في العالم <span class="pill">${(S.topFighters || []).length}</span></h3>` +
+        (S.topFighters || []).slice(0, 10).map(rankRow).join('') +
+        `<p class="hint" style="margin-top:8px">مفيش حروب دلوقتي — الرئيس يقدر يعلن حرب على إقليم تابع لدولة جارة من الخريطة، والتحالفات بتتنادى للمعركة.</p>`;
+    }
   }
   el.innerHTML = h;
   el.querySelectorAll('[data-rankmode]').forEach(b => b.onclick = () => { rankMode = b.dataset.rankmode; renderWar(); });
@@ -912,6 +957,54 @@ function relationTo(cid) {
 }
 function cname(cid) { return MAP.defs[cid] ? MAP.defs[cid].name : cid; }
 
+/* flags + avatars everywhere (batch 3) */
+const ISO = {
+  'Egypt': 'EG', 'Libya': 'LY', 'Sudan': 'SD', 'Israel': 'IL', 'Palestine': 'PS', 'Jordan': 'JO',
+  'Saudi Arabia': 'SA', 'Syria': 'SY', 'Lebanon': 'LB', 'Iraq': 'IQ', 'Turkey': 'TR', 'Greece': 'GR',
+  'Cyprus': 'CY', 'Algeria': 'DZ', 'Morocco': 'MA', 'Tunisia': 'TN', 'Yemen': 'YE', 'Oman': 'OM',
+  'Kuwait': 'KW', 'Qatar': 'QA', 'UAE': 'AE', 'United Arab Emirates': 'AE', 'Bahrain': 'BH',
+  'United States of America': 'US', 'USA': 'US', 'Canada': 'CA', 'Mexico': 'MX', 'Brazil': 'BR',
+  'Argentina': 'AR', 'Chile': 'CL', 'Colombia': 'CO', 'Peru': 'PE', 'Venezuela': 'VE',
+  'United Kingdom': 'GB', 'Ireland': 'IE', 'France': 'FR', 'Germany': 'DE', 'Spain': 'ES',
+  'Portugal': 'PT', 'Italy': 'IT', 'Netherlands': 'NL', 'Belgium': 'BE', 'Switzerland': 'CH',
+  'Austria': 'AT', 'Sweden': 'SE', 'Norway': 'NO', 'Denmark': 'DK', 'Finland': 'FI', 'Poland': 'PL',
+  'Czechia': 'CZ', 'Czech Rep.': 'CZ', 'Slovakia': 'SK', 'Hungary': 'HU', 'Romania': 'RO',
+  'Bulgaria': 'BG', 'Serbia': 'RS', 'Croatia': 'HR', 'Bosnia and Herz.': 'BA', 'Albania': 'AL',
+  'Ukraine': 'UA', 'Belarus': 'BY', 'Russia': 'RU', 'Lithuania': 'LT', 'Latvia': 'LV',
+  'Estonia': 'EE', 'Moldova': 'MD', 'Georgia': 'GE', 'Armenia': 'AM', 'Azerbaijan': 'AZ',
+  'Kazakhstan': 'KZ', 'Uzbekistan': 'UZ', 'Turkmenistan': 'TM', 'Kyrgyzstan': 'KG', 'Tajikistan': 'TJ',
+  'Afghanistan': 'AF', 'Pakistan': 'PK', 'India': 'IN', 'Bangladesh': 'BD', 'Nepal': 'NP',
+  'Sri Lanka': 'LK', 'China': 'CN', 'Mongolia': 'MN', 'Japan': 'JP', 'South Korea': 'KR',
+  'North Korea': 'KP', 'Taiwan': 'TW', 'Vietnam': 'VN', 'Thailand': 'TH', 'Myanmar': 'MM',
+  'Cambodia': 'KH', 'Laos': 'LA', 'Malaysia': 'MY', 'Singapore': 'SG', 'Indonesia': 'ID',
+  'Philippines': 'PH', 'Brunei': 'BN', 'Australia': 'AU', 'New Zealand': 'NZ', 'Fiji': 'FJ',
+  'Papua New Guinea': 'PG', 'South Africa': 'ZA', 'Nigeria': 'NG', 'Kenya': 'KE', 'Ethiopia': 'ET',
+  'Somalia': 'SO', 'Eritrea': 'ER', 'Djibouti': 'DJ', 'Chad': 'TD', 'Niger': 'NE', 'Mali': 'ML',
+  'Mauritania': 'MR', 'Senegal': 'SN', 'Gambia': 'GM', 'Guinea': 'GN', 'Guinea-Bissau': 'GW',
+  'Sierra Leone': 'SL', 'Liberia': 'LR', "Côte d'Ivoire": 'CI', 'Ivory Coast': 'CI', 'Ghana': 'GH',
+  'Togo': 'TG', 'Benin': 'BJ', 'Burkina Faso': 'BF', 'Cameroon': 'CM', 'Central African Rep.': 'CF',
+  'Gabon': 'GA', 'Congo': 'CG', 'Dem. Rep. Congo': 'CD', 'Angola': 'AO', 'Zambia': 'ZM',
+  'Zimbabwe': 'ZW', 'Mozambique': 'MZ', 'Tanzania': 'TZ', 'Uganda': 'UG', 'Rwanda': 'RW',
+  'Burundi': 'BI', 'Malawi': 'MW', 'Botswana': 'BW', 'Namibia': 'NA', 'Madagascar': 'MG',
+  'W. Sahara': 'EH', 'Cuba': 'CU', 'Haiti': 'HT', 'Dominican Rep.': 'DO', 'Jamaica': 'JM',
+  'Panama': 'PA', 'Costa Rica': 'CR', 'Nicaragua': 'NI', 'Honduras': 'HN', 'Guatemala': 'GT',
+  'El Salvador': 'SV', 'Belize': 'BZ', 'Ecuador': 'EC', 'Bolivia': 'BO', 'Paraguay': 'PY',
+  'Uruguay': 'UY', 'Guyana': 'GY', 'Suriname': 'SR', 'Trinidad and Tobago': 'TT', 'Greenland': 'GL',
+  'Iceland': 'IS', 'Luxembourg': 'LU', 'Malta': 'MT', 'Montenegro': 'ME', 'North Macedonia': 'MK',
+  'Slovenia': 'SI', 'Kosovo': 'XK', 'Bhutan': 'BT', 'Timor-Leste': 'TL', 'Solomon Is.': 'SB',
+  'Vanuatu': 'VU', 'New Caledonia': 'NC', 'Falkland Is.': 'FK', 'Fr. S. Antarctic Lands': 'TF',
+  'Antarctica': 'AQ', 'Puerto Rico': 'PR', 'Bahamas': 'BS', 'Barbados': 'BB',
+};
+function flag(cid) {
+  const iso = ISO[cid];
+  if (!iso) return '';
+  // a country-code chip instead of an emoji flag: emoji flags don't render on Windows/desktop Chrome
+  return `<span class="flagchip">${iso}</span>`;
+}
+function av(name, cls = 'xs') {
+  return `<span class="favatar ${cls}">${esc(String(name || '?').trim()[0].toUpperCase())}</span>`;
+}
+
 function renderMarket() {
   const el = $('#tab-market'), y = S.you, sh = S.shop;
   const inv = y.inv || { weapons: {}, armors: {} };
@@ -947,7 +1040,7 @@ function renderMarket() {
     const mine = (S.market || []).filter(l => l.seller === y.name);
     const others = (S.market || []).filter(l => l.seller !== y.name);
     h += `<h3>عروض اللاعبين</h3>`;
-    h += others.length ? others.map(l => `<div class="skillrow"><span>${l.kind === 'weapon' ? '⚔' : '🛡'} ${esc(l.name)}<br><small class="have">${l.stat} — البائع: <b>${esc(l.seller)}</b></small></span>
+    h += others.length ? others.map(l => `<div class="skillrow"><span>${l.kind === 'weapon' ? '⚔' : '🛡'} ${esc(l.name)}<br><small class="have">${l.stat} — ${av(l.seller)}<b>${esc(l.seller)}</b></small></span>
       <button class="cyan" data-mbuy="${l.id}" type="button" ${y.money < l.price ? 'disabled' : ''}>اشتري ${fmt(l.price)} ج</button></div>`).join('') : '<p class="hint">مفيش عروض دلوقتي — كن أول واحد يبيع</p>';
     if (mine.length) h += `<h3>عروضك</h3>` + mine.map(l => `<div class="skillrow"><span>${esc(l.name)}<br><small class="have">${l.stat}</small></span>
       <button class="ghost" data-mcancel="${l.id}" type="button">إلغاء (${fmt(l.price)} ج)</button></div>`).join('');
@@ -962,7 +1055,7 @@ function renderMarket() {
         <button class="cyan" id="btn-gsell" type="button">اعرض</button></div>
       <p class="hint">الضريبة بتتخصم من البائع وتروح لخزينة الدولة.</p></div>
       <h3>عروض الخامات</h3>`;
-    h += otherG.length ? otherG.map(l => `<div class="skillrow"><span>${l.good === 'iron' ? '⛏' : '🌾'} ${esc(l.name)} <span class="lvl">${l.qty} وحدة</span><br><small class="have">${l.price} ج/وحدة — البائع ${esc(l.seller)}</small></span>
+    h += otherG.length ? otherG.map(l => `<div class="skillrow"><span>${l.good === 'iron' ? '⛏' : '🌾'} ${esc(l.name)} <span class="lvl">${l.qty} وحدة</span><br><small class="have">${l.price} ج/وحدة — ${av(l.seller)}${esc(l.seller)}</small></span>
       <button class="cyan" data-gbuy="${l.id}" type="button">اشتري ${fmt(l.price * l.qty)} ج</button></div>`).join('') : '<p class="hint">مفيش خامات معروضة — كن أول واحد يعرض.</p>';
     if (myG.length) h += `<h3>عروضك</h3>` + myG.map(l => `<div class="skillrow"><span>${esc(l.name)} <span class="lvl">${l.qty} × ${l.price} ج</span></span><button class="ghost" data-mcancel="${l.id}" type="button">إلغاء</button></div>`).join('');
   } else {
@@ -1056,7 +1149,7 @@ function renderPanel() {
       <button data-chan="country" class="${chatChan === 'country' ? 'on' : ''}" type="button">🏠 دولتي</button>
       <button data-chan="unit" class="${chatChan === 'unit' ? 'on' : ''}" type="button" ${inUnit ? '' : 'disabled'}>🎖 الوحدة</button></div>
       <div class="chatbox">${msgs.length ? msgs.slice().reverse().map(m => `
-        <div class="chatline ${m.name === y.name ? 'me' : ''}"><button class="chatname" data-prof="${esc(m.name)}" type="button">${esc(m.name)}</button><small>${m.lvl}</small><span>${esc(m.text)}</span></div>`).join('')
+        <div class="chatline ${m.name === y.name ? 'me' : ''}">${av(m.name)}<button class="chatname" data-prof="${esc(m.name)}" type="button">${esc(m.name)}</button><small>${m.lvl}</small><span>${esc(m.text)}</span></div>`).join('')
         : '<p class="hint">ابدأ الكلام — الشات ده حي بين اللاعبين</p>'}</div>
       <div class="chatsend"><input id="chat-in" maxlength="200" placeholder="اكتب رسالتك…" type="text"><button id="chat-go" class="cyan" type="button">ابعت</button></div>`;
   } else if (panelKind === 'profile') {
@@ -1165,7 +1258,7 @@ function renderCountryList() {
   for (const r of rows) {
     h += `<div class="crow" data-open-country="${esc(r.id)}">
       <span class="cflagdot ${r.rel ? r.rel[1] : 'me'}"></span>
-      <div class="crow-main"><b>${esc(r.name)}</b>${r.id === y.country ? ' <span class="pill">دولتك</span>' : ''}<span class="crow-sub">${esc(r.president || 'بدون رئيس')}</span></div>
+      <div class="crow-main"><b>${flag(r.id)}${esc(r.name)}</b>${r.id === y.country ? ' <span class="pill">دولتك</span>' : ''}<span class="crow-sub">${esc(r.president || 'بدون رئيس')}</span></div>
       <span class="crow-n">👥 ${r.citizens}</span>
       ${r.alliance ? `<span class="pill albadge">${esc(r.alliance)}</span>` : ''}
       ${r.rel ? `<span class="relchip ${r.rel[1]}">${r.rel[0]}</span>` : ''}
@@ -1253,7 +1346,7 @@ function renderCountryPage(cid) {
     for (const n of pub.citizens) {
       const off = Object.entries(pub.offices || {}).find(([, o]) => o.name === n);
       const pt = partyOf(n);
-      h += `<div class="regionrow"><span>${pub.president === n ? '👑 ' : ''}${esc(n)}
+      h += `<div class="regionrow"><span>${av(n)}${pub.president === n ? '👑 ' : ''}${esc(n)}
         ${off ? `<span class="pill">${OFFICES_C.find(o => o[0] === off[0])[2]}</span>` : ''}
         ${pt ? `<span class="pill albadge">${esc(pt)}</span>` : ''}</span></div>`;
     }

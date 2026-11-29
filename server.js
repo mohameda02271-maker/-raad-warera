@@ -10,7 +10,7 @@ import { DEFS, PATHS, NEIGHBORS } from './gamedata.js';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_FILE = process.env.DATA_FILE || path.join(ROOT, 'data.json');
 const PORT = Number(process.env.PORT) || 8080; // Railway injects PORT; 8080 is just the local fallback
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 // The world stays locked until the owner claims the admin account with this secret.
 // If the env var is missing, a one-time secret is generated and printed to the log,
 // so a public URL can never hand admin to a stranger.
@@ -331,7 +331,8 @@ function tickPlayer(p) {
     }
     // companies are real businesses now (batch 2). Old worlds stored only a count — turn each into a mine.
     if (!p.coMigrated) {
-        for (let i = 0; i < (p.companiesOwned || 0); i++) createCompany(p, 'mine');
+        const legacyCos = p.companiesOwned || 0;   // capture first: createCompany rewrites the count
+        for (let i = 0; i < legacyCos; i++) createCompany(p, 'mine');
         p.coMigrated = true;
         p.companiesOwned = Object.values(db.companies).filter(c => c.owner === p.name).length;
     }
