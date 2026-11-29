@@ -644,7 +644,8 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
           </select>
         </div>
         <div><label>دخل العمل الذاتي / اليومي الإضافي ($/يوم)</label><input type="number" id="inExtraDailyIncome" value="120" step="1" oninput="renderBuilds()"></div>
-        <div><label>العائد المتوقع من المعركة ($)</label><input type="number" id="inBattleReward" value="260" step="1" oninput="renderBuilds()"></div>
+        <div><label>العائد المتوقع من المعركة ($) (يدوي)</label><input type="number" id="inBattleReward" value="260" step="1" oninput="renderBuilds()"></div>
+        <div><label>بونص المعركة الحالية % (يدوي — من صفحة المعركة)</label><input type="number" id="inBattleBonus" value="0" step="1" oninput="renderBuilds()"></div>
       </div>
       <details style="margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px">
         <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">🎲 تفاوت رولات الجير وأسعار القطع الأساسية</summary>
@@ -1590,6 +1591,8 @@ async function fetchPlayer(){
     if(sk.criticalChance?.total != null) setNum('inCrit', sk.criticalChance.total);
     if(sk.criticalDamages?.total != null) setNum('inCritMult', sk.criticalDamages.total);
     if(sk.precision?.level != null) setNum('inPrec', Math.min(10, sk.precision.level));
+    window.susSkills = {};
+    ['attack','precision','criticalChance','criticalDamages','armor','dodge','health','hunger','lootChance','production','energy','management'].forEach(k=>{ window.susSkills[k] = +(sk[k]?.level) || 0; });
     window.susAuto = { rank: Number(atkSk.militaryRankPercent || 0), buff: Number(atkSk.buffsPercent || 0), debuff: Number(atkSk.debuffsPercent || 0), debuffEnd: user.buffs?.debuffEndAt ? Date.parse(user.buffs.debuffEndAt) : 0, dodge: +sk.dodge?.total || 0, loot: +sk.lootChance?.total || 0, prc: +sk.precision?.total || 0, ammoCode: '', gear: {} };
     try {
       const eq = await trpc('inventory.fetchCurrentEquipment', { userId: state.userId });
@@ -1653,13 +1656,19 @@ async function fetchPlayer(){
 
 function computeCompaniesDailyIncome(){
   let factoryIncome = 0;
+  let realData = false;
   let sourceLabel = 'حاسبة المصانع النشطة';
+  const liveP = window.susPrices || {};
 
   if(Array.isArray(state.companies) && state.companies.length){
     state.companies.forEach(c => {
       const explicit = +(c.dailyNetIncome ?? c.netIncome ?? c.profitPerDay ?? NaN);
       if(!Number.isNaN(explicit)){
         factoryIncome += explicit;
+        realData = true;
+      }else if(+c.production > 0 && c.itemCode){
+        const pr = +liveP[c.itemCode] || 0;
+        if(pr > 0){ factoryIncome += (+c.production) * 24 * pr; realData = true; }
       }else{
         const pp = +(c.ppPerHour ?? c.productionPoints ?? c.pp ?? (+$('inFacPP').value || 24));
         const ae = +(c.automatedEngineLevel ?? c.aeLevel ?? c.ae ?? (+$('inFacAE').value || 0));
@@ -1671,7 +1680,7 @@ function computeCompaniesDailyIncome(){
         factoryIncome += (pp * 24 * mult) * price * (1 - tax / 100) - cost;
       }
     });
-    sourceLabel = `${state.companies.length} مصنع فعلي`;
+    sourceLabel = realData ? `${state.companies.length} مصنع (إيراد حقيقي: إنتاج × سعر السوق، قبل الأجور)` : `${state.companies.length} مصنع (تقديري من الحقول اليدوية)`;
   }else{
     const facText = $('outFacNet')?.textContent || '0';
     const parsed = parseFloat(facText.replace(/[^0-9.-]/g, ''));
@@ -1683,7 +1692,8 @@ function computeCompaniesDailyIncome(){
     factoryIncome,
     extraDaily,
     income: factoryIncome + extraDaily,
-    source: extraDaily !== 0 ? `${sourceLabel} + دخل يومي $${extraDaily.toFixed(0)}` : sourceLabel
+    real: realData,
+    source: extraDaily !== 0 ? `${sourceLabel} + دخل يومي $${extraDaily.toFixed(0)} (يدوي)` : sourceLabel
   };
 }
 
@@ -2364,20 +2374,30 @@ function renderBuilds(){
   const battleReward = Math.max(0, +($('inBattleReward')?.value || 260));
   const plan = computeEconomicBuildPlan(budget, dailyIncome, battleReward, spendCapPct, singleSetPrice, goal);
 
-  const wsum = SKILL_GRID.reduce((a, [k]) => a + (chosen.weights[k] || 0), 0) || 1;
-  const maxKey = SKILL_GRID.reduce((a, [k]) => (chosen.weights[k] || 0) > (chosen.weights[a] || 0) ? k : a, SKILL_GRID[0][0]);
+  const SK2GRID = { Attack:'attack', Precision:'precision', Crit:'criticalChance', CritDmg:'criticalDamages', Armor:'armor', Dodge:'dodge', Health:'health', Hunger:'hunger', LootChance:'lootChance', Production:'production', Energy:'energy', Management:'management' };
   let used = 0;
   const pointAlloc = {};
-  SKILL_GRID.forEach(([k])=>{
-    if(k === maxKey) return;
-    let w = chosen.weights[k] || 0;
-    if(isSust && k === 'Hunger') w = Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500)));
-    const val = Math.max(0, Math.min(pts - used, Math.round(pts * (w / wsum))));
-    used += val;
-    pointAlloc[k] = val;
-  });
-  pointAlloc[maxKey] = Math.max(0, pts - used);
-  const allocCards = SKILL_GRID.map(([k, label])=>`<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${pointAlloc[k] || 0}</strong></div>`).join('');
+  let allocCards, allocSource;
+  if(window.susSkills){
+    SKILL_GRID.forEach(([k])=>{ pointAlloc[k] = window.susSkills[SK2GRID[k]] || 0; });
+    used = Object.values(pointAlloc).reduce((a,b)=>a+b,0);
+    allocCards = SKILL_GRID.map(([k, label])=>`<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${pointAlloc[k]}</strong></div>`).join('');
+    allocSource = 'سكيلاتك الحقيقية من الـAPI';
+  }else{
+    const wsum = SKILL_GRID.reduce((a, [k]) => a + (chosen.weights[k] || 0), 0) || 1;
+    const maxKey = SKILL_GRID.reduce((a, [k]) => (chosen.weights[k] || 0) > (chosen.weights[a] || 0) ? k : a, SKILL_GRID[0][0]);
+    SKILL_GRID.forEach(([k])=>{
+      if(k === maxKey) return;
+      let w = chosen.weights[k] || 0;
+      if(isSust && k === 'Hunger') w = Math.min(0.26, w * (1 + Math.max(0, -dailyIncome / 500)));
+      const val = Math.max(0, Math.min(pts - used, Math.round(pts * (w / wsum))));
+      used += val;
+      pointAlloc[k] = val;
+    });
+    pointAlloc[maxKey] = Math.max(0, pts - used);
+    allocCards = SKILL_GRID.map(([k, label])=>`<div class="gear-slot"><small>${label}</small><strong style="color:var(--green)">${pointAlloc[k] || 0}</strong></div>`).join('');
+    allocSource = 'توزيعة مقترحة (اجلب بياناتك لتظهر سكيلاتك الحقيقية)';
+  }
 
   const hpMax = Math.max(80, +($('inHpMax')?.value || (90 + (pointAlloc.Health || 0) * 6)));
   const hpPct = Math.min(100, Math.max(0, +($('inHpPct')?.value || 100)));
@@ -2406,6 +2426,7 @@ function renderBuilds(){
   if($('bMpp')?.checked) bldBattle += 10;
   if($('bHome')?.checked) bldBattle += 20;
   bldBattle += (+($('bAlliance')?.value || 20));
+  bldBattle += (+($('inBattleBonus')?.value || 0));
   const avgHit = calcHitDamage({ atk: baseAtk, ammo: +($('inAmmo')?.value || 20), rank: (window.susAuto && window.susAuto.rank) || 0, pill: selectedPillPct(+($('inMerc')?.value || 0)), crit: +($('inCrit')?.value || 25) + bGX.d.critc, critMult: +($('inCritMult')?.value || 150) + bGX.d.critd, prc: bldPrc, battle: bldBattle }).avg;
   const totalDamage = Math.round(avgHit * totalHits);
 
@@ -2423,20 +2444,37 @@ function renderBuilds(){
     gloves: Math.max(12, Math.round(chestPrice * 0.5)),
     boots: Math.max(12, Math.round(pantsPrice * 0.6))
   };
+  const eqMap = (window.susAuto && window.susAuto.gear) || {};
+  const SKILL_EN = { attack:'ATK', criticalChance:'CRIT%', criticalDamages:'CDMG%', precision:'PRC%', armor:'ARM', dodge:'DDG' };
   const slotCards = ['weapon','helmet','chest','pants','gloves','boots'].map(slot=>{
-    let t = slot === 'weapon' ? 3 : 2, bestD = 1e12;
-    for(let i = 1; i <= 6; i++){ loadGearPrice(gearCodeOf(slot, i)); const pr = window.gearPriceCache[gearCodeOf(slot, i)]; if(pr > 0){ const d = Math.abs(pr - slotTargets[slot]); if(d < bestD){ bestD = d; t = i; } } }
+    const eq = eqMap[slot];
+    let t, pr, rollEN, tag;
+    if(eq && eq.tier >= 1){
+      t = eq.tier;
+      if(eq.price) window.gearPriceCache[eq.code] = eq.price;
+      pr = eq.price || window.gearPriceCache[eq.code] || slotTargets[slot];
+      const m0 = GEAR_MODS[slot][t] || {};
+      rollEN = eq.skills ? Object.entries(eq.skills).filter(([k,v])=>+v>0).map(([k,v])=>`${SKILL_EN[k]||k} ${v}`).join(' · ')
+        : [m0.atk ? `ATK ${m0.atk}` : '', m0.critc ? `CRIT% ${m0.critc}` : '', m0.critd ? `CDMG% ${m0.critd}` : '', m0.prc ? `PRC% ${m0.prc}` : '', m0.arm ? `ARM ${m0.arm}` : '', m0.ddg ? `DDG ${m0.ddg}` : ''].filter(Boolean).join(' · ');
+      tag = `جيرك الحالي${(eq.state != null && eq.maxState) ? ` · متانة ${eq.state}/${eq.maxState}` : ''}`;
+    }else{
+      t = slot === 'weapon' ? 3 : 2;
+      let bestD = 1e12;
+      for(let i = 1; i <= 6; i++){ loadGearPrice(gearCodeOf(slot, i)); const pr0 = window.gearPriceCache[gearCodeOf(slot, i)]; if(pr0 > 0){ const d = Math.abs(pr0 - slotTargets[slot]); if(d < bestD){ bestD = d; t = i; } } }
+      pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
+      const m = GEAR_MODS[slot][t] || {};
+      rollEN = [m.atk ? `ATK ${m.atk}` : '', m.critc ? `CRIT% ${m.critc}` : '', m.critd ? `CDMG% ${m.critd}` : '', m.prc ? `PRC% ${m.prc}` : '', m.arm ? `ARM ${m.arm}` : '', m.ddg ? `DDG ${m.ddg}` : ''].filter(Boolean).join(' · ');
+      tag = 'رول مقترح من السوق';
+    }
     tierChosen[slot] = t;
-    const pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
-    const rar = slot === 'weapon' ? gearCodeOf(slot, t).toUpperCase() : TIER_RARITY[t];
+    const code2 = eq && eq.tier >= 1 ? eq.code : gearCodeOf(slot, t);
+    const rar = slot === 'weapon' ? code2.toUpperCase() : TIER_RARITY[t];
     const color = TIER_COLOR[t];
     const units = plan.setsCount;
-    const m = GEAR_MODS[slot][t] || {};
-    const rollEN = [m.atk ? `ATK ${m.atk}` : '', m.critc ? `CRIT% ${m.critc}` : '', m.critd ? `CDMG% ${m.critd}` : '', m.prc ? `PRC% ${m.prc}` : '', m.arm ? `ARM ${m.arm}` : '', m.ddg ? `DDG ${m.ddg}` : ''].filter(Boolean).join(' · ');
     return `<div class="pk-slot" style="border-color:${color}">
       <div class="pk-top"><span class="pk-name">${SLOT_PK_AR[slot]} ·</span><span class="pk-rar" style="color:${color}" dir="ltr">${rar}</span></div>
       <div class="pk-roll" dir="ltr">${rollEN}</div>
-      <div class="pk-cost">الرول المطلوب ~$${(+pr).toFixed(0)} × ${units}</div>
+      <div class="pk-cost">${tag} · ~$${(+pr).toFixed(0)} × ${units}</div>
     </div>`;
   }).join('');
   const liveSetPrice = ['weapon','chest','pants'].reduce((a, sl)=> a + (window.gearPriceCache[gearCodeOf(sl, tierChosen[sl])] || slotTargets[sl]), 0);
@@ -2491,7 +2529,7 @@ function renderBuilds(){
           </div>
         </div>
 
-        <div class="card-title" style="font-size:13px;margin-bottom:8px;margin-top:4px"><span>توزيعة نقاط السكيلات (الليفل + البرستيج)</span></div>
+        <div class="card-title" style="font-size:13px;margin-bottom:8px;margin-top:4px"><span>توزيعة نقاط السكيلات (${allocSource})</span></div>
         <div class="spy-grid">${allocCards}</div>
         <div class="hint" style="margin-top:8px">💰 إجمالي التكلفة / الصافي: <strong style="color:${netAfterRewardAndIncome>=0?'var(--green)':'var(--red)'}">$${totalAllCosts.toFixed(2)} (${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)})</strong></div>
       </div>
@@ -3788,6 +3826,12 @@ trpc('user.getUserLite', { userId: '6a8c8fe0ce8d67de63e1420c' }).then(u => { con
 document.querySelectorAll('.sus-in').forEach(el => { const v = localStorage.getItem('raad_sus_' + el.id); if(v !== null) el.value = v; });
 setInterval(() => { const S = window.susAuto; if(S && S.debuffEnd && !S.expired && Date.now() > S.debuffEnd) recalcAll(); }, 30000);
 loadMarketPricesLive();
+['inBudget','inExtraDailyIncome','inBattleReward','inIncomeSpendCap','inBattleBonus'].forEach(id=>{
+  const el = $(id); if(!el) return;
+  const saved = localStorage.getItem('raad_' + id);
+  if(saved != null) el.value = saved;
+  el.addEventListener('input', ()=>localStorage.setItem('raad_' + id, el.value));
+});
 calcEmpressEco();
 calcCaseEV();
 calcCraftVsBuy();
