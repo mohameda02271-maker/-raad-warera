@@ -615,7 +615,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
 
   <!-- TAB 3: MULTIPLE BUILDS & FACTORIES -->
   <section id="tab-build" class="tab-view">
-    <div class="card" id="gearCard">
+    <details class="card"><summary style="cursor:pointer;font-weight:800">🔧 تجربة جير مخصص (متقدم، اختياري)</summary><div id="gearCard" style="margin-top:10px">
       <div class="card-title"><span>🎒 جير مخصص (What-if) · نفس تسميات intel.warera.wiki/builder</span><button class="btn btn-sm" onclick="resetGearOvr()">↩️ رجوع لجيري من الملف</button></div>
       <p class="hint" style="margin-bottom:10px">الافتراضي هو الجير المُجهَّز فعلاً من ملفك. اختر سلاحاً أو قطعة بمستوى مختلف لتجربة ماذا لو: يتبدّل أثر القطعة في الضرر لكل ضربة (سلاح: هجوم + فرصة كريت، خوذة: ضرر الكريت، قفازات: دقة، صدر/بنطلون: درع، حذاء: مراوغة) ويُحسب استهلاك الجير والسكراب بسعر القطعة الحي. أرقام كل مستوى هي المتوسط عند المبنى (الـbuilder)، وعند اختيار نفس مستوى قطعتك المُجهَّزة تبقى أرقامها الفعلية.</p>
       <div class="grid-3" id="gearSelects"></div>
@@ -625,17 +625,23 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         <p class="hint">يجرّب كل توليفة (سلاح + خوذة + قفازات + صدر + بنطلون + حذاء) من T1 إلى T6 (6^6 = 46,656 توليفة) بمهاراتك الحالية وأسعار السوق الحية ونفس نموذج يوم الحبة المختار أعلاه. الهدف مثل الـbuilder: أقل صافي تكلفة لكل 1000 ضرر مقابل أعلى ضرر (frontier)، مع أعلى ضرر وأرخص خيار وأكبر زيادة ضرر لكل دولار إضافي مقارنة بجيرك الحالي.</p>
         <div id="gearOptOut"></div>
       </div>
-    </div>
+    </div></details>
     <div class="card">
       <div class="card-title">
-        <span dir="ltr">⚔️ Build &amp; Gear Optimizer (Budget + Income Driven)</span>
+        <span>⚔️ البيلد الأنسب ليك</span>
         <button class="btn btn-blue btn-sm" onclick="applyFullWarRespec()">⚡ تطبيق البيلد + الجير</button>
       </div>
-      <p class="hint" style="margin-bottom:12px">يُحسب البيلد ديناميكياً حسب ميزانيتك، دخلك اليومي من المصانع والعمل وغنائم المعارك، وأسعار السوق والمستهلكات، لتحديد التوليفة الأكثر كفاءة وتوازناً.</p>
+      <p class="hint" style="margin-bottom:12px;display:none">يُحسب البيلد ديناميكياً حسب ميزانيتك، دخلك اليومي من المصانع والعمل وغنائم المعارك، وأسعار السوق والمستهلكات، لتحديد التوليفة الأكثر كفاءة وتوازناً.</p>
       <div class="grid-3" style="margin-bottom:12px">
+        <div><label>ميزانية الجير ($) (يدوي)</label><input type="number" id="inBudget" value="500" min="10" oninput="syncWarBuilderFromMain()"></div>
+        <div><label>العائد المتوقع من المعركة ($) (يدوي)</label><input type="number" id="inBattleReward" value="0" step="1" oninput="renderBuilds()"></div>
+        <div><label>بونص المعركة الحالية % (يدوي — من صفحة المعركة)</label><input type="number" id="inBattleBonus" value="0" step="1" oninput="renderBuilds()"></div>
+        <div><label>قيمة الباونتي ($) (يدوي — لو في باونتي)</label><input type="number" id="inBountyReward" value="0" step="1" oninput="renderBuilds()"></div>
+        <div><label>الضرر المطلوب للباونتي (يدوي)</label><input type="number" id="inBountyDamage" value="0" step="1000" oninput="renderBuilds()"></div>
+      </div>
+      <details style="margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">👤 بيانات حسابك (بتتملي لوحدها من الـAPI)</summary><div class="grid-3" style="margin-top:10px">
         <div><label>ليفل اللاعب (يتحدث تلقائياً أو يدوياً)</label><input type="number" id="inPlayerLevel" value="1" min="1" max="200" oninput="state.playerLevel=Math.max(1,+this.value||1);if(!$('inSkillPts').dataset.manual)$('inSkillPts').value=state.playerLevel*4;renderBuilds()"></div>
         <div><label>إجمالي نقاط المهارات (Skill Points)</label><input type="number" id="inSkillPts" value="4" min="1" max="500" oninput="this.dataset.manual='1';syncWarBuilderFromMain()"></div>
-        <div><label>ميزانية العتاد المتاحة ($)</label><input type="number" id="inBudget" value="500" min="10" oninput="syncWarBuilderFromMain()"></div>
         <div><label>نمط البيلد المطلوب</label>
           <select id="optGoal" onchange="syncGoalPreset()">
             <option value="sust" selected>اقتصادي ومستدام (Income &amp; Budget Balanced)</option>
@@ -644,14 +650,10 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
             <option value="eff">صائد غنائم وكفاءة (Hybrid Loot)</option>
           </select>
         </div>
-        <div><label>دخل العمل الذاتي / اليومي الإضافي ($/يوم)</label><input type="number" id="inExtraDailyIncome" value="120" step="1" oninput="renderBuilds()"></div>
-        <div><label>العائد المتوقع من المعركة ($) (يدوي)</label><input type="number" id="inBattleReward" value="260" step="1" oninput="renderBuilds()"></div>
-        <div><label>بونص المعركة الحالية % (يدوي — من صفحة المعركة)</label><input type="number" id="inBattleBonus" value="0" step="1" oninput="renderBuilds()"></div>
-        <div><label>قيمة الباونتي ($) (يدوي — لو في باونتي)</label><input type="number" id="inBountyReward" value="0" step="1" oninput="renderBuilds()"></div>
-        <div><label>الضرر المطلوب للباونتي (يدوي)</label><input type="number" id="inBountyDamage" value="0" step="1000" oninput="renderBuilds()"></div>
-      </div>
+        <div><label>دخل إضافي من شغل تاني ($/يوم) (يدوي)</label><input type="number" id="inExtraDailyIncome" value="0" step="1" oninput="renderBuilds()"></div>
+</div></details>
       <details style="margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px">
-        <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">🎲 تفاوت رولات الجير وأسعار القطع الأساسية</summary>
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">🎲 أرقام احتياطية (بتتستخدم بس لو مفيش جير لابسه)</summary>
         <div class="grid-3" style="margin-top:10px">
           <div><label>دفاع الصدر (رول منخفض)</label><input type="number" id="rollChestLow" value="11" oninput="renderBuilds()"></div>
           <div><label>دفاع الصدر (رول عالي)</label><input type="number" id="rollChestHigh" value="15" oninput="renderBuilds()"></div>
@@ -670,7 +672,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
       <div id="buildOutput" style="margin-top:12px"></div>
     </div>
 
-    <div class="card">
+    <details class="card"><summary style="cursor:pointer;font-weight:800">🏭 حاسبة مصانع يدوية (اختياري، مش بتأثر على دخلك لو مصانعك اتجابت)</summary><div style="margin-top:10px">
       <div class="card-title">
         <span>حاسبة أرباح المصانع (PP & Automated Engine)</span>
         <button class="btn btn-sec btn-sm" onclick="fetchCompanies()">تحديث مصانعي</button>
@@ -705,7 +707,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         </div>
         <div id="empressEcoOut" class="hint" style="color:var(--ink);margin-top:8px"></div>
       </div>
-    </div>
+    </div></details>
   </section>
 
   <!-- TAB 4: COMMODITIES & CRAFTING MARKET -->
@@ -1598,6 +1600,11 @@ async function fetchPlayer(){
     if(sk.precision?.level != null) setNum('inPrec', Math.min(10, sk.precision.level));
     window.susSkills = {};
     ['attack','precision','criticalChance','criticalDamages','armor','dodge','health','hunger','lootChance','production','energy','management'].forEach(k=>{ window.susSkills[k] = +(sk[k]?.level) || 0; });
+    { const realPts = Object.values(window.susSkills).reduce((a,b)=>a+b,0);
+      if($('inSkillPts')){ $('inSkillPts').value = realPts; $('inSkillPts').dataset.manual = '1'; }
+      if(sk.health?.total != null) setNum('inHpMax', sk.health.total);
+      if(sk.hunger?.total != null) setNum('inHgMax', sk.hunger.total);
+      state.buildPicked = false; }
     window.susAuto = { rank: Number(atkSk.militaryRankPercent || 0), buff: Number(atkSk.buffsPercent || 0), debuff: Number(atkSk.debuffsPercent || 0), debuffEnd: user.buffs?.debuffEndAt ? Date.parse(user.buffs.debuffEndAt) : 0, dodge: +sk.dodge?.total || 0, loot: +sk.lootChance?.total || 0, prc: +sk.precision?.total || 0, ammoCode: '', gear: {} };
     try {
       const eq = await trpc('inventory.fetchCurrentEquipment', { userId: state.userId });
@@ -1687,9 +1694,15 @@ function computeCompaniesDailyIncome(){
     });
     sourceLabel = realData ? `${state.companies.length} مصنع (إيراد حقيقي: إنتاج × سعر السوق، قبل الأجور)` : `${state.companies.length} مصنع (تقديري من الحقول اليدوية)`;
   }else{
+    if(state.userId){
+      factoryIncome = 0; realData = true;
+      sourceLabel = 'مفيش مصانع في حسابك (دخل المصانع = 0)';
+    }else{
     const facText = $('outFacNet')?.textContent || '0';
     const parsed = parseFloat(facText.replace(/[^0-9.-]/g, ''));
     factoryIncome = Number.isNaN(parsed) ? 0 : parsed;
+    sourceLabel = 'تقدير من الحاسبة اليدوية (اجلب لاعب عشان يبقى حقيقي)';
+    }
   }
 
   const extraDaily = Number($('inExtraDailyIncome')?.value || 0) || 0;
@@ -2294,7 +2307,7 @@ function recalcAll(){
 }
 
 function selectBuild(id){
-  state.selectedBuild = id;
+  state.selectedBuild = id; state.buildPicked = true;
   const goalMap = { sustainable:'sust', tank:'surv', assassin:'dmg', looter:'eff' };
   if($('optGoal') && goalMap[id]) $('optGoal').value = goalMap[id];
   renderBuilds();
@@ -2303,7 +2316,7 @@ function selectBuild(id){
 function syncGoalPreset(){
   const g = $('optGoal')?.value || 'sust';
   const presetMap = { sust:'sustainable', dmg:'assassin', surv:'tank', eff:'looter' };
-  if(presetMap[g]) state.selectedBuild = presetMap[g];
+  if(presetMap[g]){ state.selectedBuild = presetMap[g]; state.buildPicked = true; }
   renderBuilds();
 }
 
@@ -2372,27 +2385,35 @@ function renderBuilds(){
   if($('homeLevelInput') && document.activeElement !== $('homeLevelInput')) $('homeLevelInput').value = lvl;
 
   const budget = Math.max(10, +($('inBudget')?.value || 500));
-  const goal = $('optGoal')?.value || 'sust';
+  let goal = $('optGoal')?.value || 'sust';
   const spendCapPct = +($('inIncomeSpendCap')?.value || 85);
   const facInfo = computeCompaniesDailyIncome();
   const dailyIncome = facInfo.income;
 
   const combatPresets = BUILD_PRESETS.filter(b => b.id !== 'tycoon');
+  const SK2G0 = { Attack:'attack', Precision:'precision', Crit:'criticalChance', CritDmg:'criticalDamages', Armor:'armor', Dodge:'dodge', Health:'health', Hunger:'hunger', LootChance:'lootChance', Production:'production', Energy:'energy', Management:'management' };
+  const DISP = { sustainable:['💰 اقتصادي','أرخص تكلفة لكل ضرر ويناسب دخلك'], tank:['🛡️ تحمّل','يعيش أطول في المعركة'], assassin:['🎯 ضرر عالي','أقوى ضربات كريت'], looter:['💎 غنائم','فرصة أعلى لصناديق الغنائم'] };
+  const scored = combatPresets.map(b=>{
+    let sc = 0;
+    if(window.susSkills){ const tot = Object.values(window.susSkills).reduce((x,y)=>x+y,0) || 1; sc = Object.entries(b.weights).reduce((x,[k,w])=> x + w * ((window.susSkills[SK2G0[k]] || 0) / tot), 0); }
+    return { b, sc };
+  }).sort((x,y)=> y.sc - x.sc);
+  if(window.susSkills && !state.buildPicked){
+    state.selectedBuild = scored[0].b.id;
+    const gm = { sustainable:'sust', tank:'surv', assassin:'dmg', looter:'eff' };
+    if($('optGoal')) $('optGoal').value = gm[state.selectedBuild];
+  }
   if($('buildsGrid')){
-    $('buildsGrid').innerHTML = combatPresets.map(b=>{
+    $('buildsGrid').innerHTML = scored.map(({b}, i)=>{
       const sel = b.id === state.selectedBuild;
-      return `
-        <div class="build-card ${sel ? 'selected' : ''}" onclick="selectBuild('${b.id}')">
-          <div class="row" style="justify-content:space-between;margin-bottom:4px">
-            <strong style="font-size:14px">${b.name}</strong>
-            ${sel ? '<span class="badge">مُختار</span>' : ''}
-          </div>
-          <div class="hint">${b.desc}</div>
-        </div>
-      `;
+      const d = DISP[b.id] || [b.name, b.desc];
+      return `<div class="build-card ${sel ? 'selected' : ''}" onclick="selectBuild('${b.id}')">
+          <div class="row" style="justify-content:space-between;margin-bottom:4px"><strong style="font-size:14px">${d[0]}</strong>${i === 0 && window.susSkills ? '<span class="badge">⭐ الأنسب ليك</span>' : (sel ? '<span class="badge blue">مختار</span>' : '')}</div>
+          <div class="hint">${d[1]}</div></div>`;
     }).join('');
   }
 
+  goal = $('optGoal')?.value || goal;
   const chosen = combatPresets.find(b=>b.id === state.selectedBuild) || combatPresets[0];
   const r = getGearRollPresets();
   const isSust = chosen.id === 'sustainable' || goal === 'sust';
@@ -2403,7 +2424,7 @@ function renderBuilds(){
   const pantsPrice = Math.max(18, Math.round((goal === 'surv' ? 125 : (isSust ? 84 : 102)) * (isSust ? Math.min(1.2, econFactor) : econFactor)));
   const singleSetPrice = wepPrice + chestPrice + pantsPrice;
 
-  const battleReward = Math.max(0, +($('inBattleReward')?.value || 260));
+  const battleReward = Math.max(0, +($('inBattleReward')?.value || 0));
   const plan = computeEconomicBuildPlan(budget, dailyIncome, battleReward, spendCapPct, singleSetPrice, goal);
 
   const SK2GRID = { Attack:'attack', Precision:'precision', Crit:'criticalChance', CritDmg:'criticalDamages', Armor:'armor', Dodge:'dodge', Health:'health', Hunger:'hunger', LootChance:'lootChance', Production:'production', Energy:'energy', Management:'management' };
@@ -2526,14 +2547,26 @@ function renderBuilds(){
   const costPer1MDmg = totalDamage > 0 ? ((totalAllCosts / totalDamage) * 1000000).toFixed(2) : '0.00';
 
   if($('buildOutput')){
+    const dn = (({ sustainable:'💰 اقتصادي', tank:'🛡️ تحمّل', assassin:'🎯 ضرر عالي', looter:'💎 غنائم' })[chosen.id]) || chosen.name;
+    const netCol = netAfterRewardAndIncome >= 0 ? 'var(--green)' : 'var(--red)';
     $('buildOutput').innerHTML = `
       <div class="alert ok" style="background:#0c1e2e;border-color:#26527a;color:var(--ink)">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-          <strong style="color:var(--green)">⚡ ${chosen.name} · ${pts} نقطة · ميزانية $${budget}</strong>
-          <span class="badge blue">💰 دخل يومي: ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} (${facInfo.source})</span>
-          <span class="badge ${netAfterRewardAndIncome>=0?'':'danger'}">صافي اليوم (دخل ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} + معركة +$${battleReward.toFixed(0)}${bountyReward>0?` + باونتي +$${bountyReward.toFixed(0)}`:''} − تكاليف $${totalAllCosts.toFixed(2)}): ${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</span>
+        <div style="margin-bottom:10px"><strong style="color:var(--green)">⚡ البيلد المختار: ${dn}</strong> <span class="hint">· ${pts} نقطة ${window.susSkills ? '(حقيقية من حسابك)' : ''}</span></div>
+        <div class="grid-4" style="margin-bottom:10px">
+          <div class="stat-box"><small>صافي اليوم</small><strong style="color:${netCol}">${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</strong><div class="hint">دخل − تكاليف</div></div>
+          <div class="stat-box"><small>💥 الضرر المتوقع</small><strong class="red">${totalDamage.toLocaleString()}</strong><div class="hint">${Math.round(avgHit).toLocaleString()} × ${totalHits} ضربة</div></div>
+          <div class="stat-box"><small>💸 تكلفة اليوم</small><strong>$${totalAllCosts.toFixed(2)}</strong><div class="hint">جير + ذخيرة + أكل</div></div>
+          <div class="stat-box"><small>💰 دخلك اليومي</small><strong class="blue">${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)}</strong><div class="hint">${facInfo.real ? 'حقيقي من مصانعك' : 'تقدير'}</div></div>
         </div>
-
+        ${bountyLine ? `<div class="econ-ledger" style="margin-bottom:10px">${bountyLine}</div>` : ''}
+        <div class="card-title" style="font-size:13px;margin:6px 0"><span>🎒 الجير (${window.susAuto && window.susAuto.gear && Object.keys(window.susAuto.gear).length ? 'اللي لابسه فعلا + المقترح للناقص' : 'مقترح من السوق'})</span></div>
+        <div class="pk-grid2">${slotCards}</div>
+        <div class="pk-cons">
+          <div class="pk-cons-item"><span>ذخيرة ×${ammoNeeded.toLocaleString()}</span><b dir="ltr">$${ammoCost.toFixed(2)}</b></div>
+          <div class="pk-cons-item"><span>أكل ×${foodNeeded}</span><b dir="ltr">$${foodCost.toFixed(2)}</b></div>
+        </div>
+        <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--gold)">🔍 تفاصيل الحساب والسكيلات</summary>
+        <div style="margin-top:10px">
         <div class="econ-ledger">
           <div>• تكلفة المعدات (Gear): <b style="color:var(--red)">-$${gearCostLive.toFixed(2)}</b> (${plan.setsCount} طقم · ${plan.piecesNeeded} قطعة)</div>
           <div>• تكلفة المستهلكات (Ammo + Food): <b style="color:var(--red)">-$${consumablesCost.toFixed(2)}</b></div>
@@ -2541,40 +2574,10 @@ function renderBuilds(){
           <div>• عائد المعركة المتوقع / كلفة 1M ضرر: <b style="color:var(--gold)">+$${battleReward.toFixed(2)}</b> · <b>$${costPer1MDmg}/1M</b></div>
           ${bountyLine}
         </div>
-
-        <div class="pk-grid2">${slotCards}</div>
-
-        <div class="pk-cons">
-          <div class="pk-cons-item"><span>ذخيرة وسط ×${ammoNeeded.toLocaleString()}</span><b dir="ltr">$${ammoCost.toFixed(2)} · $${mkt.ammoPrice.toFixed(3)}/طلقة</b></div>
-          <div class="pk-cons-item"><span>سمك مطبوخ ×${foodNeeded}</span><b dir="ltr">$${foodCost.toFixed(2)} · HP +${Math.round(foodHealPct * 100)}%</b></div>
-        </div>
-
-        <div class="grid-4" style="margin-bottom:12px">
-          <div class="stat-box">
-            <small>💥 إجمالي الدامج المتوقع</small>
-            <strong class="red">${totalDamage.toLocaleString()}</strong>
-            <div class="hint">${Math.round(avgHit).toLocaleString()} / ضربة × ${totalHits} ضربة</div>
-          </div>
-          <div class="stat-box">
-            <small>🔫 عدد الطلقات المطلوبة</small>
-            <strong class="blue">${ammoNeeded.toLocaleString()} طلقة</strong>
-            <div class="hint">تكلفة الطلقات: $${ammoCost.toFixed(2)} ($${mkt.ammoPrice.toFixed(2)}/طلقة)</div>
-          </div>
-          <div class="stat-box">
-            <small>🍖 عدد وجبات الأكل المطلوبة</small>
-            <strong class="gold">${foodNeeded} وجبة</strong>
-            <div class="hint">تكلفة الأكل: $${foodCost.toFixed(2)} ($${mkt.foodPrice.toFixed(2)}/وجبة)</div>
-          </div>
-          <div class="stat-box">
-            <small>🛡️ قطع الجير المطلوبة</small>
-            <strong>${plan.piecesNeeded} قطع (${plan.setsCount} طقم)</strong>
-            <div class="hint">تكلفة الجير: $${gearCostLive.toFixed(2)} (طقم $${liveSetPrice.toFixed(0)} بأسعار السوق الحية)</div>
-          </div>
-        </div>
-
-        <div class="card-title" style="font-size:13px;margin-bottom:8px;margin-top:4px"><span>توزيعة نقاط السكيلات (${allocSource})</span></div>
+        <div class="card-title" style="font-size:13px;margin:10px 0 8px"><span>السكيلات (${allocSource})</span></div>
         <div class="spy-grid">${allocCards}</div>
-        <div class="hint" style="margin-top:8px">💰 إجمالي التكلفة / الصافي: <strong style="color:${netAfterRewardAndIncome>=0?'var(--green)':'var(--red)'}">$${totalAllCosts.toFixed(2)} (${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)})</strong></div>
+        <div class="hint" style="margin-top:8px">المصدر: ${facInfo.source}</div>
+        </div></details>
       </div>
     `;
   }
