@@ -582,7 +582,7 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         <div class="hint" id="susHint" style="margin-top:8px"></div>
         <div class="hint" id="susGearHint" style="margin-top:4px"></div>
         <div id="gearRows"></div>
-        <div style="margin-top:10px;max-width:320px"><label>دخل الشركات + الأساس ($/يوم) - الـAPI لا يعرضه</label><input type="number" class="sus-in" id="susCompany" value="0" min="0" step="0.01" oninput="recalcAll()"></div>
+        <div style="margin-top:10px;max-width:320px"><label>دخل الشركات ($/يوم) — تلقائي من ماكينات مصانعك، تقدر تعدله يدوي</label><input type="number" class="sus-in" id="susCompany" value="0" min="0" step="0.01" oninput="this.dataset.manual='1';recalcAll()"></div>
         <div class="hint" style="margin-top:4px">ملاحظة: كل شيء تلقائي من ملف اللاعب (الجير المُجهَّز وأسعاره الحية، الذخيرة، المراوغة، فرصة الغنيمة، الدقة، أسعار الأكل والسكراب والأكياس) بنفس معادلة warera-war-planner. الأكل يُحسب حسب نوع الطعام المختار في مخطط H&H لأن مخزونك غير متاح بدون مفتاح. الوحيد اليدوي هو دخل الشركات والأساس (الـAPI العام لا يعرض أرباحها ولا الرواتب)، تدخله مرة وتتحفظ في المتصفح. الحبة: بفّ +60% لمدة 8 ساعات ثم ديبف -60% لمدة 18 ساعة، والدورة اليومية الافتراضية = 8 ساعات بفّ + 16 ساعة ديبف وتكلفة الحبة مرة واحدة. غنيمة المعارك = 0.17$ لكل 1000 ضرر. الصافي السالب يعني ربح.</div>
       </div>
     </div>
@@ -1763,6 +1763,8 @@ async function fetchCompanies(){
       state.companies = det.filter(Boolean).map(r => ({ ...r, production: +(r.production ?? r.productionPerHour ?? 0), itemCode: r.itemCode }));
     }catch(_){}
     const info = computeCompaniesDailyIncome();
+    if($('susCompany') && !$('susCompany').dataset.manual){ $('susCompany').value = Math.max(0, info.factoryIncome).toFixed(2); }
+    try{ renderDashMarketLive(); }catch(_){}
     if(list.length){
       $('userCompaniesList').textContent = `🏭 لديك ${list.length} مصنع/شركة · صافي الدخل اليومي الفعلي: $${info.income.toFixed(2)}`;
     }else{
@@ -2378,8 +2380,27 @@ function renderGearMarket(){
     `<div class="mk-group"><div class="mk-title">${title}</div><div class="mk-row">${[1,2,3,4,5,6].map(t=>gearChip(slot, TIER_RARITY[t], t, slot)).join('')}</div></div>`).join('');
   el.innerHTML = `<div class="mk-group"><div class="mk-title">🔫 الأسلحة</div><div class="mk-row">${['knife','gun','rifle','sniper','tank','jet'].map((code,i)=>gearChip(code, code.toUpperCase(), i + 1)).join('')}</div></div>` + armorRows;
 }
+function renderDashMarketLive(){
+  const P = window.susPrices || {};
+  const names = {}; MARKET_GROUPS.forEach(g => g.items.forEach(([c, n]) => { names[c] = n; }));
+  let best = null;
+  Object.entries(COMPANY_RECIPES).forEach(([code, rc]) => {
+    const pr = +P[code] || 0; if(pr <= 0) return;
+    let inCost = 0, ok = true;
+    Object.entries(rc.inputs).forEach(([k, n]) => { const ip = +P[k] || 0; if(ip <= 0) ok = false; inCost += n * ip; });
+    if(!ok) return;
+    const perPP = (pr - inCost) / rc.pp;
+    if(!best || perPP > best.perPP) best = { code, perPP, pr, inCost };
+  });
+  if(!best || !$('dashMarket')) return;
+  const mine = (state.companies || []).filter(c => c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine != null);
+  const pph = mine.reduce((a, c) => a + (+c.activeUpgradeLevels.automatedEngine || 0), 0);
+  $('dashMarket').textContent = `الأربح لكل نقطة إنتاج: ${names[best.code] || best.code}`;
+  $('dashMarketSub').textContent = `$${best.perPP.toFixed(2)} / نقطة (بيع $${best.pr.toFixed(2)}${best.inCost > 0 ? ` − خامات $${best.inCost.toFixed(2)}` : ''})` + (pph ? ` · ماكيناتك ${pph} نقطة/ساعة ≈ $${(pph * 24 * best.perPP).toFixed(0)}/يوم لو كلها على الصنف ده` : '');
+}
 function renderMarketPricesLive(){
   renderGearMarket();
+  try{ renderDashMarketLive(); }catch(_){}
   const grid = $('marketLiveGrid'); if(!grid) return;
   const P = window.susPrices || {};
   grid.innerHTML = MARKET_GROUPS.map(g => {
@@ -2609,7 +2630,7 @@ function renderBuilds(){
       </div>
     `;
   }
-  if($('dashBuild')) $('dashBuild').textContent = `${chosen.name} (${plan.setsCount} طقم)`;
+  if($('dashBuild')) $('dashBuild').textContent = `${({ sustainable:'💰 اقتصادي', tank:'🛡️ تحمّل', assassin:'🎯 ضرر عالي', looter:'💎 غنائم' })[chosen.id] || chosen.name} (${plan.setsCount} طقم)`;
   if($('dashFactory')) $('dashFactory').textContent = `دخل يومي: $${dailyIncome.toFixed(2)} · تكلفة البيلد: $${totalAllCosts.toFixed(2)} · الدامج: ${totalDamage.toLocaleString()}`;
 }
 
@@ -2649,7 +2670,7 @@ function renderProducts(){
   });
   const best = [...evaluated].sort((a,b)=>b.totalProfit - a.totalProfit)[0];
 
-  if(best){
+  if(best && !(window.susPrices && Object.keys(window.susPrices).length)){
     $('dashMarket').textContent = `${best.name}: +$${best.totalProfit.toFixed(1)}`;
     $('dashMarketSub').textContent = `هامش ربح ${best.margin.toFixed(0)}% · ربح القطعة $${best.unitProfit.toFixed(2)}`;
   }
