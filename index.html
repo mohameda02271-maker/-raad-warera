@@ -1727,6 +1727,7 @@ function computeCompaniesDailyIncome(){
 
   if(Array.isArray(state.companies) && state.companies.length){
     state.companies.forEach(c => {
+      if(c && c.disabledAt) return; // معطّلة: مبتنتجش
       const explicit = +(c.dailyNetIncome ?? c.netIncome ?? c.profitPerDay ?? NaN);
       if(!Number.isNaN(explicit)){
         factoryIncome += explicit;
@@ -2422,7 +2423,7 @@ function renderDashMarketLive(){
     if(!best || perPP > best.perPP) best = { code, perPP, pr, inCost };
   });
   if(!best || !$('dashMarket')) return;
-  const mine = (state.companies || []).filter(c => c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine != null);
+  const mine = (state.companies || []).filter(c => !c.disabledAt && c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine != null);
   const pph = mine.reduce((a, c) => a + (+c.activeUpgradeLevels.automatedEngine || 0), 0);
   $('dashMarket').textContent = `الأربح لكل نقطة إنتاج: ${names[best.code] || best.code}`;
   $('dashMarketSub').textContent = `$${best.perPP.toFixed(2)} / نقطة (بيع $${best.pr.toFixed(2)}${best.inCost > 0 ? ` − خامات $${best.inCost.toFixed(2)}` : ''})` + (pph ? ` · ماكيناتك ${pph} نقطة/ساعة ≈ $${(pph * 24 * best.perPP).toFixed(0)}/يوم لو كلها على الصنف ده` : '');
@@ -2450,7 +2451,7 @@ function renderPPRank(){
   if(mine.length){
     const byCode = {}; rows.forEach(r => { byCode[r.code] = r; });
     let tot = 0;
-    const lines = mine.map(c => { const r = byCode[c.itemCode]; const eng = +c.activeUpgradeLevels.automatedEngine || 0; const day = r ? eng * 24 * r.perPP : 0; tot += day; const st = c.activeUpgradeLevels.storage; return `<div class="pk-cons-item"><span>${names[c.itemCode] || c.itemCode} · ماكينة ${eng} PP/h${st != null ? ` · تخزين L${st}` : ''}${c.isFull ? ' · ⚠️ ممتلئ' : ''}</span><b dir="ltr">$${day.toFixed(2)}/يوم</b></div>`; }).join('');
+    const lines = mine.map(c => { const r = byCode[c.itemCode]; const eng = +c.activeUpgradeLevels.automatedEngine || 0; const off = !!c.disabledAt; const day = (r && !off) ? eng * 24 * r.perPP : 0; tot += day; const st = c.activeUpgradeLevels.storage; return `<div class="pk-cons-item"><span>${names[c.itemCode] || c.itemCode} · ماكينة ${eng} PP/h${st != null ? ` · تخزين L${st}` : ''}${c.isFull ? ' · ⚠️ ممتلئ' : ''}${off ? ' · ⛔ معطّلة (مبتنتجش)' : ''}</span><b dir="ltr">${off ? '—' : '$' + day.toFixed(2) + '/يوم'}</b></div>`; }).join('');
     html += `<div class="card-title" style="font-size:16px;margin:16px 0 8px"><span>🏭 مصانعك (حقيقي من حسابك)</span></div>${lines}<div class="hint" style="margin-top:6px">إجمالي الماكينات: <b style="color:var(--green)">$${tot.toFixed(2)}/يوم</b> · ده الإنتاج الآلي بس، من غير شغل العمال.</div>`;
   }
   el.innerHTML = html;
