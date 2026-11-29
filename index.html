@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.9</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.9.1</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1338,6 +1338,7 @@ async function runPlayerSplit(force){
 const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
 const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000 };
 const __trpcMem = {};
+function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
 // ---- request scheduler: keeps RAAD under the API limit (100/min anonymous, 200/min with a key) ----
 const __RQ = { q: [], active: 0, starts: [], pausedUntil: 0, total: 0, byProc: {}, timer: null };
 const RQ_PRIO = { 'gameConfig.getDates': 0, 'user.getUserById': 0, 'user.getUserLite': 0, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
