@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.4</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.5</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -794,6 +794,7 @@ html[data-lang=en] .xp .en{display:block}
         <span class="badge" id="aiModeBadge">محرك مدمج نشط</span>
       </div>
       <div class="chips">
+        <button class="chip" onclick="askPreset('all')">📋 خطتي الآن (الأهم الأول)</button>
         <button class="chip" onclick="askPreset('build')">🎯 أنسب بيلد لحالتي؟</button>
         <button class="chip" onclick="askPreset('hh')">⏱️ أوقف ضرب إمتى للمعركة؟</button>
         <button class="chip" onclick="askPreset('market')">📦 أنهي منتج أكسب في التجارة؟</button>
@@ -801,7 +802,7 @@ html[data-lang=en] .xp .en{display:block}
       </div>
       <div id="chatBox" class="chat-box">
         <div class="msg ai">أهلاً بك في غرفة عمليات رَعـد ⚡
-أنا أقرأ دخلك اليومي، ميزانيتك، أسعار الجير، عدد الطلقات والأكل، وإجمالي الدامج مباشرة.</div>
+أنا بقرا حسابك الحقيقي (المهارات، الجير ومتانته، الصحة والجوع، المصانع، وأسعار السوق) وبرتبلك الأهم الأول مع السبب. اضغط «خطتي الآن».</div>
       </div>
       <div class="row">
         <input id="aiInput" placeholder="اكتب سؤالك التكتيكي هنا..." onkeydown="if(event.key==='Enter')sendAi()" />
@@ -1124,6 +1125,7 @@ function normalizeAr(str){
 }
 
 function navTo(name){
+  if(name === 'ai'){ try{ if(!window.__advShown || window.__advShown !== state.userId){ if(window.susSkills){ window.__advShown = state.userId; setTimeout(() => appendMsg(advisorText('all'), 'ai'), 50); } } }catch(_){} }
   try{ if(typeof injectExplanations === 'function') injectExplanations(); }catch(_){}
   document.querySelectorAll('.tab-view').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(el=>{
@@ -1802,6 +1804,14 @@ async function fetchCompanies(){
     }
     renderBuilds();
   }catch(e){
+    // فشل الجلب (غالبا حد الطلبات): ما نقولش "مفيش مصانع". نعيد المحاولة مرة وبعدها نبين إن الجلب فشل.
+    if(!fetchCompanies._retried){
+      fetchCompanies._retried = true;
+      $('userCompaniesList').textContent = '⏳ جاري إعادة جلب المصانع…';
+      setTimeout(async () => { try{ await fetchCompanies(); }finally{ fetchCompanies._retried = false; } }, 8000);
+    }else{
+      $('userCompaniesList').textContent = '⚠️ تعذّر جلب المصانع (حد طلبات الـ API). جرّب بعد دقيقة، الرقم مش صفر.';
+    }
     state.companies = [];
     renderBuilds();
   }
@@ -2768,22 +2778,89 @@ function appendMsg(text, who='ai'){
   $('chatBox').scrollTop = $('chatBox').scrollHeight;
 }
 
+function advisorFacts(){
+  const F = { has: !!window.susSkills, items: [] };
+  const sk = window.susSkills || {}, vit = window.susVitals || null, au = window.susAuto || null, P = window.susPrices || {};
+  const names = {}; try{ MARKET_GROUPS.forEach(g => g.items.forEach(([c, n]) => { names[c] = n; })); }catch(_){}
+  names.livestock = 'ماشية'; names.mysteriousPlant = 'نبات غامض';
+  const nm = c => names[c] || c;
+  const perPP = code => { const rc = COMPANY_RECIPES[code]; const pr = +P[code] || 0; if(!rc || pr <= 0) return null; let ic = 0; for(const [k,n] of Object.entries(rc.inputs)){ const ip = +P[k] || 0; if(ip <= 0) return null; ic += n * ip; } return (pr - ic) / rc.pp; };
+  let best = null; Object.keys(COMPANY_RECIPES).forEach(c => { const v = perPP(c); if(v != null && (!best || v > best.v)) best = { code: c, v }; });
+  F.best = best; F.nm = nm; F.perPP = perPP;
+  const add = (lvl, title, why, topic) => F.items.push({ lvl, title, why, topic });
+  const now = Date.now();
+  // 1. حالة الجسم والـ debuff
+  if(vit){
+    if(vit.debuffEnd > now){ const m = Math.ceil((vit.debuffEnd - now) / 60000); add(0, `عليك debuff لسه ${m} دقيقة`, 'الـ debuff بيقلل ضررك. الأفضل متضربش دلوقتي واستنى لحد ما يخلص، وتجنب الحبوب لحد ده.', 'hh'); }
+    const hgPct = vit.hg.max ? vit.hg.cur / vit.hg.max : 1, hpPct = vit.hp.max ? vit.hp.cur / vit.hp.max : 1, enPct = vit.en.max ? vit.en.cur / vit.en.max : 1;
+    if(hgPct < 0.3) add(0, `الجوع ${vit.hg.cur}/${vit.hg.max}، كُل قبل المعركة`, `الأكل بيرجّع صحتك وبيسمحلك تكمل ضرب. جوعك بيتعبّى ${vit.hg.regen}/ساعة بس، فمش هيكفي لوحده.`, 'hh');
+    else if(hgPct < 0.6) add(1, `الجوع ${vit.hg.cur}/${vit.hg.max} نص تقريبا`, 'اشحنه قبل ما تدخل معركة طويلة علشان متقفش في النص.', 'hh');
+    if(hpPct < 0.5) add(0, `الصحة ${Math.round(hpPct * 100)}% بس`, 'صحتك قليلة: أي ضربة ممكن توقعك. استنى تتعبّى أو كُل.', 'hh');
+    if(enPct >= 0.95 && vit.en.max) add(2, `الطاقة ممتلئة (${vit.en.cur}/${vit.en.max})`, 'طاقتك واقفة عند الحد ومش بتتجمع، يعني بتضيع. استخدمها (شغل أو قتال).', 'hh');
+  }
+  // 2. المصانع
+  const cs = Array.isArray(state.companies) ? state.companies : [];
+  if(!cs.length && state.userId) add(2, 'مفيش مصانع متسجلة في الحساب', 'ممكن يكون جلب المصانع فشل بسبب حد الطلبات. اضغط تحديث بعد دقيقة. لو فعلا مفيش، أول مصنع بيجيب دخل سلبي يومي.', 'roi');
+  let lostDay = 0; const disabled = [];
+  cs.forEach(c => {
+    const eng = +(c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine) || 0; const v = perPP(c.itemCode); const rc = COMPANY_RECIPES[c.itemCode];
+    if(c.disabledAt && eng && v != null && rc){ const d = eng * 24 / 1 * v; lostDay += d; disabled.push(nm(c.itemCode)); }
+  });
+  if(disabled.length) add(0, `${disabled.length} مصنع معطّل: ${disabled.join('، ')}`, `مبتنتجش دلوقتي. لو شغلتهم تكسب حوالي $${lostDay.toFixed(2)} في اليوم زيادة (من ماكيناتهم وأسعار السوق الحالية).`, 'roi');
+  const full = cs.filter(c => c.isFull && !c.disabledAt);
+  if(full.length) add(0, `${full.length} مصنع ممتلئ: ${full.map(c => nm(c.itemCode)).join('، ')}`, 'المخزن مليان فالمصنع وقف إنتاج. بيع أو اسحب الإنتاج علشان يكمل، وإلا بتخسر ساعات إنتاج.', 'roi');
+  const act = cs.filter(c => !c.disabledAt && c.itemCode);
+  if(best && act.length){
+    act.forEach(c => {
+      const v = perPP(c.itemCode); const eng = +(c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine) || 0;
+      if(v != null && eng && v < best.v * 0.75){ const gain = eng * 24 * (best.v - v); if(gain >= 3) add(1, `مصنع ${nm(c.itemCode)} ربحه أقل من الأفضل`, `بيكسب $${v.toFixed(3)} لكل نقطة إنتاج، و${nm(best.code)} بيكسب $${best.v.toFixed(3)}. لو حوّلته (والخامات متاحة) تكسب حوالي $${gain.toFixed(2)} زيادة في اليوم. شوف تكلفة التحويل الأول.`, 'market'); }
+    });
+    const lowEng = act.filter(c => (+(c.activeUpgradeLevels && c.activeUpgradeLevels.automatedEngine) || 0) < 7 && perPP(c.itemCode) > 0);
+    if(lowEng.length){ const t = lowEng.map(c => ({ c, g: 24 / COMPANY_RECIPES[c.itemCode].pp * perPP(c.itemCode) * COMPANY_RECIPES[c.itemCode].pp })).sort((a, b) => b.g - a.g)[0]; if(t) add(2, `ترقية ماكينة ${nm(t.c.itemCode)}`, `كل مستوى ماكينة بيزود حوالي $${t.g.toFixed(2)} في اليوم لمصنعك ده (أعلى مكسب ترقية عندك). قارنه بتكلفة الترقية جوه اللعبة.`, 'roi'); }
+  }
+  // 3. الجير
+  if(au && au.gear){
+    const slots = ['weapon','helmet','chest','pants','gloves','boots']; const missing = slots.filter(sl => !au.gear[sl]);
+    const nameSlot = { weapon:'السلاح', helmet:'الخوذة', chest:'الصدرية', pants:'البنطلون', gloves:'الجوانتي', boots:'الجزمة' };
+    if(missing.length) add(1, `قطع ناقصة: ${missing.map(x => nameSlot[x]).join('، ')}`, 'كل قطعة ناقصة بتقلل الضرر أو الدرع. شوف تاب التجميعة لاقتراح قطعة بسعرها الحي.', 'build');
+    slots.forEach(sl => { const g = au.gear[sl]; if(g && g.state != null && g.maxState){ const pct = g.state / g.maxState; if(pct < 0.25) add(pct < 0.1 ? 0 : 1, `${nameSlot[sl]} متانتها ${Math.round(pct * 100)}%`, 'القطعة قربت تخلص. لو اتكسرت هتخسر مفعولها في نص المعركة، بدلها أو صلّحها قبل ما تضرب.', 'build'); } });
+    if(!au.ammoCode) add(1, 'مفيش ذخيرة متجهزة', 'بدون ذخيرة بتضرب أضعف. جهّز ذخيرة من السوق قبل المعركة.', 'build');
+  }
+  // 4. المهارات
+  if(F.has){
+    const pickWeak = [['precision','الدقة'], ['criticalChance','فرصة الكريت'], ['attack','الهجوم'], ['health','الصحة'], ['hunger','الجوع']].filter(([k]) => (sk[k] || 0) === 0);
+    if(pickWeak.length) add(1, `مهارات صفر: ${pickWeak.map(x => x[1]).join('، ')}`, 'مهارات أساسية للقتال وهي صفر. نقطة أو اتنين فيها غالبا أنفع من تكديس كل النقاط في مهارة واحدة.', 'build');
+    const total = Object.values(sk).reduce((a, b) => a + b, 0) || 1;
+    const top = Object.entries(sk).sort((a, b) => b[1] - a[1])[0];
+    if(top && top[1] / total > 0.45) add(2, `أكتر من نص نقاطك في مهارة واحدة (${top[0]})`, 'التركيز العالي بيدي ضرر عالي بس بيضعف التحمّل. راجع التوزيع في تاب التجميعة.', 'build');
+    if((sk.production || 0) === 0 && act.length) add(2, 'مهارة الإنتاج صفر وعندك مصانع', 'الإنتاج بيأثر على شغل العمال، ومع مصانعك الآلية فتأثيره صغير. مش أولوية لو كل شغلك ماكينات.', 'build');
+  }
+  F.items.sort((a, b) => a.lvl - b.lvl);
+  return F;
+}
+function advisorText(topic){
+  const F = advisorFacts();
+  if(!F.has) return 'اكتب اسمك في الرئيسية واضغط تحليل الأول. من غير بياناتك الحقيقية مقدرش أديك نصيحة مخصصة، ومش هقولك كلام عام.';
+  const icon = ['🔴 الآن', '🟠 مهم', '🟢 لما تفضى'];
+  let list = F.items;
+  if(topic && topic !== 'all'){ const f = list.filter(x => x.topic === topic); if(f.length) list = f; }
+  if(!list.length) return '✅ مفيش حاجة تستاهل تحذير في حسابك حاليا: الصحة والجوع تمام، الجير سليم، والمصانع شغالة. استمر.';
+  const out = list.slice(0, 6).map((x, i) => `${i + 1}. ${icon[x.lvl]} ${x.title}\n   السبب: ${x.why}`).join('\n\n');
+  const extra = topic === 'market' && F.best ? `\n\nأربح صنف دلوقتي: ${F.nm(F.best.code)} بحوالي $${F.best.v.toFixed(3)} لكل نقطة إنتاج (من الأسعار الحية).` : '';
+  return `📋 خطتك مرتبة بالأهم (من بياناتك الحقيقية):\n\n${out}${extra}`;
+}
 function builtInAdvisor(prompt){
-  const p = prompt.toLowerCase();
-  if(p.includes('بيلد') || p.includes('build') || p.includes('تجميع')){
-    return `🎯 البيلد المختار "${$('dashBuild').textContent}" مبني على دخلك وميزانيتك · ${$('dashFactory').textContent}.`;
-  }
-  if(p.includes('ضرب') || p.includes('وقف') || p.includes('معرك') || p.includes('hh')){
-    return `⏱️ خطة المعركة الحالية:\n` + $('hhResult').innerText;
-  }
-  if(p.includes('سوق') || p.includes('منتج') || p.includes('تجار')){
-    return `📦 أفضل صفقة تجارية في قائمتك حالياً: ${$('dashMarket').textContent} (${$('dashMarketSub').textContent}).`;
-  }
-  return `📊 ملخص غرفة العمليات:\n• ${$('badgePlayer').textContent} | ${$('badgeCountry').textContent} | ${$('badgeMu').textContent}\n• ${$('dashFactory').textContent}\n• متوسط الضربة: ${$('outAvgHit').textContent}`;
+  const p = (prompt || '').toLowerCase();
+  if(p.includes('بيلد') || p.includes('build') || p.includes('تجميع') || p.includes('جير') || p.includes('مهار')) return advisorText('build');
+  if(p.includes('ضرب') || p.includes('وقف') || p.includes('معرك') || p.includes('hh') || p.includes('أكل') || p.includes('جوع')) return advisorText('hh');
+  if(p.includes('سوق') || p.includes('منتج') || p.includes('تجار') || p.includes('صنف')) return advisorText('market');
+  if(p.includes('مصنع') || p.includes('أطور') || p.includes('اطور') || p.includes('roi') || p.includes('دخل')) return advisorText('roi');
+  return advisorText('all');
 }
 
 function askPreset(type){
   const map = {
+    all: 'إيه الأهم أعمله دلوقتي؟',
     build: 'ما هي أنسب تجميعة لحالتي الحالية؟',
     hh: 'أوقف ضرب إمتى عشان ألحق المعركة الجاية فل؟',
     market: 'أنهي منتج أكسب في التجارة دلوقتي؟',
@@ -2804,7 +2881,7 @@ async function sendAi(){
     return;
   }
   try{
-    const context = `${$('badgePlayer').textContent}, ${$('dashFactory').textContent}, AvgHit:${$('outAvgHit').textContent}`;
+    const context = `${$('badgePlayer').textContent}, ${$('dashFactory').textContent}, AvgHit:${$('outAvgHit').textContent}. Real findings: ${advisorText('all')}`;
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gKey },
