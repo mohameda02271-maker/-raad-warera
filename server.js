@@ -10,7 +10,7 @@ import { DEFS, PATHS, NEIGHBORS } from './gamedata.js';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_FILE = process.env.DATA_FILE || path.join(ROOT, 'data.json');
 const PORT = Number(process.env.PORT) || 8080; // Railway injects PORT; 8080 is just the local fallback
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 // The world stays locked until the owner claims the admin account with this secret.
 // If the env var is missing, a one-time secret is generated and printed to the log,
 // so a public URL can never hand admin to a stranger.
@@ -24,6 +24,8 @@ if (!db.speed) db.speed = 1;
 if (!db.alliances) { db.alliances = {}; db.allySeq = 0; }
 if (!db.market) { db.market = []; db.marketSeq = 0; }
 if (!db.chat) db.chat = {};
+if (!db.companies) { db.companies = {}; db.coSeq = 0; }
+if (!db.coSeq) db.coSeq = 0;
 let dirty = false;
 const save = () => {
     if (!dirty) return;
@@ -45,7 +47,39 @@ const REGEN = 0.10;                       // of bar max, per hour
 const WORK = { energy: 10, salary: 50, tax: 0.10, xp: 10 };
 const HIT = { health: 10, xp: 2 };
 const WAR_BASE_THRESHOLD = 5000;
-const COMPANY = { price: 500, income: 5 }; // per hour
+const COMPANY = { price: 500, income: 5 }; // legacy single-company price (old worlds)
+
+// ---------- batch 2: companies with employees, recipes, laws, daily streaks ----------
+const CO_TYPES = {
+    mine: { name: 'منجم حديد', icon: '⛏', cost: 600, good: 'iron', per: 6, desc: 'كل وردية: 6 حديد لصاحب الشركة' },
+    farm: { name: 'مزرعة قمح', icon: '🌾', cost: 500, good: 'wheat', per: 8, desc: 'كل وردية: 8 قمح لصاحب الشركة' },
+    workshop: { name: 'ورشة ذخيرة', icon: '🔧', cost: 900, good: 'ammo', per: 3, desc: 'كل وردية: 3 ذخيرة متوسطة لصاحب الشركة' },
+};
+const coMaxEmp = (owner) => 3 + (owner.skills.companies || 0) + (owner.skills.management || 0);
+const CO_SLOTS = (p) => 3 + (p.skills.companies || 0);
+// recipes: raw goods -> usable items. Every recipe runs on your own factory output.
+const RECIPES = [
+    { id: 'bread', name: 'عيش', icon: '🍞', needs: { wheat: 2 }, gives: '1 عيش (+10 صحة)' },
+    { id: 'meal', name: 'وجبة', icon: '🍲', needs: { wheat: 3 }, gives: '1 وجبة (+20 صحة)' },
+    { id: 'feast', name: 'وليمة', icon: '🍖', needs: { wheat: 8 }, gives: '1 وليمة (+30 صحة)' },
+    { id: 'ammo:light', name: 'ذخيرة خفيفة', icon: '🔸', needs: { iron: 2 }, gives: '1 ذخيرة +10% ضرر' },
+    { id: 'ammo:mid', name: 'ذخيرة متوسطة', icon: '🔹', needs: { iron: 3 }, gives: '1 ذخيرة +20% ضرر' },
+    { id: 'ammo:heavy', name: 'ذخيرة ثقيلة', icon: '🔶', needs: { iron: 5 }, gives: '1 ذخيرة +40% ضرر' },
+];
+// laws: proposed by a citizen, open 24h, all citizens vote. Passes with yes > no and enough votes.
+const LAWS = {
+    tax10: { name: 'ضريبة دخل 10%', tag: 'اقتصاد', desc: 'تخفيض ضريبة الدخل على كل مواطن', effect: { taxRate: 0.10 } },
+    tax20: { name: 'ضريبة دخل 20%', tag: 'اقتصاد', desc: 'رفع ضريبة الدخل لتغطية الخزينة', effect: { taxRate: 0.20 } },
+    tax30: { name: 'ضريبة دخل 30%', tag: 'اقتصاد', desc: 'ضريبة حرب عالية على الدخل', effect: { taxRate: 0.30 } },
+    mkt0: { name: 'إلغاء ضريبة السوق', tag: 'سوق', desc: 'صفر ضريبة على البيع في السوق', effect: { marketTax: 0 } },
+    mkt10: { name: 'ضريبة سوق 10%', tag: 'سوق', desc: '10% على كل بيعة في السوق للخزينة', effect: { marketTax: 0.10 } },
+    wage40: { name: 'حد أدنى للأجور 40 ج', tag: 'عمل', desc: 'مفيش شركة تدفع أقل من 40 ج للوردية', effect: { minWage: 40 } },
+    wage70: { name: 'حد أدنى للأجور 70 ج', tag: 'عمل', desc: 'حماية للعمال: أقل أجر 70 ج للوردية', effect: { minWage: 70 } },
+    grant: { name: 'منحة مواطنة 100 ج', tag: 'خزينة', desc: 'الخزينة تدفع 100 ج لكل مواطن مرة واحدة', effect: { grant: 100 } },
+    conscript: { name: 'التجنيد الإجباري', tag: 'حرب', desc: '+15% ضرر لكل مواطن لمدة 48 ساعة', effect: { warBonus: 0.15, warBonusHours: 48 } },
+};
+const LAW_VOTE_MS = Number(process.env.LAW_VOTE_MS) || 24 * 3600000; // 24h; env override only for local tests
+const DAILY = { base: 60, step: 20, xp: 15 };
 // factories: the player builds these on his land; upkeep per hour, goods per hour.
 // chain: mine -> iron -> (craft weapons/ammo, ammo plant, war supply); farm -> wheat -> meals
 const FACTORIES = {
@@ -177,6 +211,7 @@ function newPlayer(name, admin) {
         weapon: 0, armorGear: 0, ammo: { light: 0, mid: 0, heavy: 0 },
         foods: { bread: 1, meal: 0, feast: 0 }, companiesOwned: 0,
         goods: { iron: 0, wheat: 0 }, factories: [], factSeq: 0,
+        job: null, coMigrated: true, streak: { count: 0, last: null },
         totalDamage: 0, lastTick: Date.now(),
     };
 }
@@ -197,6 +232,10 @@ function ensureCountry(id) {
     if (!c.dev) c.dev = {};                   // development budget per region
     if (!c.hist) c.hist = [];                 // daily snapshots for stat cards
     if (!c.unit) c.unit = { name: 'الوحدة الرسمية', focusWar: null, members: [] };
+    if (c.marketTax == null) c.marketTax = 0.05;  // market sales tax, set by law
+    if (c.minWage == null) c.minWage = 0;         // wage floor, set by law
+    if (!c.laws) { c.laws = []; c.lawSeq = 0; }
+    if (c.warBonus == null) c.warBonus = null;
     return c;
 }
 function citizens(id) { return Object.values(db.users).filter(u => u.player.country === id).map(u => u.player); }
@@ -290,9 +329,11 @@ function tickPlayer(p) {
         const max = barMax(p, b);
         p.bars[b] = Math.min(max, p.bars[b] + max * REGEN * hours);
     }
-    // companies pay out
-    if (p.companiesOwned > 0) {
-        p.money += p.companiesOwned * COMPANY.income * (1 + p.skills.management * 0.10) * hours;
+    // companies are real businesses now (batch 2). Old worlds stored only a count — turn each into a mine.
+    if (!p.coMigrated) {
+        for (let i = 0; i < (p.companiesOwned || 0); i++) createCompany(p, 'mine');
+        p.coMigrated = true;
+        p.companiesOwned = Object.values(db.companies).filter(c => c.owner === p.name).length;
     }
     // factories: pay upkeep, then produce. Can't cover upkeep -> the plant sits idle.
     for (const f of p.factories) {
@@ -374,6 +415,8 @@ function hitDamage(p, ammoKind) {
     const missed = Math.random() * 100 >= 50 + p.skills.precision * 5;
     const buff = 0.9 + Math.random() * 0.2;
     let dmg = (p.skills.attack * 4 + w.atk) * (1 + (ammoKind ? AMMOS[ammoKind].bonus : 0)) * (1 + rankBonus(p)) * buff;
+    const cc = p.country && db.countries[p.country];
+    if (cc && cc.warBonus && cc.warBonus.until > Date.now()) dmg *= 1 + cc.warBonus.mult; // conscription law
     let crit = false;
     if (!missed && Math.random() * 100 < w.crit + p.skills.crit * 2) {
         crit = true; dmg *= 2 * (1 + p.skills.critdmg * 0.05);
@@ -490,6 +533,88 @@ function settleElection(c) {
     mark();
 }
 
+// ---------- batch 2 helpers: companies, laws, daily ----------
+function createCompany(owner, type, name) {
+    const def = CO_TYPES[type] || CO_TYPES.mine;
+    const co = {
+        id: ++db.coSeq, owner: owner.name, country: owner.country,
+        name: String(name || def.name).slice(0, 24), type, wage: 40,
+        employees: [], created: Date.now(), totalOut: 0,
+    };
+    db.companies[co.id] = co;
+    owner.companiesOwned = Object.values(db.companies).filter(c => c.owner === owner.name).length;
+    mark();
+    return co;
+}
+function coPublic(co) {
+    const owner = db.users[co.owner] ? db.users[co.owner].player : null;
+    const def = CO_TYPES[co.type] || CO_TYPES.mine;
+    return {
+        id: co.id, name: co.name, type: co.type, icon: def.icon, typeName: def.name,
+        owner: co.owner, country: co.country, wage: co.wage,
+        employees: co.employees.slice(), slots: owner ? coMaxEmp(owner) : 3,
+        out: def.per, good: def.good, totalOut: Math.floor(co.totalOut || 0),
+    };
+}
+function lawPublic(law) {
+    const def = LAWS[law.type] || { name: law.type, tag: '', desc: '' };
+    const yes = Object.values(law.votes).filter(v => v === 'yes').length;
+    const no = Object.values(law.votes).filter(v => v === 'no').length;
+    return {
+        id: law.id, type: law.type, name: def.name, tag: def.tag, desc: def.desc,
+        by: law.by, yes, no, voters: law.votes, closesAt: law.closesAt, status: law.status,
+    };
+}
+function settleLaws(c) {
+    if (!c.laws) { c.laws = []; c.lawSeq = 0; }
+    const now = Date.now();
+    let changed = false;
+    for (const law of c.laws) {
+        if (law.status !== 'open' || now < law.closesAt) continue;
+        const yes = Object.values(law.votes).filter(v => v === 'yes').length;
+        const no = Object.values(law.votes).filter(v => v === 'no').length;
+        const pop = citizens(c.id).length;
+        const quorum = Math.max(1, Math.ceil(pop * 0.34));
+        const def = LAWS[law.type];
+        if (def && yes > no && yes >= quorum) {
+            const eff = def.effect;
+            let paid = true;
+            if (eff.grant != null) {
+                const cost = eff.grant * pop;
+                if (c.treasury < cost) paid = false;
+                else { c.treasury -= cost; for (const pl of citizens(c.id)) pl.money += eff.grant; }
+            }
+            if (paid) {
+                if (eff.taxRate != null) c.taxRate = eff.taxRate;
+                if (eff.marketTax != null) c.marketTax = eff.marketTax;
+                if (eff.minWage != null) c.minWage = eff.minWage;
+                if (eff.warBonus != null) c.warBonus = { mult: eff.warBonus, until: now + (eff.warBonusHours || 48) * 3600000 };
+                law.status = 'passed';
+                logLine(`قانون «${def.name}» عدّى في ${DEFS[c.id].name} (${yes} موافق / ${no} رافض)`);
+                notifyCountry(c.id, `قانون «${def.name}» عدّى — ${def.desc}`);
+            } else {
+                law.status = 'failed';
+                logLine(`قانون «${def.name}» سقط: خزينة ${DEFS[c.id].name} مش قادرة تغطي المنحة`);
+            }
+        } else {
+            law.status = 'failed';
+            logLine(`قانون «${def.name}» سقط في ${DEFS[c.id].name} (${yes} موافق / ${no} رافض — لازم ${quorum} موافق على الأقل)`);
+        }
+        changed = true;
+    }
+    if (c.laws.length > 30) c.laws = c.laws.slice(-30);
+    if (changed) mark();
+}
+function dailyInfo(p) {
+    if (!p.streak) p.streak = { count: 0, last: null };
+    const today = todayStr();
+    const yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const claimedToday = p.streak.last === today;
+    const nextCount = claimedToday ? p.streak.count : (p.streak.last === yest ? Math.min(7, p.streak.count + 1) : 1);
+    const rewards = Array.from({ length: 7 }, (_, i) => DAILY.base + DAILY.step * i);
+    return { claimedToday, count: p.streak.count, nextCount, reward: rewards[nextCount - 1], rewards, sp: nextCount === 7 };
+}
+
 // ---------- public state shaping ----------
 function countryStats(id) {
     const c = db.countries[id];
@@ -524,6 +649,7 @@ function publicCountry(id) {
     if (!db.countries[id]) return null;
     const c = ensureCountry(id);
     settleElection(c);
+    settleLaws(c);
     tickCountry(c);
     const cz = citizens(id);
     return {
@@ -535,6 +661,10 @@ function publicCountry(id) {
         offices: Object.fromEntries(Object.entries(c.offices).map(([k, n]) => [k, { name: n, level: db.users[n] ? db.users[n].player.level : 1 }])),
         clogs: c.clogs.slice(0, 15),
         taxRate: Math.round(c.taxRate * 100),
+        marketTax: Math.round((c.marketTax != null ? c.marketTax : 0.05) * 100),
+        minWage: c.minWage || 0,
+        laws: (c.laws || []).slice(-12).reverse().map(lawPublic),
+        warBonus: c.warBonus && c.warBonus.until > Date.now() ? { mult: c.warBonus.mult, until: c.warBonus.until } : null,
         swornEnemy: c.swornEnemy,
         congress: congress(c),
         unit: c.unit,
@@ -649,6 +779,9 @@ const server = http.createServer(async (req, res) => {
                 weapon: p.weapon, armorGear: p.armorGear, ammo: p.ammo, foods: p.foods, inv: p.inv,
                 companiesOwned: p.companiesOwned, totalDamage: p.totalDamage, rankBonus: rankBonus(p), admin: !!p.admin,
                 goods: { iron: Math.floor(p.goods.iron), wheat: Math.floor(p.goods.wheat) },
+                job: p.job && db.companies[p.job.co] ? { id: p.job.co, name: db.companies[p.job.co].name, owner: db.companies[p.job.co].owner, wage: db.companies[p.job.co].wage } : null,
+                daily: dailyInfo(p),
+                coSlots: CO_SLOTS(p),
                 factories: p.factories.map(f => ({ ...f, upNext: factoryUpgradeCost(f) })),
                 factoryCap: factoryCap(p),
             },
@@ -681,9 +814,17 @@ const server = http.createServer(async (req, res) => {
             },
             shop: { foods: FOODS, weapons: WEAPONS, armors: ARMORS, ammos: AMMOS, skills: SKILLS, skillMax: SKILL_MAX, company: COMPANY, factories: FACTORIES, factoryMaxLevel: FACTORY_MAX_LEVEL, craftAmmoIron: CRAFT_AMMO_IRON, craftMealWheat: CRAFT_MEAL_WHEAT, weaponIron: WEAPONS.map((_, i) => weaponIronCost(i)), supply: SUPPLY },
             cases: CASES.map(c => ({ id: c.id, name: c.name, icon: c.icon, price: c.price })),
-            market: db.market.map(l => ({ id: l.id, seller: l.seller, kind: l.kind, idx: l.idx, price: l.price,
-                name: l.kind === 'weapon' ? WEAPONS[l.idx].name : ARMORS[l.idx].name,
-                stat: l.kind === 'weapon' ? WEAPONS[l.idx].atk + ' ضرر' : ARMORS[l.idx].armor + '% درع' })),
+            coTypes: CO_TYPES, recipes: RECIPES, lawTypes: LAWS,
+            companies: {
+                mine: Object.values(db.companies).filter(c => c.owner === p.name).map(coPublic),
+                hiring: Object.values(db.companies).filter(c => c.owner !== p.name && c.country === p.country).map(coPublic),
+            },
+            market: db.market.map(l => l.kind === 'good'
+                ? { id: l.id, seller: l.seller, kind: 'good', good: l.good, qty: l.qty, price: l.price,
+                    name: l.good === 'iron' ? 'حديد' : 'قمح', stat: l.qty + ' وحدة' }
+                : { id: l.id, seller: l.seller, kind: l.kind, idx: l.idx, price: l.price,
+                    name: l.kind === 'weapon' ? WEAPONS[l.idx].name : ARMORS[l.idx].name,
+                    stat: l.kind === 'weapon' ? WEAPONS[l.idx].atk + ' ضرر' : ARMORS[l.idx].armor + '% درع' }),
         });
     }
 
@@ -747,6 +888,19 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true });
     }
     if (P === '/api/market/sell' && req.method === 'POST') {
+        if (body.kind === 'good') {
+            const good = body.good === 'wheat' ? 'wheat' : 'iron';
+            const qty = Math.floor(Number(body.qty));
+            const price = Math.floor(Number(body.price));
+            if (need(qty >= 1 && qty <= 100000, 'كمية غير صالحة')) return;
+            if (need(price >= 1 && price <= 1e9, 'سعر غير صالح')) return;
+            if (need((p.goods[good] || 0) >= qty, 'الخامة مش كفاية')) return;
+            p.goods[good] -= qty;
+            db.market.push({ id: ++db.marketSeq, seller: p.name, kind: 'good', good, qty, price });
+            logLine(`${p.name} عرض ${qty} ${good === 'iron' ? 'حديد' : 'قمح'} في السوق بـ ${price} ج للوحدة`);
+            mark(); save();
+            return json(res, 200, { ok: true });
+        }
         const kind = body.kind === 'armor' ? 'armor' : 'weapon';
         const idx = Number(body.idx), price = Math.floor(Number(body.price));
         if (need(price >= 1 && price <= 1e9, 'سعر غير صالح')) return;
@@ -763,8 +917,8 @@ const server = http.createServer(async (req, res) => {
         const i = db.market.findIndex(l => l.id === body.id && l.seller === p.name);
         if (need(i >= 0, 'العرض مش موجود')) return;
         const l = db.market.splice(i, 1)[0];
-        const bag = l.kind === 'weapon' ? p.inv.weapons : p.inv.armors;
-        bag[l.idx] = (bag[l.idx] || 0) + 1;
+        if (l.kind === 'good') { p.goods[l.good] = (p.goods[l.good] || 0) + l.qty; }
+        else { const bag = l.kind === 'weapon' ? p.inv.weapons : p.inv.armors; bag[l.idx] = (bag[l.idx] || 0) + 1; }
         mark(); save();
         return json(res, 200, { ok: true });
     }
@@ -773,18 +927,40 @@ const server = http.createServer(async (req, res) => {
         if (need(i >= 0, 'العرض اتباع')) return;
         const l = db.market[i];
         if (need(l.seller !== p.name, 'ده عرضك — تقدر تلغيه بدل ما تشتريه')) return;
-        if (need(p.money >= l.price, 'فلوس غير كافية')) return;
         const seller = db.users[l.seller];
         if (need(seller, 'البائع مش موجود')) return;
+        const mc = db.countries[p.country] || {};
+        const mkt = mc.marketTax != null ? mc.marketTax : 0.05;
+        if (l.kind === 'good') {
+            const qty = Math.min(l.qty, Math.max(1, Math.floor(Number(body.qty) || l.qty)));
+            const total = qty * l.price;
+            if (need(p.money >= total, 'فلوس غير كافية')) return;
+            const gtax = Math.floor(total * mkt);
+            p.money -= total;
+            seller.player.money += total - gtax;
+            mc.treasury = (mc.treasury || 0) + gtax;
+            p.goods[l.good] = (p.goods[l.good] || 0) + qty;
+            l.qty -= qty;
+            if (l.qty <= 0) db.market.splice(i, 1);
+            const gname = l.good === 'iron' ? 'حديد' : 'قمح';
+            logLine(`${p.name} اشترى ${qty} ${gname} من ${l.seller} بـ ${total} ج`);
+            notify(l.seller, `اتباع ${qty} ${gname} لـ ${p.name} بـ ${total} ج (ضريبة السوق ${gtax} ج)`);
+            mark(); save();
+            return json(res, 200, { ok: true, tax: gtax });
+        }
+        if (need(p.money >= l.price, 'فلوس غير كافية')) return;
         db.market.splice(i, 1);
+        const tax = Math.floor(l.price * mkt);
         p.money -= l.price;
-        seller.player.money += l.price;
+        seller.player.money += l.price - tax;
+        mc.treasury = (mc.treasury || 0) + tax;
         const bag = l.kind === 'weapon' ? p.inv.weapons : p.inv.armors;
         bag[l.idx] = (bag[l.idx] || 0) + 1;
-        logLine(`${p.name} اشترى ${l.kind === 'weapon' ? WEAPONS[l.idx].name : ARMORS[l.idx].name} من ${l.seller} بـ ${l.price} ج`);
-        notify(l.seller, `اتباع ${l.kind === 'weapon' ? WEAPONS[l.idx].name : ARMORS[l.idx].name} لـ ${p.name} بـ ${l.price} ج`);
+        const iname = l.kind === 'weapon' ? WEAPONS[l.idx].name : ARMORS[l.idx].name;
+        logLine(`${p.name} اشترى ${iname} من ${l.seller} بـ ${l.price} ج`);
+        notify(l.seller, `اتباع ${iname} لـ ${p.name} بـ ${l.price} ج (ضريبة السوق ${tax} ج)`);
         mark(); save();
-        return json(res, 200, { ok: true });
+        return json(res, 200, { ok: true, tax });
     }
     if (P === '/api/case' && req.method === 'POST') {
         const c = CASES.find(x => x.id === body.caseId);
@@ -829,8 +1005,132 @@ const server = http.createServer(async (req, res) => {
     if (!p.country) return json(res, 400, { error: 'اختر دولة أولًا' });
     const home = db.countries[p.country];
 
+    // ---------- daily login reward + streak ----------
+    if (P === '/api/daily' && req.method === 'POST') {
+        const d = dailyInfo(p);
+        if (need(!d.claimedToday, 'استلمت مكافأة النهاردة — استنى بكرة')) return;
+        p.money += d.reward;
+        p.xp += DAILY.xp;
+        if (d.sp) p.skillPoints += 1;
+        p.streak = { count: d.nextCount, last: todayStr() };
+        gainXp(p);
+        logLine(`${p.name} استلم مكافأة اليوم ${d.nextCount} (${d.reward} ج)`);
+        mark(); save();
+        return json(res, 200, { ok: true, reward: d.reward, streak: d.nextCount, sp: d.sp ? 1 : 0 });
+    }
+
+    // ---------- companies with employees + wages ----------
+    if (P === '/api/company/create' && req.method === 'POST') {
+        const type = String(body.type || '');
+        if (need(CO_TYPES[type], 'نوع شركة غير معروف')) return;
+        const owned = Object.values(db.companies).filter(c => c.owner === p.name).length;
+        if (need(owned < CO_SLOTS(p), 'وصلت لحد الشركات — طوّر مهارة الشركات')) return;
+        const cost = CO_TYPES[type].cost;
+        if (need(p.money >= cost, `محتاج ${cost} ج`)) return;
+        p.money -= cost;
+        const co = createCompany(p, type, String(body.name || '').trim() || CO_TYPES[type].name);
+        logLine(`${p.name} أسّس شركة «${co.name}» في ${DEFS[p.country].name}`);
+        mark(); save();
+        return json(res, 200, { ok: true, id: co.id });
+    }
+    if (P === '/api/company/wage' && req.method === 'POST') {
+        const co = db.companies[Number(body.id)];
+        if (need(co && co.owner === p.name, 'دي مش شركتك')) return;
+        let wage = Math.floor(Number(body.wage));
+        if (need(wage >= 1 && wage <= 5000, 'أجر غير صالح')) return;
+        const cc = db.countries[co.country];
+        if (cc && (cc.minWage || 0) > wage) wage = cc.minWage;
+        co.wage = wage; mark(); save();
+        return json(res, 200, { ok: true, wage });
+    }
+    if (P === '/api/company/fire' && req.method === 'POST') {
+        const co = db.companies[Number(body.id)];
+        if (need(co && co.owner === p.name, 'دي مش شركتك')) return;
+        const who = String(body.name || '');
+        const i = co.employees.indexOf(who);
+        if (need(i >= 0, 'الشخص ده مش موظف عندك')) return;
+        co.employees.splice(i, 1);
+        const w = db.users[who];
+        if (w && w.player.job && w.player.job.co === co.id) w.player.job = null;
+        notify(who, `اتفصلت من شغل «${co.name}»`);
+        mark(); save();
+        return json(res, 200, { ok: true });
+    }
+    if (P === '/api/job/apply' && req.method === 'POST') {
+        const co = db.companies[Number(body.id)];
+        if (need(co, 'الشركة مش موجودة')) return;
+        if (need(co.owner !== p.name, 'دي شركتك — مش محتاج تتوظف فيها')) return;
+        if (need(co.country === p.country, 'الشركة في دولة تانية')) return;
+        const owner = db.users[co.owner] && db.users[co.owner].player;
+        if (need(owner, 'صاحب الشركة مش موجود')) return;
+        if (need(co.employees.length < coMaxEmp(owner), 'الشركة كاملة العدد')) return;
+        if (p.job && p.job.co !== co.id) {
+            const old = db.companies[p.job.co];
+            if (old) { const i = old.employees.indexOf(p.name); if (i >= 0) old.employees.splice(i, 1); }
+        }
+        if (!co.employees.includes(p.name)) co.employees.push(p.name);
+        p.job = { co: co.id };
+        notify(co.owner, `${p.name} بقى يشتغل في شركتك «${co.name}»`);
+        mark(); save();
+        return json(res, 200, { ok: true });
+    }
+    if (P === '/api/job/leave' && req.method === 'POST') {
+        const co = p.job ? db.companies[p.job.co] : null;
+        if (co) { const i = co.employees.indexOf(p.name); if (i >= 0) co.employees.splice(i, 1); }
+        p.job = null; mark(); save();
+        return json(res, 200, { ok: true });
+    }
+
+    // ---------- laws: 24h vote ----------
+    if (P === '/api/law/propose' && req.method === 'POST') {
+        const type = String(body.type || '');
+        if (need(LAWS[type], 'قانون غير معروف')) return;
+        settleLaws(home);
+        if (need(!(home.laws || []).some(l => l.status === 'open'), 'في قانون مفتوح للتصويت بالفعل — استنى يخلص')) return;
+        const law = {
+            id: (home.lawSeq = (home.lawSeq || 0) + 1), type, by: p.name, votes: { [p.name]: 'yes' },
+            createdAt: Date.now(), closesAt: Date.now() + LAW_VOTE_MS, status: 'open',
+        };
+        home.laws.push(law);
+        logLine(`${p.name} قدّم قانون «${LAWS[type].name}» في ${DEFS[p.country].name} — تصويت 24 ساعة`);
+        notifyCountry(p.country, `قانون جديد للتصويت: «${LAWS[type].name}» — عندك 24 ساعة تصوّت`, null);
+        mark(); save();
+        return json(res, 200, { ok: true, id: law.id });
+    }
+    if (P === '/api/law/vote' && req.method === 'POST') {
+        settleLaws(home);
+        const law = (home.laws || []).find(l => l.id === Number(body.id));
+        if (need(law && law.status === 'open', 'القانون مش مفتوح للتصويت')) return;
+        law.votes[p.name] = body.vote === 'no' ? 'no' : 'yes';
+        mark(); save();
+        return json(res, 200, { ok: true });
+    }
+
     if (P === '/api/work' && req.method === 'POST') {
         if (need(p.bars.energy >= WORK.energy, 'طاقة غير كافية')) return;
+        const co = p.job ? db.companies[p.job.co] : null;
+        if (co) {
+            // employed: your shift produces for the owner, the owner pays your wage
+            const owner = db.users[co.owner] && db.users[co.owner].player;
+            if (need(owner, 'صاحب الشركة مش موجود')) return;
+            const def = CO_TYPES[co.type] || CO_TYPES.mine;
+            let wage = co.wage;
+            if ((home.minWage || 0) > wage) wage = home.minWage;
+            if (need(owner.money >= wage, `صاحب «${co.name}» مش قادر يدفع الأجر دلوقتي — جرّب شغل الدولة`)) return;
+            p.bars.energy -= WORK.energy;
+            const boost = 1 + (p.skills.production || 0) * 0.05;
+            const out = def.per * boost;
+            owner.money -= wage;
+            const tax = wage * (home.taxRate != null ? home.taxRate : WORK.tax);
+            p.money += wage - tax;
+            home.treasury += tax;
+            if (def.good === 'ammo') owner.ammo.mid += out; else owner.goods[def.good] = (owner.goods[def.good] || 0) + out;
+            co.totalOut = (co.totalOut || 0) + out;
+            p.xp += WORK.xp; gainXp(p);
+            bumpStat(p, 'work', 1); bumpStat(p, 'goods', out);
+            const mdw = checkMissions(p); mark(); save();
+            return json(res, 200, { ok: true, missions: mdw, wage: Math.round(wage), out: Math.round(out * 10) / 10, company: co.name });
+        }
         p.bars.energy -= WORK.energy;
         const salary = WORK.salary * (1 + p.skills.production * 0.05);
         const tax = salary * (home.taxRate != null ? home.taxRate : WORK.tax);
@@ -856,9 +1156,11 @@ const server = http.createServer(async (req, res) => {
         else if (kind === 'weapon') { const w = WEAPONS[id]; if (need(w && p.money >= w.price, 'فلوس غير كافية')) return; p.money -= w.price; p.inv.weapons[id] = (p.inv.weapons[id] || 0) + 1; p.weapon = id; }
         else if (kind === 'armor') { const g = ARMORS[id]; if (need(g && p.money >= g.price, 'فلوس غير كافية')) return; p.money -= g.price; p.inv.armors[id] = (p.inv.armors[id] || 0) + 1; p.armorGear = id; }
         else if (kind === 'company') {
-            if (need(p.companiesOwned < 1 + p.skills.companies, 'وصلت لحد الشركات — طوّر مهارة شركات')) return;
-            if (need(p.money >= COMPANY.price, 'فلوس غير كافية')) return;
-            p.money -= COMPANY.price; p.companiesOwned++;
+            const owned = Object.values(db.companies).filter(c => c.owner === p.name).length;
+            if (need(owned < CO_SLOTS(p), 'وصلت لحد الشركات — طوّر مهارة شركات')) return;
+            if (need(p.money >= CO_TYPES.mine.cost, 'فلوس غير كافية')) return;
+            p.money -= CO_TYPES.mine.cost;
+            createCompany(p, 'mine');
         }
         else return json(res, 400, { error: 'غير متاح' });
         mark(); save();
@@ -984,6 +1286,16 @@ const server = http.createServer(async (req, res) => {
     }
     if (P === '/api/craft' && req.method === 'POST') {
         const what = String(body.what || '');
+        const rec = RECIPES.find(r => r.id === what);
+        if (rec) {
+            if (need(Object.entries(rec.needs).every(([k, v]) => (p.goods[k] || 0) >= v), 'الخامات مش كفاية')) return;
+            for (const [k, v] of Object.entries(rec.needs)) p.goods[k] -= v;
+            if (rec.id.startsWith('ammo:')) p.ammo[rec.id.slice(5)]++;
+            else p.foods[rec.id] = (p.foods[rec.id] || 0) + 1;
+            bumpStat(p, 'crafts', 1);
+            const mdr = checkMissions(p); mark(); save();
+            return json(res, 200, { ok: true, missions: mdr });
+        }
         if (what === 'meal') {
             if (need(p.goods.wheat >= CRAFT_MEAL_WHEAT, 'قمح غير كافي')) return;
             p.goods.wheat -= CRAFT_MEAL_WHEAT; p.foods.meal++;

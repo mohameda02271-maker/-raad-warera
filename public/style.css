@@ -388,3 +388,32 @@ button.mini{font-size:9px;padding:3px 8px}
 .avatar.big{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--violet),var(--cyan));display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;box-shadow:0 0 18px #7c4dff66}
 .profhero b{font-size:19px}
 .profhero small{color:var(--mut)}
+
+/* ---------- batch 2: daily streak, companies, laws, goods market ---------- */
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.cardhead h4{margin:0}
+.dailycard{border-color:#7c4dff55;background:linear-gradient(160deg,#1a1338cc,#0c0b16cc)}
+.streak{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 10px}
+.streakcell{background:rgba(5,5,13,.6);border:1px solid var(--line);border-radius:10px;padding:5px 2px;text-align:center;font-size:9.5px;color:var(--dim)}
+.streakcell b{display:block;color:var(--gold);font-size:11px}
+.streakcell i{display:block;font-style:normal;color:var(--cyan);font-size:8.5px}
+.streakcell.done{background:#4ade8022;border-color:#4ade8066;color:var(--green)}
+.streakcell.done b{color:var(--green)}
+.streakcell.now{border-color:var(--cyan);box-shadow:0 0 12px #00e5ff44}
+.jobmini{display:flex;flex-direction:column;justify-content:center;gap:4px;text-align:center;font-size:12px;padding:8px}
+.jobmini small{color:var(--dim);font-size:10.5px;line-height:1.35}
+.jobmini button{padding:6px;font-size:11.5px;margin-top:2px}
+.corow{background:rgba(12,10,26,.55);border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
+.wagerow{display:flex;gap:6px;align-items:center;margin:6px 0;font-size:11.5px;color:var(--dim)}
+.wagerow label{white-space:nowrap}
+.wagerow input,.wagerow select{flex:1;min-width:0;padding:7px;border-radius:10px;border:1px solid var(--line);background:rgba(5,5,13,.7);color:var(--txt);font-family:inherit;font-size:12px}
+.wagerow button{flex:0 0 auto;padding:7px 12px;font-size:12px}
+.lawgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.lawchip{background:rgba(5,5,13,.6);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:right;display:flex;flex-direction:column;gap:2px;font-weight:400}
+.lawchip b{font-size:12px;color:var(--txt)}
+.lawchip span{font-size:10px;color:var(--dim)}
+.lawopen{border:1px solid #7c4dff66;border-radius:12px;padding:9px;background:rgba(124,77,255,.08)}
+.votebar{height:6px;border-radius:999px;background:#ff335544;overflow:hidden;margin:6px 0}
+.votebar .yes{height:100%;background:linear-gradient(90deg,#4ade80,#00e5ff)}
+.pill.passed{color:var(--green);border-color:#4ade8066}
+.pill.failed{color:var(--red);border-color:#ff335566}

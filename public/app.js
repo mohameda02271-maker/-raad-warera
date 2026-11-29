@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '1.7.0';
+const CLIENT_VERSION = '1.8.0';
 let S = null, MAP = null;
 let selCountry = null;
 let battle = { warId: null, ammo: 'none' };
@@ -362,10 +362,10 @@ function panelDataKey() { return panelKind ? JSON.stringify([S.notifs, S.chat, S
 function tabDataKey() {
   const y = S.you;
   switch (curTab) {
-    case 'home': return JSON.stringify([y.money, y.skillPoints, y.skills, y.weapon, y.armorGear, y.ammo, y.foods, y.companiesOwned, y.goods, y.factories, S.missions]);
+    case 'home': return JSON.stringify([y.money, y.skillPoints, y.skills, y.weapon, y.armorGear, y.ammo, y.foods, y.goods, y.factories, S.missions, y.job, y.daily, S.companies, y.coSlots]);
     case 'war': return JSON.stringify([S.wars, y.ammo, y.goods, battle, battleView]);
-    case 'gov': { const c = S.countries[y.country] || {}; return JSON.stringify([c.president, c.election, c.treasury, S.alliances]); }
-    case 'market': return JSON.stringify([S.market, y.inv, y.money, mktTab]);
+    case 'gov': { const c = S.countries[y.country] || {}; return JSON.stringify([c.president, c.election, c.treasury, S.alliances, c.laws, c.marketTax, c.minWage, govTab, govCid]); }
+    case 'market': return JSON.stringify([S.market, y.inv, y.money, mktTab, y.goods, S.countries[y.country] && S.countries[y.country].marketTax]);
     case 'map': return JSON.stringify([S.countries, S.wars, selCountry]);
     case 'admin': return JSON.stringify([S.speed]);
     default: return '';
@@ -506,14 +506,84 @@ function renderCountry() {
 }
 
 /* --- home tab --- */
+function dailyCard() {
+  const d = S.you.daily || {};
+  const rw = d.rewards || [60, 80, 100, 120, 140, 160, 180];
+  const cells = rw.map((r, i) => {
+    const day = i + 1;
+    const done = day <= (d.count || 0);
+    const now = !d.claimedToday && day === (d.nextCount || 1);
+    return `<div class="streakcell${done ? ' done' : ''}${now ? ' now' : ''}"><span>يوم ${day}</span><b>${fmt(r)}</b>${day === 7 ? '<i>+1 مهارة</i>' : ''}</div>`;
+  }).join('');
+  return `<div class="card dailycard">
+    <div class="cardhead"><h4>مكافأة اليوم</h4><span class="pill">سلسلة ${d.count || 0} يوم</span></div>
+    <div class="streak">${cells}</div>
+    <button id="btn-daily" class="${d.claimedToday ? 'ghost' : ''}" type="button" ${d.claimedToday ? 'disabled' : ''}>${d.claimedToday ? 'استلمتها النهاردة — استنى بكرة' : `استلم ${fmt(d.reward || rw[(d.nextCount || 1) - 1])} ج`}</button>
+  </div>`;
+}
+
+function jobCard() {
+  const y = S.you, j = y.job;
+  const wage = j ? j.wage : Math.round(50 * (1 + y.skills.production * 0.05));
+  return `<div class="grid2">
+    <button class="bigbtn" id="btn-work" type="button">اشتغل<br><small>${j ? `${fmt(wage)} ج من «${esc(j.name)}»` : `+${fmt(wage)} ج — شغل الدولة`} — 10 طاقة</small></button>
+    <div class="card mini jobmini">
+      <b>${j ? '💼 ' + esc(j.name) : '🚶 مش متوظف'}</b>
+      <small>${j ? `صاحبها ${esc(j.owner)} — أجر ${fmt(j.wage)} ج/وردية` : 'شغل الدولة بيدّيك 50 ج — شركة بيدّيك أجر صاحبها'}</small>
+      ${j ? '<button class="ghost" id="btn-job-leave" type="button">اسيب الشغل</button>' : ''}
+    </div>
+  </div>`;
+}
+
+function companiesBlock() {
+  const y = S.you, C = S.companies || { mine: [], hiring: [] };
+  const types = S.coTypes || {};
+  const gname = g => g === 'iron' ? 'حديد' : g === 'wheat' ? 'قمح' : 'ذخيرة';
+  let h = `<h3>شركاتك <span class="pill">${C.mine.length}/${y.coSlots || 3} — العامل بياخد أجره وأنت بتاخد إنتاجه</span></h3>`;
+  if (!C.mine.length) h += `<p class="hint">مفيش شركات لسه. افتح شركة ووظّف ناس من دولتك: كل وردية للعامل بتطلع خامات ليك، وأنت بتدفع أجره.</p>`;
+  for (const co of C.mine) {
+    h += `<div class="corow">
+      <div class="cardhead"><b>${co.icon} ${esc(co.name)}</b><span class="pill">${esc(co.typeName)}</span></div>
+      <div class="kv"><span>الإنتاج للعامل</span><b>${co.out} ${gname(co.good)} / وردية</b></div>
+      <div class="kv"><span>العمال</span><b>${co.employees.length}/${co.slots}</b></div>
+      <div class="kv"><span>إجمالي الإنتاج</span><b>${fmt(co.totalOut)}</b></div>
+      <div class="wagerow"><label>أجر الوردية</label><input type="number" min="1" value="${co.wage}" data-wage="${co.id}"><button class="cyan" data-setwage="${co.id}" type="button">حفظ</button></div>
+      ${co.employees.map(n => `<div class="regionrow"><span>👤 ${esc(n)}</span><button class="ghost" data-fire="${co.id}:${esc(n)}" type="button">فصل</button></div>`).join('') || '<p class="hint">مفيش عمال — أي حد من دولتك يقدر يشتغل عندك.</p>'}
+    </div>`;
+  }
+  h += `<div class="grid3">${Object.entries(types).map(([k, t]) => `<div class="shopitem">${t.icon} ${esc(t.name)}<span class="have">${esc(t.desc)}</span><b>${fmt(t.cost)} ج</b><button data-cocreate="${k}" type="button">افتح شركة</button></div>`).join('')}</div>`;
+  h += `<h3>شركات بتوظّف في دولتك</h3>`;
+  h += C.hiring.length ? C.hiring.map(co => `<div class="regionrow"><span>${co.icon} <b>${esc(co.name)}</b> <span class="lvl">${esc(co.typeName)}</span><br><small class="have">صاحبها ${esc(co.owner)} — أجر ${fmt(co.wage)} ج — ${co.employees.length}/${co.slots} عامل</small></span>
+    <button class="cyan" data-applyjob="${co.id}" type="button" ${y.job && y.job.id === co.id ? 'disabled' : ''}>${y.job && y.job.id === co.id ? 'انت موظف هنا' : 'اشتغل هنا'}</button></div>`).join('') : '<p class="hint">مفيش شركات تانية في دولتك.</p>';
+  return h;
+}
+
+function bindHomeNew(el) {
+  const d = $('#btn-daily');
+  if (d) d.onclick = async () => { try { const r = await api('/api/daily'); flash(`مكافأة اليوم ${r.streak}: ${r.reward} ج`, 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); } };
+  const jl = $('#btn-job-leave');
+  if (jl) jl.onclick = async () => { try { await api('/api/job/leave'); flash('سيبت الشغل', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); } };
+  el.querySelectorAll('[data-cocreate]').forEach(b => b.onclick = async () => {
+    try { await api('/api/company/create', { type: b.dataset.cocreate }); flash('الشركة اتفتحت', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+  el.querySelectorAll('[data-setwage]').forEach(b => b.onclick = async () => {
+    const inp = el.querySelector(`[data-wage="${b.dataset.setwage}"]`);
+    try { const r = await api('/api/company/wage', { id: Number(b.dataset.setwage), wage: Number(inp.value) }); flash('الأجر بقى ' + r.wage + ' ج', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+  el.querySelectorAll('[data-fire]').forEach(b => b.onclick = async () => {
+    const [id, name] = b.dataset.fire.split(':');
+    try { await api('/api/company/fire', { id: Number(id), name }); flash('اتفصل', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+  el.querySelectorAll('[data-applyjob]').forEach(b => b.onclick = async () => {
+    try { await api('/api/job/apply', { id: Number(b.dataset.applyjob) }); flash('اتوظفت', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+}
+
 function renderHome() {
   const y = S.you, sh = S.shop;
   const wName = sh.weapons[y.weapon] ? sh.weapons[y.weapon].name : '—';
   const aName = sh.armors[y.armorGear] ? sh.armors[y.armorGear].name : '—';
-  let h = `<div class="grid2">
-    <button class="bigbtn" id="btn-work" type="button">اشتغل<br><small>+${Math.round(50 * (1 + y.skills.production * 0.05))} ج — 10 طاقة</small></button>
-    <button class="bigbtn cyan" id="btn-company" type="button">شركاتك: ${y.companiesOwned}<br><small>شركة: ${sh.company.price} ج — ${sh.company.income} ج/ساعة</small></button>
-  </div>
+  let h = dailyCard() + jobCard() + `
   <h3>المهمات <span class="pill">أسرع طريق للفلوس واللفل ونقاط المهارة</span></h3>
   <div class="rtoggle mistoggle">
     <button data-mistab="daily" class="${misTab === 'daily' ? 'on' : ''}" type="button">يومية ${(S.missions || []).filter(m => m.daily && m.done).length}/${(S.missions || []).filter(m => m.daily).length}</button>
@@ -534,11 +604,14 @@ function renderHome() {
     return `<div class="regionrow"><span>${def.name} <span class="lvl">مستوى ${f.level}/${sh.factoryMaxLevel}</span><br><small class="have">${out} — صيانة ${def.upkeep * f.level} ج/ساعة${idle ? ' — <b style="color:var(--red)">هيقف: فلوس الصيانة مش كافية</b>' : ''}</small></span>
       ${f.level < sh.factoryMaxLevel ? `<button class="cyan" data-fup="${f.id}" type="button">طوّر (${fmt(f.upNext)} ج)</button>` : '<span class="pill">ماكس</span>'}</div>`;
   }).join('')}
+  ${companiesBlock()}
   <h3>التصنيع <span class="pill">من غير فلوس — بخامات مصانعك</span></h3>
   <div class="grid3">
-    <div class="shopitem">وجبة (+20 صحة)<span class="have">${sh.craftMealWheat} قمح — عندك: ${fmt(y.goods.wheat)}</span><button data-craft="meal" type="button">اصنع</button></div>
-    ${Object.entries(sh.craftAmmoIron).map(([k, c]) =>
-      `<div class="shopitem">${sh.ammos[k].name}<span class="have">${c} حديد — عندك: ${fmt(y.ammo[k] || 0)}</span><button data-craft="ammo:${k}" type="button">اصنع</button></div>`).join('')}
+    ${(S.recipes || []).map(r => {
+      const ok = Object.entries(r.needs).every(([k, v]) => (y.goods[k] || 0) >= v);
+      const need = Object.entries(r.needs).map(([k, v]) => `${v} ${k === 'iron' ? 'حديد' : 'قمح'}`).join(' + ');
+      return `<div class="shopitem">${r.icon} ${esc(r.name)}<span class="have">${need}</span><span class="have">${esc(r.gives)}</span><button data-craft="${r.id}" type="button" ${ok ? '' : 'disabled'}>اصنع</button></div>`;
+    }).join('')}
   </div>
   <h3>الأكل <span class="pill">الأكل بيعالج الصحة وبياخد 1 جوع</span></h3>
   <div class="grid3">${Object.entries(sh.foods).map(([k, f]) =>
@@ -574,8 +647,8 @@ function renderHome() {
   }
   $('#btn-work').onclick = async () => { try { await api('/api/work'); flash('اشتغلت', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); } };
   $('#tab-home').querySelectorAll('[data-mistab]').forEach(b => b.onclick = () => { misTab = b.dataset.mistab; renderHome(); });
-  $('#btn-company').onclick = async () => { try { await api('/api/buy', { kind: 'company' }); flash('شركة جديدة!', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); } };
   const el = $('#tab-home');
+  bindHomeNew(el);
   el.querySelectorAll('[data-buy]').forEach(b => b.onclick = async () => {
     const [kind, id] = b.dataset.buy.split(':');
     try { await api('/api/buy', { kind, id }); refresh(); } catch (e) { flash(e.message, 'miss'); }
@@ -845,6 +918,7 @@ function renderMarket() {
   let h = `<div class="rtoggle mistoggle">
     <button data-mkt="inv" class="${mktTab === 'inv' ? 'on' : ''}" type="button">🎒 مخزونك</button>
     <button data-mkt="mkt" class="${mktTab === 'mkt' ? 'on' : ''}" type="button">🛒 السوق <b>${(S.market || []).length}</b></button>
+    <button data-mkt="goods" class="${mktTab === 'goods' ? 'on' : ''}" type="button">⛏ خامات <b>${(S.market || []).filter(l => l.kind === 'good').length}</b></button>
     <button data-mkt="cases" class="${mktTab === 'cases' ? 'on' : ''}" type="button">📦 صناديق</button>
   </div>`;
   if (mktTab === 'inv') {
@@ -877,6 +951,20 @@ function renderMarket() {
       <button class="cyan" data-mbuy="${l.id}" type="button" ${y.money < l.price ? 'disabled' : ''}>اشتري ${fmt(l.price)} ج</button></div>`).join('') : '<p class="hint">مفيش عروض دلوقتي — كن أول واحد يبيع</p>';
     if (mine.length) h += `<h3>عروضك</h3>` + mine.map(l => `<div class="skillrow"><span>${esc(l.name)}<br><small class="have">${l.stat}</small></span>
       <button class="ghost" data-mcancel="${l.id}" type="button">إلغاء (${fmt(l.price)} ج)</button></div>`).join('');
+  } else if (mktTab === 'goods') {
+    const goods = (S.market || []).filter(l => l.kind === 'good');
+    const myG = goods.filter(l => l.seller === y.name), otherG = goods.filter(l => l.seller !== y.name);
+    const mt = (S.countries[y.country] || {}).marketTax;
+    h += `<h3>سوق الخامات <span class="pill">ضريبة السوق ${mt != null ? mt : 5}%</span></h3>
+      <div class="card mini"><div class="cardhead"><b>خاماتك</b><span class="pill">حديد ${fmt(y.goods.iron)} · قمح ${fmt(y.goods.wheat)}</span></div>
+      <div class="wagerow"><select id="gsell-good"><option value="iron">⛏ حديد</option><option value="wheat">🌾 قمح</option></select>
+        <input type="number" id="gsell-qty" min="1" placeholder="الكمية"><input type="number" id="gsell-price" min="1" placeholder="سعر الوحدة">
+        <button class="cyan" id="btn-gsell" type="button">اعرض</button></div>
+      <p class="hint">الضريبة بتتخصم من البائع وتروح لخزينة الدولة.</p></div>
+      <h3>عروض الخامات</h3>`;
+    h += otherG.length ? otherG.map(l => `<div class="skillrow"><span>${l.good === 'iron' ? '⛏' : '🌾'} ${esc(l.name)} <span class="lvl">${l.qty} وحدة</span><br><small class="have">${l.price} ج/وحدة — البائع ${esc(l.seller)}</small></span>
+      <button class="cyan" data-gbuy="${l.id}" type="button">اشتري ${fmt(l.price * l.qty)} ج</button></div>`).join('') : '<p class="hint">مفيش خامات معروضة — كن أول واحد يعرض.</p>';
+    if (myG.length) h += `<h3>عروضك</h3>` + myG.map(l => `<div class="skillrow"><span>${esc(l.name)} <span class="lvl">${l.qty} × ${l.price} ج</span></span><button class="ghost" data-mcancel="${l.id}" type="button">إلغاء</button></div>`).join('');
   } else {
     h += `<h3>الصناديق <span class="pill">حظك ممكن يجيب سلاح نادر ببلاش تقريبًا</span></h3>
     <div class="grid2">${(S.cases || []).map(c => `<div class="card mini casecard"><span class="cicon">${c.icon}</span><b>${esc(c.name)}</b>
@@ -902,6 +990,16 @@ function renderMarket() {
   });
   el.querySelectorAll('[data-mcancel]').forEach(b => b.onclick = async () => {
     try { await api('/api/market/cancel', { id: Number(b.dataset.mcancel) }); flash('اتلغى العرض', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+  const gsell = $('#btn-gsell');
+  if (gsell) gsell.onclick = async () => {
+    try {
+      await api('/api/market/sell', { kind: 'good', good: $('#gsell-good').value, qty: Number($('#gsell-qty').value), price: Number($('#gsell-price').value) });
+      flash('اتعرض في سوق الخامات', 'good'); refresh();
+    } catch (e) { flash(e.message, 'miss'); }
+  };
+  el.querySelectorAll('[data-gbuy]').forEach(b => b.onclick = async () => {
+    try { await api('/api/market/buy', { id: Number(b.dataset.gbuy) }); flash('اتشترى', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
   });
   el.querySelectorAll('[data-case]').forEach(b => b.onclick = async () => {
     try { const r = await api('/api/case', { caseId: b.dataset.case }); flash('طلعلك: ' + r.got + '!', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
@@ -999,6 +1097,33 @@ function renderPanel() {
     go.onclick = send;
     $('#chat-in').onkeydown = e => { if (e.key === 'Enter') send(); };
   }
+}
+
+function lawsCard(pub, isOwn) {
+  const laws = pub.laws || [];
+  const open = laws.find(l => l.status === 'open');
+  const hist = laws.filter(l => l.status !== 'open').slice(0, 5);
+  const types = S.lawTypes || {};
+  let h = `<div class="card"><div class="cardhead"><h4>القوانين</h4><span class="pill">تصويت 24 ساعة</span></div>`;
+  if (open) {
+    const mins = Math.max(0, Math.round((open.closesAt - Date.now()) / 60000));
+    const total = open.yes + open.no;
+    const yp = total ? Math.round(open.yes / total * 100) : 0;
+    const myv = open.voters ? open.voters[S.you.name] : null;
+    h += `<div class="lawopen">
+      <div class="cardhead"><b>${esc(open.name)}</b><span class="pill">${mins >= 60 ? Math.floor(mins / 60) + ' س ' + (mins % 60) + ' د' : mins + ' د'} باقي</span></div>
+      <p class="hint">${esc(open.desc)} — قدّمه ${esc(open.by)}</p>
+      <div class="votebar"><div class="yes" style="width:${yp}%"></div></div>
+      <div class="kv"><span>موافق ${open.yes}</span><b>رافض ${open.no}</b></div>
+      ${isOwn ? `<div class="row"><button class="cyan" data-law-vote="${open.id}:yes" type="button">${myv === 'yes' ? '✓ موافق' : 'موافق'}</button>
+        <button class="ghost" data-law-vote="${open.id}:no" type="button">${myv === 'no' ? '✓ رافض' : 'رافض'}</button></div>` : ''}
+    </div>`;
+  } else if (isOwn) {
+    h += `<p class="hint">مفيش قانون مفتوح. قدّم قانون — كل مواطن يصوّت، وبيعدّي بعد 24 ساعة لو الموافقين أكتر من الرافضين وعلى الأقل ثلث المواطنين صوّتوا.</p>
+      <div class="lawgrid">${Object.entries(types).map(([k, t]) => `<button class="lawchip" data-law-propose="${k}" type="button"><b>${esc(t.name)}</b><span>${esc(t.tag)}</span></button>`).join('')}</div>`;
+  }
+  if (hist.length) h += `<h4 style="margin-top:10px">آخر القوانين</h4>` + hist.map(l => `<div class="regionrow"><span>${esc(l.name)} <span class="lvl">${esc(l.by)}</span></span><span class="pill ${l.status}">${l.status === 'passed' ? 'عدّى ✓' : 'سقط ✕'} ${l.yes}/${l.no}</span></div>`).join('');
+  return h + '</div>';
 }
 
 function renderGov() {
@@ -1208,6 +1333,7 @@ function renderCountryPage(cid) {
         <button class="bigbtn" id="btn-run" type="button">رشّح نفسك للرئاسة</button>`;
     }
     h += `</div>`;
+    h += lawsCard(pub, isOwn);
   }
 
   if (govTab === 'dip') {
@@ -1293,6 +1419,13 @@ function bindGovActions(el) {
   if (ui) ui.onclick = async () => { try { await api('/api/unit/invite', { name: $('#unit-inv').value }); flash('اتضمّ', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); } };
   el.querySelectorAll('[data-unit-kick]').forEach(b => b.onclick = async () => {
     try { await api('/api/unit/kick', { name: b.dataset.unitKick }); flash('اتطرد', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+  el.querySelectorAll('[data-law-propose]').forEach(b => b.onclick = async () => {
+    try { await api('/api/law/propose', { type: b.dataset.lawPropose }); flash('القانون اتقدّم — التصويت 24 ساعة', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+  });
+  el.querySelectorAll('[data-law-vote]').forEach(b => b.onclick = async () => {
+    const [id, vote] = b.dataset.lawVote.split(':');
+    try { await api('/api/law/vote', { id: Number(id), vote }); flash('صوتك اتحسب', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
   });
   el.querySelectorAll('[data-open-war]').forEach(b => b.onclick = () => { battleView = Number(b.dataset.openWar); curTab = 'war'; render(true); });
   const en = $('#btn-enemy');
@@ -1407,4 +1540,5 @@ if (qp.get('gcountry')) { govMode = 'country'; govCid = qp.get('gcountry'); }
 if (qp.get('gtab')) govTab = qp.get('gtab');
 if (qp.get('selc')) selCountry = qp.get('selc');
 if (qp.get('mmode')) mapMode = qp.get('mmode');
+if (qp.get('scroll')) setTimeout(() => { const s = $('#sheet-scroll'); if (s) s.scrollTop = Number(qp.get('scroll')); }, 1400);
 if (token) boot(); else show('auth');
