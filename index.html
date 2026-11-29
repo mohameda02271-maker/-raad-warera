@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.4</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v6.5</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -554,7 +554,7 @@ html[data-lang=en] .xp .en{display:block}
       </div>
     </div>
     <div class="card" id="standingCard"><div class="card-title"><span>🏅 ترتيبك في اللعبة</span></div><div id="standingBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان يظهر ترتيبك.</div></div>
-    <div class="card" id="countryMuCard"><div class="card-title"><span>🛡️ أقوى الوحدات العسكرية (MU) في دولتك</span></div><div id="countryMuBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان تظهر وحدات دولتك.</div></div>
+    <div class="card" id="countryMuCard"><div class="card-title"><span>🛡️ أقوى الوحدات واللاعبين في دولتك</span></div><div id="countryMuBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان تظهر وحدات دولتك.</div></div>
   </section>
 
   <!-- TAB 2: COMBAT & H&H PLANNER -->
@@ -2583,26 +2583,36 @@ async function renderOrderBook(force){
 
 async function renderCountryMus(){
   const el = $('countryMuBody'); if(!el || !state.countryId) return;
-  el.textContent = '⏳ بجمع ترتيب الوحدات من السيرفر...';
+  el.textContent = '⏳ بجمع الترتيب من السيرفر...';
+  const cMap = await getCountriesMap().catch(() => ({}));
+  const cn = cMap[state.countryId]?.name || '';
+  let muHtml = '', plHtml = '';
   try{
-    const items = [];
-    let cursor = null, total = 0;
-    for(let i = 0; i < 4; i++){
+    const mine = []; let cursor = null, total = 0, scanned = 0, failed = 0;
+    for(let i = 0; i < 12 && mine.length < 10; i++){
       const inp = { rankingType: 'muDamages', limit: 50 }; if(cursor) inp.cursor = cursor;
       const d = await trpc('ranking.getRankingPage', inp);
-      (d?.items || []).forEach(x => items.push(x));
-      total = d?.ranking?.count || total;
+      const items = d?.items || []; total = d?.ranking?.count || total; scanned += items.length;
+      const mus = await Promise.all(items.map(x => trpc('mu.getById', { muId: String(x.mu) }).then(m => ({ x, m })).catch(() => null)));
+      failed += mus.filter(r => !r).length;
+      mus.forEach(r => { if(r && r.m && String(r.m.country) === String(state.countryId)) mine.push(r); });
       cursor = d?.nextCursor; if(!cursor) break;
     }
-    const mus = await Promise.all(items.map(x => trpc('mu.getById', { muId: String(x.mu) }).then(m => ({ x, m })).catch(() => null)));
-    const failed = mus.filter(r => !r).length;
-    const mine = mus.filter(r => r && r.m && String(r.m.country) === String(state.countryId)).slice(0, 10);
-    if(!mine.length){ el.textContent = 'مفيش وحدات من دولتك ضمن أقوى ' + items.length + ' وحدة في اللعبة.'; return; }
-    const cMap = await getCountriesMap().catch(() => ({}));
-    const cn = cMap[state.countryId]?.name || '';
-    el.innerHTML = `<div class="hint" style="margin-bottom:6px">${escapeHtml(cn)} · مرتبة بإجمالي الضرر (كل الوقت) · من أقوى ${items.length} وحدة من ${total} في اللعبة${failed ? ' · تعذّر جلب ' + failed : ''}</div>` +
-      mine.map((r, k) => `<div class="pk-cons-item"><span>#${k + 1} ${escapeHtml(r.m.name || '?')} <small style="opacity:.6">(عالمياً #${r.x.rank} · ${(r.m.members || []).length} عضو)</small></span><b dir="ltr">${fmtBig(r.x.value)}</b></div>`).join('');
-  }catch(e){ el.textContent = '⚠️ تعذّر جلب الترتيب (حد طلبات الـ API). جرّب بعد شوية.'; }
+    const top = mine.slice(0, 10);
+    muHtml = top.length ? `<div class="hint" style="margin:4px 0">🛡️ أقوى ${top.length} وحدات (MU) · إجمالي الضرر · فُحص أقوى ${scanned} وحدة من ${total}${failed ? ' · تعذّر ' + failed : ''}</div>` +
+      top.map((r, k) => `<div class="pk-cons-item"><span>#${k + 1} ${escapeHtml(r.m.name || '?')} <small style="opacity:.6">(عالمياً #${r.x.rank} · ${(r.m.members || []).length} عضو)</small></span><b dir="ltr">${fmtBig(r.x.value)}</b></div>`).join('')
+      : '<div class="hint">مفيش وحدات من دولتك ضمن أقوى ' + scanned + ' وحدة.</div>';
+  }catch(e){ muHtml = '<div class="hint">⚠️ تعذّر جلب ترتيب الوحدات (حد طلبات الـ API).</div>'; }
+  try{
+    const pull = async (type) => { const d = await trpc('ranking.getRankingPage', { rankingType: type, limit: 10, countryId: state.countryId }); return d?.items || []; };
+    const [wk, al] = await Promise.all([pull('weeklyUserDamages'), pull('userDamages')]);
+    const ids = [...new Set([...wk, ...al].map(x => String(x.user)))];
+    const names = {};
+    await Promise.all(ids.map(id => trpc('user.getUserLite', { userId: id }).then(u => { names[id] = u?.username || '?'; }).catch(() => { names[id] = '?'; })));
+    const list = (arr) => arr.slice(0, 10).map((x, k) => `<div class="pk-cons-item"><span>#${k + 1} ${escapeHtml(names[String(x.user)] || '?')} <small style="opacity:.6">(عالمياً #${x.rank})</small></span><b dir="ltr">${fmtBig(x.value)}</b></div>`).join('');
+    plHtml = `<div class="hint" style="margin:10px 0 4px">⚔️ أقوى 10 لاعبين في دولتك · ضرر الأسبوع</div>${list(wk)}<div class="hint" style="margin:10px 0 4px">⚔️ أقوى 10 لاعبين في دولتك · الضرر الكلي</div>${list(al)}`;
+  }catch(e){ plHtml = '<div class="hint">⚠️ تعذّر جلب ترتيب اللاعبين (حد طلبات الـ API).</div>'; }
+  el.innerHTML = `<div class="hint">🌍 ${escapeHtml(cn)} · الترتيب بالأرقام فقط</div>` + muHtml + plHtml;
 }
 
 async function renderStanding(){
