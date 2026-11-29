@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.8</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.9</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1340,7 +1340,7 @@ const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipmen
 const __trpcMem = {};
 // ---- request scheduler: keeps RAAD under the API limit (100/min anonymous, 200/min with a key) ----
 const __RQ = { q: [], active: 0, starts: [], pausedUntil: 0, total: 0, byProc: {}, timer: null };
-const RQ_PRIO = { 'user.getUserById': 0, 'user.getUserLite': 0, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
+const RQ_PRIO = { 'gameConfig.getDates': 0, 'user.getUserById': 0, 'user.getUserLite': 0, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
 function rqLimit(){ return ($('wareraKey')?.value || '').trim() ? 150 : 75; }
 async function rqBatchSend(jobs){
   // tRPC batch: many procedures in ONE HTTP request (the API counts it as 1 request toward the limit).
@@ -1492,18 +1492,30 @@ async function trpcTryMany(candidates, validator=null){
 }
 
 async function initLiveDates(){
-  try{
-    const d = await trpc('gameConfig.getDates');
-    if(d?.nextRegenAt) state.nextRegenAt = Date.parse(d.nextRegenAt);
-  }catch(e){}
-  setInterval(()=>{
+  // Start ticking immediately (regen is hourly on the hour, so the next full hour is a correct fallback),
+  // then correct it from the server's nextRegenAt as soon as that answers.
+  let refetching = false;
+  const refresh = async () => {
+    if(refetching) return; refetching = true;
+    try{
+      const d = await trpc('gameConfig.getDates', {});
+      const t = d?.nextRegenAt ? Date.parse(d.nextRegenAt) : 0;
+      if(t > Date.now()) state.nextRegenAt = t;
+    }catch(e){}
+    refetching = false;
+  };
+  const tick = () => {
     const now = Date.now();
+    if(state.nextRegenAt && state.nextRegenAt <= now){ state.nextRegenAt = null; setTimeout(refresh, 1500); }
     const target = state.nextRegenAt && state.nextRegenAt > now ? state.nextRegenAt : (Math.floor(now/3600000)+1)*3600000;
     const diff = Math.max(0, Math.floor((target - now)/1000));
     const m = String(Math.floor(diff/60)).padStart(2,'0');
     const s = String(diff%60).padStart(2,'0');
-    $('regenTimer').textContent = 'Regen ' + m + ':' + s;
-  }, 1000);
+    const el = $('regenTimer'); if(el) el.textContent = 'Regen ' + m + ':' + s;
+  };
+  tick();
+  setInterval(tick, 1000);
+  refresh();
 }
 
 function applyManualPlayerJson(){
