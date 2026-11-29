@@ -646,6 +646,8 @@ body{background:radial-gradient(60% 40% at 85% -5%,#7c3aed55 0%,transparent 60%)
         <div><label>دخل العمل الذاتي / اليومي الإضافي ($/يوم)</label><input type="number" id="inExtraDailyIncome" value="120" step="1" oninput="renderBuilds()"></div>
         <div><label>العائد المتوقع من المعركة ($) (يدوي)</label><input type="number" id="inBattleReward" value="260" step="1" oninput="renderBuilds()"></div>
         <div><label>بونص المعركة الحالية % (يدوي — من صفحة المعركة)</label><input type="number" id="inBattleBonus" value="0" step="1" oninput="renderBuilds()"></div>
+        <div><label>قيمة الباونتي ($) (يدوي — لو في باونتي)</label><input type="number" id="inBountyReward" value="0" step="1" oninput="renderBuilds()"></div>
+        <div><label>الضرر المطلوب للباونتي (يدوي)</label><input type="number" id="inBountyDamage" value="0" step="1000" oninput="renderBuilds()"></div>
       </div>
       <details style="margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px">
         <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">🎲 تفاوت رولات الجير وأسعار القطع الأساسية</summary>
@@ -2480,7 +2482,16 @@ function renderBuilds(){
   const liveSetPrice = ['weapon','chest','pants'].reduce((a, sl)=> a + (window.gearPriceCache[gearCodeOf(sl, tierChosen[sl])] || slotTargets[sl]), 0);
   const gearCostLive = +(plan.setsCount * liveSetPrice).toFixed(2);
   const totalAllCosts = +(gearCostLive + consumablesCost).toFixed(2);
-  const netAfterRewardAndIncome = +((battleReward + Math.max(0, dailyIncome)) - totalAllCosts).toFixed(2);
+  const bountyReward = Math.max(0, +($('inBountyReward')?.value || 0));
+  const bountyDamage = Math.max(0, +($('inBountyDamage')?.value || 0));
+  let bountyLine = '';
+  if(bountyReward > 0){
+    const hitsNeeded = bountyDamage > 0 ? Math.max(1, Math.ceil(bountyDamage / Math.max(1, avgHit))) : totalHits;
+    const bountyAmmoCost = +(hitsNeeded * mkt.ammoPrice).toFixed(2);
+    const bountyNet = +(bountyReward - bountyAmmoCost).toFixed(2);
+    bountyLine = `<div>• 🎯 الباونتي (يدوي): عائد <b style="color:var(--green)">+$${bountyReward.toFixed(2)}</b>${bountyDamage > 0 ? ` مقابل ${bountyDamage.toLocaleString()} ضرر` : ''} · تحتاج ≈${hitsNeeded.toLocaleString()} ضربة (ذخيرة $${bountyAmmoCost}) · صافي <b style="color:${bountyNet >= 0 ? 'var(--green)' : 'var(--red)'}">${bountyNet >= 0 ? '+' : ''}$${bountyNet}</b></div>`;
+  }
+  const netAfterRewardAndIncome = +((battleReward + bountyReward + Math.max(0, dailyIncome)) - totalAllCosts).toFixed(2);
   const costPer1MDmg = totalDamage > 0 ? ((totalAllCosts / totalDamage) * 1000000).toFixed(2) : '0.00';
 
   if($('buildOutput')){
@@ -2489,7 +2500,7 @@ function renderBuilds(){
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
           <strong style="color:var(--green)">⚡ ${chosen.name} · ${pts} نقطة · ميزانية $${budget}</strong>
           <span class="badge blue">💰 دخل يومي: ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} (${facInfo.source})</span>
-          <span class="badge ${netAfterRewardAndIncome>=0?'':'danger'}">صافي اليوم (دخل ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} + معركة +$${battleReward.toFixed(0)} − تكاليف $${totalAllCosts.toFixed(2)}): ${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</span>
+          <span class="badge ${netAfterRewardAndIncome>=0?'':'danger'}">صافي اليوم (دخل ${dailyIncome>=0?'+':''}$${dailyIncome.toFixed(2)} + معركة +$${battleReward.toFixed(0)}${bountyReward>0?` + باونتي +$${bountyReward.toFixed(0)}`:''} − تكاليف $${totalAllCosts.toFixed(2)}): ${netAfterRewardAndIncome>=0?'+':''}$${netAfterRewardAndIncome.toFixed(2)}</span>
         </div>
 
         <div class="econ-ledger">
@@ -2497,6 +2508,7 @@ function renderBuilds(){
           <div>• تكلفة المستهلكات (Ammo + Food): <b style="color:var(--red)">-$${consumablesCost.toFixed(2)}</b></div>
           <div>• صافي الدخل اليومي المعتمد: <b style="color:var(--green)">+${dailyIncome.toFixed(2)}$</b> (حد الصرف الآمن: $${plan.sustainableDailyAllowance.toFixed(2)})</div>
           <div>• عائد المعركة المتوقع / كلفة 1M ضرر: <b style="color:var(--gold)">+$${battleReward.toFixed(2)}</b> · <b>$${costPer1MDmg}/1M</b></div>
+          ${bountyLine}
         </div>
 
         <div class="pk-grid2">${slotCards}</div>
@@ -3826,7 +3838,7 @@ trpc('user.getUserLite', { userId: '6a8c8fe0ce8d67de63e1420c' }).then(u => { con
 document.querySelectorAll('.sus-in').forEach(el => { const v = localStorage.getItem('raad_sus_' + el.id); if(v !== null) el.value = v; });
 setInterval(() => { const S = window.susAuto; if(S && S.debuffEnd && !S.expired && Date.now() > S.debuffEnd) recalcAll(); }, 30000);
 loadMarketPricesLive();
-['inBudget','inExtraDailyIncome','inBattleReward','inIncomeSpendCap','inBattleBonus'].forEach(id=>{
+['inBudget','inExtraDailyIncome','inBattleReward','inIncomeSpendCap','inBattleBonus','inBountyReward','inBountyDamage'].forEach(id=>{
   const el = $(id); if(!el) return;
   const saved = localStorage.getItem('raad_' + id);
   if(saved != null) el.value = saved;
