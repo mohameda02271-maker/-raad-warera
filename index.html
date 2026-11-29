@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.6</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.7</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1791,6 +1791,7 @@ async function fetchPlayer(){
     if(sk.precision?.level != null) setNum('inPrec', Math.min(10, sk.precision.level));
     window.susSkills = {};
     ['attack','precision','criticalChance','criticalDamages','armor','dodge','health','hunger','lootChance','production','energy','management'].forEach(k=>{ window.susSkills[k] = +(sk[k]?.level) || 0; });
+    window.susSkillAll = {}; Object.keys(sk).forEach(k => { window.susSkillAll[k] = +(sk[k]?.level) || 0; }); window.susTotalPts = +(user.leveling?.totalSkillPoints) || 0; window.susFreeReset = +(user.leveling?.freeReset) || 0;
     { const realPts = Math.max(skillSpent(window.susSkills), (state.playerLevel || 1) * 4);
       if($('inSkillPts')){ $('inSkillPts').value = realPts; $('inSkillPts').dataset.manual = '1'; }
       if(sk.health?.total != null) setNum('inHpMax', sk.health.total);
@@ -2326,8 +2327,10 @@ function runSkillOpt(){
   const ammos = [[0,'','بدون','None'],[10,'lightAmmo','خفيفة','Light'],[20,'ammo','عادية','Normal'],[40,'heavyAmmo','ثقيلة','Heavy']].filter(x => x[0] === 0 || +P[x[1]] > 0);
   const pills = [['none','بدون حبة','No pill'],['cycle','حبة (يوم الحبة)','Pill day']];
   const combos = []; foods.forEach(f => ammos.forEach(a => pills.forEach(p => combos.push({ f, a, p }))));
-  const fixed = ['production','energy','management'].reduce((s, k) => s + (cur[k] || 0) * ((cur[k] || 0) + 1) / 2, 0);
-  const avail = Math.max(0, Math.floor(budget - fixed));
+  const all = window.susSkillAll || cur; const totalPts = window.susTotalPts || budget;
+  const fixed = Object.keys(all).filter(k => !SKO_KEYS.includes(k)).reduce((s, k) => s + (all[k] || 0) * ((all[k] || 0) + 1) / 2, 0);
+  const avail = Math.max(0, Math.floor(totalPts - fixed));
+  const curSpent = SKO_KEYS.reduce((s, k) => s + (cur[k] || 0) * ((cur[k] || 0) + 1) / 2, 0);
   const cost = l => l * (l + 1) / 2;
   const evalC = (lv, c) => {
     const d = k => (lv[k] || 0) - (cur[k] || 0);
@@ -2384,7 +2387,7 @@ function runSkillOpt(){
   const mRow = (lab, key, fn) => `<tr><td ${td} style="padding:5px 4px;text-align:right;border-bottom:1px solid #2a3441">${lab}</td><td ${td}>${fn(curSim[key])}</td>${cols.map(r => dcell(r.sim[key], curSim[key], fn)).join('')}</tr>`;
   const alts = best.map(x => x.r.slice(1).map(y => `<div class="hint" style="margin-top:3px">${x.lab.split(' (')[0]} · بديل: ${chg(y.lv)} · ${cmb(y.c)} → ضرر ${f(y.sim.dmg)} · صافي ${m(y.sim.net)}</div>`).join('')).join('');
   const ms = Math.round(performance.now() - t0);
-  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px"><thead><tr><th ${th2} style="width:20%">المهارة</th><th ${th2}>الحالي</th><th ${th2}>🥇 ضرر</th><th ${th2}>💰 ربح</th><th ${th2}>⚖️ متوازن</th></tr></thead><tbody>${skRows}${txtRow('🍽️ الأكل', c => c.f[2])}${txtRow('🔫 الذخيرة', c => c.a[2])}${txtRow('💊 الحبة', c => c.p[0] === 'none' ? 'بدون' : 'يوم الحبة')}${mRow('ضرر يومي', 'dmg', fK)}${mRow('ضربات/يوم', 'hits', fK)}${mRow('صافي تكلفة/يوم', 'net', mS)}${mRow('لكل 1000 ضرر', 'per1k', m)}</tbody></table></div><div class="hint" style="margin-top:6px">كل عمود = بناء مقترح كامل، والرقم الكبير هو المستوى المقترح لكل مهارة وتحته الفرق عن مستواك الحالي (أخضر = زيادة، أحمر = نقص). 💰 أعلى ربح = أقل صافي تكلفة بشرط ضرر ≥ نصف الحالي. ⚖️ متوازن = ضرر ≥ 85% من الأعلى بأقل صافي تكلفة.</div>${alts}<div class="hint" style="margin-top:6px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). الميزانية: ${avail} نقطة مهارة قتالية${fixed ? ` (بعد خصم ${fixed} نقطة في إنتاج/طاقة/إدارة)` : ''}، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
+  out.innerHTML = `<div style="overflow-x:auto"><table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px"><thead><tr><th ${th2} style="width:20%">المهارة</th><th ${th2}>الحالي</th><th ${th2}>🥇 ضرر</th><th ${th2}>💰 ربح</th><th ${th2}>⚖️ متوازن</th></tr></thead><tbody>${skRows}${txtRow('🍽️ الأكل', c => c.f[2])}${txtRow('🔫 الذخيرة', c => c.a[2])}${txtRow('💊 الحبة', c => c.p[0] === 'none' ? 'بدون' : 'يوم الحبة')}${mRow('ضرر يومي', 'dmg', fK)}${mRow('ضربات/يوم', 'hits', fK)}${mRow('صافي تكلفة/يوم', 'net', mS)}${mRow('لكل 1000 ضرر', 'per1k', m)}</tbody></table></div><div class="hint" style="margin-top:6px">كل عمود = بناء مقترح كامل، والرقم الكبير هو المستوى المقترح لكل مهارة وتحته الفرق عن مستواك الحالي (أخضر = زيادة، أحمر = نقص). 💰 أعلى ربح = أقل صافي تكلفة بشرط ضرر ≥ نصف الحالي. ⚖️ متوازن = ضرر ≥ 85% من الأعلى بأقل صافي تكلفة.</div>${alts}<div class="hint" style="margin-top:6px">جرّب ${pool.length.toLocaleString()} بناء مختلف في ${ms} ms (بدون أي طلبات API إضافية). نقاطك الكلية: ${totalPts} · ثابتة (شركات/إنتاج/طاقة/إدارة): ${fixed} · موزّعة على القتال: ${avail} (الحالي ${curSpent}). كل بناء بيستخدم نفس العدد ولا يزيد عنه، مع قواعد اللعبة الحقيقية: تكلفة المستوى = رقمه، أقصى مستوى 10، وحدّ المستوى لفتح المهارات. الجير ثابت على جيرك الحالي (استخدم محسّن الجير للجير). <b>تقديري</b>: نموذج رعد (ليس محاكاة معركة حقيقية)، وإعادة توزيع النقاط في اللعبة نفسها قد تكلّف.</div>`;
   window.skillOptData = { pool, curSim, ms };
   window.dispatchEvent(new Event('skillopt'));
 }
