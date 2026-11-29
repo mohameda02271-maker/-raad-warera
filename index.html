@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.8</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v7.9</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -607,6 +607,7 @@ html[data-lang=en] .xp .en{display:block}
           <div class="stat-box"><small>إجمالي التكاليف</small><strong id="outSusCost" class="blue">$0.00</strong></div>
           <div class="stat-box"><small>إجمالي الدخل</small><strong id="outSusInc" class="green">$0.00</strong></div>
         </div>
+        <div id="susWhatIf" style="display:none;margin-top:8px;padding:8px 10px;border:1px solid var(--gold);border-radius:10px;background:rgba(255,200,60,.08)"></div>
         <div class="hint" id="susHint" style="margin-top:8px"></div>
         <div class="hint" id="susGearHint" style="margin-top:4px"></div>
         <div id="gearRows"></div>
@@ -2515,6 +2516,7 @@ function recalcAll(){
     $('outSusNet').textContent = money(sim.net);
     $('outSus1k').textContent = money(sim.per1k);
     $('outSus1k').style.color = sim.per1k <= 0 ? 'var(--green)' : '';
+    { const w = $('susWhatIf'); if(w){ if(GX.changed){ const names = GEAR_SLOTS.filter(sl => GX.eff[sl]).map(sl => GX.eff[sl].code + (GX.eff[sl].tier ? ' T' + GX.eff[sl].tier : '')).join(' · '); w.style.display = 'block'; w.innerHTML = xpHtml('⚠️ الأرقام دي لجير افتراضي (ماذا لو) مش جيرك الفعلي: ' + names + '. التكلفة عالية لأن كل قطعة بتتهلك وبتتسعّر بسعرها. اضغط «رجوع لجيري من الملف» لترجع لأرقام حسابك الحقيقي.', '⚠️ These numbers are for hypothetical gear (what-if), not your real equipped gear: ' + names + '. Cost is high because every piece wears out and is priced at its own price. Tap "Back to my gear from the profile" to return to your real account numbers.', true); } else { w.style.display = 'none'; w.innerHTML = ''; } } }
     $('outSusCost').textContent = money(sim.cost);
     $('outSusInc').textContent = money(sim.income);
     $('susHint').textContent = `الحساب: (استهلاك الجير ${money(sim.gearCost)} + مستهلكات ${money(sim.consumables)} [أكل ${money(sim.foodCost)} + طلقات ${money(sim.ammoCost)} + حبة ${money(sim.pillCost)}]) - (سكراب ${money(sim.scrapInc)} + أكياس ${money(sim.caseInc)} + غنيمة المعارك ${money(sim.lootInc)} + شركات/أساس ${money(sim.compInc)}) = ${money(sim.net)} ÷ (${Math.round(dayDmg).toLocaleString()} ÷ 1000) · ${Math.round(dayHits).toLocaleString()} ضربة`;
