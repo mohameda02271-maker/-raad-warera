@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.7</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v5.8</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -754,6 +754,7 @@ html[data-lang=en] .xp .en{display:block}
         <div class="card-title" style="margin-top:14px;margin-bottom:8px;font-size:13px"><span>🎖️ أسعار الجير (متوسط السوق الحي)</span></div>
         <div id="marketGearGrid"></div>
       </div>
+      <div class="card" id="moversCard"><div class="card-title"><span>📈 أكتر الأصناف حركة في الأسعار</span></div><div id="moversBody" class="hint">بيتحسب من أسعار السوق الحية…</div></div>
       <div class="card" id="ppRankCard"><div class="card-title"><span>💹 ترتيب الأرباح لكل نقطة إنتاج (PP)</span></div><div id="ppRankBody" class="hint">بيتحسب من أسعار السوق الحية…</div></div>
       <div id="productsContainer"></div>
 
@@ -1851,7 +1852,7 @@ async function fetchCompanies(){
     }catch(_){}
     const info = computeCompaniesDailyIncome();
     if($('susCompany') && !$('susCompany').dataset.manual){ $('susCompany').value = Math.max(0, info.factoryIncome).toFixed(2); }
-    try{ renderDashMarketLive(); renderPPRank(); }catch(_){}
+    try{ renderDashMarketLive(); renderPPRank(); renderMovers(); }catch(_){}
     if(list.length){
       $('userCompaniesList').textContent = `🏭 لديك ${list.length} مصنع/شركة · صافي الدخل اليومي الفعلي: $${info.income.toFixed(2)}`;
     }else{
@@ -2493,6 +2494,40 @@ function renderDashMarketLive(){
   $('dashMarket').textContent = `الأربح لكل نقطة إنتاج: ${names[best.code] || best.code}`;
   $('dashMarketSub').textContent = `$${best.perPP.toFixed(2)} / نقطة (بيع $${best.pr.toFixed(2)}${best.inCost > 0 ? ` − خامات $${best.inCost.toFixed(2)}` : ''})` + (pph ? ` · ماكيناتك ${pph} نقطة/ساعة ≈ $${(pph * 24 * best.perPP).toFixed(0)}/يوم لو كلها على الصنف ده` : '');
 }
+
+// ---- price movers: the API has no price history, so RAAD keeps its own snapshots in this browser ----
+function snapPrices(){
+  try{
+    const P = window.susPrices || {}; if(!Object.keys(P).length) return;
+    let h = JSON.parse(localStorage.getItem('raad_price_snaps') || '[]');
+    const last = h[h.length - 1];
+    if(!last || Date.now() - last.t > 30 * 60e3){ h.push({ t: Date.now(), p: P }); }
+    h = h.filter(x => Date.now() - x.t < 8 * 86400e3).slice(-120);
+    localStorage.setItem('raad_price_snaps', JSON.stringify(h));
+  }catch(_){}
+}
+function renderMovers(){
+  const el = $('moversBody'); if(!el) return;
+  snapPrices();
+  const P = window.susPrices || {};
+  let h = []; try{ h = JSON.parse(localStorage.getItem('raad_price_snaps') || '[]'); }catch(_){}
+  if(!Object.keys(P).length){ el.textContent = 'مفيش أسعار لسه.'; return; }
+  const names = {}; try{ MARKET_GROUPS.forEach(g => g.items.forEach(([c, n]) => { names[c] = n; })); }catch(_){}
+  names.livestock = 'ماشية'; names.mysteriousPlant = 'نبات غامض';
+  // base = the snapshot closest to 24h ago, but at least 30 min old
+  const old = h.filter(x => Date.now() - x.t >= 30 * 60e3);
+  if(!old.length){
+    el.innerHTML = xpHtml('رعد لسه بدأ يسجل أسعار السوق على جهازك. ارجع بعد نص ساعة على الأقل علشان يظهر مين طلع ونزل. الـ API نفسه مبيدّيش تاريخ أسعار، فبنسجله بنفسنا.', 'RAAD just started recording prices on this device. Come back in 30+ minutes to see who moved. The API has no price history, so we record it ourselves.') + `<div class="hint" style="margin-top:6px">اللقطات المسجلة: ${h.length}</div>`;
+    return;
+  }
+  const base = old.reduce((b, x) => Math.abs(Date.now() - x.t - 86400e3) < Math.abs(Date.now() - b.t - 86400e3) ? x : b, old[0]);
+  const ageH = (Date.now() - base.t) / 3600e3;
+  const rows = Object.keys(P).map(c => { const a = +base.p[c], b = +P[c]; if(!(a > 0) || !(b > 0)) return null; return { c, a, b, pct: (b - a) / a * 100 }; }).filter(Boolean).filter(r => Math.abs(r.pct) >= 0.5).sort((x, y) => Math.abs(y.pct) - Math.abs(x.pct)).slice(0, 8);
+  const age = ageH >= 1 ? `${ageH.toFixed(ageH >= 10 ? 0 : 1)} ساعة` : `${Math.round(ageH * 60)} دقيقة`;
+  const hdr = xpHtml('بنقارن سعر كل صنف دلوقتي بآخر لقطة سجلها رعد على جهازك. الأخضر معناه السعر طلع، الأحمر نزل. صنف طلع كتير يعني بيع، ونزل كتير ممكن يبقى فرصة شراء.', 'We compare each item\'s price now with the closest snapshot RAAD saved on this device. Green = price went up, red = down.');
+  if(!rows.length){ el.innerHTML = hdr + `<div class="hint">مفيش صنف اتحرك أكتر من 0.5% خلال ${age}.</div>`; return; }
+  el.innerHTML = hdr + `<div class="hint" style="margin:6px 0">المقارنة مع لقطة من ${age}</div>` + rows.map(r => `<div class="pk-cons-item"><span>${names[r.c] || r.c} · $${r.a.toFixed(3)} → $${r.b.toFixed(3)}</span><b dir="ltr" style="color:${r.pct >= 0 ? 'var(--green)' : 'var(--red)'}">${r.pct >= 0 ? '▲' : '▼'} ${Math.abs(r.pct).toFixed(1)}%</b></div>`).join('');
+}
 function renderPPRank(){
   const el = $('ppRankBody'); if(!el) return;
   const P = window.susPrices || {};
@@ -2523,7 +2558,7 @@ function renderPPRank(){
 }
 function renderMarketPricesLive(){
   renderGearMarket();
-  try{ renderDashMarketLive(); renderPPRank(); }catch(_){}
+  try{ renderDashMarketLive(); renderPPRank(); renderMovers(); }catch(_){}
   const grid = $('marketLiveGrid'); if(!grid) return;
   const P = window.susPrices || {};
   grid.innerHTML = MARKET_GROUPS.map(g => {
