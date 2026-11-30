@@ -240,9 +240,12 @@ button.ghost:hover{color:var(--txt);background:#161c26}
 .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .chips button{font-size:10.5px;padding:4px 8px;background:var(--panel2);border-color:var(--line);color:var(--dim)}
 .chips button.on{color:var(--txt);border-color:#3a4a66;background:#182231}
-.rtoggle,.mistoggle,.govswitch,.ctabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 8px;overflow-x:auto}
+.rtoggle,.mistoggle,.govswitch,.ctabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:8px 0 6px;overflow-x:auto}
+.ctabs button{font-size:11.5px;font-weight:700}
+.ctabs button .ic{margin:0}
 .rtoggle button,.mistoggle button,.govswitch button,.ctabs button{background:transparent;border:none;
-  border-bottom:2px solid transparent;border-radius:0;color:var(--dim);font-size:11px;padding:7px 9px;white-space:nowrap}
+  border-bottom:2px solid transparent;border-radius:0;color:var(--dim);font-size:11px;padding:7px 9px;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:4px}
 .rtoggle button.on,.mistoggle button.on,.govswitch button.on,.ctabs button.on{color:var(--txt);border-bottom-color:var(--gold)}
 .track{height:5px;background:#1a2029;border-radius:2px;overflow:hidden;min-width:60px}
 .fill{height:100%}
@@ -383,6 +386,10 @@ button.ghost:hover{color:var(--txt);background:#161c26}
 .center{text-align:center}
 
 
+.ic{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;
+  stroke-linejoin:round;vertical-align:-2px;margin-inline-end:3px;opacity:.95}
+h3 .ic,h4 .ic{width:14px;height:14px;color:var(--gold)}
+.mi-icon .ic{width:15px;height:15px}
 /* ---------- page-specific bits (v2) ---------- */
 .card.chead{display:block}
 .chead-top{display:flex;align-items:center;gap:9px;margin-bottom:8px}
@@ -392,7 +399,7 @@ button.ghost:hover{color:var(--txt);background:#161c26}
 .cflagbig{width:40px;height:28px;border-radius:3px;flex:none;display:flex;align-items:center;justify-content:center;
   background:linear-gradient(180deg,#2a3450,#1a2233);border:1px solid var(--line2);color:#c9d2e6;
   font-size:11px;font-weight:900;letter-spacing:.5px;overflow:hidden}
-.cflagbig img{width:100%;height:100%;object-fit:cover;border-radius:2px}
+.cflagbig img{width:100%;height:100%;object-fit:cover;border-radius:2px;margin:0;border:none}
 .cfacts{grid-template-columns:repeat(3,1fr)}
 .cfacts>div{display:flex;flex-direction:column;gap:2px}
 .spark{width:100%;height:18px;flex:none;opacity:.75;order:3;margin-top:3px}

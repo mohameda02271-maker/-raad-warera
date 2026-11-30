@@ -5,6 +5,54 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 
 let token = localStorage.getItem('raad_token') || '';
 const CLIENT_VERSION = '2.0.0';
+
+const I = {
+  coin: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  crown: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l-1.2-9-3.8 3L12 6l-3 6-3.8-3L4 18z"/></svg>',
+  shield: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4-3 6.8-7 8.5-4-1.7-7-4.5-7-8.5V6l7-2.5z"/></svg>',
+  sword: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5 10.5 10M20 3.5 13.5 10"/><path d="M4 3.5h3.2v3.2M20 3.5h-3.2v3.2"/><path d="M5.5 20.5 10 16M18.5 20.5 14 16"/><path d="M12 12.5v3"/></svg>',
+  people: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9.5" r="2.3"/><path d="M16 14.6c2.6 0 4.5 1.9 4.5 4.9"/></svg>',
+  handshake: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l4-4 5 4 5-4 4 4"/><path d="M7 16l3 3 2-2 2 2 3-3"/></svg>',
+  medal: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M8.5 13.5 7 21l5-2.5L17 21l-1.5-7.5"/></svg>',
+  fire: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s5 4.5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 1-3.5S9 11 10.5 11C12 11 12 8 12 3z"/></svg>',
+  home: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2"/><path d="M5.5 10v10h13V10"/><path d="M9.5 20v-5.5h5V20"/></svg>',
+  star: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.6l5.9-.8z"/></svg>',
+  pick: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 14 10"/><path d="M12 4c3 0 6 2 8 5-3-1.5-6-1.5-8 0"/></svg>',
+  hammer: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l7-7"/><path d="M10.5 6.5 15 2l7 7-4.5 4.5z"/></svg>',
+  target: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r=".8"/></svg>',
+  wheat: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9"/><path d="M12 9c0-3 1.5-5 3.5-5 0 3-1.5 5-3.5 5zM12 9c0-3-1.5-5-3.5-5 0 3 1.5 5 3.5 5zM12 14c0-3 1.5-5 3.5-5 0 3-1.5 5-3.5 5zM12 14c0-3-1.5-5-3.5-5 0 3 1.5 5 3.5 5z"/></svg>',
+  globe: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 3 2.5 13 0 16M12 4c-2.5 3-2.5 13 0 16"/></svg>',
+  flag: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/></svg>',
+  briefcase: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="11" rx="1.5"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5"/></svg>',
+  walk: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M11 21l2-6-3-2 1-4 4 2 3 1"/><path d="M10 13l-2 3"/></svg>',
+  sparkle: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>',
+  brain: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M9 8v8M15 8v8M9 12h6"/></svg>',
+  gun: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h13l3 3v2h-5l-2 4H8l1-4H3z"/></svg>',
+  fist: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a2 2 0 0 1 4 0v3"/><path d="M11 10V6a2 2 0 0 1 4 0v4"/><path d="M15 10V8a2 2 0 0 1 3 1.7V15a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-4a2 2 0 0 1 3-1.7"/></svg>',
+  plus: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  boom: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 4 4-2-2 4 4 2-4 2 2 4-4-2-2 4-2-4-4 2 2-4-4-2 4-2-2-4 4 2z"/></svg>',
+  wind: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h9a2.5 2.5 0 1 0-2.5-2.5M3 15h13a2.5 2.5 0 1 1-2.5 2.5"/></svg>',
+  food: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M16 3c2 0 3 2 3 5s-1 4-3 4v9"/></svg>',
+  helmet: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16 0v2H4z"/><path d="M4 17h16"/></svg>',
+  vest: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 5 6v14h14V6l-4-2"/><path d="M9 4v5h6V4"/></svg>',
+  pants: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l1 16h-4l-2-8-2 8H6z"/></svg>',
+  boots: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v9H4v5h10v-4l-3-2V4z"/></svg>',
+  gloves: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V6a2 2 0 0 1 4 0v6M11 12V5a2 2 0 0 1 4 0v7M15 12V7a2 2 0 0 1 3 0v8a6 6 0 0 1-6 6H9a4 4 0 0 1-4-4v-3"/></svg>',
+  bank: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v9M9.5 10v9M14.5 10v9M19 10v9M3 21h18"/></svg>',
+  backpack: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M9 13h6"/></svg>',
+  cart: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M3 4h2l2.5 11h11L21 7H6"/></svg>',
+  box: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>',
+  bell: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5S6.5 14 6.5 10z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
+  news: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H5.5A1.5 1.5 0 0 1 4 17.5V5z"/><path d="M16 8h4v10.5a1.5 1.5 0 0 1-3 0V8"/><path d="M7 8.5h6M7 12h6M7 15.5h4"/></svg>',
+  hourglass: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10"/><path d="M8 3v4l4 4 4-4V3M8 21v-4l4-4 4 4v4"/></svg>',
+  dove: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14c4 0 6-2 8-6 1 3 4 4 8 4-2 4-6 7-11 7-3 0-5-1-5-5z"/></svg>',
+  ballot: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M8 10V4h8v6M10.5 7.5l1.5 1.5 3-3"/></svg>',
+  factory: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l5 3V10l5 3V7l5 3v11z"/><path d="M7 21v-4h3v4"/></svg>',
+  scale: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 20h12M4 8h16"/><path d="M4 8l-2 5h4zM20 8l-2 5h4z"/></svg>',
+  megaphone: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4l10 5V5z"/><path d="M14 9a3 3 0 0 1 0 6"/></svg>',
+  bolt: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>'
+};
+
 let S = null, MAP = null;
 let selCountry = null;
 let battle = { warId: null, ammo: 'none' };
@@ -343,7 +391,7 @@ function buildRegionOverlay(stageEl) {
       t.setAttribute('class', 'regmap-label');
       t.setAttribute('font-size', fs.toFixed(1));
       t.setAttribute('stroke-width', (fs * 0.22).toFixed(1));
-      t.textContent = r.name + (owned ? ' ⚑' : '');
+      t.textContent = r.name + (owned ? ' •' : '');
       g.appendChild(t);
     }
     const war = S.wars.find(w => w.regionId === r.id);
@@ -352,7 +400,7 @@ function buildRegionOverlay(stageEl) {
       pin.setAttribute('x', cx); pin.setAttribute('y', cy - (rh > 20 ? 8 : 0));
       pin.setAttribute('class', 'wpin');
       pin.setAttribute('font-size', (14 / (window.__mapZoom || 1)).toFixed(1));
-      pin.textContent = '⚔';
+      pin.textContent = '';
       g.appendChild(pin);
     }
   });
@@ -387,7 +435,7 @@ function buildWarPins(stageEl) {
     const pin = document.createElementNS(SVGNS, 'text');
     pin.setAttribute('x', bb.x + bb.width / 2); pin.setAttribute('y', bb.y + bb.height / 2);
     pin.setAttribute('class', 'wpin big');
-    pin.textContent = '⚔';
+    pin.textContent = '';
     g.appendChild(pin);
   }
   svg.appendChild(g);
@@ -415,10 +463,10 @@ async function boot() {
   if (!S.you.country) { buildPick(); show('pick'); return; }
   if (!$('#stage svg')) {
     $('#stage').innerHTML = mapSVG() + `<div id="mapmodes">
-      <button data-mmode="pol" type="button">🗺 سياسي</button>
-      <button data-mmode="ally" type="button">🤝 تحالفات</button>
-      <button data-mmode="war" type="button">⚔ حروب</button>
-      <button data-mmode="dev" type="button">🏗 تنمية</button>
+      <button data-mmode="pol" type="button">${I.globe} سياسي</button>
+      <button data-mmode="ally" type="button">${I.handshake} تحالفات</button>
+      <button data-mmode="war" type="button">${I.sword} حروب</button>
+      <button data-mmode="dev" type="button">${I.hammer} تنمية</button>
     </div>`;
     makePannable($('#stage'), c => { selCountry = selCountry === c ? null : c; render(true); });
     document.querySelectorAll('#mapctl [data-zoom]').forEach(b => b.onclick = () => { if (window.__mapZoomBy) window.__mapZoomBy(b.dataset.zoom); });
@@ -545,7 +593,7 @@ function render(force) {
   const isPrez = myPub.president === y.name;
 
   /* HUD */
-  const nick = $('#me-nick'); if (nick) nick.textContent = y.name + (y.admin ? ' ★' : '') + (isPrez ? ' 👑' : '');
+  const nick = $('#me-nick'); if (nick) nick.textContent = y.name + (y.admin ? ' ★' : '') + (isPrez ? ' ♦' : '');
   $('#me-country').textContent = myPub.name || y.country;
   $('#me-money').textContent = fmt(y.money);
   $('#me-level').textContent = y.level;
@@ -721,7 +769,7 @@ function jobCard() {
   return `<div class="grid2">
     <button class="bigbtn" id="btn-work" type="button">اشتغل<br><small>${j ? `${fmt(wage)} ج من «${esc(j.name)}»` : `+${fmt(wage)} ج — شغل الدولة`} — 10 طاقة</small></button>
     <div class="card mini jobmini">
-      <b>${j ? '💼 ' + esc(j.name) : '🚶 مش متوظف'}</b>
+      <b>${j ? '' + I.briefcase + ' ' + esc(j.name) : '' + I.walk + ' مش متوظف'}</b>
       <small>${j ? `صاحبها ${esc(j.owner)} — أجر ${fmt(j.wage)} ج/وردية` : 'شغل الدولة بيدّيك 50 ج — شركة بيدّيك أجر صاحبها'}</small>
       ${j ? '<button class="ghost" id="btn-job-leave" type="button">اسيب الشغل</button>' : ''}
     </div>
@@ -830,7 +878,7 @@ function renderHome() {
   function mrow(m) {
     const pr = Math.min(m.progress, m.target);
     const pc = Math.min(100, Math.round(m.progress / m.target * 100));
-    return `<div class="skillrow misrow ${m.done ? 'done' : ''}"><span>${m.name}<span class="lvl">${fmt(pr)}/${fmt(m.target)} — ${pc}%</span><br><small class="have">🪙 ${fmt(m.reward.money)} · ✨ ${m.reward.xp} XP · 🧠 ${m.reward.sp} مهارة</small></span>
+    return `<div class="skillrow misrow ${m.done ? 'done' : ''}"><span>${m.name}<span class="lvl">${fmt(pr)}/${fmt(m.target)} — ${pc}%</span><br><small class="have">${I.coin} ${fmt(m.reward.money)} · ${I.sparkle} ${m.reward.xp} XP · ${I.brain} ${m.reward.sp} مهارة</small></span>
       ${m.done ? '<span class="pill" style="color:var(--green)">اتعملت ✓</span>' : `<div class="track" style="min-width:90px;align-self:center"><div class="fill xp" style="width:${pc}%"></div></div>`}</div>`;
   }
   function skillRow(s) {
@@ -908,12 +956,12 @@ function renderWar() {
   const otherWars = S.wars.filter(w => !inWar(w));
   const nm = id => MAP.defs[id] ? MAP.defs[id].name : id;
   let h = '';
-  h += `<button id="btn-ranks" class="ghost ranksbtn" type="button">🏅 الرتب العسكرية وأقوى المقاتلين</button>`;
+  h += `<button id="btn-ranks" class="ghost ranksbtn" type="button">${I.medal} الرتب العسكرية وأقوى المقاتلين</button>`;
   if (!S.wars.length) h += '<p class="hint" style="margin-top:14px">لا حروب حاليًا. الرئيس يقدر يعلن حرب على إقليم تابع لدولة جارة — اضغط على الدولة في الخريطة.</p>';
 
   if (ranksOpen) {
     const myR = S.myRank || 0, ranks = S.ranks || [];
-    const cur = ranks[myR] || { name: '—', icon: '🎖', dmg: 0, bonus: 0 };
+    const cur = ranks[myR] || { name: '—', icon: I.medal, dmg: 0, bonus: 0 };
     const next = ranks[myR + 1];
     const dmg = y.totalDamage || 0;
     const span = next ? next.dmg - cur.dmg : 1;
@@ -923,7 +971,7 @@ function renderWar() {
       <div class="rh-cur"><span class="rh-icon">${cur.icon}</span><div><b>${esc(cur.name)}</b><small>رتبتك الحالية — ضرر إضافي +${Math.round(cur.bonus * 100)}%</small></div></div>
       ${next ? `<div class="track big"><div class="fill xp" style="width:${Math.round(into * 100)}%"></div></div>
       <p class="hint">باقي <b dir="ltr">${fmt(next.dmg - dmg)}</b> ضرر لرتبة <b>${esc(next.name)}</b> ${next.icon} (+${Math.round(next.bonus * 100)}%)</p>`
-      : '<p class="hint">وصلت أعلى رتبة في الجيش 👑</p>'}
+      : '<p class="hint">وصلت أعلى رتبة في الجيش ' + I.crown + '</p>'}
     </div>
     <h3>سلّم الرتب العسكرية <span class="pill">الرتبة بتتاخد من إجمالي ضررك في الحروب وبتزوّد ضررك</span></h3>
     ${ranks.map((r, i2) => `<div class="ranktier ${i2 === myR ? 'cur' : ''} ${i2 < myR ? 'passed' : ''}">
@@ -956,7 +1004,7 @@ function renderWar() {
         <div class="hitline ${hx.crit || hx.dmg >= 1000 ? 'big' : ''}">
           <span class="hl-side ${hx.side}"></span>
           <b>${esc(hx.name)}</b><span class="hl-c">${esc(hx.country ? nm(hx.country) : '')}</span>
-          <span class="hl-w">${hx.weapon ? '🔫' : '👊'}${hx.ammo ? '➕' : ''}</span>
+          <span class="hl-w">${hx.weapon ? I.gun : I.fist}${hx.ammo ? I.plus : ''}</span>
           <b class="hl-d">${hx.missed ? 'أخطأ' : fmt(hx.dmg) + (hx.crit ? '!' : '')}</b>
         </div>`).join('') + `</div>`;
     }
@@ -966,12 +1014,12 @@ function renderWar() {
       <div class="hint center" style="margin:0 0 4px">${esc(w.regionName || '')} — النقطة الجاية بعد ${Math.floor(tickIn / 60)}:${String(tickIn % 60).padStart(2, '0')}${w.tickGain ? ` <b class="cyan-t">+${w.tickGain} أرض</b>` : ''} — أقصى وقت ${mins >= 60 ? Math.floor(mins / 60) + ' س ' + mins % 60 + ' د' : mins + ' د'}</div>
       ${tugBar(w)}
       <div class="splitbar"><div class="sp-att" style="width:${attPct}%"></div><div class="sp-def" style="width:${defPct}%"></div></div>
-      <div class="splitlbl"><span><b dir="ltr">${defPct}%</b> ${fmt(w.defDmg)} 🔥</span><span>🔥 ${fmt(w.attDmg)} <b dir="ltr">${attPct}%</b></span></div>
+      <div class="splitlbl"><span><b dir="ltr">${defPct}%</b> ${fmt(w.defDmg)} ${I.fire}</span><span>${I.fire} ${fmt(w.attDmg)} <b dir="ltr">${attPct}%</b></span></div>
     </div>`;
 
     h += `<div class="sidecards">
-      <div class="sidecard def"><div class="sc-mod">${w.sideMods.def ? '+' + w.sideMods.def + '%' : 'بدون أمر'}</div><div class="sc-name">🛡 دفاع — ${esc(nm(w.to))}</div><div class="sc-meta"><span>👥 ${w.sideCount.def}</span><span>${fmt(w.defDmg)} ضرر</span></div></div>
-      <div class="sidecard att"><div class="sc-mod">${w.sideMods.att ? '+' + w.sideMods.att + '%' : 'بدون أمر'}</div><div class="sc-name">⚔ هجوم — ${esc(nm(w.from))}</div><div class="sc-meta"><span>👥 ${w.sideCount.att}</span><span>${fmt(w.attDmg)} ضرر</span></div></div>
+      <div class="sidecard def"><div class="sc-mod">${w.sideMods.def ? '+' + w.sideMods.def + '%' : 'بدون أمر'}</div><div class="sc-name">${I.shield} دفاع — ${esc(nm(w.to))}</div><div class="sc-meta"><span>${I.people} ${w.sideCount.def}</span><span>${fmt(w.defDmg)} ضرر</span></div></div>
+      <div class="sidecard att"><div class="sc-mod">${w.sideMods.att ? '+' + w.sideMods.att + '%' : 'بدون أمر'}</div><div class="sc-name">${I.sword} هجوم — ${esc(nm(w.from))}</div><div class="sc-meta"><span>${I.people} ${w.sideCount.att}</span><span>${fmt(w.attDmg)} ضرر</span></div></div>
     </div>`;
     if (mine && !w.over) {
       const best = ['feast', 'meal', 'bread'].find(f => y.foods[f] > 0);
@@ -979,20 +1027,20 @@ function renderWar() {
         <div class="frow">
           <div class="favatar">${esc((y.name[0] || '?').toUpperCase())}<span class="flvl">${y.level}</span></div>
           <div class="fstats">
-            <div>⚔ هجوم <b>${sk.attack || 0}</b></div><div>🎯 دقة <b>${sk.precision || 0}</b></div>
-            <div>💥 كريت <b>${(sk.crit || 0) * 2}%</b></div><div>🛡 درع <b>${(sk.armor || 0) * 2 + (sh.armors[y.armorGear] ? sh.armors[y.armorGear].armor : 0)}%</b></div>
-            <div>💨 مراوغة <b>${((sk.dodge || 0) * 1.5).toFixed(0)}%</b></div><div>🏅 رتبة <b>+${Math.round(y.rankBonus * 100)}%</b></div>
+            <div>${I.sword} هجوم <b>${sk.attack || 0}</b></div><div>${I.target} دقة <b>${sk.precision || 0}</b></div>
+            <div>${I.boom} كريت <b>${(sk.crit || 0) * 2}%</b></div><div>${I.shield} درع <b>${(sk.armor || 0) * 2 + (sh.armors[y.armorGear] ? sh.armors[y.armorGear].armor : 0)}%</b></div>
+            <div>${I.wind} مراوغة <b>${((sk.dodge || 0) * 1.5).toFixed(0)}%</b></div><div>${I.medal} رتبة <b>+${Math.round(y.rankBonus * 100)}%</b></div>
           </div>
-          <button class="cyan feat" data-eat="${best || ''}" ${best ? '' : 'disabled'} type="button">🍽 كل${best ? ' (' + y.foods[best] + ')' : ''}</button>
+          <button class="cyan feat" data-eat="${best || ''}" ${best ? '' : 'disabled'} type="button">${I.food} كل${best ? ' (' + y.foods[best] + ')' : ''}</button>
         </div>
         <div class="equip">
-          <div class="slot"><i>🗡</i><b>${esc(wName(y.weapon))}</b><span>${wAtk(y.weapon)} ضرر</span></div>
-          <div class="slot"><i>🧨</i><b>${battle.ammo === 'none' ? 'بدون' : esc(sh.ammos[battle.ammo].name.split(' ')[0])}</b><span>${battle.ammo === 'none' ? '—' : fmt(y.ammo[battle.ammo] || 0)}</span></div>
-          <div class="slot ${y.armorGear ? '' : 'empty'}"><i>🪖</i><b>${y.armorGear ? esc(sh.armors[y.armorGear].name) : 'فاضي'}</b><span>${y.armorGear ? sh.armors[y.armorGear].armor + '%' : ''}</span></div>
-          <div class="slot empty"><i>🦺</i><b>فاضي</b><span></span></div>
-          <div class="slot empty"><i>👖</i><b>فاضي</b><span></span></div>
-          <div class="slot empty"><i>🥾</i><b>فاضي</b><span></span></div>
-          <div class="slot empty"><i>🧤</i><b>فاضي</b><span></span></div>
+          <div class="slot"><i>${I.sword}</i><b>${esc(wName(y.weapon))}</b><span>${wAtk(y.weapon)} ضرر</span></div>
+          <div class="slot"><i>${I.boom}</i><b>${battle.ammo === 'none' ? 'بدون' : esc(sh.ammos[battle.ammo].name.split(' ')[0])}</b><span>${battle.ammo === 'none' ? '—' : fmt(y.ammo[battle.ammo] || 0)}</span></div>
+          <div class="slot ${y.armorGear ? '' : 'empty'}"><i>${I.helmet}</i><b>${y.armorGear ? esc(sh.armors[y.armorGear].name) : 'فاضي'}</b><span>${y.armorGear ? sh.armors[y.armorGear].armor + '%' : ''}</span></div>
+          <div class="slot empty"><i>${I.vest}</i><b>فاضي</b><span></span></div>
+          <div class="slot empty"><i>${I.pants}</i><b>فاضي</b><span></span></div>
+          <div class="slot empty"><i>${I.boots}</i><b>فاضي</b><span></span></div>
+          <div class="slot empty"><i>${I.gloves}</i><b>فاضي</b><span></span></div>
         </div>
         <div class="amnoselect">
           ${['none', 'light', 'mid', 'heavy'].map(k => `<button data-ammo="${k}" data-w="${w.id}" class="${battle.warId === w.id && battle.ammo === k ? 'on' : ''}" type="button">${k === 'none' ? 'بدون' : sh.ammos[k].name + ' (' + fmt(y.ammo[k] || 0) + ')'}</button>`).join('')}
@@ -1015,8 +1063,8 @@ function renderWar() {
       <div class="row" style="justify-content:space-between;align-items:center"><h3 style="border:none;margin:0">الترتيب</h3>
       <div class="rtoggle"><button data-rankmode="battle" class="${rankMode === 'battle' ? 'on' : ''}" type="button">معركة</button><button data-rankmode="round" class="${rankMode === 'round' ? 'on' : ''}" type="button">جولة ${Math.min(w.round, 3)}#</button></div></div>
       <div class="rankcols">
-        <div class="rankcol"><h4>⚔ ${esc(nm(w.from))}</h4>${rank.att.length ? rank.att.map((r2, i2) => rankRow(r2, i2)).join('') : '<p class="hint">لسه مفيش ضرر</p>'}</div>
-        <div class="rankcol"><h4>🛡 ${esc(nm(w.to))}</h4>${rank.def.length ? rank.def.map((r2, i2) => rankRow(r2, i2)).join('') : '<p class="hint">لسه مفيش ضرر</p>'}</div>
+        <div class="rankcol"><h4>${I.sword} ${esc(nm(w.from))}</h4>${rank.att.length ? rank.att.map((r2, i2) => rankRow(r2, i2)).join('') : '<p class="hint">لسه مفيش ضرر</p>'}</div>
+        <div class="rankcol"><h4>${I.shield} ${esc(nm(w.to))}</h4>${rank.def.length ? rank.def.map((r2, i2) => rankRow(r2, i2)).join('') : '<p class="hint">لسه مفيش ضرر</p>'}</div>
       </div>
     </div>`;
     if (w.over) h += `<p class="hint center">المعركة خلصت — ${w.over === 'won' ? 'الهجوم كسب والإقليم اتنقل' : 'الدفاع صمد'}.</p>`;
@@ -1079,13 +1127,13 @@ function renderWar() {
 
 /* --- gov tab --- */
 /* --- gov tab: country page + countries list (WarEra country screen density) --- */
-const GOV_TABS = [['home', '🏠'], ['eco', '💰'], ['pop', '👥'], ['mil', '⚔'], ['gov', '🏛'], ['dip', '🤝']];
+const GOV_TABS = [['home', I.home, 'عام'], ['eco', I.coin, 'اقتصاد'], ['pop', I.people, 'سكان'], ['mil', I.sword, 'جيش'], ['gov', I.bank, 'حكم'], ['dip', I.handshake, 'خارجية']];
 const OFFICES_C = [
-  ['defense', '🛡', 'وزير الدفاع', 'أوامر القتال على المعارك — تمويل الدفاع من الخزينة — نداء الحلفاء'],
-  ['economy', '💰', 'وزير الاقتصاد', 'ضريبة الدخل والسوق — ميزانية تنمية الأقاليم'],
-  ['foreign', '🤝', 'وزير الخارجية', 'عرض وقبول السلام — التحالفات والمعاهدات — العدو اللدود'],
-  ['staff', '🎖', 'رئيس الأركان', 'إدارة الوحدة الرسمية وأوامرها وتشكيلها'],
-  ['interior', '🏠', 'وزير الداخلية', 'مقاومة وتهدئة الأقاليم — تمويل دفاعها'],
+  ['defense', I.shield, 'وزير الدفاع', 'أوامر القتال على المعارك — تمويل الدفاع من الخزينة — نداء الحلفاء'],
+  ['economy', I.coin, 'وزير الاقتصاد', 'ضريبة الدخل والسوق — ميزانية تنمية الأقاليم'],
+  ['foreign', I.handshake, 'وزير الخارجية', 'عرض وقبول السلام — التحالفات والمعاهدات — العدو اللدود'],
+  ['staff', I.medal, 'رئيس الأركان', 'إدارة الوحدة الرسمية وأوامرها وتشكيلها'],
+  ['interior', I.home, 'وزير الداخلية', 'مقاومة وتهدئة الأقاليم — تمويل دفاعها'],
 ];
 function spark(points, color) {
   const w = 70, hh = 22;
@@ -1163,29 +1211,29 @@ function renderMarket() {
   const el = $('#tab-market'), y = S.you, sh = S.shop;
   const inv = y.inv || { weapons: {}, armors: {} };
   let h = `<div class="rtoggle mistoggle">
-    <button data-mkt="inv" class="${mktTab === 'inv' ? 'on' : ''}" type="button">🎒 مخزونك</button>
-    <button data-mkt="mkt" class="${mktTab === 'mkt' ? 'on' : ''}" type="button">🛒 السوق <b>${(S.market || []).length}</b></button>
-    <button data-mkt="goods" class="${mktTab === 'goods' ? 'on' : ''}" type="button">⛏ خامات <b>${(S.market || []).filter(l => l.kind === 'good').length}</b></button>
-    <button data-mkt="cases" class="${mktTab === 'cases' ? 'on' : ''}" type="button">📦 صناديق</button>
+    <button data-mkt="inv" class="${mktTab === 'inv' ? 'on' : ''}" type="button">${I.backpack} مخزونك</button>
+    <button data-mkt="mkt" class="${mktTab === 'mkt' ? 'on' : ''}" type="button">${I.cart} السوق <b>${(S.market || []).length}</b></button>
+    <button data-mkt="goods" class="${mktTab === 'goods' ? 'on' : ''}" type="button">${I.pick} خامات <b>${(S.market || []).filter(l => l.kind === 'good').length}</b></button>
+    <button data-mkt="cases" class="${mktTab === 'cases' ? 'on' : ''}" type="button">${I.box} صناديق</button>
   </div>`;
   if (mktTab === 'inv') {
     h += `<h3>المجهّز حاليًا</h3><div class="grid2">
-      <div class="card mini"><b>⚔ ${esc(sh.weapons[y.weapon].name)}</b><small>${sh.weapons[y.weapon].atk} ضرر · كريت ${sh.weapons[y.weapon].crit}%</small></div>
-      <div class="card mini"><b>🛡 ${esc(sh.armors[y.armorGear].name)}</b><small>${sh.armors[y.armorGear].armor}% درع</small></div>
+      <div class="card mini"><b>${I.sword} ${esc(sh.weapons[y.weapon].name)}</b><small>${sh.weapons[y.weapon].atk} ضرر · كريت ${sh.weapons[y.weapon].crit}%</small></div>
+      <div class="card mini"><b>${I.shield} ${esc(sh.armors[y.armorGear].name)}</b><small>${sh.armors[y.armorGear].armor}% درع</small></div>
     </div>
     <h3>مخزونك <span class="pill">بيع أي قطعة مش لابسها في السوق بسعرك</span></h3>`;
     const rows = [];
     for (const [i, n] of Object.entries(inv.weapons)) {
       if (!n) continue;
       const d = sh.weapons[i], eq = y.weapon === Number(i);
-      rows.push(`<div class="skillrow"><span>${eq ? '⚔ ' : ''}${esc(d.name)} <span class="lvl">×${n}</span><br><small class="have">${d.atk} ضرر · كريت ${d.crit}%</small></span>
+      rows.push(`<div class="skillrow"><span>${eq ? '${I.sword} ' : ''}${esc(d.name)} <span class="lvl">×${n}</span><br><small class="have">${d.atk} ضرر · كريت ${d.crit}%</small></span>
         <div class="invacts">${eq ? '<span class="pill">لابسه</span>' : `<button class="cyan" data-equip="weapon:${i}" type="button">جهّز</button>`}
         ${n > (eq ? 1 : 0) ? `<span class="sellbox"><input type="number" min="1" placeholder="السعر" data-price="weapon:${i}"><button data-sell="weapon:${i}" type="button">بيع</button></span>` : ''}</div></div>`);
     }
     for (const [i, n] of Object.entries(inv.armors)) {
       if (!n) continue;
       const d = sh.armors[i], eq = y.armorGear === Number(i);
-      rows.push(`<div class="skillrow"><span>${eq ? '🛡 ' : ''}${esc(d.name)} <span class="lvl">×${n}</span><br><small class="have">${d.armor}% درع</small></span>
+      rows.push(`<div class="skillrow"><span>${eq ? '${I.shield} ' : ''}${esc(d.name)} <span class="lvl">×${n}</span><br><small class="have">${d.armor}% درع</small></span>
         <div class="invacts">${eq ? '<span class="pill">لابسه</span>' : `<button class="cyan" data-equip="armor:${i}" type="button">جهّز</button>`}
         ${n > (eq ? 1 : 0) ? `<span class="sellbox"><input type="number" min="1" placeholder="السعر" data-price="armor:${i}"><button data-sell="armor:${i}" type="button">بيع</button></span>` : ''}</div></div>`);
     }
@@ -1194,7 +1242,7 @@ function renderMarket() {
     const mine = (S.market || []).filter(l => l.seller === y.name);
     const others = (S.market || []).filter(l => l.seller !== y.name);
     h += `<h3>عروض اللاعبين</h3>`;
-    h += others.length ? others.map(l => `<div class="skillrow"><span>${l.kind === 'weapon' ? '⚔' : '🛡'} ${esc(l.name)}<br><small class="have">${l.stat} — ${av(l.seller)}<b>${esc(l.seller)}</b></small></span>
+    h += others.length ? others.map(l => `<div class="skillrow"><span>${l.kind === 'weapon' ? I.sword : I.shield} ${esc(l.name)}<br><small class="have">${l.stat} — ${av(l.seller)}<b>${esc(l.seller)}</b></small></span>
       <button class="cyan" data-mbuy="${l.id}" type="button" ${y.money < l.price ? 'disabled' : ''}>اشتري ${fmt(l.price)} ج</button></div>`).join('') : '<p class="hint">مفيش عروض دلوقتي — كن أول واحد يبيع</p>';
     if (mine.length) h += `<h3>عروضك</h3>` + mine.map(l => `<div class="skillrow"><span>${esc(l.name)}<br><small class="have">${l.stat}</small></span>
       <button class="ghost" data-mcancel="${l.id}" type="button">إلغاء (${fmt(l.price)} ج)</button></div>`).join('');
@@ -1204,12 +1252,12 @@ function renderMarket() {
     const mt = (S.countries[y.country] || {}).marketTax;
     h += `<h3>سوق الخامات <span class="pill">ضريبة السوق ${mt != null ? mt : 5}%</span></h3>
       <div class="card mini"><div class="cardhead"><b>خاماتك</b><span class="pill">حديد ${fmt(y.goods.iron)} · قمح ${fmt(y.goods.wheat)}</span></div>
-      <div class="wagerow"><select id="gsell-good"><option value="iron">⛏ حديد</option><option value="wheat">🌾 قمح</option></select>
+      <div class="wagerow"><select id="gsell-good"><option value="iron">${I.pick} حديد</option><option value="wheat">${I.wheat} قمح</option></select>
         <input type="number" id="gsell-qty" min="1" placeholder="الكمية"><input type="number" id="gsell-price" min="1" placeholder="سعر الوحدة">
         <button class="cyan" id="btn-gsell" type="button">اعرض</button></div>
       <p class="hint">الضريبة بتتخصم من البائع وتروح لخزينة الدولة.</p></div>
       <h3>عروض الخامات</h3>`;
-    h += otherG.length ? otherG.map(l => `<div class="skillrow"><span>${l.good === 'iron' ? '⛏' : '🌾'} ${esc(l.name)} <span class="lvl">${l.qty} وحدة</span><br><small class="have">${l.price} ج/وحدة — ${av(l.seller)}${esc(l.seller)}</small></span>
+    h += otherG.length ? otherG.map(l => `<div class="skillrow"><span>${l.good === 'iron' ? I.pick : I.wheat} ${esc(l.name)} <span class="lvl">${l.qty} وحدة</span><br><small class="have">${l.price} ج/وحدة — ${av(l.seller)}${esc(l.seller)}</small></span>
       <button class="cyan" data-gbuy="${l.id}" type="button">اشتري ${fmt(l.price * l.qty)} ج</button></div>`).join('') : '<p class="hint">مفيش خامات معروضة — كن أول واحد يعرض.</p>';
     if (myG.length) h += `<h3>عروضك</h3>` + myG.map(l => `<div class="skillrow"><span>${esc(l.name)} <span class="lvl">${l.qty} × ${l.price} ج</span></span><button class="ghost" data-mcancel="${l.id}" type="button">إلغاء</button></div>`).join('');
   } else {
@@ -1270,26 +1318,26 @@ function renderPanel() {
   const y = S.you;
   let h = '';
   if (panelKind === 'notifs') {
-    h = `<h3>🔔 التنبيهات</h3>` + ((S.notifs || []).length ? (S.notifs || []).map(n => `
+    h = `<h3>${I.bell} التنبيهات</h3>` + ((S.notifs || []).length ? (S.notifs || []).map(n => `
       <div class="notifline ${n.read ? '' : 'unread'}"><span>${esc(n.text)}</span><small>${ago(n.ts)}</small></div>`).join('')
       : '<p class="hint">مفيش تنبيهات لسه — لما حد يعيّنك وزير أو يشتري منك أو تتعلن حرب على دولتك هتلاقيه هنا</p>');
   } else if (panelKind === 'news') {
     h = `<div class="rtoggle mistoggle">
-      <button data-newstab="news" class="${newsTab === 'news' ? 'on' : ''}" type="button">📰 الأخبار</button>
-      <button data-newstab="events" class="${newsTab === 'events' ? 'on' : ''}" type="button">⏳ الأحداث</button></div>`;
+      <button data-newstab="news" class="${newsTab === 'news' ? 'on' : ''}" type="button">${I.news} الأخبار</button>
+      <button data-newstab="events" class="${newsTab === 'events' ? 'on' : ''}" type="button">${I.hourglass} الأحداث</button></div>`;
     if (newsTab === 'news') {
       h += (S.log || []).length ? (S.log || []).map(l => `<div class="notifline"><span>${esc(l.msg)}</span><small>${ago(l.ts)}</small></div>`).join('') : '<p class="hint">العالم هادي… لسه</p>';
     } else {
       const evs = [];
       for (const w of S.wars) {
         const mins = Math.max(0, Math.round((w.endsAt - Date.now()) / 60000));
-        evs.push({ icon: '⚔', text: `حرب ${esc(nm(w.from))} × ${esc(nm(w.to))} على ${esc(rn(w.regionId))} — جولة ${Math.min(w.round, 3)}/3`, when: mins > 60 ? Math.floor(mins / 60) + ' س و' + (mins % 60) + ' د' : mins + ' د', urgent: mins < 60 });
-        if (w.peaceOffer) evs.push({ icon: '🕊', text: `عرض سلام معروض في حرب ${esc(rn(w.regionId))} — مستني رد الطرف التاني`, when: 'دلوقتي', urgent: true });
+        evs.push({ icon: I.sword, text: `حرب ${esc(nm(w.from))} × ${esc(nm(w.to))} على ${esc(rn(w.regionId))} — جولة ${Math.min(w.round, 3)}/3`, when: mins > 60 ? Math.floor(mins / 60) + ' س و' + (mins % 60) + ' د' : mins + ' د', urgent: mins < 60 });
+        if (w.peaceOffer) evs.push({ icon: I.dove, text: `عرض سلام معروض في حرب ${esc(rn(w.regionId))} — مستني رد الطرف التاني`, when: 'دلوقتي', urgent: true });
       }
       for (const c of Object.values(S.countries)) {
         if (c.election && c.election.endsAt) {
           const mins = Math.max(0, Math.round((c.election.endsAt - Date.now()) / 60000));
-          evs.push({ icon: '🗳', text: `انتخابات رئاسة في ${esc(c.name || '')} — التصويت شغال`, when: mins > 60 ? Math.floor(mins / 60) + ' س' : mins + ' د', urgent: mins < 30 });
+          evs.push({ icon: I.ballot, text: `انتخابات رئاسة في ${esc(c.name || '')} — التصويت شغال`, when: mins > 60 ? Math.floor(mins / 60) + ' س' : mins + ' د', urgent: mins < 30 });
         }
       }
       h += evs.length ? evs.map(e => `<div class="notifline ${e.urgent ? 'unread' : ''}"><span>${e.icon} ${e.text}</span><small>${e.when}</small></div>`).join('') : '<p class="hint">مفيش أحداث شغالة دلوقتي</p>';
@@ -1299,9 +1347,9 @@ function renderPanel() {
     const myC = S.countries[y.country] || {};
     const inUnit = myC.unit && myC.unit.members && myC.unit.members.includes(y.name);
     h = `<div class="rtoggle mistoggle">
-      <button data-chan="global" class="${chatChan === 'global' ? 'on' : ''}" type="button">🌍 عالمي</button>
-      <button data-chan="country" class="${chatChan === 'country' ? 'on' : ''}" type="button">🏠 دولتي</button>
-      <button data-chan="unit" class="${chatChan === 'unit' ? 'on' : ''}" type="button" ${inUnit ? '' : 'disabled'}>🎖 الوحدة</button></div>
+      <button data-chan="global" class="${chatChan === 'global' ? 'on' : ''}" type="button">${I.globe} عالمي</button>
+      <button data-chan="country" class="${chatChan === 'country' ? 'on' : ''}" type="button">${I.home} دولتي</button>
+      <button data-chan="unit" class="${chatChan === 'unit' ? 'on' : ''}" type="button" ${inUnit ? '' : 'disabled'}>${I.medal} الوحدة</button></div>
       <div class="chatbox">${msgs.length ? msgs.slice().reverse().map(m => `
         <div class="chatline ${m.name === y.name ? 'me' : ''}">${av(m.name)}<button class="chatname" data-prof="${esc(m.name)}" type="button">${esc(m.name)}</button><small>${m.lvl}</small><span>${esc(m.text)}</span></div>`).join('')
         : '<p class="hint">ابدأ الكلام — الشات ده حي بين اللاعبين</p>'}</div>
@@ -1314,14 +1362,14 @@ function renderPanel() {
       h = `<div class="profhero">
         <span class="avatar big">${esc(pr.name[0] || '?')}</span>
         <b>${esc(pr.name)} ${pr.admin ? '★' : ''}</b>
-        <small>${rk.icon || ''} ${esc(rk.name || '')} · لفل ${pr.level} · ${esc(cn)}${pr.president ? ' · 👑 الرئيس' : ''}${pr.office ? ' · ' + esc(pr.office) : ''}</small>
-        ${pr.party ? `<span class="pill">🚩 ${esc(pr.party)}</span>` : ''}
+        <small>${rk.icon || ''} ${esc(rk.name || '')} · لفل ${pr.level} · ${esc(cn)}${pr.president ? ' · ' + I.crown + ' الرئيس' : ''}${pr.office ? ' · ' + esc(pr.office) : ''}</small>
+        ${pr.party ? `<span class="pill">${I.flag} ${esc(pr.party)}</span>` : ''}
       </div>
       <div class="grid2">
-        <div class="card mini"><b dir="ltr">${fmt(pr.totalDamage)}</b><small>⚔ إجمالي الضرر</small></div>
-        <div class="card mini"><b dir="ltr">${fmt(pr.stats.hits)}</b><small>🎯 ضربات مصيبة</small></div>
-        <div class="card mini"><b dir="ltr">${fmt(pr.stats.work)}</b><small>🔨 مرة شغل</small></div>
-        <div class="card mini"><b dir="ltr">${fmt(pr.stats.goods)}</b><small>🏭 خامات منتجة</small></div>
+        <div class="card mini"><b dir="ltr">${fmt(pr.totalDamage)}</b><small>${I.sword} إجمالي الضرر</small></div>
+        <div class="card mini"><b dir="ltr">${fmt(pr.stats.hits)}</b><small>${I.target} ضربات مصيبة</small></div>
+        <div class="card mini"><b dir="ltr">${fmt(pr.stats.work)}</b><small>${I.hammer} مرة شغل</small></div>
+        <div class="card mini"><b dir="ltr">${fmt(pr.stats.goods)}</b><small>${I.factory} خامات منتجة</small></div>
         <div class="card mini"><b>${pr.factories}</b><small>مصانع</small></div>
         <div class="card mini"><b>${pr.companies}</b><small>شركات</small></div>
       </div>`;
@@ -1376,8 +1424,8 @@ function lawsCard(pub, isOwn) {
 function renderGov() {
   const el = $('#tab-gov'), y = S.you;
   let h = `<div class="govswitch">
-    <button class="${govMode === 'country' ? 'on' : ''}" data-gmode="country" type="button">🏠 صفحة الدولة</button>
-    <button class="${govMode === 'list' ? 'on' : ''}" data-gmode="list" type="button">🌍 كل الدول</button>
+    <button class="${govMode === 'country' ? 'on' : ''}" data-gmode="country" type="button">${I.home} صفحة الدولة</button>
+    <button class="${govMode === 'list' ? 'on' : ''}" data-gmode="list" type="button">${I.globe} كل الدول</button>
   </div>`;
   if (govMode === 'list') h += renderCountryList();
   else h += renderCountryPage(govCid || y.country);
@@ -1413,7 +1461,7 @@ function renderCountryList() {
     h += `<div class="crow" data-open-country="${esc(r.id)}">
       <span class="cflagdot ${r.rel ? r.rel[1] : 'me'}"></span>
       <div class="crow-main"><b>${flag(r.id)}${esc(r.name)}</b>${r.id === y.country ? ' <span class="pill">دولتك</span>' : ''}<span class="crow-sub">${esc(r.president || 'بدون رئيس')}</span></div>
-      <span class="crow-n">👥 ${r.citizens}</span>
+      <span class="crow-n">${I.people} ${r.citizens}</span>
       ${r.alliance ? `<span class="pill albadge">${esc(r.alliance)}</span>` : ''}
       ${r.rel ? `<span class="relchip ${r.rel[1]}">${r.rel[0]}</span>` : ''}
     </div>`;
@@ -1437,16 +1485,16 @@ function renderCountryPage(cid) {
   const filled = 1 + Object.keys(pub.offices || {}).length;
   let h = `<div class="card chead">
     <div class="chead-top">
-      <div class="cflagbig">${esc(pub.name.slice(0, 2))}</div>
+      <div class="cflagbig">${ISO[govCid || S.you.country] ? flag(govCid || S.you.country) : esc(pub.name.slice(0, 2))}</div>
       <div class="chead-name"><h4>${esc(pub.name)}</h4><span class="hint">${rel ? `<span class="relchip ${rel[1]}">${rel[0]}</span>` : 'دولتك'}${pub.swornEnemy ? ` — عدو لدود: ${esc(cname(pub.swornEnemy))}` : ''}</span></div>
       <span class="pill">المناصب ${filled}/6</span>
     </div>
     <div class="cfacts">
-      <div><span>💰 الدخل اليومي</span><b>${fmt(pub.dailyIncome)} ج</b></div>
-      <div><span>⚖ الحكومة</span><b>جمهورية</b></div>
-      <div><span>🤝 التحالف</span><b>${al ? esc(al.name) : '—'}</b></div>
+      <div><span>${I.coin} الدخل اليومي</span><b>${fmt(pub.dailyIncome)} ج</b></div>
+      <div><span>${I.scale} الحكومة</span><b>جمهورية</b></div>
+      <div><span>${I.handshake} التحالف</span><b>${al ? esc(al.name) : '—'}</b></div>
     </div>
-    <div class="ctabs">${GOV_TABS.map(([t, ic]) => `<button class="${govTab === t ? 'on' : ''}" data-gtab="${t}" type="button">${ic}</button>`).join('')}</div>
+    <div class="ctabs">${GOV_TABS.map(([t, ic, lbl]) => `<button class="${govTab === t ? 'on' : ''}" data-gtab="${t}" type="button">${ic}${lbl}</button>`).join('')}</div>
   </div>`;
 
   if (govTab === 'home') {
@@ -1457,17 +1505,17 @@ function renderCountryPage(cid) {
       ${rankChip(rk)}
     </div>`;
     h += `<div class="statgrid">
-      ${card('الضرر الأسبوعي', '🔥', fmt(st.weeklyDmg || 0), st.rankWeek, hd.map(x => x.dmg), '#ff7a90')}
-      ${card('الأسبوعي/مواطن', '🔥', fmt(st.weeklyDmgCit || 0), st.rankWeek, hd.map(x => x.dmg), '#ffb300')}
-      ${card('إجمالي الضرر', '⚔', fmt(st.totalDmg || 0), st.rankDmg, hd.map(x => x.dmg), '#b9a3ff')}
-      ${card('السكان', '👥', st.pop || 0, st.rankPop, hd.map(x => x.pop), '#00e5ff')}
+      ${card('الضرر الأسبوعي', I.fire, fmt(st.weeklyDmg || 0), st.rankWeek, hd.map(x => x.dmg), '#ff7a90')}
+      ${card('الأسبوعي/مواطن', I.fire, fmt(st.weeklyDmgCit || 0), st.rankWeek, hd.map(x => x.dmg), '#ffb300')}
+      ${card('إجمالي الضرر', I.sword, fmt(st.totalDmg || 0), st.rankDmg, hd.map(x => x.dmg), '#b9a3ff')}
+      ${card('السكان', I.people, st.pop || 0, st.rankPop, hd.map(x => x.pop), '#00e5ff')}
     </div>
     <div class="statcard wide">
-      <span class="sc-label">🏗 التنمية</span>
+      <span class="sc-label">${I.hammer} التنمية</span>
       <div class="sc-mid"><b>${fmt(st.dev || 0)}</b>${spark(hd.map(x => x.dev), '#4dff88')}</div>
       ${rankChip(st.rankDev)}
     </div>`;
-    if (pub.clogs && pub.clogs.length) h += `<div class="card ministrip"><h4>📣 آخر قرارات الدولة</h4>` +
+    if (pub.clogs && pub.clogs.length) h += `<div class="card ministrip"><h4>${I.megaphone} آخر قرارات الدولة</h4>` +
       pub.clogs.slice(0, 5).map(l => `<div class="clogline">${esc(l.msg)}</div>`).join('') + `</div>`;
     h += `<div class="card"><h4>الأقاليم (${pub.regions.filter(r => r.owner === cid).length}/${pub.regions.length})</h4>` +
       pub.regions.map(r => `<div class="regionrow"><span>${esc(r.name)}${r.owner !== cid ? ` <span class="pill">محتل: ${esc(cname(r.owner))}</span>` : ''}${pub.resist && pub.resist[r.id] > 0 ? ` <span class="pill res">مقاومة ${Math.floor(pub.resist[r.id])}%</span>` : ''}</span><span class="hint">${r.income} ج/س</span></div>`).join('') + `</div>`;
@@ -1500,7 +1548,7 @@ function renderCountryPage(cid) {
     for (const n of pub.citizens) {
       const off = Object.entries(pub.offices || {}).find(([, o]) => o.name === n);
       const pt = partyOf(n);
-      h += `<div class="regionrow"><span>${av(n)}${pub.president === n ? '👑 ' : ''}${esc(n)}
+      h += `<div class="regionrow"><span>${av(n)}${pub.president === n ? '${I.crown} ' : ''}${esc(n)}
         ${off ? `<span class="pill">${OFFICES_C.find(o => o[0] === off[0])[2]}</span>` : ''}
         ${pt ? `<span class="pill albadge">${esc(pt)}</span>` : ''}</span></div>`;
     }
@@ -1508,7 +1556,7 @@ function renderCountryPage(cid) {
   }
 
   if (govTab === 'mil') {
-    h += `<div class="card"><h4>🎖 ${esc(pub.unit.name)}</h4>
+    h += `<div class="card"><h4>${I.medal} ${esc(pub.unit.name)}</h4>
       <div class="kv"><span>الأعضاء</span><b>${pub.unit.members.length ? pub.unit.members.map(m => esc(m)).join('، ') : 'فاضية'}</b></div>
       <div class="kv"><span>التركيز الحالي</span><b>${pub.unit.focusWar ? 'معركة #' + pub.unit.focusWar : '—'}</b></div>`;
     if (can('staff')) {
@@ -1528,7 +1576,7 @@ function renderCountryPage(cid) {
   if (govTab === 'gov') {
     h += `<div class="card"><h4>الحكومة</h4>
       <div class="ministers">
-        <div class="mincard ${pub.president ? '' : 'empty'}"><span class="mi-icon">⭐</span><span class="mi-title">الرئيس</span>
+        <div class="mincard ${pub.president ? '' : 'empty'}"><span class="mi-icon">${I.star}</span><span class="mi-title">الرئيس</span>
           ${pub.president ? `<div class="favatar sm">${esc(pub.president[0].toUpperCase())}</div><b>${esc(pub.president)}</b>` : '<div class="favatar sm empty-slot"></div><b class="hint">شاغر</b>'}
         </div>
         ${OFFICES_C.map(([k, ic, title]) => {
@@ -1588,7 +1636,7 @@ function renderCountryPage(cid) {
     h += `<div class="card"><h4>التحالفات</h4>`;
     if (al) {
       h += `<div class="kv"><span>التحالف</span><b>«${esc(al.name)}»</b></div>
-        <div class="kv"><span>الأعضاء</span><b>${al.members.map(m => esc(cname(m)) + (m === al.leader ? ' 👑' : '')).join('، ')}</b></div>`;
+        <div class="kv"><span>الأعضاء</span><b>${al.members.map(m => esc(cname(m)) + (m === al.leader ? ' ' + I.crown + '' : '')).join('، ')}</b></div>`;
       if (al.pending.length) h += `<div class="kv"><span>دعوات مرسلة</span><b>${al.pending.map(m => esc(cname(m))).join('، ')}</b></div>`;
       if (can('foreign')) {
         const opts = (S.world || []).filter(w => w.id !== cid && !al.members.includes(w.id) && !al.pending.includes(w.id) && !(S.alliances || []).some(a => a.members.includes(w.id)))
