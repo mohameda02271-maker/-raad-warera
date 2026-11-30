@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.9</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.10</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1800,7 +1800,7 @@ async function fetchPlayer(){
       if(sk.health?.total != null) setNum('inHpMax', sk.health.total);
       if(sk.hunger?.total != null) setNum('inHgMax', sk.hunger.total);
       state.buildPicked = false; }
-    window.susAuto = { rank: Number(atkSk.militaryRankPercent || 0), buff: Number(atkSk.buffsPercent || 0), debuff: Number(atkSk.debuffsPercent || 0), debuffEnd: user.buffs?.debuffEndAt ? Date.parse(user.buffs.debuffEndAt) : 0, dodge: +sk.dodge?.total || 0, loot: +sk.lootChance?.total || 0, prc: +sk.precision?.total || 0, ammoCode: '', gear: {} };
+    window.susAuto = { rankLvl: Number(user.militaryRank || 0), dmgTotal: Number(user.stats?.damagesCount || 0), rank: Number(atkSk.militaryRankPercent || 0), buff: Number(atkSk.buffsPercent || 0), debuff: Number(atkSk.debuffsPercent || 0), debuffEnd: user.buffs?.debuffEndAt ? Date.parse(user.buffs.debuffEndAt) : 0, dodge: +sk.dodge?.total || 0, loot: +sk.lootChance?.total || 0, prc: +sk.precision?.total || 0, ammoCode: '', gear: {} };
     try {
       const eq = await trpc('inventory.fetchCurrentEquipment', { userId: state.userId });
       const WT = ['knife','gun','rifle','sniper','tank','jet'];
@@ -2886,7 +2886,9 @@ async function renderStanding(){
   const mw = w && w.me, ctry = mw && mw.country, muid = mw && mw.mu;
   const [oth, cR, mR] = await Promise.all([Promise.all(OTHER.map(o => getF(o[1]))), ctry ? getF('weeklyUserDamages', { countryId: ctry }) : null, muid ? getF('weeklyUserDamages', { muId: muid }) : null]);
   const gen = (title, r) => { if(!r) return ''; const g = r.above ? Math.max(0, r.above.value - r.me.value) : 0; const nn = v => fmtBig(+(+v).toFixed(2)); return `<div class="pk-cons-item"><span>${title}</span><b dir="ltr">#${r.me.rank.toLocaleString()} · ${tierAr[r.me.tier] || r.me.tier}</b></div><div class="hint" style="margin:0 0 8px">القيمة: <b>${nn(r.me.value)}</b>${r.above ? ` · ناقصك <b style="color:var(--gold)">${nn(g)}</b> علشان تعدي اللي قدامك` : ''}</div>`; };
-  const extra = `<div class="hint" style="margin:10px 0 4px"><b>📍 ترتيبك جوه دولتك ووحدتك (ضرر الأسبوع)</b></div>` + gen('🌍 بين مواطني دولتك', cR) + gen('🛡️ جوه وحدتك', mR)
+  const SA = window.susAuto || {};
+  const rkCard = SA.rankLvl ? `<div class="pk-cons-item"><span>🎖️ الرتبة العسكرية</span><b dir="ltr">${SA.rankLvl}</b></div><div class="hint" style="margin:0 0 8px">بونص الضرب من الرتبة: <b style="color:var(--gold)">+${SA.rank}%</b> (من الـ API، محسوب في كل أرقام الضرر) · ضررك الكلي: <b>${fmtBig(SA.dmgTotal)}</b>.<br>حدود الرتب مش موجودة في الـ API، فمقدرش أحسب الضرر المطلوب للرتبة الجاية بدقة.</div>` : '';
+  const extra = rkCard + `<div class="hint" style="margin:10px 0 4px"><b>📍 ترتيبك جوه دولتك ووحدتك (ضرر الأسبوع)</b></div>` + gen('🌍 بين مواطني دولتك', cR) + gen('🛡️ جوه وحدتك', mR)
     + `<div class="hint" style="margin:10px 0 4px"><b>📊 باقي الترتيبات العامة (كلها من الـ API)</b></div>` + OTHER.map((o, i) => gen(o[0], oth[i])).join('');
   el.innerHTML = xpHtml('ده ترتيبك الحقيقي بين كل اللاعبين من الـ API. الأسبوعي بيتصفّر كل أسبوع. «عشان تطلع مركز» = الضرر اللي ناقصك علشان تعدي اللي قدامك.', 'Your real rank among all players from the API. Weekly resets every week. The gap is the damage you need to pass the player right above you.') + line('⚔️ ضرر الأسبوع', w) + line('🏆 إجمالي الضرر', all) + ((cw || ca) ? `<div class="hint" style="margin:10px 0 4px"><b>🌍 ترتيب دولتك بين كل الدول (مجموع ضرر كل مواطنيها)</b></div>` + line('🌍 دولتك · ضرر الأسبوع', cw) + line('🌍 دولتك · إجمالي الضرر', ca) : '') + extra;
   { // income sources list + league income (league payouts observed in-game 30 Nov 2026, not in API/config)
