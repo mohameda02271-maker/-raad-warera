@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.11</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.12</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -649,6 +649,7 @@ html[data-lang=en] .xp .en{display:block}
     <div class="card" id="skillOptCard" style="border-color:var(--purple,#a855f7)">
       <div class="card-title" style="margin-bottom:8px"><span>🧪 محسّن المهارات: مقارنة بنائك الحالي بأفضل البنايات</span></div>
       <p class="hint">يجرّب آلاف توزيعات نقاط المهارة مع الأكل والذخيرة والحبة، ويعرض لك جنب بنائك الحالي: أعلى ضرر، أعلى ربح، ومتوازن، مع فرق كل مهارة.</p>
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0;padding:10px;border-radius:12px;border:1px solid #f5b94266;background:#f5b94214;font-size:13px;font-weight:700"><input type="checkbox" id="skoWar" checked> <span class="ar">🪖 حوّل نقاط الإيكو كلها للحرب (الشركات والإنتاج والطاقة والإدارة تتصفّر)</span><span class="en">🪖 Move ALL eco points to war (companies, production, energy, management reset to 0)</span></label>
       <button class="btn btn-blue" id="skillOptBtn" style="width:100%;margin:8px 0" onclick="runSkillOpt()">🔍 ابحث عن أفضل توزيع</button>
       <div id="skillOptOut"></div>
     </div>
@@ -2357,7 +2358,10 @@ function runSkillOpt(){
   const pills = [['none','بدون حبة','No pill'],['cycle','حبة (يوم الحبة)','Pill day']];
   const combos = []; foods.forEach(f => ammos.forEach(a => pills.forEach(p => combos.push({ f, a, p }))));
   const all = window.susSkillAll || cur; const totalPts = window.susTotalPts || budget;
-  const fixed = Object.keys(all).filter(k => !SKO_KEYS.includes(k)).reduce((s, k) => s + (all[k] || 0) * ((all[k] || 0) + 1) / 2, 0);
+  const warAll = !!$('skoWar')?.checked;
+  const ecoKeys = Object.keys(all).filter(k => !SKO_KEYS.includes(k) && (all[k] || 0) > 0);
+  const ecoPts = ecoKeys.reduce((s, k) => s + (all[k] || 0) * ((all[k] || 0) + 1) / 2, 0);
+  const fixed = warAll ? 0 : ecoPts;
   const avail = Math.max(0, Math.floor(totalPts - fixed));
   const curSpent = SKO_KEYS.reduce((s, k) => s + (cur[k] || 0) * ((cur[k] || 0) + 1) / 2, 0);
   const cost = l => l * (l + 1) / 2;
@@ -2434,6 +2438,7 @@ function runSkillOpt(){
   out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}</style><div class="sko">
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="badge">${B('نقاطك', 'Your points')} ${totalPts}</span><span class="badge">${B('ثابتة', 'Fixed')} ${fixed}</span><span class="badge blue">${B('للقتال', 'For combat')} ${avail}</span></div>
     <div style="font-size:14px;font-weight:700;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid #a78bfa66;background:#a78bfa14">${B(sumAr, sumEn)}</div>
+    ${warAll ? `<div style="font-size:12.5px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid #f5b94266;background:#f5b94214">${B('🪖 وضع الحرب الكامل: بتصفّر الإيكو ' + (ecoKeys.length ? '(' + ecoKeys.map(k => ({companies:'الشركات',production:'الإنتاج',energy:'الطاقة',management:'الإدارة',stamina:'التحمل'}[k] || k) + ' ' + all[k]).join('، ') + ')' : '(مفيش نقاط إيكو عندك)') + ' = ' + ecoPts + ' نقطة اتحررت للقتال. إعادة التوزيع في اللعبة بتكلف فلوس وليها وقت انتظار (من الـ config: ' + 0.5 + ' للنقطة، انتظار ' + 7 + ' أيام)، وعدد النقاط المحررة صغير، فاحسب الفرق قبل ما تعيد.', '🪖 Full war mode: eco reset ' + (ecoKeys.length ? '(' + ecoKeys.map(k => k + ' ' + all[k]).join(', ') + ')' : '(you have no eco points)') + ' = ' + ecoPts + ' points freed for combat. In-game respec costs money and has a cooldown (config: 0.5 per point, 7 day cooldown), and the freed amount is small, so check the gain first.')}</div>` : ''}
     ${cardsH}
     <div class="hint" style="font-size:11px">${B(`الجلسة = شريط الصحة والجوع كامل + تجدد 14 ساعة (8 مع الحبة)، بنفس معادلات الجلسة. الدخل = صناديق الغنائم بس (غير مؤكد 100%). تقدير مش محاكاة معركة. كل بناء بنفس عدد نقاطك (${avail}). إعادة التوزيع في اللعبة ممكن تكلّف. جرّبت ${pool.length.toLocaleString()} بناء في ${ms}ms.`, `Session = full health/hunger bars + 14h regen (8h with pill), same session equations. Income = loot cases only (not 100% confirmed). Estimate, not a battle simulation. Every build uses your exact ${avail} combat points. Respeccing in game may cost. Tried ${pool.length.toLocaleString()} builds in ${ms}ms.`)}</div></div>`;
   window.skillOptData = { pool, curSim, ms };
