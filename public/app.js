@@ -312,18 +312,36 @@ function decorateMap(stageEl) {
     if (!onScreen(cx, cy)) continue;
     const iso = ISO[cid];
     if (iso) {
+      const fw = 24 / kz, fh = 16 / kz, py = cy - fh - 7 / kz;
+      const sh = document.createElementNS(SVGNS, 'ellipse');
+      sh.setAttribute('cx', cx); sh.setAttribute('cy', cy + 1 / kz);
+      sh.setAttribute('rx', fw * 0.42); sh.setAttribute('ry', 2.4 / kz);
+      sh.setAttribute('fill', '#000'); sh.setAttribute('opacity', '.45');
+      g.appendChild(sh);
+      const frame = document.createElementNS(SVGNS, 'rect');
+      frame.setAttribute('x', cx - fw / 2); frame.setAttribute('y', py);
+      frame.setAttribute('width', fw); frame.setAttribute('height', fh);
+      frame.setAttribute('rx', 3 / kz);
+      frame.setAttribute('fill', '#0f0b20'); frame.setAttribute('stroke', '#ffffff');
+      frame.setAttribute('stroke-opacity', '.45'); frame.setAttribute('stroke-width', 1.1 / kz);
+      g.appendChild(frame);
       const img = document.createElementNS(SVGNS, 'image');
       const u = `https://flagcdn.com/w40/${iso.toLowerCase()}.png`;
       img.setAttribute('href', u);
       img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', u);
-      const fw = 13 / kz, fh = 9 / kz;
-      img.setAttribute('x', cx - fw / 2); img.setAttribute('y', cy - fh - 4.5 / kz);
-      img.setAttribute('width', fw); img.setAttribute('height', fh);
-      img.setAttribute('opacity', '0.95');
+      img.setAttribute('x', cx - fw / 2 + 1.6 / kz); img.setAttribute('y', py + 1.6 / kz);
+      img.setAttribute('width', fw - 3.2 / kz); img.setAttribute('height', fh - 3.2 / kz);
+      img.setAttribute('preserveAspectRatio', 'none');
+      img.setAttribute('opacity', '0.98');
       g.appendChild(img);
+      const ptr = document.createElementNS(SVGNS, 'path');
+      ptr.setAttribute('d', `M${cx - 3.4 / kz} ${py + fh} L${cx} ${py + fh + 5 / kz} L${cx + 3.4 / kz} ${py + fh} Z`);
+      ptr.setAttribute('fill', '#0f0b20'); ptr.setAttribute('stroke', '#ffffff');
+      ptr.setAttribute('stroke-opacity', '.45'); ptr.setAttribute('stroke-width', 1.1 / kz);
+      g.appendChild(ptr);
     }
     const t = document.createElementNS(SVGNS, 'text');
-    t.setAttribute('x', cx); t.setAttribute('y', cy + 2.4 / kz);
+    t.setAttribute('x', cx); t.setAttribute('y', cy + 7 / kz);
     t.setAttribute('text-anchor', 'middle');
     t.setAttribute('class', 'maplabel');
     t.style.fontSize = (7.6 / kz) + 'px';
@@ -336,15 +354,16 @@ function decorateMap(stageEl) {
     if (!pathEl) continue;
     let bb; try { bb = pathEl.getBBox(); } catch (e) { continue; }
     const mx = bb.x + bb.width * 0.74, my = bb.y + bb.height * 0.24;
-    const ring = document.createElementNS(SVGNS, 'circle');
-    ring.setAttribute('cx', mx); ring.setAttribute('cy', my);
-    ring.setAttribute('r', 7.5 / kz); ring.setAttribute('class', 'marker-ring');
-    g.appendChild(ring);
-    const c = document.createElementNS(SVGNS, 'circle');
-    c.setAttribute('cx', mx); c.setAttribute('cy', my);
-    c.setAttribute('r', 3.4 / kz);
-    c.setAttribute('class', 'marker');
-    g.appendChild(c);
+    const u = 1 / kz;
+    const bg = document.createElementNS(SVGNS, 'g');
+    bg.setAttribute('transform', `translate(${mx},${my})`);
+    const add = (tag, a) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); bg.appendChild(e); return e; };
+    add('circle', { r: 12 * u, fill: '#ff2d55', opacity: '.20', class: 'warbadge-glow' });
+    add('circle', { r: 8.4 * u, fill: '#2a0b16', stroke: '#ff4d6d', 'stroke-width': 1.5 * u });
+    add('path', { d: `M${-3.4 * u} ${3.2 * u}L${-1 * u} ${-1.4 * u}M${3.4 * u} ${3.2 * u}L${1 * u} ${-1.4 * u}`, stroke: '#ff8fa3', 'stroke-width': 1.5 * u, 'stroke-linecap': 'round', fill: 'none' });
+    add('path', { d: `M${-4.4 * u} ${-2.4 * u}L${-2.6 * u} ${-4.2 * u}M${4.4 * u} ${-2.4 * u}L${2.6 * u} ${-4.2 * u}`, stroke: '#ffd0d8', 'stroke-width': 1.4 * u, 'stroke-linecap': 'round', fill: 'none' });
+    add('path', { d: `M${-2.4 * u} ${1.8 * u}L0 ${0.4 * u}L${2.4 * u} ${1.8 * u}`, stroke: '#ff8fa3', 'stroke-width': 1.3 * u, 'stroke-linecap': 'round', fill: 'none' });
+    g.appendChild(bg);
   }
   svg.appendChild(g);
 }

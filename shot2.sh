@@ -71,6 +71,7 @@ shot() { # name width height url-extra
     --force-device-scale-factor=1 --window-size=$2,$3 --virtual-time-budget=5000 \
     --screenshot=/downloads/shots/v3/$1.png "http://localhost:$PORT/?token=$T1$4" > /dev/null 2>&1
 }
+shot m-map 430 932 '&tab=map'
 shot m-home 430 932 '&tab=home'
 shot m-war 430 932 '&tab=war'
 shot m-gov 430 932 '&tab=gov'
