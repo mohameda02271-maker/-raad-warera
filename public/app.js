@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '2.3.0';
+const CLIENT_VERSION = '2.3.1';
 
 const I = {
   coin: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -120,6 +120,7 @@ function floatDmg(txt, cls, near) {
 /* ---------- auth ---------- */
 $('#btn-register').onclick = () => auth('register');
 $('#btn-login').onclick = () => auth('login');
+$('#privacy-more').onclick = () => { const b = $('#privacy-box'); if (b) b.classList.toggle('hidden'); };
 async function auth(kind) {
   $('#auth-err').textContent = '';
   try {

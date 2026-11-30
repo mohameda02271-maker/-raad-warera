@@ -7,7 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://flagcdn.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2.3.0">
+<link rel="stylesheet" href="style.css?v=2.3.1">
+<script>window.goatcounter = { path: function () { return location.pathname; } };</script>
+<script data-goatcounter="https://raad-game.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div id="app">
@@ -25,6 +27,11 @@
       </div>
       <p id="auth-err" class="err"></p>
       <p class="hint center">لو اللعبة لسه متفتحتش، التسجيل مقفول لحد ما صاحبها يدخل بكود المالك.</p>
+      <p class="privacy-line">الموقع بيعدّ الزيارات بعدّاد بدون كوكيز، ومش بيخزّن بيانات شخصية. <button id="privacy-more" type="button">التفاصيل</button></p>
+      <div id="privacy-box" class="hidden">
+        إحصائيات الزيارة: بنستخدم GoatCounter، عدّاد زيارات بدون كوكيز. بيسجّل عدد مرات فتح الصفحة، وعدد الزوار المختلفين كل يوم (من بصمة مشفّرة للـ IP والمتصفح وبتتغير كل فترة)، وبلد الزيارة.
+        مش بيسجّل اسمك ولا إيميلك ولا عنوان الـ IP، ومش بيتبعت للعدّاد أي حاجة من توكن الجلسة.
+      </div>
     </div>
   </div>
 
@@ -118,6 +125,6 @@
   </div>
 </div>
 <script src="art.js?v=2.3.0"></script>
-<script src="app.js?v=2.3.0"></script>
+<script src="app.js?v=2.3.1"></script>
 </body>
 </html>
