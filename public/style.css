@@ -614,7 +614,7 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
     repeating-linear-gradient(0deg,#161030 0 1px,transparent 1px 72px),
     repeating-linear-gradient(90deg,#161030 0 1px,transparent 1px 72px),
     #07050e}
-.stage path{fill:#20264a;stroke:#0b0818;stroke-width:.45;transition:fill .45s ease,filter .3s}
+.stage path{fill:url(#raad-land);stroke:#0a0f22;stroke-width:.45;transition:fill .45s ease,filter .3s}
 .stage path:hover{fill:#2c3468;filter:drop-shadow(0 0 6px #8b5cf5aa)}
 .stage path.cit{fill:#243a63}
 .stage path.own{fill:#6a4fd6;stroke:#cbb8ff;stroke-width:.8;filter:drop-shadow(0 0 3px #8b5cf5aa)}

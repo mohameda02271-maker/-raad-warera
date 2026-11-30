@@ -131,7 +131,15 @@ async function auth(kind) {
 
 /* ---------- world map ---------- */
 function mapSVG() {
-  let h = `<svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
+  let h = `<svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>
+    <radialGradient id="raad-ocean" cx="46%" cy="40%" r="78%">
+      <stop offset="0" stop-color="#17244f"/><stop offset=".5" stop-color="#0e1738"/><stop offset="1" stop-color="#060a18"/>
+    </radialGradient>
+    <linearGradient id="raad-land" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#2b3465"/><stop offset=".55" stop-color="#212a54"/><stop offset="1" stop-color="#1a2145"/>
+    </linearGradient>
+  </defs>
+  <rect x="-300" y="-300" width="1600" height="1120" fill="url(#raad-ocean)"/>`;
   for (const [name, path] of Object.entries(MAP.paths)) h += `<path d="${path}" data-c="${esc(name)}"></path>`;
   return h + '</svg>';
 }
@@ -367,11 +375,30 @@ function decorateMap(stageEl) {
     const bg = document.createElementNS(SVGNS, 'g');
     bg.setAttribute('transform', `translate(${mx},${my})`);
     const add = (tag, a) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); bg.appendChild(e); return e; };
-    add('circle', { r: 12 * u, fill: '#ff2d55', opacity: '.20', class: 'warbadge-glow' });
-    add('circle', { r: 8.4 * u, fill: '#2a0b16', stroke: '#ff4d6d', 'stroke-width': 1.5 * u });
-    add('path', { d: `M${-3.4 * u} ${3.2 * u}L${-1 * u} ${-1.4 * u}M${3.4 * u} ${3.2 * u}L${1 * u} ${-1.4 * u}`, stroke: '#ff8fa3', 'stroke-width': 1.5 * u, 'stroke-linecap': 'round', fill: 'none' });
-    add('path', { d: `M${-4.4 * u} ${-2.4 * u}L${-2.6 * u} ${-4.2 * u}M${4.4 * u} ${-2.4 * u}L${2.6 * u} ${-4.2 * u}`, stroke: '#ffd0d8', 'stroke-width': 1.4 * u, 'stroke-linecap': 'round', fill: 'none' });
-    add('path', { d: `M${-2.4 * u} ${1.8 * u}L0 ${0.4 * u}L${2.4 * u} ${1.8 * u}`, stroke: '#ff8fa3', 'stroke-width': 1.3 * u, 'stroke-linecap': 'round', fill: 'none' });
+    add('circle', { r: 15 * u, fill: '#ff2d55', opacity: '.18', class: 'warbadge-glow' });
+    add('circle', { r: 11 * u, fill: '#2a0b16', stroke: '#ff4d6d', 'stroke-width': 1.5 * u });
+    const swords = add('g', { transform: `scale(${u})` });
+    for (const rot of [45, -45]) {
+      const arm = document.createElementNS(SVGNS, 'g');
+      arm.setAttribute('transform', `rotate(${rot})`);
+      const blade = document.createElementNS(SVGNS, 'path');
+      blade.setAttribute('d', 'M-1.05 -6 L1.05 -6 L1.05 1.5 L-1.05 1.5Z');
+      blade.setAttribute('fill', '#ffe1e8');
+      const shine = document.createElementNS(SVGNS, 'path');
+      shine.setAttribute('d', 'M-1.05 -6 L0.15 -6 L0.15 1.5 L-1.05 1.5Z');
+      shine.setAttribute('fill', '#ffffff');
+      shine.setAttribute('opacity', '.55');
+      const guard = document.createElementNS(SVGNS, 'rect');
+      guard.setAttribute('x', '-2.7'); guard.setAttribute('y', '1.5');
+      guard.setAttribute('width', '5.4'); guard.setAttribute('height', '1.15');
+      guard.setAttribute('rx', '.55'); guard.setAttribute('fill', '#ff9db0');
+      const grip = document.createElementNS(SVGNS, 'rect');
+      grip.setAttribute('x', '-.75'); grip.setAttribute('y', '2.65');
+      grip.setAttribute('width', '1.5'); grip.setAttribute('height', '2.3');
+      grip.setAttribute('rx', '.75'); grip.setAttribute('fill', '#8d2333');
+      arm.appendChild(blade); arm.appendChild(shine); arm.appendChild(guard); arm.appendChild(grip);
+      swords.appendChild(arm);
+    }
     g.appendChild(bg);
   }
   svg.appendChild(g);
