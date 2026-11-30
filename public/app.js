@@ -1029,7 +1029,7 @@ function renderWar() {
     h += `<div class="rankhero card">
       <button id="btn-ranks-back" class="ghost" type="button">← رجوع للحروب</button>
       <div class="rh-cur"><span class="rh-icon">${sic(cur.icon)}</span><div><b>${esc(cur.name)}</b></div></div>
-      <p class="rh-sub">رتبتك الحالية — ضرر إضافي <b dir="ltr">&#8206;+${Math.round(cur.bonus * 100)}%</b></p>
+      <p class="rh-sub">رتبتك الحالية — ضرر إضافي ${Math.round(cur.bonus * 100)}%</p>
       ${next ? `<div class="track big"><div class="fill xp" style="width:${Math.round(into * 100)}%"></div></div>
       <p class="hint">باقي <b dir="ltr">${fmt(next.dmg - dmg)}</b> ضرر لرتبة <b>${esc(next.name)}</b> ${sic(next.icon)} (+${Math.round(next.bonus * 100)}%)</p>`
       : '<p class="hint">وصلت أعلى رتبة في الجيش ' + I.crown + '</p>'}
