@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.17</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.18</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2448,9 +2448,19 @@ const OPX_TIER_EN = { none:'none', basic:'basic', green:'green', blue:'blue', pu
 const OPX_SLOT = { gun:'weapon', helmet:'helmet', chest:'chest', pant:'pants', glove:'gloves', boot:'boots' };
 const OPX_SLOT_AR = { gun:'سلاح', helmet:'خوذة', chest:'صدرية', pant:'بنطلون', glove:'قفازات', boot:'حذاء' };
 const OPX_SLOT_EN = { gun:'Weapon', helmet:'Helmet', chest:'Chest', pant:'Pants', glove:'Gloves', boot:'Boots' };
+function opxBtn(btn, on){
+  if(!btn) return;
+  if(on){ if(btn.dataset.orig == null) btn.dataset.orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="opx-spin"></span><span class="ar">جاري الحساب…</span><span class="en">Calculating…</span>'; }
+  else { btn.disabled = false; if(btn.dataset.orig != null){ btn.innerHTML = btn.dataset.orig; delete btn.dataset.orig; } }
+}
+function opxBusy(out, ar, en, pct){
+  const bar = pct == null ? '<div style="height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#a78bfa,#58a6ff);animation:opxbar 1.1s ease-in-out infinite alternate"></div>' : `<div style="height:100%;width:${Math.max(3, Math.min(100, pct))}%;border-radius:99px;background:linear-gradient(90deg,#a78bfa,#58a6ff);transition:width .2s"></div>`;
+  out.innerHTML = `<style>.opx-spin{display:inline-block;width:14px;height:14px;margin-inline-end:8px;vertical-align:-2px;border:2.5px solid #ffffff44;border-top-color:#fff;border-radius:50%;animation:opxspin .8s linear infinite}@keyframes opxspin{to{transform:rotate(360deg)}}@keyframes opxbar{from{margin-inline-start:0}to{margin-inline-start:60%}}.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}</style><div class="sko" style="padding:14px;border-radius:14px;border:1px solid #a78bfa66;background:#a78bfa14"><div style="display:flex;gap:12px;align-items:center"><div style="width:26px;height:26px;border:3px solid #a78bfa44;border-top-color:#a78bfa;border-radius:50%;animation:opxspin .8s linear infinite;flex:none"></div><b style="font-size:14px"><span class="ar">${ar}</span><span class="en">${en}</span></b></div><div style="height:8px;border-radius:99px;background:#ffffff14;overflow:hidden;margin-top:12px">${bar}</div><div class="hint" style="font-size:11px;margin-top:8px"><span class="ar">الموقع بيحسب البيلد دلوقتي، استنى ثواني…</span><span class="en">The site is calculating your build, please wait…</span></div></div>`;
+}
+const opxPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
 async function opxPrep(out){
     const S = window.skillCtx;
-    out.innerHTML = xpHtml('جاري جلب أسعار الجير من المعاملات…', 'Fetching gear prices from transactions…');
+    opxBusy(out, 'جاري جلب أسعار الجير من المعاملات…', 'Fetching gear prices from transactions…', null);
     const codes = []; for(const sl of GEAR_SLOTS){ for(let t = 1; t <= 6; t++) codes.push(gearCodeOf(sl, t)); }
     for(let attempt = 0; attempt < 3; attempt++){
       const missing = codes.filter(c => !(window.gearPriceCache[c] > 0)); if(!missing.length) break;
@@ -2498,14 +2508,14 @@ function opxCardHtml(r, sp, pf, all, foot){
 async function runSkillOpt(){
   const out = $('skillOptOut'); const btn = $('skillOptBtn'); const S = window.skillCtx;
   if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً (محتاج سكيلاتك الحقيقية).', 'Fetch a player first (real skills are needed).'); return; }
-  if(btn) btn.disabled = true;
+  opxBtn(btn, true); opxBusy(out, 'جاري حساب أفضل بيلد…', 'Calculating your best build…', null); await opxPaint();
   const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
   try{
     const { u, usedKey, nLive, lvl, battle, rank, nComp, reservedSP, lootPer1k } = await opxPrep(out); const all = window.susSkillAll || window.susSkills;
     const presets = ['warFull', 'warEco', 'sustainable']; const res = {}; const t0 = performance.now();
-    for(const nm of presets){
+    for(const [pi, nm] of presets.entries()){
       const P2 = OPX.params(nm, u);
-      res[nm] = await OPX.run(P2, (i, n) => { out.innerHTML = xpHtml(`جاري الحساب: ${OPX.PRESETS[nm].label} ${i}/${n}`, `Computing: ${OPX.PRESETS[nm].label} ${i}/${n}`); });
+      res[nm] = await OPX.run(P2, (i, n) => { opxBusy(out, `جاري الحساب: ${OPX.PRESETS[nm].label} (${pi + 1}/3)`, `Computing: ${OPX.PRESETS[nm].label} (${pi + 1}/3)`, (pi + i / n) / 3 * 100); });
     }
     const mK = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
     const kK = v => fmtBig(Math.round(v));
@@ -2521,12 +2531,12 @@ async function runSkillOpt(){
     window.skillOptData = { res, u };
     { const b = res.warEco && res.warEco.best; if(b){ if($('dashBuild')) $('dashBuild').textContent = 'حرب + إيكو: ' + kK(b.dmg) + ' ضرر/جلسة'; if($('dashFactory')) $('dashFactory').textContent = 'صافي الصرف: ' + mK(b.spent) + ' · دخل الجلسة: ' + mK(b.profit); } }
   }catch(e){ out.innerHTML = xpHtml('حصل خطأ في الحساب: ' + (e && e.message || e), 'Calculation error: ' + (e && e.message || e)); }
-  if(btn) btn.disabled = false;
+  opxBtn(btn, false);
 }
 async function runGearOpt(){
   const out = $('gearOptOut'); const btn = $('gearOptBtn'); const S = window.skillCtx;
   if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً.', 'Fetch a player first.'); return; }
-  if(btn) btn.disabled = true;
+  opxBtn(btn, true); opxBusy(out, 'جاري حساب أفضل بيلد…', 'Calculating your best build…', null); await opxPaint();
   const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
   try{
     const { u, usedKey, nLive, lvl, battle, rank } = await opxPrep(out); const all = window.susSkillAll || window.susSkills;
@@ -2535,7 +2545,7 @@ async function runGearOpt(){
     const fd = OPX.foods(P.marketPrices); const food = fd[P.food];
     const sets = OPX.gearSets(P.marketPrices.scrapPrice, P.gearTiers, P.livePrice, null);
     const rows = []; let n = 0, ly = Date.now();
-    for(const g of sets){ const r = OPX.session(OPX.skillValues(sk, g), g, P, food); r.gear = g; rows.push(r); if(++n % 2000 === 0 && Date.now() - ly > 40){ await new Promise(z => setTimeout(z, 0)); ly = Date.now(); out.innerHTML = xpHtml(`جاري الحساب ${n}/${sets.length}`, `Computing ${n}/${sets.length}`); } }
+    for(const g of sets){ const r = OPX.session(OPX.skillValues(sk, g), g, P, food); r.gear = g; rows.push(r); if(++n % 2000 === 0 && Date.now() - ly > 40){ await new Promise(z => setTimeout(z, 0)); ly = Date.now(); opxBusy(out, `جاري الحساب ${n}/${sets.length}`, `Computing ${n}/${sets.length}`, n / sets.length * 100); } }
     const maxD = rows.reduce((m, r) => r.dmg > m.dmg ? r : m, rows[0]);
     const minS = rows.reduce((m, r) => r.spent < m.spent ? r : m, rows[0]);
     const bal = rows.filter(r => r.dmg >= 0.85 * maxD.dmg).reduce((m, r) => r.spent < m.spent ? r : m, maxD);
@@ -2548,7 +2558,7 @@ async function runGearOpt(){
       ${mk(minS, '💰', 'أقل صرف', 'Lowest spend', '#2ee59d', '#58a6ff', 'أقل صافي صرف (ممكن ضرر أقل بكتير).', 'Lowest net spent (damage may be much lower).')}
       <div class="hint" style="font-size:11px">${B(`بمهاراتك الحالية الحقيقية، أكل ${P.food === 'bread' ? 'خبز' : P.food} + حبة، بونص معركة ${battle}% ورتبة +${rank}%. أسعار الجير من المعاملات، باقي المدخلات زي محسّن المهارات.`, `Uses your real current skills, ${P.food} food + pill, battle bonus ${battle}% and rank +${rank}%. Gear prices from transactions; same inputs as the skill optimizer.`)}</div></div>`;
   }catch(e){ out.innerHTML = xpHtml('حصل خطأ في الحساب: ' + (e && e.message || e), 'Calculation error: ' + (e && e.message || e)); }
-  if(btn) btn.disabled = false;
+  opxBtn(btn, false);
 }
 
 
