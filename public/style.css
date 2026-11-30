@@ -44,7 +44,7 @@ button.ghost:hover{color:var(--txt);background:#161c26}
   border:1px solid var(--line2);border-radius:var(--rad);font-size:13px;font-weight:900;line-height:1.25}
 .bigbtn small{font-weight:600;font-size:10.5px;color:var(--dim)}
 .bigbtn.cyan{background:linear-gradient(180deg,#274b73,#1d3a59);border-color:#35618f}
-.row{display:flex;gap:6px;align-items:center;margin-top:6px}
+.row{display:flex;gap:6px;align-items:center;margin-top:6px;max-width:460px}
 .row button{flex:1}
 
 /* ---------- auth ---------- */
@@ -209,7 +209,7 @@ button.ghost:hover{color:var(--txt);background:#161c26}
   padding:4px 0;border-bottom:1px solid #171d26}
 .kv:last-child{border-bottom:none}
 .kv b{color:var(--txt);font-variant-numeric:tabular-nums}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:760px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .shopitem{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:8px 6px;
   text-align:center;font-size:11px;line-height:1.35;display:flex;flex-direction:column;gap:2px}
@@ -351,7 +351,7 @@ button.ghost:hover{color:var(--txt);background:#161c26}
 #panel.hidden{display:none}
 #panel::before{content:'';position:absolute;inset:0;background:#04060ad9;backdrop-filter:blur(3px)}
 #panel>*{position:relative}
-.streak{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 8px}
+.streak{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 8px;max-width:560px}
 .streakcell{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 2px;text-align:center;font-size:9px;color:var(--mute)}
 .streakcell b{display:block;color:var(--gold);font-size:10.5px;font-variant-numeric:tabular-nums}
 .streakcell i{display:block;font-style:normal;color:var(--cyan);font-size:8px}
