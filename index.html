@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://media.warera.io https://flagcdn.com https://app.warera.io; connect-src https://api2.warera.io https://corsproxy.io https://api.allorigins.win https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RAAD // رَعـد v5.3 - مركز قيادة WarEra</title>
 <style>
@@ -437,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.7</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.8</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -3229,7 +3231,7 @@ function renderProducts(){
     return `
       <div class="market-row ${isBest ? 'best' : ''}">
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <input value="${p.name}" style="max-width:210px;font-weight:700" onchange="state.products[${p.idx}].name=this.value;renderBuilds()">
+          <input value="${escapeHtml(p.name)}" style="max-width:210px;font-weight:700" onchange="state.products[${p.idx}].name=this.value;renderBuilds()">
           ${isBest ? '<span class="badge">🏆 أعلى ربح تجاري</span>' : ''}
           <button class="btn btn-sec btn-sm" onclick="state.products.splice(${p.idx},1);renderProducts();renderBuilds()">✕</button>
         </div>
@@ -4510,13 +4512,13 @@ async function runAllianceIntel(){
 
     $('allianceCompareOut').innerHTML = `
       <div class="bar-row">
-        <div class="bar-head"><span>🤝 ${a.name} 🆚 ${b.name}</span><span class="badge">${a.power>=b.power?a.name:b.name} يتفوق</span></div>
+        <div class="bar-head"><span>🤝 ${escapeHtml(a.name)} 🆚 ${escapeHtml(b.name)}</span><span class="badge">${escapeHtml(a.power>=b.power?a.name:b.name)} يتفوق</span></div>
         <div class="vs-bar"><div class="vs-me" style="width:${aPct}%"></div><div class="vs-enemy" style="width:${100-aPct}%"></div></div>
-        <div class="seg-sub"><span>${a.name}: ${aPct}%</span><span>${b.name}: ${100-aPct}%</span></div>
+        <div class="seg-sub"><span>${escapeHtml(a.name)}: ${aPct}%</span><span>${escapeHtml(b.name)}: ${100-aPct}%</span></div>
       </div>
       <div class="grid-2">
-        <div class="stat-box"><small>🛡️ ${a.name}</small><strong style="font-size:14px">دول/كيانات مرصودة: ${a.count} · سكان: ${a.pop.toLocaleString()}</strong><div class="hint">مؤشر القوة: ${a.power.toLocaleString()}</div></div>
-        <div class="stat-box"><small>⚔️ ${b.name}</small><strong class="red" style="font-size:14px">دول/كيانات مرصودة: ${b.count} · سكان: ${b.pop.toLocaleString()}</strong><div class="hint">مؤشر القوة: ${b.power.toLocaleString()}</div></div>
+        <div class="stat-box"><small>🛡️ ${escapeHtml(a.name)}</small><strong style="font-size:14px">دول/كيانات مرصودة: ${a.count} · سكان: ${a.pop.toLocaleString()}</strong><div class="hint">مؤشر القوة: ${a.power.toLocaleString()}</div></div>
+        <div class="stat-box"><small>⚔️ ${escapeHtml(b.name)}</small><strong class="red" style="font-size:14px">دول/كيانات مرصودة: ${b.count} · سكان: ${b.pop.toLocaleString()}</strong><div class="hint">مؤشر القوة: ${b.power.toLocaleString()}</div></div>
       </div>
     `;
     $('spyAllianceBox').style.display = 'block';
