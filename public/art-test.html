@@ -1,0 +1,15 @@
+<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
+body{background:#0d0a1c;margin:0;padding:16px;font-family:sans-serif;color:#cfc7ee}
+.g{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.c{background:radial-gradient(120% 120% at 50% 15%,#241c46,#100b20 70%);border:1px solid #2c2350;border-radius:16px;padding:8px;text-align:center}
+.c svg{width:110px;height:110px;display:block;margin:0 auto}
+.n{font-size:11px;margin-top:4px;color:#9a91c4}
+</style></head><body><div class="g" id="g"></div>
+<script src="art.js?v=2.3.0"></script>
+<script>
+const g=document.getElementById('g');
+Object.keys(ART).filter(k=>typeof ART[k]==='string').forEach(k=>{
+  g.insertAdjacentHTML('beforeend',`<div class="c">${ART[k]}<div class="n">${k}</div></div>`);
+});
+g.insertAdjacentHTML('beforeend',`<div class="c">${ART.case('gold')}<div class="n">caseGold</div></div>`);
+</script></body></html>

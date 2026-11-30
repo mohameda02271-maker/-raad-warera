@@ -1063,3 +1063,38 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .rh-cur>div{flex:1}
 .rh-cur small{display:block;text-align:right;font-size:9.5px;line-height:1.5;overflow-wrap:anywhere}
 .rh-sub{margin:0 0 9px;font-size:10px;color:#a79ed0;line-height:1.5;text-align:right;width:100%;align-self:stretch;direction:rtl}
+
+/* illustrated item art (v2.3) */
+.art{display:block;width:100%;height:100%;overflow:visible}
+.mc-art{width:54px;height:54px;border-radius:14px;background:radial-gradient(120% 120% at 50% 15%,#241c46,#100b20 70%);border:1px solid #2c2350;
+  box-shadow:inset 0 0 12px #00000066}
+.mc-art.sm{width:44px;height:44px;border-radius:12px}
+.mc-art.big{width:78px;height:78px;border-radius:18px}
+.mc-art .art{padding:3px}
+.mc-art.sm .art{padding:2px}
+.mc-art.big .art{padding:5px}
+.mcard .mc-art{box-shadow:inset 0 0 14px #00000088,0 0 0 1px #ffffff0a}
+.invrow .mc-art{width:52px;height:52px}
+.eqcard .mc-art.sm{width:54px;height:54px}
+.mc-art.r2{border-color:#3b6fd0}.mc-art.r3{border-color:#7a49c9}.mc-art.r4{border-color:#c9973a}
+.mc-art svg.art,.mc-art .art{width:100%;height:100%;stroke-width:0}
+.mcard.r2 .mc-art{box-shadow:inset 0 0 16px #3b6fd055}
+.mcard.r3 .mc-art{box-shadow:inset 0 0 16px #7a49c966}
+.mcard.r4 .mc-art{box-shadow:inset 0 0 18px #c9973a66}
+.invrow .mc-art{box-shadow:inset 0 0 14px #00000088}
+/* market card hero art */
+.mcard .mc-top{display:flex;align-items:center;justify-content:center;height:104px;margin:-9px -9px 5px;
+  border-radius:12px 12px 0 0;background:radial-gradient(75% 75% at 50% 42%,#2b2258 0%,#161129 65%,#110d22 100%);
+  border-bottom:1px solid #241d40;position:relative;overflow:hidden}
+.mcard .mc-top::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(60% 60% at 50% 40%,var(--rc,#8b5cf5),transparent 70%);opacity:.28}
+.mcard .mc-top .mc-art{width:94px;height:94px;background:none;border:0;box-shadow:none;position:relative;z-index:1}
+.mcard .mc-top .mc-art .art{padding:0}
+.mcard .mc-top .pill{position:absolute;top:7px;inset-inline-start:7px;z-index:2}
+.mcard .mc-name{text-align:center;font-size:13px;margin-top:1px}
+.mcard .mc-stat{text-align:center;display:block}
+.mcard .mc-price{justify-content:center}
+.mcard .mc-diff{text-align:center;display:block}
+.cb-odd{grid-template-columns:1fr 118px 36px}
+.cb-track{display:block;height:6px;border-radius:3px;background:#2b2452;overflow:hidden}
+.cb-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8b5cf6,#22d3ee);min-width:4px}

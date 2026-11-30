@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '2.2.0';
+const CLIENT_VERSION = '2.3.0';
 
 const I = {
   coin: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -1283,8 +1283,8 @@ function av(name, cls = 'xs') {
 
 let mktFilter = 'all', mktSort = 'cheap';
 const RARITY = [{ n: 'عادي', c: 'r0' }, { n: 'جيد', c: 'r1' }, { n: 'نادر', c: 'r2' }, { n: 'ملحمي', c: 'r3' }, { n: 'أسطوري', c: 'r4' }];
-const WICON = [I.sword, I.gun, I.gun, I.target, I.boom, I.bolt];
-const AICON = [I.vest, I.vest, I.shield, I.shield, I.helmet, I.crown];
+const WICON = [ART.knife, ART.pistol, ART.rifle, ART.sniper, ART.tank, ART.jet];
+const AICON = [ART.clothes, ART.leather, ART.vest, ART.field, ART.adv, ART.legend];
 function rarityOf(kind, idx) {
   const list = kind === 'weapon' ? S.shop.weapons : S.shop.armors;
   const n = Math.max(1, (list.length || 1) - 1);
@@ -1411,7 +1411,7 @@ function renderMarket() {
       const mine = l.seller === y.name;
       const poor = y.money < l.price * l.qty;
       return `<div class="mcard g ${isIron ? 'iron' : 'wheat'}">
-        <div class="mc-top"><span class="mc-art">${isIron ? I.pick : I.wheat}</span><span class="pill rar">${isIron ? 'حديد' : 'قمح'}</span></div>
+        <div class="mc-top"><span class="mc-art">${isIron ? ART.iron : ART.wheat}</span><span class="pill rar">${isIron ? 'حديد' : 'قمح'}</span></div>
         <b class="mc-name">${esc(l.name)}</b>
         <span class="mc-stat">${l.qty} وحدة · ${fmt(l.price)} ج للوحدة</span>
         <div class="mc-price"><b>${fmt(l.price * l.qty)} ج</b></div>
@@ -1466,10 +1466,10 @@ function renderMarket() {
       const odds = c.odds || [];
       const total = odds.reduce((a, o) => a + o.w, 0) || 1;
       return `<div class="casebox">
-        <div class="cb-top"><span class="mc-art big">${sic(c.icon)}</span>
+        <div class="cb-top"><span class="mc-art big">${ART.case(c.id)}</span>
           <div class="cb-id"><b>${esc(c.name)}</b><span class="have">${odds.length} نتيجة محتملة</span></div></div>
         <div class="cb-odds">${odds.slice().sort((a, b) => b.w - a.w).map(o =>
-          `<div class="cb-odd"><span>${esc(o.label)}</span><i style="width:${Math.round(o.w / total * 100)}%"></i><b>${Math.round(o.w / total * 100)}%</b></div>`).join('')}</div>
+          `<div class="cb-odd"><span>${esc(o.label)}</span><span class="cb-track"><i style="width:${Math.round(o.w / total * 100)}%"></i></span><b>${Math.round(o.w / total * 100)}%</b></div>`).join('')}</div>
         <button class="cyan wide" data-case="${c.id}" type="button" ${y.money < c.price ? 'disabled' : ''}>افتح بـ ${fmt(c.price)} ج</button>
       </div>`;
     }).join('')}</div>
