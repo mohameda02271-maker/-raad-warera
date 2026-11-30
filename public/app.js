@@ -1128,10 +1128,19 @@ function renderWar() {
         </div>
         <button class="bigbtn hitbtn" data-hit="${w.id}" type="button">اضرب!</button>
       </div>`;
-      h += `<div class="card">
-        <div class="amnoselect" style="margin-top:0">
-          <button data-supply="iron:${w.id}" type="button">زوّد بـ${sh.supply.iron.amount} حديد (+${sh.supply.iron.points}) — عندك ${fmt(y.goods.iron)}</button>
-          <button data-supply="heavy:${w.id}" type="button">زوّد بـ${sh.supply.heavy.amount} ثقيلة (+${sh.supply.heavy.points}) — عندك ${fmt(y.ammo.heavy || 0)}</button>
+      h += `<div class="card supplycard">
+        <div class="cardhead"><b>${I.factory} دعم المعركة</b><span class="pill">الدعم بيزوّد نقاط الجبهة</span></div>
+        <div class="sup-row">
+          <span class="mc-art sm">${ART.iron}</span>
+          <span class="sup-info"><b>حديد</b><small>عندك ${fmt(y.goods.iron)} — كل ${sh.supply.iron.amount} حديد = +${sh.supply.iron.points} نقطة</small></span>
+          <button class="cyan" data-supply="iron:${w.id}" type="button" ${(y.goods.iron || 0) < sh.supply.iron.amount ? 'disabled' : ''}>زوّد ${sh.supply.iron.amount}</button>
+        </div>
+        <div class="sup-row">
+          <span class="mc-art sm">${ART.ammo}</span>
+          <span class="sup-info"><b>ذخيرة ثقيلة</b><small>عندك ${fmt(y.ammo.heavy || 0)} — كل ${sh.supply.heavy.amount} = +${sh.supply.heavy.points} نقطة</small></span>
+          <button class="cyan" data-supply="heavy:${w.id}" type="button" ${(y.ammo.heavy || 0) < sh.supply.heavy.amount ? 'disabled' : ''}>زوّد ${sh.supply.heavy.amount}</button>
+        </div>
+        <div class="amnoselect" style="margin-top:6px">
           ${w.alliesCalled ? '<button disabled type="button">الحلفاء في الحرب معاك</button>' : (isPrez && myAl && myAl.members.length > 1 ? `<button class="cyan" data-alcall="${w.id}" type="button">نادِ حلفاء «${esc(myAl.name)}»</button>` : '')}
         </div>
         ${canOrder ? `<h3 style="border:none;font-size:13px">أمر قتال (من الخزينة)</h3>
@@ -1154,11 +1163,13 @@ function renderWar() {
       const mine = inWar(w);
       const myOrder = w.orders && w.orders[y.country];
       return `<div class="card battlecard ${mine ? 'mine' : ''}" data-open="${w.id}">
-        <div class="bc-top">
-          <span class="bc-side ${frameClass(w, w.from)}">${flag(w.from)}<b>${esc(nm(w.from))}</b></span>
-          <span class="bc-mid"><span class="bc-vs">VS</span>${roundsDots(w)}<i class="bc-round">جولة ${Math.min(w.round, 3)}/3</i></span>
-          <span class="bc-side ${frameClass(w, w.to)}">${flag(w.to)}<b>${esc(nm(w.to))}</b></span>
+        <div class="bc-banner">
+          <span class="bc-bflag">${flag(w.from)}</span>
+          <span class="bc-emblem">${ART.swords}</span>
+          <span class="bc-bflag">${flag(w.to)}</span>
+          <span class="bc-bround">جولة ${Math.min(w.round, 3)}/3 ${roundsDots(w)}</span>
         </div>
+        <div class="bc-names"><b>${esc(nm(w.from))}</b><span class="bc-vs">VS</span><b>${esc(nm(w.to))}</b></div>
         <div class="bc-meta">
           <span class="pill">${I.target} ${esc(w.regionName || '—')}</span>
           ${myOrder ? `<span class="pill orderbadge">أوامر +${[5, 10, 15][myOrder.priority - 1] || 0}%</span>` : ''}

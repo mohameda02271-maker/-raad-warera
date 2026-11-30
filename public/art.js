@@ -244,6 +244,22 @@ const ART = {
       <path d="M64 40h12M64 54h12" stroke="#0d0a18" stroke-width="1.4" opacity=".5"/>
     </g>`),
 
+  swords: A(`<circle cx="50" cy="50" r="30" fill="url(#ag-glow)" opacity=".2"/>` + `
+    <g transform="translate(50 50) rotate(45)">
+      <path d="M-3.2 -34 3.2 -34 3.2 8 -3.2 8Z" fill="url(#ag-blade)" stroke="#0d0a18" stroke-width="1.6"/>
+      <path d="M-1.2 -32 0 -32 0 6 -1.2 6Z" fill="#fff" opacity=".45"/>
+      <rect x="-11" y="8" width="22" height="5" rx="2.5" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.4"/>
+      <rect x="-3.4" y="13" width="6.8" height="14" rx="3" fill="url(#ag-leather)" stroke="#0d0a18" stroke-width="1.4"/>
+      <circle cx="0" cy="29" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.2"/>
+    </g>
+    <g transform="translate(50 50) rotate(-45)">
+      <path d="M-3.2 -34 3.2 -34 3.2 8 -3.2 8Z" fill="url(#ag-blade)" stroke="#0d0a18" stroke-width="1.6"/>
+      <path d="M-1.2 -32 0 -32 0 6 -1.2 6Z" fill="#fff" opacity=".45"/>
+      <rect x="-11" y="8" width="22" height="5" rx="2.5" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.4"/>
+      <rect x="-3.4" y="13" width="6.8" height="14" rx="3" fill="url(#ag-leather)" stroke="#0d0a18" stroke-width="1.4"/>
+      <circle cx="0" cy="29" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.2"/>
+    </g>`),
+
   coin: A(`
     <circle cx="50" cy="50" r="30" fill="url(#ag-gold)" ${_st}/>
     <circle cx="50" cy="50" r="21" fill="none" stroke="#7d5210" stroke-width="2" opacity=".6"/>

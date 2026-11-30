@@ -1109,3 +1109,49 @@ input[type=number]{font-variant-numeric:tabular-nums}
   font-weight:800;background:#0f0a1ed9;border:1px solid #2f2654;color:#a79ed0;backdrop-filter:blur(6px)}
 #mapmodes button.on{background:linear-gradient(180deg,#3b2c7d,#241a52);border-color:#6b4fd0;color:#fff;box-shadow:0 0 16px #6b4fd055}
 #mapmodes .ic{width:13px;height:13px;stroke-width:1.9}
+/* battle card banner */
+.bc-banner{position:relative;height:92px;margin:-11px -11px 8px;border-radius:12px 12px 0 0;overflow:hidden;
+  display:flex;align-items:center;justify-content:space-between;padding:0 16px;
+  background:radial-gradient(70% 120% at 50% 50%,#3a1f3f 0%,#1b1230 55%,#120d22 100%)}
+.bc-banner::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#ff2d5518,transparent 35%,transparent 65%,#22d3ee18)}
+.bc-bflag{position:relative;z-index:1}
+.bc-bflag .flag{width:52px;height:34px;border-radius:6px;object-fit:cover;
+  box-shadow:0 6px 16px -6px #000,0 0 0 1px #ffffff22}
+.bc-emblem{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.bc-emblem .art{width:64px;height:64px;opacity:.95;filter:drop-shadow(0 4px 10px #0008)}
+.bc-bround{position:absolute;top:7px;inset-inline-start:8px;z-index:2;font-size:9px;font-weight:800;color:#ffd9df;
+  background:#2a0b16cc;border:1px solid #ff4d6d55;border-radius:999px;padding:2px 7px;display:inline-flex;align-items:center;gap:4px}
+.bc-names{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 6px}
+.bc-names b{font-size:12.5px;color:#f2eeff}
+.bc-names .bc-vs{font-size:10px;font-weight:900;color:#8f86b8;letter-spacing:.08em}
+.supplycard .cardhead{margin-bottom:8px}
+.sup-row{display:flex;align-items:center;gap:9px;padding:8px;border-radius:11px;background:#140f28;border:1px solid #241d40;margin-bottom:7px}
+.sup-row .mc-art{width:44px;height:44px}
+.sup-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sup-info b{font-size:12px;color:#f2eeff}
+.sup-info small{font-size:9.5px;color:#8f86b8;line-height:1.45}
+.sup-row button{flex:none;padding:7px 12px;font-size:10.5px}
+/* battle detail layout fixes */
+.card.fighter{display:block;padding:12px}
+.card.fighter .frow{border-bottom:1px solid #1e1838;padding-bottom:9px;margin-bottom:9px}
+#btn-back-battles{flex:none;width:auto;padding:8px 14px;font-size:11px;border-radius:10px}
+.equip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
+.equip .slot{width:auto;height:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:9px 4px;border-radius:11px;background:#140f28;border:1px solid #241d40;text-align:center}
+.equip .slot i{display:flex;width:22px;height:22px;color:#8ae9f7;align-items:center;justify-content:center}
+.equip .slot i .ic{width:20px;height:20px;margin:0}
+.equip .slot b{font-size:9.5px;color:#f2eeff;font-weight:700;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.equip .slot span{font-size:8.5px;color:#8f86b8}
+.equip .slot.empty{opacity:.42}
+.amnoselect{margin:8px 0}
+.hitbtn{width:100%;margin-top:8px}
+.card.fighter .frow{flex-wrap:wrap}
+.card.fighter .fstats{flex:1 1 150px;min-width:0;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:10px}
+.card.fighter .fstats>div{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.card.fighter .fstats .ic{width:12px;height:12px;margin:0}
+.card.fighter .feat{flex:0 0 auto;padding:8px 10px;font-size:10.5px}
+.favatar{flex:none}
+.rankrow{display:flex;align-items:center;gap:8px;min-width:0}
+.rankrow .rr-n,.rankrow .rr-l,.rankrow .rr-c{flex:none}
+.rankrow b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
