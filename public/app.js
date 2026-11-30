@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '1.9.0';
+const CLIENT_VERSION = '2.0.0';
 let S = null, MAP = null;
 let selCountry = null;
 let battle = { warId: null, ammo: 'none' };
@@ -82,7 +82,7 @@ function makePannable(stage, onTap) {
   let lastK = 1;
   const apply = () => {
     const s = svg(); if (s) s.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.k})`;
-    window.__mapZoom = st.k;
+    window.__mapZoom = st.k; window.__mapState = st;
     if (Math.abs(st.k - lastK) > 0.2) { lastK = st.k; if (window.__overlayRebuild) window.__overlayRebuild(); }
   };
   const pts = new Map();
@@ -128,6 +128,34 @@ function makePannable(stage, onTap) {
   };
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
+  window.__mapFocus = (cid, frac) => {
+    const s = svg(); if (!s || !cid) return;
+    const pathEl = stage.querySelector(`path[data-c="${CSS.escape(cid)}"]`);
+    if (!pathEl) return;
+    let bb; try { bb = pathEl.getBBox(); } catch (e) { return; }
+    if (!bb || !bb.width) return;
+    const r = stage.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    const sc = Math.max(W / 1000, H / 520);          // viewBox is 1000x520 with slice
+    const ox = (W - 1000 * sc) / 2, oy = (H - 520 * sc) / 2;
+    let k = ((frac || 0.26) * W) / Math.max(bb.width * sc, 1);
+    k = Math.min(3.2, Math.max(1.4, k));
+    const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+    st.k = k;
+    st.x = W / 2 - (ox + cx * sc) * k;
+    st.y = H * 0.46 - (oy + cy * sc) * k;
+    lastK = k;
+    apply();
+  };
+  window.__mapZoomBy = dir => {
+    const r = stage.getBoundingClientRect();
+    const mx = r.width / 2, my = r.height / 2;
+    if (dir === 'reset') { if (window.__mapFocus && S && S.you && S.you.country) window.__mapFocus(S.you.country); else { st.x = 0; st.y = 0; st.k = 1; apply(); } return; }
+    const nk = Math.min(6, Math.max(1, st.k * (dir === 'in' ? 1.25 : 0.8)));
+    st.x = mx - (mx - st.x) * (nk / st.k);
+    st.y = my - (my - st.y) * (nk / st.k);
+    st.k = nk; apply();
+  };
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     const r = stage.getBoundingClientRect();
@@ -185,6 +213,81 @@ function updateMapColors(stageEl) {
   });
   buildRegionOverlay(stageEl);
   buildWarPins(stageEl);
+  decorateMap(stageEl);
+}
+
+/* country labels + flags + battle markers on the map */
+function decorateMap(stageEl) {
+  const svg = stageEl.querySelector('svg');
+  if (!svg || !S || !S.you) return;
+  const old = svg.querySelector('g.map-decor');
+  if (old) old.remove();
+  const g = document.createElementNS(SVGNS, 'g');
+  g.setAttribute('class', 'map-decor');
+  const kz = Math.max(1, window.__mapZoom || 1);   // keep labels the same size on screen at any zoom
+  const r0 = stageEl.getBoundingClientRect();
+  const W0 = r0.width, H0 = r0.height;
+  const sc0 = Math.max(W0 / 1000, H0 / 520);
+  const ox0 = (W0 - 1000 * sc0) / 2, oy0 = (H0 - 520 * sc0) / 2;
+  const stt = window.__mapState || { x: 0, y: 0, k: 1 };
+  const onScreen = (cx, cy) => {
+    const sx = (ox0 + cx * sc0) * stt.k + stt.x;
+    const sy = (oy0 + cy * sc0) * stt.k + stt.y;
+    return sx > 46 && sx < W0 - 46 && sy > 40 && sy < H0 - 46;
+  };
+  const myC = S.you.country;
+  const myAl = (S.alliances || []).find(a => a.members.includes(myC));
+  const show = new Set([myC]);
+  for (const [cid, pub] of Object.entries(S.countries || {})) {
+    if (!pub) continue;
+    if ((pub.citizens || []).length || (pub.wars || []).length || (myAl && myAl.members.includes(cid))) show.add(cid);
+  }
+  for (const cid of show) {
+    if (!cid) continue;
+    const pathEl = svg.querySelector(`path[data-c="${CSS.escape(cid)}"]`);
+    if (!pathEl) continue;
+    let bb;
+    try { bb = pathEl.getBBox(); } catch (e) { continue; }
+    if (!bb || !bb.width) continue;
+    const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+    if (!onScreen(cx, cy)) continue;
+    const iso = ISO[cid];
+    if (iso) {
+      const img = document.createElementNS(SVGNS, 'image');
+      const u = `https://flagcdn.com/w40/${iso.toLowerCase()}.png`;
+      img.setAttribute('href', u);
+      img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', u);
+      const fw = 13 / kz, fh = 9 / kz;
+      img.setAttribute('x', cx - fw / 2); img.setAttribute('y', cy - fh - 4.5 / kz);
+      img.setAttribute('width', fw); img.setAttribute('height', fh);
+      img.setAttribute('opacity', '0.95');
+      g.appendChild(img);
+    }
+    const t = document.createElementNS(SVGNS, 'text');
+    t.setAttribute('x', cx); t.setAttribute('y', cy + 2.4 / kz);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('class', 'maplabel');
+    t.style.fontSize = (7.6 / kz) + 'px';
+    t.style.strokeWidth = (1.8 / kz) + 'px';
+    t.textContent = MAP.defs[cid] ? MAP.defs[cid].name : cid;
+    g.appendChild(t);
+  }
+  for (const w of S.wars || []) {
+    const pathEl = svg.querySelector(`path[data-c="${CSS.escape(w.to)}"]`);
+    if (!pathEl) continue;
+    let bb; try { bb = pathEl.getBBox(); } catch (e) { continue; }
+    const mx = bb.x + bb.width * 0.74, my = bb.y + bb.height * 0.24;
+    const ring = document.createElementNS(SVGNS, 'circle');
+    ring.setAttribute('cx', mx); ring.setAttribute('cy', my);
+    ring.setAttribute('r', 7.5 / kz); ring.setAttribute('class', 'marker-ring');
+    g.appendChild(ring);
+    const c = document.createElementNS(SVGNS, 'circle');
+    c.setAttribute('cx', mx); c.setAttribute('cy', my);
+    c.setAttribute('r', 3.4 / kz);
+    c.setAttribute('class', 'marker');
+    g.appendChild(c);
+  }
+  svg.appendChild(g);
 }
 
 /* region-level overlay: the selected country splits into its real regions, colored by owner */
@@ -318,6 +421,7 @@ async function boot() {
       <button data-mmode="dev" type="button">🏗 تنمية</button>
     </div>`;
     makePannable($('#stage'), c => { selCountry = selCountry === c ? null : c; render(true); });
+    document.querySelectorAll('#mapctl [data-zoom]').forEach(b => b.onclick = () => { if (window.__mapZoomBy) window.__mapZoomBy(b.dataset.zoom); });
     $('#stage').querySelectorAll('[data-mmode]').forEach(b => b.onclick = () => {
       mapMode = b.dataset.mmode; updateMapColors($('#stage'));
       $('#stage').querySelectorAll('[data-mmode]').forEach(x => x.classList.toggle('on', x === b));
@@ -383,6 +487,8 @@ document.addEventListener('focusout', () => {
   }, 0);
 });
 
+const PAGE_TITLES = { map: 'الخريطة', home: 'الوطن', war: 'المعارك', gov: 'الدولة', market: 'السوق', admin: 'الإدارة' };
+
 function updateBadges() {
   const y = S.you, c = S.countries[y.country] || {};
   const unread = (S.notifs || []).filter(n => !n.read).length;
@@ -400,15 +506,18 @@ function updateBadges() {
   });
   const rail = $('#rail');
   if (rail) {
-    const set = (k, n) => { const b = rail.querySelector(`[data-rail="${k}"] b`); if (b) { b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hidden', !n); } };
+    const set = (k, n) => { document.querySelectorAll(`[data-rail="${k}"] b`).forEach(b => { b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hidden', !n); }); };
     set('notifs', unread); set('daily', dailyN); set('wars', warN); set('market', mktN);
     if (!rail.dataset.bound) {
       rail.dataset.bound = 1;
-      rail.querySelectorAll('[data-rail]').forEach(btn => btn.onclick = () => {
+      const mm = $('#moremenu');
+      document.querySelectorAll('[data-rail]').forEach(btn => btn.onclick = () => {
+        if (mm) mm.classList.add('hidden');
         const k = btn.dataset.rail;
         if (k === 'notifs') openPanel('notifs');
         else if (k === 'chat') openPanel('chat');
-        else if (k === 'news') openPanel('news');
+        else if (k === 'news') { newsTab = 'news'; openPanel('news'); }
+        else if (k === 'events') { newsTab = 'events'; openPanel('news'); }
         else if (k === 'wars') { curTab = 'war'; render(true); }
         else if (k === 'market') { curTab = 'market'; mktTab = 'mkt'; render(true); }
         else if (k === 'ranks') { ranksOpen = true; curTab = 'war'; render(true); }
@@ -417,6 +526,14 @@ function updateBadges() {
           else { curTab = 'home'; render(true); }
         }
       });
+      const more = $('#tb-more');
+      if (more) more.onclick = e => { e.stopPropagation(); if (mm) mm.classList.toggle('hidden'); };
+      if (mm && !mm.dataset.bound) {
+        mm.dataset.bound = 1;
+        document.addEventListener('click', e => {
+          if (!mm.classList.contains('hidden') && !mm.contains(e.target) && e.target.id !== 'tb-more') mm.classList.add('hidden');
+        });
+      }
     }
   }
 }
@@ -428,7 +545,7 @@ function render(force) {
   const isPrez = myPub.president === y.name;
 
   /* HUD */
-  $('#me-name').textContent = y.name + (y.admin ? ' ★' : '') + (isPrez ? ' 👑' : '');
+  const nick = $('#me-nick'); if (nick) nick.textContent = y.name + (y.admin ? ' ★' : '') + (isPrez ? ' 👑' : '');
   $('#me-country').textContent = myPub.name || y.country;
   $('#me-money').textContent = fmt(y.money);
   $('#me-level').textContent = y.level;
@@ -448,13 +565,20 @@ function render(force) {
     const items = (S.log || []).slice(0, 8).map(l => esc(l.msg)).join('  •  ');
     if (tick.dataset.items !== items) { tick.dataset.items = items; const t2 = items || 'أهلًا بيك في رعد وار'; tick.querySelector('span').textContent = t2 + '  •  ' + t2; }
   }
-  $('#war-dot').classList.toggle('hidden', !S.wars.some(w => w.from === y.country || w.to === y.country));
+  const wd = $('#war-dot'); if (wd) wd.classList.toggle('hidden', !S.wars.some(w => w.from === y.country || w.to === y.country));
   $('#bars').innerHTML =
     bar('صحة', y.bars.health, y.barMax.health, 'health') + bar('جوع', y.bars.hunger, y.barMax.hunger, 'hunger') +
     bar('طاقة', y.bars.energy, y.barMax.energy, 'energy') + bar('XP', y.xp, y.levelXp, 'xp');
 
   /* dock + sheet visibility */
   [...$('#dock').children].forEach(x => x.classList.toggle('on', x.dataset.tab === curTab));
+  const pt = $('#page-title');
+  if (pt) pt.textContent = (PAGE_TITLES[curTab] || '');
+  const pc = $('#page-close');
+  if (pc && !pc.dataset.bound) {
+    pc.dataset.bound = 1;
+    pc.onclick = () => { curTab = 'map'; selCountry = null; render(true); };
+  }
   updateBadges();
   const sheetOpen = curTab !== 'map' || !!selCountry;
   $('#sheet').classList.toggle('hidden', !sheetOpen);
@@ -481,7 +605,37 @@ function render(force) {
   const pkey = panelDataKey();
   if (force || pkey !== lastPanelKey) { lastPanelKey = pkey; if (force || !isTyping()) renderPanel(); }
   $('#feed').classList.toggle('hidden', sheetOpen);
+  const bat = $('#battles');
+  if (bat) bat.classList.toggle('hidden', sheetOpen);
   renderFeed();
+  renderBattles();
+  if (!window.__mapFocused && y.country) {
+    window.__mapFocused = 1;
+    setTimeout(() => { if (window.__mapFocus) window.__mapFocus(y.country); }, 80);
+  }
+}
+
+/* ---------- battle cards strip ---------- */
+let lastBattleKey = '';
+function renderBattles() {
+  const el = $('#battles');
+  if (!el) return;
+  const list = (S.wars || []).slice(0, 4);
+  const key = list.map(w => `${w.id}:${Math.round((w.attDmg + w.defDmg) / 40)}`).join('|');
+  if (key === lastBattleKey) return;
+  lastBattleKey = key;
+  if (!list.length) { el.innerHTML = ''; return; }
+  el.innerHTML = list.map(w => {
+    const tot = (w.attDmg + w.defDmg) || 1;
+    const att = Math.round(w.attDmg / tot * 100);
+    const mine = S.you && (w.from === S.you.country || w.to === S.you.country);
+    return `<div class="bcard${mine ? ' mine' : ''}" data-war-card="${w.id}" role="button" tabindex="0">
+      <div class="bt">${flag(w.from)}<span>${esc(cname(w.from))}</span><span class="vs">×</span>${flag(w.to)}<span>${esc(cname(w.to))}</span></div>
+      <div class="br"><span class="bname">${esc(w.regionName || '')}</span><b class="att" dir="ltr">${att}%</b></div>
+      <div class="tug"><div class="tug-half att"><div class="tug-fill" style="width:${att}%"></div></div><div class="tug-mid"></div><div class="tug-half def"><div class="tug-fill" style="width:${100 - att}%"></div></div></div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('[data-war-card]').forEach(c => c.onclick = () => { battleView = Number(c.dataset.warCard) || null; curTab = 'war'; render(true); });
 }
 function bar(label, c, m, cls) {
   return `<div class="bar"><span>${label}</span><div class="track"><div class="fill ${cls}" style="width:${pct(c, m)}%"></div></div><span class="val">${fmt(c)}/${m}</span></div>`;
@@ -998,8 +1152,8 @@ const ISO = {
 function flag(cid) {
   const iso = ISO[cid];
   if (!iso) return '';
-  // a country-code chip instead of an emoji flag: emoji flags don't render on Windows/desktop Chrome
-  return `<span class="flagchip">${iso}</span>`;
+  const l = iso.toLowerCase();
+  return `<img class="flag" src="https://flagcdn.com/w20/${l}.png" srcset="https://flagcdn.com/w40/${l}.png 2x" alt="${iso}" loading="lazy">`;
 }
 function av(name, cls = 'xs') {
   return `<span class="favatar ${cls}">${esc(String(name || '?').trim()[0].toUpperCase())}</span>`;
