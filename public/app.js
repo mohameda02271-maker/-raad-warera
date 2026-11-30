@@ -140,7 +140,14 @@ function makePannable(stage, onTap) {
   const svg = () => stage.querySelector('svg');
   let lastK = 1;
   const apply = () => {
-    const s = svg(); if (s) s.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.k})`;
+    const s = svg(); if (!s) return;
+    // keep the scaled map covering the stage: no background gaps at the edges
+    const r = stage.getBoundingClientRect();
+    if (r.width && r.height) {
+      st.x = Math.min(0, Math.max(r.width - r.width * st.k, st.x));
+      st.y = Math.min(0, Math.max(r.height - r.height * st.k, st.y));
+    }
+    s.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.k})`;
     window.__mapZoom = st.k; window.__mapState = st;
     if (Math.abs(st.k - lastK) > 0.2) { lastK = st.k; if (window.__overlayRebuild) window.__overlayRebuild(); }
   };
@@ -215,6 +222,8 @@ function makePannable(stage, onTap) {
     st.y = my - (my - st.y) * (nk / st.k);
     st.k = nk; apply();
   };
+  window.addEventListener('resize', () => apply());
+  window.addEventListener('orientationchange', () => setTimeout(apply, 120));
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     const r = stage.getBoundingClientRect();
@@ -1089,8 +1098,14 @@ function renderWar() {
           <b class="hl-d">${hx.missed ? 'أخطأ' : fmt(hx.dmg) + (hx.crit ? '!' : '')}</b>
         </div>`).join('') + `</div>`;
     }
-    h += `<div class="card">
-      <div class="row" style="justify-content:space-between"><button class="cyan" id="btn-back-battles" type="button">← كل المعارك</button><span class="pill">الجولة ${Math.min(w.round, 3)} من 3 ${roundsDots(w)}</span></div>
+    h += `<div class="card bdetail">
+      <div class="bc-banner bd-banner">
+        <span class="bc-bflag">${flag(w.from)}</span>
+        <span class="bc-emblem">${ART.swords}</span>
+        <span class="bc-bflag">${flag(w.to)}</span>
+        <span class="bc-bround">جولة ${Math.min(w.round, 3)}/3 ${roundsDots(w)}</span>
+      </div>
+      <div class="row" style="justify-content:space-between"><button class="cyan" id="btn-back-battles" type="button">← كل المعارك</button><span class="pill">${I.target} ${esc(w.regionName || '—')}</span></div>
       <h4 style="font-size:16px;text-align:center"><span class="side ${frameClass(w, w.from)}">${esc(nm(w.from))}</span> <b class="wscore" dir="ltr">${w.roundWins.att} - ${w.roundWins.def}</b> <span class="side ${frameClass(w, w.to)}">${esc(nm(w.to))}</span></h4>
       <div class="hint center" style="margin:0 0 4px">${esc(w.regionName || '')} — النقطة الجاية بعد ${Math.floor(tickIn / 60)}:${String(tickIn % 60).padStart(2, '0')}${w.tickGain ? ` <b class="cyan-t">+${w.tickGain} أرض</b>` : ''} — أقصى وقت ${mins >= 60 ? Math.floor(mins / 60) + ' س ' + mins % 60 + ' د' : mins + ' د'}</div>
       ${tugBar(w)}
@@ -2097,3 +2112,4 @@ if (qp.get('mmode')) mapMode = qp.get('mmode');
 if (qp.get('scroll')) setTimeout(() => { const s = $('#sheet-scroll'); if (s) s.scrollTop = Number(qp.get('scroll')); }, 1400);
 if (qp.get('panel')) setTimeout(() => openPanel(qp.get('panel')), 900);
 if (token) boot(); else show('auth');
+

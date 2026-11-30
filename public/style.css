@@ -1158,3 +1158,8 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .mc-art.inline-art{width:34px;height:34px;display:inline-flex;vertical-align:middle;margin-inline-end:7px;border-radius:10px}
 .mc-art.inline-art .art{padding:1px}
 .empty .art{width:56px;height:56px;margin:0 auto 6px;opacity:.9}
+/* battle detail hero banner */
+.bdetail .bd-banner{height:104px;margin:-11px -11px 10px}
+.bdetail .bd-banner .flag{width:60px;height:40px;border-radius:7px}
+.bdetail .bd-banner .bc-emblem svg{width:52px;height:52px}
+.bdetail .bd-banner .bc-bround{font-size:9.5px;padding:3px 8px}
