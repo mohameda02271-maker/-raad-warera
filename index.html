@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.4</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.5</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2495,7 +2495,7 @@ function renderGearRows(ctx, st, GX, mode, sim, money){
 // صيغة الضرر الموحدة (مطابقة لتلميح اللعبة ولـ warera-war-planner):
 // الهجوم = المسطّح × (1+ذخيرة) × (1+رتبة) × (1+حبة/ديبف) ثم × عامل بونص المعركة. الدقة = احتمال الإصابة، والكريت = × (1 + ضرر الكريت).
 function calcHitDamage(o){
-  const atkEff = o.atk * (1 + (o.ammo||0)/100) * (1 + (o.rank||0)/100) * (1 + (o.pill||0)/100);
+  const atkEff = (o.atk + Math.max(0, (o.prc||0) - 100) * 4) * (1 + (o.ammo||0)/100) * (1 + (o.rank||0)/100) * (1 + (o.pill||0)/100);
   const hit = Math.min(1, Math.max(0, (o.prc||0)/100));
   const critDmg = (o.critMult||0)/100 + Math.max(0, (o.crit||0) - 100) * 0.04;
   const critCh = Math.min(100, Math.max(0, o.crit||0)) / 100;
