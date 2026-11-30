@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.16</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.17</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2479,7 +2479,7 @@ function opxCardHtml(r, sp, pf, all, foot){
   if(!r) return `<div class="hint" style="margin-bottom:10px">${sp[0]} ${B(sp[1], sp[2])}: ${B('مفيش توزيع يحقق الشروط بالأسعار الحالية.', 'No build meets the limits at current prices.')}</div>`;
   const pb = r.profitBreakdown, cb = r.costBreakdown;
       const chips = OPX.SK.filter(k => r.skills[k] > 0).map(k => { const old = +(all[SKO_OPX_MAP[k]] || 0); return `<span style="display:inline-block;margin:2px;padding:2px 8px;border-radius:999px;border:1px solid ${sp[3]}66;font-size:11.5px">${B(OPX_NAMES[k][0], OPX_NAMES[k][1])} ${r.skills[k]}${old !== r.skills[k] ? ` <span style="opacity:.6">(${old})</span>` : ''}</span>`; }).join('');
-      const gear = ['gun','helmet','chest','pant','glove','boot'].map(k => { const g = r.gear[k]; return `<tr><td style="padding:2px 6px">${B(OPX_SLOT_AR[k], OPX_SLOT_EN[k])}</td><td style="padding:2px 6px">${B(OPX_TIER_AR[g.type], OPX_TIER_EN[g.type])}</td><td style="padding:2px 6px" dir="ltr">${g.buyPrice ? '$' + g.buyPrice.toFixed(2) : '—'}</td></tr>`; }).join('');
+      const gear = ['gun','helmet','chest','pant','glove','boot'].map(k => { const g = r.gear[k]; const ti = ['none','basic','green','blue','purple','gold','red'].indexOf(g.type); const ic = k === 'gun' ? GEAR_NAMES.weapon[ti] : OPX_SLOT[k]; const tc = ['#555','#9aa4b2','#2ee59d','#58a6ff','#a78bfa','#f5b942','#ff5f6d'][ti]; return `<tr><td style="padding:2px 6px;white-space:nowrap"><img src="https://media.warera.io/images/items/${ic}.png" alt="" loading="lazy" style="width:30px;height:30px;vertical-align:middle;margin-inline-end:6px;border-radius:8px;padding:2px;background:#ffffff0d;border:1.5px solid ${tc}" onerror="this.style.display='none'">${B(OPX_SLOT_AR[k], OPX_SLOT_EN[k])}</td><td style="padding:2px 6px">${B(OPX_TIER_AR[g.type], OPX_TIER_EN[g.type])}</td><td style="padding:2px 6px" dir="ltr">${g.buyPrice ? '$' + g.buyPrice.toFixed(2) : '—'}</td></tr>`; }).join('');
       const food = { bread:['خبز','Bread'], meat:['ستيك','Steak'], fish:['سمك','Fish'] }[pf.food];
       const row = (ar, en, v) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:1px 0"><span>${B(ar, en)}</span><span dir="ltr">${v}</span></div>`;
       return `<div style="border-radius:16px;padding:1.5px;background:linear-gradient(135deg,${sp[3]},${sp[4]});margin-bottom:12px"><div style="border-radius:15px;background:#150a26;padding:12px">
