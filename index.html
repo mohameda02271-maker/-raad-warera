@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.0</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.1</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2222,14 +2222,15 @@ function gearContribution(slot, g){
 function simulateGear(ctx, st, gear, mode){
   const SCRAP = [0,6,18,54,162,486,1458];
   const M = { none:{s:[[24,0]],pill:0}, live:{s:[[24,ctx.live]],pill:0}, debuff:{s:[[24,-60]],pill:0}, buff:{s:[[8,60]],pill:1}, cycle:{s:[[24,60]],pill:1}, spread:{s:[[8,60],[16,-60]],pill:1} }[mode] || { s:[[24,60]], pill:1 };
-  const hpPerHit = calcHpPerHit(st.arm, st.ddg);
-  const hph = (ctx.hpRate + ctx.hgRate * ctx.healPerFood) / hpPerHit;
-  let hrs = 0, hits = 0, dmg = 0, hit = 0, crit = 0;
-  M.s.forEach(([h, p], i) => {
-    const a = calcHitDamage({ atk: st.atk, ammo: ctx.ammo, rank: ctx.rank, crit: st.crit, critMult: st.critd, prc: st.prc, battle: ctx.battle, pill: p });
-    const n = h * hph; hrs += h; hits += n; dmg += n * a.avg;
-    if(i === 0){ hit = a.avg; crit = a.crit; }
-  });
+  // نموذج الجلسة (نفس معادلات reference): شريط صحة/جوع كامل + تجدد 14 ساعة (8 مع الحبة)
+  const hpPerHit = 10 * (1 - st.arm / (st.arm + 40)) * (1 - st.ddg / (st.ddg + 40));
+  const hpMaxS = ctx.hpRate * 10, hgMaxS = ctx.hgRate * 10;
+  const hrs = M.pill ? 8 : 14; const hgN = Math.floor(hgMaxS + ctx.hgRate * hrs);
+  const pool = hpMaxS + ctx.hpRate * hrs + hgN * ctx.healPerFood;
+  const hits = pool / hpPerHit;
+  const pp = M.s[0][1];
+  const a0 = calcHitDamage({ atk: st.atk, ammo: ctx.ammo, rank: ctx.rank, crit: st.crit, critMult: st.critd, prc: st.prc, battle: ctx.battle, pill: pp });
+  const dmg = hits * a0.avg, hit = a0.avg, crit = a0.crit;
   const rows = []; let gearCost = 0, scrapQty = 0;
   const armDecay = 1 - st.ddg / (st.ddg + 40);
   for(const slot in gear){
@@ -2242,7 +2243,7 @@ function simulateGear(ctx, st, gear, mode){
   }
   const noAmmo = (ctx.hasGear && !gear.weapon) || (gear.weapon && gear.weapon.code === 'knife');
   const ammoCost = noAmmo ? 0 : ctx.ammoPrice * hits;
-  const foodCost = ctx.foodPrice * hrs * ctx.hgRate;
+  const foodCost = ctx.foodPrice * hgN;
   const pillCost = M.pill ? ctx.pillPrice : 0;
   const consumables = foodCost + ammoCost + pillCost;
   const loot = ctx.loot / 100, prc = Math.min(1, Math.max(0, st.prc) / 100);
@@ -2306,7 +2307,7 @@ async function runGearOpt(){
     const row = (lab, r, extra) => `<tr><td ${th}>${lab}</td><td ${th} dir="ltr">${nm(r.t)}</td><td ${th}>${f(r.hit)}</td><td ${th}>${f(r.hits)}</td><td ${th}>${f(r.dmg)}</td><td ${th}>${m(r.cost)}</td><td ${th}>${m(r.per1k)}</td><td ${th}>${extra || ''}<button class="btn btn-sm" onclick="applyGearTiers([${r.t}])">طبّق</button></td></tr>`;
     const curRow = `<tr style="opacity:.8"><td ${th}>جيرك الحالي</td><td ${th} dir="ltr">${GEAR_SLOTS.map(sl => eff[sl] ? eff[sl].code : '-').join(' · ')}</td><td ${th}>${f(cur.hit)}</td><td ${th}>${f(cur.hits)}</td><td ${th}>${f(cur.dmg)}</td><td ${th}>${m(cur.cost)}</td><td ${th}>${m(cur.per1k)}</td><td ${th}></td></tr>`;
     const missWarn = stillMissing.length ? `<div class="alert warn" style="margin-bottom:8px">⚠️ تعذّر سعر ${stillMissing.length} قطعة (${stillMissing.slice(0, 4).join(', ')}${stillMissing.length > 4 ? '…' : ''}). استُبعدت هذه المستويات من البحث فقط؛ أعد البحث بعد دقيقة لتشملها.</div>` : '';
-    out.innerHTML = missWarn + `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>الترتيب</th><th ${th}>التوليفة</th><th ${th}>ضرر/ضربة</th><th ${th}>ضربات/يوم</th><th ${th}>ضرر يومي</th><th ${th}>تكلفة/يوم (جير+مستهلكات)</th><th ${th}>صافي لكل 1000 ضرر</th><th ${th}></th></tr></thead><tbody>${curRow}${bestK ? row('⚖️ أقل تكلفة/1000 ضرر بضرر ≥ جيرك', bestK) : ''}${row('🎯 أعلى ضرر لكل $', bestPerD, 'ضرر لكل $: ' + (bestPerD.dmg / bestPerD.cost).toFixed(0) + ' ')}${row('🥇 أعلى ضرر', maxD)}${row('💲 أرخص خيار', cheap)}${marg ? row('📈 أكبر زيادة ضرر لكل $ إضافي', marg, `+${f(marg.dd)} ضرر لـ +${m(marg.dc)} (${f(marg.v)} ضرر/$) `) : ''}${fr.map((r, i) => row('منحنى الكفاءة ' + (i + 1) + '/' + fr.length, r)).join('')}</tbody></table></div><div class="hint" style="margin-top:4px">${res.length.toLocaleString()} توليفة · الأرقام بنموذج "${mode}" · قطعك الفعلية تحتفظ بأرقامها الفعلية، وباقي المستويات بالمتوسط (مثل الـbuilder). h=خوذة g=قفازات c=صدر p=بنطلون b=حذاء، الرقم = المستوى (T).</div>`;
+    out.innerHTML = missWarn + `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>الترتيب</th><th ${th}>التوليفة</th><th ${th}>ضرر/ضربة</th><th ${th}>ضربات/جلسة</th><th ${th}>ضرر الجلسة</th><th ${th}>تكلفة/جلسة (جير+مستهلكات)</th><th ${th}>صافي لكل 1000 ضرر</th><th ${th}></th></tr></thead><tbody>${curRow}${bestK ? row('⚖️ أقل تكلفة/1000 ضرر بضرر ≥ جيرك', bestK) : ''}${row('🎯 أعلى ضرر لكل $', bestPerD, 'ضرر لكل $: ' + (bestPerD.dmg / bestPerD.cost).toFixed(0) + ' ')}${row('🥇 أعلى ضرر', maxD)}${row('💲 أرخص خيار', cheap)}${marg ? row('📈 أكبر زيادة ضرر لكل $ إضافي', marg, `+${f(marg.dd)} ضرر لـ +${m(marg.dc)} (${f(marg.v)} ضرر/$) `) : ''}${fr.map((r, i) => row('منحنى الكفاءة ' + (i + 1) + '/' + fr.length, r)).join('')}</tbody></table></div><div class="hint" style="margin-top:4px">${res.length.toLocaleString()} توليفة · الأرقام بنموذج "${mode}" · قطعك الفعلية تحتفظ بأرقامها الفعلية، وباقي المستويات بالمتوسط (مثل الـbuilder). h=خوذة g=قفازات c=صدر p=بنطلون b=حذاء، الرقم = المستوى (T).</div>`;
   }catch(e){ out.textContent = 'تعذّر الحساب: ' + e.message; }
   btn.disabled = false;
 }
