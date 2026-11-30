@@ -814,16 +814,18 @@ const server = http.createServer(async (req, res) => {
                 unit: (db.chat['u:' + p.country] || []).slice(0, 30),
             },
             shop: { foods: FOODS, weapons: WEAPONS, armors: ARMORS, ammos: AMMOS, skills: SKILLS, skillMax: SKILL_MAX, company: COMPANY, factories: FACTORIES, factoryMaxLevel: FACTORY_MAX_LEVEL, craftAmmoIron: CRAFT_AMMO_IRON, craftMealWheat: CRAFT_MEAL_WHEAT, weaponIron: WEAPONS.map((_, i) => weaponIronCost(i)), supply: SUPPLY },
-            cases: CASES.map(c => ({ id: c.id, name: c.name, icon: c.icon, price: c.price })),
+            cases: CASES.map(c => ({ id: c.id, name: c.name, icon: c.icon, price: c.price,
+                odds: c.table.map(t => ({ w: t.w, label: t.label || (t.kind === 'weapon' ? 'سلاح' : t.kind === 'armor' ? 'درع' : 'ذخيرة') })) })),
             coTypes: CO_TYPES, recipes: RECIPES, lawTypes: LAWS,
             companies: {
                 mine: Object.values(db.companies).filter(c => c.owner === p.name).map(coPublic),
                 hiring: Object.values(db.companies).filter(c => c.owner !== p.name && c.country === p.country).map(coPublic),
             },
             market: db.market.map(l => l.kind === 'good'
-                ? { id: l.id, seller: l.seller, kind: 'good', good: l.good, qty: l.qty, price: l.price,
+                ? { id: l.id, seller: l.seller, kind: 'good', good: l.good, qty: l.qty, price: l.price, ts: l.ts || 0,
                     name: l.good === 'iron' ? 'حديد' : 'قمح', stat: l.qty + ' وحدة' }
-                : { id: l.id, seller: l.seller, kind: l.kind, idx: l.idx, price: l.price,
+                : { id: l.id, seller: l.seller, kind: l.kind, idx: l.idx, price: l.price, ts: l.ts || 0,
+                    shopPrice: l.kind === 'weapon' ? WEAPONS[l.idx].price : ARMORS[l.idx].price,
                     name: l.kind === 'weapon' ? WEAPONS[l.idx].name : ARMORS[l.idx].name,
                     stat: l.kind === 'weapon' ? WEAPONS[l.idx].atk + ' ضرر' : ARMORS[l.idx].armor + '% درع' }),
         });
@@ -897,7 +899,7 @@ const server = http.createServer(async (req, res) => {
             if (need(price >= 1 && price <= 1e9, 'سعر غير صالح')) return;
             if (need((p.goods[good] || 0) >= qty, 'الخامة مش كفاية')) return;
             p.goods[good] -= qty;
-            db.market.push({ id: ++db.marketSeq, seller: p.name, kind: 'good', good, qty, price });
+            db.market.push({ id: ++db.marketSeq, seller: p.name, kind: 'good', good, qty, price, ts: Date.now() });
             logLine(`${p.name} عرض ${qty} ${good === 'iron' ? 'حديد' : 'قمح'} في السوق بـ ${price} ج للوحدة`);
             mark(); save();
             return json(res, 200, { ok: true });
@@ -909,7 +911,7 @@ const server = http.createServer(async (req, res) => {
         const equipped = kind === 'weapon' ? p.weapon === idx : p.armorGear === idx;
         if (need((bag[idx] || 0) > (equipped ? 1 : 0), 'مش مالك القطعة دي (أو لابسها)')) return;
         bag[idx]--;
-        db.market.push({ id: ++db.marketSeq, seller: p.name, kind, idx, price });
+        db.market.push({ id: ++db.marketSeq, seller: p.name, kind, idx, price, ts: Date.now() });
         logLine(`${p.name} عرض ${kind === 'weapon' ? WEAPONS[idx].name : ARMORS[idx].name} في السوق بـ ${price} ج`);
         mark(); save();
         return json(res, 200, { ok: true });

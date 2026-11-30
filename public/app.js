@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '2.1.0';
+const CLIENT_VERSION = '2.2.0';
 
 const I = {
   coin: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -50,11 +50,12 @@ const I = {
   factory: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l5 3V10l5 3V7l5 3v11z"/><path d="M7 21v-4h3v4"/></svg>',
   scale: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 20h12M4 8h16"/><path d="M4 8l-2 5h4zM20 8l-2 5h4z"/></svg>',
   megaphone: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4l10 5V5z"/><path d="M14 9a3 3 0 0 1 0 6"/></svg>',
+  tag: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.6" cy="8.6" r="1.4"/></svg>',
   bolt: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>'
 };
 // server-supplied emoji icons → our inline SVG set (emoji render as tofu on some devices)
 const SIC = {'⛏':I.pick,'🌾':I.wheat,'🔧':I.hammer,'🍞':I.food,'🍲':I.food,'🍖':I.food,
-  '🔸':I.gun,'🔹':I.gun,'🔶':I.gun,'📦':I.box,'🎁':I.box,'🎖':I.medal,'⭐':I.medal,
+  '🔸':I.gun,'🔹':I.gun,'🔶':I.gun,'📦':I.box,'🎁':I.sparkle,'🎖':I.medal,'⭐':I.medal,
   '🌟':I.medal,'💫':I.medal,'👑':I.crown,'🏭':I.factory};
 function sic(v){
   if (v === undefined || v === null || v === '') return '';
@@ -926,8 +927,19 @@ function renderHome() {
   function mrow(m) {
     const pr = Math.min(m.progress, m.target);
     const pc = Math.min(100, Math.round(m.progress / m.target * 100));
-    return `<div class="skillrow misrow ${m.done ? 'done' : ''}"><span>${m.name}<span class="lvl">${fmt(pr)}/${fmt(m.target)} — ${pc}%</span><br><small class="have">${I.coin} ${fmt(m.reward.money)} · ${I.sparkle} ${m.reward.xp} XP · ${I.brain} ${m.reward.sp} مهارة</small></span>
-      ${m.done ? '<span class="pill" style="color:var(--green)">اتعملت ✓</span>' : `<div class="track" style="min-width:90px;align-self:center"><div class="fill xp" style="width:${pc}%"></div></div>`}</div>`;
+    return `<div class="mrow ${m.done ? 'done' : ''}">
+      <div class="mrow-top">
+        <b>${esc(m.name)}</b>
+        ${m.done ? '<span class="pill passed">اتعملت</span>' : `<span class="pill" dir="ltr">${fmt(pr)} / ${fmt(m.target)}</span>`}
+      </div>
+      <div class="track"><div class="fill xp" style="width:${pc}%"></div></div>
+      <div class="mrow-bot">
+        <span class="rw">${I.coin} ${fmt(m.reward.money)}</span>
+        <span class="rw">${I.sparkle} ${m.reward.xp} XP</span>
+        <span class="rw">${I.brain} ${m.reward.sp} مهارة</span>
+        <span class="mrow-pc" dir="ltr">${pc}%</span>
+      </div>
+    </div>`;
   }
   function skillRow(s) {
     const lvl = y.skills[s.id] || 0;
@@ -1016,7 +1028,8 @@ function renderWar() {
     const into = next ? Math.min(1, (dmg - cur.dmg) / span) : 1;
     h += `<div class="rankhero card">
       <button id="btn-ranks-back" class="ghost" type="button">← رجوع للحروب</button>
-      <div class="rh-cur"><span class="rh-icon">${sic(cur.icon)}</span><div><b>${esc(cur.name)}</b><small>رتبتك الحالية — ضرر إضافي +${Math.round(cur.bonus * 100)}%</small></div></div>
+      <div class="rh-cur"><span class="rh-icon">${sic(cur.icon)}</span><div><b>${esc(cur.name)}</b></div></div>
+      <p class="rh-sub">رتبتك الحالية — ضرر إضافي <b dir="ltr">&#8206;+${Math.round(cur.bonus * 100)}%</b></p>
       ${next ? `<div class="track big"><div class="fill xp" style="width:${Math.round(into * 100)}%"></div></div>
       <p class="hint">باقي <b dir="ltr">${fmt(next.dmg - dmg)}</b> ضرر لرتبة <b>${esc(next.name)}</b> ${sic(next.icon)} (+${Math.round(next.bonus * 100)}%)</p>`
       : '<p class="hint">وصلت أعلى رتبة في الجيش ' + I.crown + '</p>'}
@@ -1268,68 +1281,206 @@ function av(name, cls = 'xs') {
   return `<span class="favatar ${cls}">${esc(String(name || '?').trim()[0].toUpperCase())}</span>`;
 }
 
+let mktFilter = 'all', mktSort = 'cheap';
+const RARITY = [{ n: 'عادي', c: 'r0' }, { n: 'جيد', c: 'r1' }, { n: 'نادر', c: 'r2' }, { n: 'ملحمي', c: 'r3' }, { n: 'أسطوري', c: 'r4' }];
+const WICON = [I.sword, I.gun, I.gun, I.target, I.boom, I.bolt];
+const AICON = [I.vest, I.vest, I.shield, I.shield, I.helmet, I.crown];
+function rarityOf(kind, idx) {
+  const list = kind === 'weapon' ? S.shop.weapons : S.shop.armors;
+  const n = Math.max(1, (list.length || 1) - 1);
+  return Math.max(0, Math.min(4, Math.round((Number(idx) || 0) / n * 4)));
+}
+function itemIcon(kind, idx) { return kind === 'weapon' ? (WICON[idx] || I.gun) : (AICON[idx] || I.shield); }
+function rarityChip(kind, idx) {
+  const r = RARITY[rarityOf(kind, idx)];
+  return `<span class="pill rar ${r.c}">${r.n}</span>`;
+}
+function mktTime(ts) { return ts ? ago(ts) : 'منذ قليل'; }
+
 function renderMarket() {
   const el = $('#tab-market'), y = S.you, sh = S.shop;
   const inv = y.inv || { weapons: {}, armors: {} };
+  const M = S.market || [];
+  const myC = S.countries[y.country] || {};
+  const taxPct = myC.marketTax != null ? myC.marketTax : 5;
+  const items = M.filter(l => l.kind === 'weapon' || l.kind === 'armor');
+  const goods = M.filter(l => l.kind === 'good');
+
   let h = `<div class="rtoggle mistoggle">
     <button data-mkt="inv" class="${mktTab === 'inv' ? 'on' : ''}" type="button">${I.backpack} مخزونك</button>
-    <button data-mkt="mkt" class="${mktTab === 'mkt' ? 'on' : ''}" type="button">${I.cart} السوق <b>${(S.market || []).length}</b></button>
-    <button data-mkt="goods" class="${mktTab === 'goods' ? 'on' : ''}" type="button">${I.pick} خامات <b>${(S.market || []).filter(l => l.kind === 'good').length}</b></button>
+    <button data-mkt="mkt" class="${mktTab === 'mkt' ? 'on' : ''}" type="button">${I.cart} السوق <b>${items.length}</b></button>
+    <button data-mkt="goods" class="${mktTab === 'goods' ? 'on' : ''}" type="button">${I.pick} خامات <b>${goods.length}</b></button>
     <button data-mkt="cases" class="${mktTab === 'cases' ? 'on' : ''}" type="button">${I.box} صناديق</button>
   </div>`;
-  if (mktTab === 'inv') {
-    h += `<h3>المجهّز حاليًا</h3><div class="grid2">
-      <div class="card mini"><b>${I.sword} ${esc(sh.weapons[y.weapon].name)}</b><small>${sh.weapons[y.weapon].atk} ضرر · كريت ${sh.weapons[y.weapon].crit}%</small></div>
-      <div class="card mini"><b>${I.shield} ${esc(sh.armors[y.armorGear].name)}</b><small>${sh.armors[y.armorGear].armor}% درع</small></div>
+
+  if (mktTab === 'mkt') {
+    const shown = items
+      .filter(l => mktFilter === 'all' || l.kind === mktFilter)
+      .sort((a, b) => mktSort === 'new' ? (b.ts || 0) - (a.ts || 0)
+        : mktSort === 'dear' ? b.price - a.price : a.price - b.price);
+    const prices = items.map(l => l.price);
+    const avg = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
+    h += `<div class="mkt-stats">
+      <div class="mstat"><span>عروض مفتوحة</span><b>${items.length}</b></div>
+      <div class="mstat"><span>أرخص سعر</span><b>${prices.length ? fmt(Math.min(...prices)) : '—'}</b></div>
+      <div class="mstat"><span>متوسط السعر</span><b>${prices.length ? fmt(avg) : '—'}</b></div>
     </div>
-    <h3>مخزونك <span class="pill">بيع أي قطعة مش لابسها في السوق بسعرك</span></h3>`;
+    <div class="chiprow">
+      ${[['all', 'الكل'], ['weapon', 'أسلحة'], ['armor', 'دروع']].map(([k, t]) =>
+        `<button class="fchip ${mktFilter === k ? 'on' : ''}" data-mfilter="${k}" type="button">${t}</button>`).join('')}
+      <span class="chiprow-sep"></span>
+      ${[['cheap', 'الأرخص'], ['dear', 'الأغلى'], ['new', 'الأحدث']].map(([k, t]) =>
+        `<button class="fchip sm ${mktSort === k ? 'on' : ''}" data-msort="${k}" type="button">${t}</button>`).join('')}
+    </div>`;
+
+    const card = l => {
+      const r = rarityOf(l.kind, l.idx);
+      const shop = l.shopPrice || 0;
+      const diff = shop ? l.price - shop : 0;
+      const mine = l.seller === y.name;
+      const poor = y.money < l.price;
+      return `<div class="mcard ${RARITY[r].c}">
+        <div class="mc-top">
+          <span class="mc-art">${itemIcon(l.kind, l.idx)}</span>
+          ${rarityChip(l.kind, l.idx)}
+        </div>
+        <b class="mc-name">${esc(l.name)}</b>
+        <span class="mc-stat">${esc(l.stat)}${l.kind === 'weapon' ? ` · كريت ${sh.weapons[l.idx].crit}%` : ''}</span>
+        <div class="mc-price"><b>${fmt(l.price)} ج</b>${shop ? `<s>${fmt(shop)}</s>` : ''}</div>
+        ${shop ? `<span class="mc-diff ${diff < 0 ? 'good' : diff > 0 ? 'bad' : 'flat'}">${diff < 0 ? `أرخص من المحل بـ ${fmt(-diff)} ج` : diff > 0 ? `أغلى من المحل بـ ${fmt(diff)} ج` : 'بنفس سعر المحل'}</span>` : ''}
+        <div class="mc-foot">
+          <span class="mc-seller">${av(l.seller)}<b>${esc(l.seller)}</b><i>${mktTime(l.ts)}</i></span>
+          ${mine ? `<button class="ghost" data-mcancel="${l.id}" type="button">إلغاء</button>`
+            : `<button class="cyan" data-mbuy="${l.id}" type="button" ${poor ? 'disabled' : ''}>اشتري</button>`}
+        </div>
+      </div>`;
+    };
+    const mineL = shown.filter(l => l.seller === y.name);
+    const othersL = shown.filter(l => l.seller !== y.name);
+    h += othersL.length
+      ? `<div class="mgrid">${othersL.map(card).join('')}</div>`
+      : (items.length ? `<p class="hint" style="margin:10px 0">مفيش عروض في الفلتر ده — جرّب «الكل».</p>`
+        : empty(I.cart, 'السوق فاضي دلوقتي', 'محدش عارض سلاح أو درع. اعرض انت الأول وخد السوق قبل غيرك.'));
+    if (mineL.length) h += `<h3>عروضك المعروضة</h3><div class="mgrid">${mineL.map(card).join('')}</div>`;
+
+    // sell panel
+    const sellable = [];
+    for (const [i, n] of Object.entries(inv.weapons)) {
+      const cnt = n - (y.weapon === Number(i) ? 1 : 0);
+      if (cnt > 0) sellable.push({ v: 'weapon:' + i, label: `${sh.weapons[i].name} ×${cnt}` });
+    }
+    for (const [i, n] of Object.entries(inv.armors)) {
+      const cnt = n - (y.armorGear === Number(i) ? 1 : 0);
+      if (cnt > 0) sellable.push({ v: 'armor:' + i, label: `${sh.armors[i].name} ×${cnt}` });
+    }
+    h += `<div class="card sellcard">
+      <div class="cardhead"><h4>${I.tag} اعرض حاجة للبيع</h4><span class="pill">عمولة السوق ${taxPct}%</span></div>
+      ${sellable.length ? `<div class="sellrow">
+        <select id="sell-item">${sellable.map(s => `<option value="${s.v}">${esc(s.label)}</option>`).join('')}</select>
+        <input id="sell-price" type="number" min="1" inputmode="numeric" placeholder="سعرك">
+      </div>
+      <div class="hint">صافي اللي هيوصلك: <b id="sell-net">—</b> بعد العمولة</div>
+      <button class="cyan wide" id="btn-sell" type="button">اعرض في السوق</button>`
+      : `<p class="hint">مفيش حاجة زيادة تعرضها — كل اللي في مخزونك لابسه. اشترِ قطعة إضافية أو افتح صندوق وارجع.</p>`}
+    </div>`;
+    const acts = (S.log || []).filter(l => l.msg && l.msg.includes('السوق')).slice(0, 6);
+    h += `<h3>آخر حركة في السوق</h3>` + (acts.length
+      ? `<div class="acts">${acts.map(l => `<div class="actrow"><span>${esc(l.msg)}</span><small>${ago(l.ts)}</small></div>`).join('')}</div>`
+      : `<p class="hint">لسه مفيش حركة — أول بيعة هتظهر هنا.</p>`);
+  } else if (mktTab === 'goods') {
+    const myG = goods.filter(l => l.seller === y.name);
+    const otherG = goods.filter(l => l.seller !== y.name).sort((a, b) => a.price - b.price);
+    const ironP = otherG.filter(l => l.good === 'iron');
+    const wheatP = otherG.filter(l => l.good === 'wheat');
+    h += `<div class="mkt-stats">
+      <div class="mstat"><span>عروض الخامات</span><b>${goods.length}</b></div>
+      <div class="mstat"><span>أرخص حديد</span><b>${ironP.length ? fmt(Math.min(...ironP.map(l => l.price))) : '—'}</b></div>
+      <div class="mstat"><span>أرخص قمح</span><b>${wheatP.length ? fmt(Math.min(...wheatP.map(l => l.price))) : '—'}</b></div>
+    </div>
+    <div class="card mini"><div class="cardhead"><b>${I.pick} مخزونك</b><span class="pill">حديد ${fmt(y.goods.iron)} · قمح ${fmt(y.goods.wheat)}</span></div>
+      <div class="sellrow">
+        <select id="gsell-good"><option value="iron">${I.pick} حديد</option><option value="wheat">${I.wheat} قمح</option></select>
+        <input type="number" id="gsell-qty" min="1" inputmode="numeric" placeholder="الكمية">
+        <input type="number" id="gsell-price" min="1" inputmode="numeric" placeholder="سعر الوحدة">
+      </div>
+      <button class="cyan wide" id="btn-gsell" type="button">اعرض الخام</button>
+      <p class="hint">الضريبة (${taxPct}%) بتتخصم من البائع وتروح لخزينة الدولة.</p>
+    </div>`;
+    const gcard = l => {
+      const isIron = l.good === 'iron';
+      const mine = l.seller === y.name;
+      const poor = y.money < l.price * l.qty;
+      return `<div class="mcard g ${isIron ? 'iron' : 'wheat'}">
+        <div class="mc-top"><span class="mc-art">${isIron ? I.pick : I.wheat}</span><span class="pill rar">${isIron ? 'حديد' : 'قمح'}</span></div>
+        <b class="mc-name">${esc(l.name)}</b>
+        <span class="mc-stat">${l.qty} وحدة · ${fmt(l.price)} ج للوحدة</span>
+        <div class="mc-price"><b>${fmt(l.price * l.qty)} ج</b></div>
+        <span class="mc-diff flat">${l.qty} × ${fmt(l.price)} ج</span>
+        <div class="mc-foot">
+          <span class="mc-seller">${av(l.seller)}<b>${esc(l.seller)}</b><i>${mktTime(l.ts)}</i></span>
+          ${mine ? `<button class="ghost" data-mcancel="${l.id}" type="button">إلغاء</button>`
+            : `<button class="cyan" data-gbuy="${l.id}" type="button" ${poor ? 'disabled' : ''}>اشتري</button>`}
+        </div>
+      </div>`;
+    };
+    h += otherG.length ? `<div class="mgrid">${otherG.map(gcard).join('')}</div>`
+      : empty(I.pick, 'مفيش خامات معروضة', 'اعرض حديد أو قمح من مخزونك وكن أول واحد في السوق.');
+    if (myG.length) h += `<h3>عروضك</h3><div class="mgrid">${myG.map(gcard).join('')}</div>`;
+  } else if (mktTab === 'inv') {
+    h += `<h3>المجهّز حاليًا</h3><div class="grid2">
+      <div class="card mini eqcard"><span class="mc-art sm">${itemIcon('weapon', y.weapon)}</span>
+        <div><b>${esc(sh.weapons[y.weapon].name)}</b><span class="have">${sh.weapons[y.weapon].atk} ضرر · كريت ${sh.weapons[y.weapon].crit}%</span></div></div>
+      <div class="card mini eqcard"><span class="mc-art sm">${itemIcon('armor', y.armorGear)}</span>
+        <div><b>${esc(sh.armors[y.armorGear].name)}</b><span class="have">${sh.armors[y.armorGear].armor}% درع</span></div></div>
+    </div>
+    <h3>مخزونك <span class="pill">بيع أي قطعة مش لابسها بسعرك</span></h3>`;
     const rows = [];
     for (const [i, n] of Object.entries(inv.weapons)) {
       if (!n) continue;
       const d = sh.weapons[i], eq = y.weapon === Number(i);
-      rows.push(`<div class="skillrow"><span>${eq ? I.sword : ''}${esc(d.name)} <span class="lvl">×${n}</span><br><small class="have">${d.atk} ضرر · كريت ${d.crit}%</small></span>
+      rows.push(`<div class="invrow ${RARITY[rarityOf('weapon', i)].c}">
+        <span class="mc-art sm">${itemIcon('weapon', i)}</span>
+        <div class="inv-main"><b>${esc(d.name)}</b>
+          <span class="have">${d.atk} ضرر · كريت ${d.crit}% · ×${n}</span>
+          ${rarityChip('weapon', i)}</div>
         <div class="invacts">${eq ? '<span class="pill">لابسه</span>' : `<button class="cyan" data-equip="weapon:${i}" type="button">جهّز</button>`}
-        ${n > (eq ? 1 : 0) ? `<span class="sellbox"><input type="number" min="1" placeholder="السعر" data-price="weapon:${i}"><button data-sell="weapon:${i}" type="button">بيع</button></span>` : ''}</div></div>`);
+        ${n > (eq ? 1 : 0) ? `<span class="sellbox"><input type="number" min="1" placeholder="السعر" data-price="weapon:${i}"><button data-sell="weapon:${i}" type="button">بيع</button></span>` : ''}</div>
+      </div>`);
     }
     for (const [i, n] of Object.entries(inv.armors)) {
       if (!n) continue;
       const d = sh.armors[i], eq = y.armorGear === Number(i);
-      rows.push(`<div class="skillrow"><span>${eq ? I.shield : ''}${esc(d.name)} <span class="lvl">×${n}</span><br><small class="have">${d.armor}% درع</small></span>
+      rows.push(`<div class="invrow ${RARITY[rarityOf('armor', i)].c}">
+        <span class="mc-art sm">${itemIcon('armor', i)}</span>
+        <div class="inv-main"><b>${esc(d.name)}</b>
+          <span class="have">${d.armor}% درع · ×${n}</span>
+          ${rarityChip('armor', i)}</div>
         <div class="invacts">${eq ? '<span class="pill">لابسه</span>' : `<button class="cyan" data-equip="armor:${i}" type="button">جهّز</button>`}
-        ${n > (eq ? 1 : 0) ? `<span class="sellbox"><input type="number" min="1" placeholder="السعر" data-price="armor:${i}"><button data-sell="armor:${i}" type="button">بيع</button></span>` : ''}</div></div>`);
+        ${n > (eq ? 1 : 0) ? `<span class="sellbox"><input type="number" min="1" placeholder="السعر" data-price="armor:${i}"><button data-sell="armor:${i}" type="button">بيع</button></span>` : ''}</div>
+      </div>`);
     }
-    h += rows.join('') || empty(I.backpack, 'مخزونك فاضي', 'اشتري سلاح أو افتح صندوق، وهتلاقي اللي مش لابسه هنا للبيع.');
-  } else if (mktTab === 'mkt') {
-    const mine = (S.market || []).filter(l => l.seller === y.name);
-    const others = (S.market || []).filter(l => l.seller !== y.name);
-    h += `<h3>عروض اللاعبين</h3>`;
-    h += others.length ? others.map(l => `<div class="skillrow"><span>${l.kind === 'weapon' ? I.sword : I.shield} ${esc(l.name)}<br><small class="have">${l.stat} — ${av(l.seller)}<b>${esc(l.seller)}</b></small></span>
-      <button class="cyan" data-mbuy="${l.id}" type="button" ${y.money < l.price ? 'disabled' : ''}>اشتري ${fmt(l.price)} ج</button></div>`).join('') : empty(I.cart, 'مفيش عروض دلوقتي', 'كن أول واحد يبيع: جهّز قطعة من مخزونك واعرضها بسعرك.');
-    if (mine.length) h += `<h3>عروضك</h3>` + mine.map(l => `<div class="skillrow"><span>${esc(l.name)}<br><small class="have">${l.stat}</small></span>
-      <button class="ghost" data-mcancel="${l.id}" type="button">إلغاء (${fmt(l.price)} ج)</button></div>`).join('');
-  } else if (mktTab === 'goods') {
-    const goods = (S.market || []).filter(l => l.kind === 'good');
-    const myG = goods.filter(l => l.seller === y.name), otherG = goods.filter(l => l.seller !== y.name);
-    const mt = (S.countries[y.country] || {}).marketTax;
-    h += `<h3>سوق الخامات <span class="pill">ضريبة السوق ${mt != null ? mt : 5}%</span></h3>
-      <div class="card mini"><div class="cardhead"><b>خاماتك</b><span class="pill">حديد ${fmt(y.goods.iron)} · قمح ${fmt(y.goods.wheat)}</span></div>
-      <div class="wagerow"><select id="gsell-good"><option value="iron">${I.pick} حديد</option><option value="wheat">${I.wheat} قمح</option></select>
-        <input type="number" id="gsell-qty" min="1" placeholder="الكمية"><input type="number" id="gsell-price" min="1" placeholder="سعر الوحدة">
-        <button class="cyan" id="btn-gsell" type="button">اعرض</button></div>
-      <p class="hint">الضريبة بتتخصم من البائع وتروح لخزينة الدولة.</p></div>
-      <h3>عروض الخامات</h3>`;
-    h += otherG.length ? otherG.map(l => `<div class="skillrow"><span>${l.good === 'iron' ? I.pick : I.wheat} ${esc(l.name)} <span class="lvl">${l.qty} وحدة</span><br><small class="have">${l.price} ج/وحدة — ${av(l.seller)}${esc(l.seller)}</small></span>
-      <button class="cyan" data-gbuy="${l.id}" type="button">اشتري ${fmt(l.price * l.qty)} ج</button></div>`).join('') : empty(I.pick, 'مفيش خامات معروضة', 'اعرض حديد أو قمح من مخزونك وكن أول واحد في سوق الخامات.');
-    if (myG.length) h += `<h3>عروضك</h3>` + myG.map(l => `<div class="skillrow"><span>${esc(l.name)} <span class="lvl">${l.qty} × ${l.price} ج</span></span><button class="ghost" data-mcancel="${l.id}" type="button">إلغاء</button></div>`).join('');
+    h += rows.length ? rows.join('') : empty(I.backpack, 'مخزونك فاضي', 'اشتري سلاح أو افتح صندوق، وهتلاقي اللي مش لابسه هنا للبيع.');
   } else {
-    h += `<h3>الصناديق <span class="pill">حظك ممكن يجيب سلاح نادر ببلاش تقريبًا</span></h3>
-    <div class="grid2">${(S.cases || []).map(c => `<div class="card mini casecard"><span class="cicon">${sic(c.icon)}</span><b>${esc(c.name)}</b>
-      <button class="cyan" data-case="${c.id}" type="button" ${y.money < c.price ? 'disabled' : ''}>افتح بـ ${fmt(c.price)} ج</button></div>`).join('')}</div>
-    <p class="hint">صندوق الحرب: فلوس أو ذخيرة أو أسلحة ودروع لحد الدرع الأسطوري. الذهبي: فرص أعلى للأسلحة النادرة ونقاط مهارة.</p>
+    h += `<h3>الصناديق <span class="pill">حظك ممكن يجيب سلاح نادر</span></h3>
+    <div class="cgrid">${(S.cases || []).map(c => {
+      const odds = c.odds || [];
+      const total = odds.reduce((a, o) => a + o.w, 0) || 1;
+      return `<div class="casebox">
+        <div class="cb-top"><span class="mc-art big">${sic(c.icon)}</span>
+          <div class="cb-id"><b>${esc(c.name)}</b><span class="have">${odds.length} نتيجة محتملة</span></div></div>
+        <div class="cb-odds">${odds.slice().sort((a, b) => b.w - a.w).map(o =>
+          `<div class="cb-odd"><span>${esc(o.label)}</span><i style="width:${Math.round(o.w / total * 100)}%"></i><b>${Math.round(o.w / total * 100)}%</b></div>`).join('')}</div>
+        <button class="cyan wide" data-case="${c.id}" type="button" ${y.money < c.price ? 'disabled' : ''}>افتح بـ ${fmt(c.price)} ج</button>
+      </div>`;
+    }).join('')}</div>
+    <p class="hint">الجوايز بتطلع عشوائي حسب النسب فوق — الذهبي أغلى بس فرصه في النادر أعلى.</p>
     <div id="case-result"></div>`;
   }
+
   el.innerHTML = h;
   el.querySelectorAll('[data-mkt]').forEach(b => b.onclick = () => { mktTab = b.dataset.mkt; renderMarket(); });
+  el.querySelectorAll('[data-mfilter]').forEach(b => b.onclick = () => { mktFilter = b.dataset.mfilter; renderMarket(); });
+  el.querySelectorAll('[data-msort]').forEach(b => b.onclick = () => { mktSort = b.dataset.msort; renderMarket(); });
   el.querySelectorAll('[data-equip]').forEach(b => b.onclick = async () => {
     const [kind, idx] = b.dataset.equip.split(':');
     try { await api('/api/equip', { kind, idx: Number(idx) }); flash('اتجهّز', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
@@ -1347,19 +1498,35 @@ function renderMarket() {
   el.querySelectorAll('[data-mcancel]').forEach(b => b.onclick = async () => {
     try { await api('/api/market/cancel', { id: Number(b.dataset.mcancel) }); flash('اتلغى العرض', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
   });
-  const gsell = $('#btn-gsell');
-  if (gsell) gsell.onclick = async () => {
-    try {
-      await api('/api/market/sell', { kind: 'good', good: $('#gsell-good').value, qty: Number($('#gsell-qty').value), price: Number($('#gsell-price').value) });
-      flash('اتعرض في سوق الخامات', 'good'); refresh();
-    } catch (e) { flash(e.message, 'miss'); }
-  };
   el.querySelectorAll('[data-gbuy]').forEach(b => b.onclick = async () => {
     try { await api('/api/market/buy', { id: Number(b.dataset.gbuy) }); flash('اتشترى', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
   });
   el.querySelectorAll('[data-case]').forEach(b => b.onclick = async () => {
     try { const r = await api('/api/case', { caseId: b.dataset.case }); flash('طلعلك: ' + r.got + '!', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
   });
+  const priceIn = $('#sell-price');
+  if (priceIn) {
+    const net = () => {
+      const v = Number(priceIn.value) || 0;
+      const out = $('#sell-net');
+      if (out) out.textContent = v ? `${fmt(Math.round(v * (1 - taxPct / 100)))} ج` : '—';
+    };
+    priceIn.oninput = net;
+    net();
+    $('#btn-sell').onclick = async () => {
+      const [kind, idx] = ($('#sell-item').value || '').split(':');
+      const price = Number(priceIn.value);
+      if (!price || price < 1) { flash('حط سعر الأول', 'miss'); return; }
+      try { await api('/api/market/sell', { kind, idx: Number(idx), price }); flash('اتعرض في السوق', 'good'); refresh(); } catch (e) { flash(e.message, 'miss'); }
+    };
+  }
+  const gsell = $('#btn-gsell');
+  if (gsell) gsell.onclick = async () => {
+    try {
+      await api('/api/market/sell', { kind: 'good', good: $('#gsell-good').value, qty: Number($('#gsell-qty').value), price: Number($('#gsell-price').value) });
+      flash('اتعرض في الخامات', 'good'); refresh();
+    } catch (e) { flash(e.message, 'miss'); }
+  };
 }
 
 /* ---------- overlay panels: notifications / news+events / chat / profile ---------- */
@@ -1411,9 +1578,9 @@ function renderPanel() {
       <button data-chan="global" class="${chatChan === 'global' ? 'on' : ''}" type="button">${I.globe} عالمي</button>
       <button data-chan="country" class="${chatChan === 'country' ? 'on' : ''}" type="button">${I.home} دولتي</button>
       <button data-chan="unit" class="${chatChan === 'unit' ? 'on' : ''}" type="button" ${inUnit ? '' : 'disabled'}>${I.medal} الوحدة</button></div>
-      <div class="chatbox">${msgs.length ? msgs.slice().reverse().map(m => `
+      <div class="chatbox"><div class="chatlist">${msgs.length ? msgs.slice().reverse().map(m => `
         <div class="chatline ${m.name === y.name ? 'me' : ''}">${av(m.name)}<button class="chatname" data-prof="${esc(m.name)}" type="button">${esc(m.name)}</button><small>${m.lvl}</small><span>${esc(m.text)}</span></div>`).join('')
-        : '<p class="hint">ابدأ الكلام — الشات ده حي بين اللاعبين</p>'}</div>
+        : '<p class="hint">ابدأ الكلام — الشات ده حي بين اللاعبين</p>'}</div></div>
       <div class="chatsend"><input id="chat-in" maxlength="200" placeholder="اكتب رسالتك…" type="text"><button id="chat-go" class="cyan" type="button">ابعت</button></div>`;
   } else if (panelKind === 'profile') {
     if (!profileData) h = '<p class="hint">بيجيب البروفايل…</p>';
@@ -1897,4 +2064,5 @@ if (qp.get('gtab')) govTab = qp.get('gtab');
 if (qp.get('selc')) selCountry = qp.get('selc');
 if (qp.get('mmode')) mapMode = qp.get('mmode');
 if (qp.get('scroll')) setTimeout(() => { const s = $('#sheet-scroll'); if (s) s.scrollTop = Number(qp.get('scroll')); }, 1400);
+if (qp.get('panel')) setTimeout(() => openPanel(qp.get('panel')), 900);
 if (token) boot(); else show('auth');
