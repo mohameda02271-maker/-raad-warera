@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v8.8</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.0</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2318,6 +2318,31 @@ const SKO_UNLOCK = { health:5, armor:5, criticalChance:5, hunger:10, dodge:10, c
 const SKO_AR = { attack:'هجوم', precision:'دقة', criticalChance:'كريت%', criticalDamages:'ضرر كريت', armor:'درع', dodge:'مراوغة', health:'صحة', hunger:'جوع', lootChance:'غنائم' };
 const SKO_EN = { attack:'Attack', precision:'Precision', criticalChance:'Crit %', criticalDamages:'Crit dmg', armor:'Armor', dodge:'Dodge', health:'Health', hunger:'Hunger', lootChance:'Loot' };
 function skoRng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ===== نموذج الجلسة (مطابق لمعادلات reference العامة): جلسة = شريط صحة/جوع كامل + تجدد 14 ساعة (8 مع الحبة) =====
+// ثوابت مؤكدة من config اللعبة: هجوم +25/مستوى، دقة +5، كريت +5%، ضرر كريت +20، درع +6، مراوغة +4، صحة +10، جوع +1، غنائم +2%، ذخيرة 10/20/40%، أكل 10/15/20%، حبة +60%.
+// غير مؤكد (افتراض): الضربة الفايتة = نص الضرر، وأن فرصة الغنائم = احتمال صندوق لكل ضربة صايبة، ومدة 14/8 ساعة.
+function bopSession(ctx, st, gear, o){
+  const hours = o.pill ? 8 : 14;
+  const hpBar = o.hp + o.hp / 10 * hours, hgN = Math.floor(o.hg + o.hg / 10 * hours);
+  const pool = hpBar + hgN * (o.foodPct / 100 * o.hp);
+  const armPct = st.arm / (st.arm + 40), ddgEff = st.ddg / (st.ddg + 40);
+  const hpPerHit = 10 * (1 - armPct) * (1 - ddgEff);
+  const hits = pool / hpPerHit;
+  const a = calcHitDamage({ atk: st.atk, ammo: o.ammo, rank: ctx.rank, crit: st.crit, critMult: st.critd, prc: st.prc, battle: ctx.battle, pill: o.pill ? 60 : 0 });
+  const dmg = hits * a.avg;
+  const g = gear || {}; const price = sl => (g[sl] && +g[sl].price) || 0;
+  const noAmmo = (ctx.hasGear && !g.weapon) || (g.weapon && g.weapon.code === 'knife');
+  const food = hgN * o.foodPrice, ammoC = noAmmo ? 0 : hits * o.ammoPrice, gunC = price('weapon') / 100 * hits;
+  const armC = ['helmet','gloves','chest','pants','boots'].reduce((x, sl) => x + price(sl), 0) / 100 * hits * (1 - ddgEff);
+  const pillC = o.pill ? ctx.pillPrice : 0;
+  const cost = food + ammoC + gunC + armC + pillC;
+  const landed = hits * Math.min(1, Math.max(0, st.prc) / 100);
+  const cases = landed * (o.loot / 100);
+  const income = cases * ctx.case1 + cases / 100 * ctx.case2;
+  const net = cost - income;
+  return { dmg, hits, hit: a.avg, hours, hpPerHit, cost, income, net, netNoInc: cost, per1k: dmg > 0 ? net / (dmg / 1000) : 0, food, ammoC, gunC, armC, pillC, cases };
+}
 function runSkillOpt(){
   const out = $('skillOptOut'); const S = window.skillCtx;
   if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً (محتاج سكيلاتك الحقيقية).', 'Fetch a player first (real skills are needed).'); return; }
@@ -2335,9 +2360,7 @@ function runSkillOpt(){
   const evalC = (lv, c) => {
     const d = k => (lv[k] || 0) - (cur[k] || 0);
     const st2 = { atk: st.atk + 25 * d('attack'), crit: st.crit + 5 * d('criticalChance'), critd: st.critd + 20 * d('criticalDamages'), prc: st.prc + 5 * d('precision'), arm: st.arm + 6 * d('armor'), ddg: st.ddg + 4 * d('dodge') };
-    const hp2 = hpMax + 10 * d('health'), hg2 = hgMax + d('hunger');
-    const ctx2 = { ...ctx, hasGear: true, hpRate: hp2 / 10, hgRate: hg2 / 10, healPerFood: hp2 * c.f[0] / 100, foodPrice: +P[c.f[1]] || 0, ammo: c.a[0], ammoPrice: c.a[0] ? +P[c.a[1]] : 0, loot: (ctx.loot || 0) + 2 * d('lootChance') };
-    return simulateGear(ctx2, st2, GX.eff, c.p[0]);
+    return bopSession(ctx, st2, GX.eff, { hp: hpMax + 10 * d('health'), hg: hgMax + d('hunger'), foodPct: c.f[0], foodPrice: +P[c.f[1]] || 0, ammo: c.a[0], ammoPrice: c.a[0] ? +P[c.a[1]] : 0, pill: c.p[0] !== 'none', loot: (ctx.loot || 0) + 2 * d('lootChance') });
   };
   const curCombo = { f: foods.find(x => x[0] === (+$('inFoodType').value || 15)) || foods[0], a: ammos.find(x => x[0] === (ctx.ammo || 0)) || ammos[0], p: pills.find(x => x[0] === (S.mode === 'none' ? 'none' : 'cycle')) || pills[1] };
   const curSim = evalC(cur, curCombo);
@@ -2396,19 +2419,19 @@ function runSkillOpt(){
     const big = (labAr, labEn, v, sub, col) => `<div style="flex:1;min-width:0;text-align:center"><div style="font-size:10.5px;opacity:.7">${B(labAr, labEn)}</div><div style="font-size:16px;font-weight:800;white-space:nowrap;color:${col || 'inherit'};font-family:'IBM Plex Mono',monospace" dir="ltr">${v}</div><div style="font-size:10.5px;opacity:.8" dir="ltr">${sub}</div></div>`;
     return `<div style="border-radius:16px;padding:1.5px;background:linear-gradient(135deg,${sp.c1},${sp.c2});margin-bottom:12px"><div style="border-radius:15px;background:#150a26;padding:12px">
       <div style="display:flex;align-items:center;justify-content:space-between"><div style="font-size:17px;font-weight:800">${sp.ico} ${B(sp.ar, sp.en)}</div><div class="hint" style="font-size:11px">${B(sp.dar, sp.den)}</div></div>
-      <div style="display:flex;gap:6px;margin:10px 0;padding:8px 4px;border-radius:12px;background:#ffffff0a">${big('ضرر/يوم', 'Damage/day', kK(s.dmg), (pc >= 0 ? '+' : '') + pc + '%', pc >= 0 ? '#2ee59d' : '#ff5f6d')}${big('صافي تكلفة/يوم', 'Net cost/day', mK(s.net), (s.net - curSim.net >= 0 ? '+' : '') + mK(s.net - curSim.net), s.net - curSim.net <= 0 ? '#2ee59d' : '#f5b942')}${big('لكل 1000 ضرر', 'Per 1000 dmg', mK(s.per1k), '', '')}</div>
-      <div style="margin:6px 0">${chips}</div>
+      <div style="display:flex;gap:6px;margin:10px 0;padding:8px 4px;border-radius:12px;background:#ffffff0a">${big('ضرر/جلسة', 'Damage/session', kK(s.dmg), (pc >= 0 ? '+' : '') + pc + '%', pc >= 0 ? '#2ee59d' : '#ff5f6d')}${big('صافي تكلفة/جلسة', 'Net cost/session', mK(s.net), (s.net - curSim.net >= 0 ? '+' : '') + mK(s.net - curSim.net), s.net - curSim.net <= 0 ? '#2ee59d' : '#f5b942')}${big('لكل 1000 ضرر', 'Per 1000 dmg', mK(s.per1k), '', '')}</div>
+      <div class="hint" style="font-size:11px;text-align:center">${B('التكلفة قبل أي دخل: ', 'Cost before any income: ')}<span dir="ltr">${mK(s.netNoInc)}</span> · ${B('دخل الصناديق (تقديري): ', 'Case income (estimate): ')}<span dir="ltr">${mK(s.income)}</span></div><div style="margin:6px 0">${chips}</div>
       <div style="font-size:12.5px;margin:6px 0">🍽️ ${B(r.c.f[2], FOOD_EN[r.c.f[2]] || r.c.f[2])} · 🔫 ${B(r.c.a[2] === 'بدون' ? 'بدون ذخيرة' : 'ذخيرة ' + r.c.a[2], AMMO_EN[r.c.a[2]] || '')} · 💊 ${B(r.c.p[0] === 'none' ? 'بدون حبة' : 'حبة', r.c.p[0] === 'none' ? 'No pill' : 'Pill')}</div>
       <div style="font-size:13px;font-weight:700;margin-top:8px;padding:8px 10px;border-radius:10px;background:${sp.c1}22">👉 ${B(todoAr, todoEn)}</div>
     </div></div>`; }).join('');
-  const sumAr = `حالتك دلوقتي: ضرر ${kK(curSim.dmg)}/يوم بصافي تكلفة ${mK(curSim.net)}/يوم. كل بناء تحت بيغيّر الضرر والتكلفة، اختار اللي يناسب فلوسك.`;
-  const sumEn = `Right now: ${kK(curSim.dmg)} damage/day at ${mK(curSim.net)}/day net cost. Each build below changes damage and cost, pick the one that fits your money.`;
+  const sumAr = `حالتك دلوقتي: ضرر ${kK(curSim.dmg)} في الجلسة بصافي تكلفة ${mK(curSim.net)}. كل بناء تحت بيغيّر الضرر والتكلفة، اختار اللي يناسب فلوسك.`;
+  const sumEn = `Right now: ${kK(curSim.dmg)} damage per session at ${mK(curSim.net)} net cost. Each build below changes damage and cost, pick the one that fits your money.`;
   const ms = Math.round(performance.now() - t0);
   out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}</style><div class="sko">
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="badge">${B('نقاطك', 'Your points')} ${totalPts}</span><span class="badge">${B('ثابتة', 'Fixed')} ${fixed}</span><span class="badge blue">${B('للقتال', 'For combat')} ${avail}</span></div>
     <div style="font-size:14px;font-weight:700;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid #a78bfa66;background:#a78bfa14">${B(sumAr, sumEn)}</div>
     ${cardsH}
-    <div class="hint" style="font-size:11px">${B(`تقدير من نموذج رعد (مش محاكاة معركة). كل بناء بنفس عدد نقاطك (${avail}). إعادة التوزيع في اللعبة ممكن تكلّف. جرّبت ${pool.length.toLocaleString()} بناء في ${ms}ms.`, `Estimate from RAAD's model (not a battle simulation). Every build uses your exact ${avail} combat points. Respeccing in game may cost. Tried ${pool.length.toLocaleString()} builds in ${ms}ms.`)}</div></div>`;
+    <div class="hint" style="font-size:11px">${B(`الجلسة = شريط الصحة والجوع كامل + تجدد 14 ساعة (8 مع الحبة)، بنفس معادلات reference. الدخل = صناديق الغنائم بس (غير مؤكد 100%). تقدير مش محاكاة معركة. كل بناء بنفس عدد نقاطك (${avail}). إعادة التوزيع في اللعبة ممكن تكلّف. جرّبت ${pool.length.toLocaleString()} بناء في ${ms}ms.`, `Session = full health/hunger bars + 14h regen (8h with pill), same equations as reference. Income = loot cases only (not 100% confirmed). Estimate, not a battle simulation. Every build uses your exact ${avail} combat points. Respeccing in game may cost. Tried ${pool.length.toLocaleString()} builds in ${ms}ms.`)}</div></div>`;
   window.skillOptData = { pool, curSim, ms };
   window.dispatchEvent(new Event('skillopt'));
 }
