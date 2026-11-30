@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let token = localStorage.getItem('raad_token') || '';
-const CLIENT_VERSION = '1.9.1';
+const CLIENT_VERSION = '1.9.2';
 let S = null, MAP = null;
 let selCountry = null;
 let battle = { warId: null, ammo: 'none' };
@@ -61,6 +61,7 @@ function floatDmg(txt, cls, near) {
 /* ---------- auth ---------- */
 $('#btn-register').onclick = () => auth('register');
 $('#btn-login').onclick = () => auth('login');
+$('#privacy-more').onclick = () => { const b = $('#privacy-box'); if (b) b.classList.toggle('hidden'); };
 async function auth(kind) {
   $('#auth-err').textContent = '';
   try {
