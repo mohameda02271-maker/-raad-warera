@@ -85,5 +85,7 @@ shot d-home 1440 900 '&tab=home'
 shot d-gov 1440 900 '&tab=gov'
 shot d-market 1440 900 '&tab=market&mk=mkt'
 shot d-war 1440 900 '&tab=war'
+shot m-gov-tall 430 2400 '&tab=gov'
+shot m-home-tall 430 3000 '&tab=home'
 md5sum /downloads/shots/v3/*.png
 echo "T1=$T1"

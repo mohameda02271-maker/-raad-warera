@@ -900,23 +900,24 @@ function renderHome() {
     ${(S.recipes || []).map(r => {
       const ok = Object.entries(r.needs).every(([k, v]) => (y.goods[k] || 0) >= v);
       const need = Object.entries(r.needs).map(([k, v]) => `${v} ${k === 'iron' ? 'حديد' : 'قمح'}`).join(' + ');
-      return `<div class="shopitem">${sic(r.icon)} ${esc(r.name)}<span class="have">${need}</span><span class="have">${esc(r.gives)}</span><button data-craft="${r.id}" type="button" ${ok ? '' : 'disabled'}>اصنع</button></div>`;
+      const rArt = /عيش/.test(r.name) ? ART.bread : /وجبة/.test(r.name) ? ART.meal : /وليمة/.test(r.name) ? ART.feast : /ذخيرة/.test(r.name) ? ART.ammo : I.box;
+      return `<div class="shopitem"><span class="mc-art shop-art">${rArt}</span>${esc(r.name)}<span class="have">${need}</span><span class="have">${esc(r.gives)}</span><button data-craft="${r.id}" type="button" ${ok ? '' : 'disabled'}>اصنع</button></div>`;
     }).join('')}
   </div>
   <h3>الأكل <span class="pill">الأكل بيعالج الصحة وبياخد 1 جوع</span></h3>
   <div class="grid3">${Object.entries(sh.foods).map(([k, f]) =>
-    `<div class="shopitem">${f.name} <span class="have">(+${f.heal} صحة)</span><b>${f.price} ج</b><span class="have">عندك: ${y.foods[k] || 0}</span>
+    `<div class="shopitem"><span class="mc-art shop-art">${ART.food[k] || ART.bread}</span>${f.name} <span class="have">(+${f.heal} صحة)</span><b>${f.price} ج</b><span class="have">عندك: ${y.foods[k] || 0}</span>
      <button data-buy="food:${k}" type="button">اشتري</button>
      <button class="cyan" data-eat="${k}" type="button">كل</button></div>`).join('')}</div>
   <h3>الذخيرة</h3>
   <div class="grid3">${Object.entries(sh.ammos).map(([k, a]) =>
-    `<div class="shopitem">${a.name}<b>${a.price} ج</b><span class="have">عندك: ${fmt(y.ammo[k] || 0)}</span><button data-buy="ammo:${k}" type="button">اشتري</button></div>`).join('')}</div>
+    `<div class="shopitem"><span class="mc-art shop-art">${ART.ammo}</span>${a.name}<b>${a.price} ج</b><span class="have">عندك: ${fmt(y.ammo[k] || 0)}</span><button data-buy="ammo:${k}" type="button">اشتري</button></div>`).join('')}</div>
   <h3>السلاح <span class="pill">الحالي: ${esc(wName)}</span></h3>
   <div class="grid3">${sh.weapons.map((w, i) => i <= y.weapon ? '' :
-    `<div class="shopitem">${w.name} <span class="have">(هجوم ${w.atk} — كريت ${w.crit}%)</span><b>${w.price} ج أو ${sh.weaponIron[i]} حديد</b><button data-buy="weapon:${i}" type="button">اشتري</button><button class="cyan" data-craft="weapon:${i}" type="button">اصنع</button></div>`).join('')}</div>
+    `<div class="shopitem"><span class="mc-art shop-art">${ART.weapon[i] || ART.rifle}</span>${w.name} <span class="have">(هجوم ${w.atk} — كريت ${w.crit}%)</span><b>${w.price} ج أو ${sh.weaponIron[i]} حديد</b><button data-buy="weapon:${i}" type="button">اشتري</button><button class="cyan" data-craft="weapon:${i}" type="button">اصنع</button></div>`).join('')}</div>
   <h3>الدرع <span class="pill">الحالي: ${esc(aName)}</span></h3>
   <div class="grid3">${sh.armors.map((a, i) => i <= y.armorGear ? '' :
-    `<div class="shopitem">${a.name} <span class="have">(امتصاص ${a.armor}%)</span><b>${a.price} ج</b><button data-buy="armor:${i}" type="button">اشتري</button></div>`).join('')}</div>
+    `<div class="shopitem"><span class="mc-art shop-art">${ART.armor[i] || ART.vest}</span>${a.name} <span class="have">(امتصاص ${a.armor}%)</span><b>${a.price} ج</b><button data-buy="armor:${i}" type="button">اشتري</button></div>`).join('')}</div>
   <h3>المهارات <span class="pill">نقاط متاحة: <b>${y.skillPoints}</b></span></h3>
   <h3 style="border:none;color:var(--red);font-size:13px">شجرة الحرب</h3>
   ${sh.skills.filter(s => s.side === 'war').map(skillRow).join('')}

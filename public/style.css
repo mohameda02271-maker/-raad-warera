@@ -1098,3 +1098,6 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .cb-odd{grid-template-columns:1fr 118px 36px}
 .cb-track{display:block;height:6px;border-radius:3px;background:#2b2452;overflow:hidden}
 .cb-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8b5cf6,#22d3ee);min-width:4px}
+.shopitem{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.shop-art{width:58px;height:58px;margin:0 auto 5px}
+.shop-art .art{padding:2px}

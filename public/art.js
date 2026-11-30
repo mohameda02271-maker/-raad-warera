@@ -94,22 +94,23 @@ const ART = {
     <rect x="44" y="70" width="12" height="9" rx="2" fill="url(#ag-leather)" ${_st}/>`),
 
   vest: A(SH + `
-    <path d="M37 26h26l7 9v48H30V35Z" fill="url(#ag-olive)" ${_st}/>
-    <path d="M40 26v-6h8v6M52 26v-6h8v6" fill="url(#ag-olive)" ${_st}/>
-    <rect x="38" y="48" width="24" height="18" rx="3" fill="url(#ag-olive)" ${_st}/>
-    <rect x="38" y="70" width="10" height="9" rx="2" fill="url(#ag-olive)" ${_st}/>
-    <rect x="52" y="70" width="10" height="9" rx="2" fill="url(#ag-olive)" ${_st}/>
-    <path d="M36 40h28" stroke="#0d0a18" stroke-width="2" opacity=".4"/>
-    <path d="M42 52h16" stroke="#fff" stroke-width="1.6" opacity=".22"/>`),
+    <path d="M37 20h26l5 8 11 7-7 12-9-5v40H37V42l-9 5-7-12 11-7Z" fill="url(#ag-olive)" ${_st}/>
+    <path d="M40 20l10 9 10-9" fill="#0d0a18" opacity=".3"/>
+    <path d="M40 34v44M60 34v44" stroke="#0d0a18" stroke-width="1.6" opacity=".3"/>
+    <rect x="40" y="50" width="20" height="16" rx="3" fill="url(#ag-olive)" ${_st}/>
+    <rect x="42" y="70" width="7" height="8" rx="1.6" fill="url(#ag-olive)" ${_st}/>
+    <rect x="51" y="70" width="7" height="8" rx="1.6" fill="url(#ag-olive)" ${_st}/>
+    <path d="M43 55h14" stroke="#fff" stroke-width="1.6" opacity=".2"/>`),
 
   field: A(SH + `
-    <path d="M30 30q10-7 19-5v11q-10 0-17 6Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M70 30q-10-7-19-5v11q10 0 17 6Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M37 32h26l4 11v38H33V43Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M50 34v47" stroke="#0d0a18" stroke-width="1.6" opacity=".35"/>
-    <circle cx="40" cy="42" r="2" fill="#0d0a18" opacity=".5"/><circle cx="60" cy="42" r="2" fill="#0d0a18" opacity=".5"/>
-    <circle cx="40" cy="70" r="2" fill="#0d0a18" opacity=".5"/><circle cx="60" cy="70" r="2" fill="#0d0a18" opacity=".5"/>
-    <path d="M42 36h6" stroke="#fff" stroke-width="2" opacity=".4"/>`),
+    <path d="M26 26l-12 7 7 11 11-6Z" fill="url(#ag-steel)" ${_st}/>
+    <path d="M74 26l12 7-7 11-11-6Z" fill="url(#ag-steel)" ${_st}/>
+    <path d="M50 12l26 9v30c0 15-11 24-26 29-15-5-26-14-26-29V21Z" fill="url(#ag-steel)" ${_st}/>
+    <path d="M50 20l19 7v22c0 11-8 18-19 22-11-4-19-11-19-22V27Z" fill="url(#ag-steelD)" ${_st}/>
+    <path d="M50 24v45" stroke="#0d0a18" stroke-width="1.6" opacity=".4"/>
+    <circle cx="34" cy="30" r="2" fill="#0d0a18" opacity=".5"/><circle cx="66" cy="30" r="2" fill="#0d0a18" opacity=".5"/>
+    <circle cx="38" cy="64" r="2" fill="#0d0a18" opacity=".5"/><circle cx="62" cy="64" r="2" fill="#0d0a18" opacity=".5"/>
+    <path d="M36 34l9-5" stroke="#fff" stroke-width="2.2" opacity=".45" stroke-linecap="round"/>`),
 
   adv: A(SH + `
     <path d="M50 16l22 8v30c0 14-10 22-22 26-12-4-22-12-22-26V24Z" fill="url(#ag-steelD)" ${_st}/>
@@ -179,10 +180,26 @@ const ART = {
     <circle cx="50" cy="59" r="2.6" fill="url(#ag-cyan)"/>
     <path d="M30 40h40" stroke="#fff" stroke-width="2" opacity=".35"/>`),
 
+  ammo: A(SH + `
+    <g>
+      <path d="M24 26q6-12 12 0v8H24Z" fill="url(#ag-gold)" ${_st}/>
+      <rect x="24" y="32" width="12" height="30" rx="2" fill="url(#ag-steel)" ${_st}/>
+      <path d="M24 40h12M24 54h12" stroke="#0d0a18" stroke-width="1.4" opacity=".5"/>
+      <path d="M44 22q6-12 12 0v8H44Z" fill="url(#ag-gold)" ${_st}/>
+      <rect x="44" y="28" width="12" height="34" rx="2" fill="url(#ag-steel)" ${_st}/>
+      <path d="M44 37h12M44 53h12" stroke="#0d0a18" stroke-width="1.4" opacity=".5"/>
+      <path d="M64 26q6-12 12 0v8H64Z" fill="url(#ag-gold)" ${_st}/>
+      <rect x="64" y="32" width="12" height="30" rx="2" fill="url(#ag-steel)" ${_st}/>
+      <path d="M64 40h12M64 54h12" stroke="#0d0a18" stroke-width="1.4" opacity=".5"/>
+    </g>`),
+
   coin: A(`
     <circle cx="50" cy="50" r="30" fill="url(#ag-gold)" ${_st}/>
     <circle cx="50" cy="50" r="21" fill="none" stroke="#7d5210" stroke-width="2" opacity=".6"/>
     <path d="M50 34v32M42 42h12a7 7 0 0 1 0 14H42" fill="none" stroke="#7d5210" stroke-width="3" stroke-linecap="round"/>`)
 };
+ART.weapon = [ART.knife, ART.pistol, ART.rifle, ART.sniper, ART.tank, ART.jet];
+ART.armor = [ART.clothes, ART.leather, ART.vest, ART.field, ART.adv, ART.legend];
+ART.food = { bread: ART.bread, meal: ART.meal, feast: ART.feast };
 ART.case = (id) => (id === 'gold' ? ART.caseGold : ART.caseWar);
 window.ART = ART;
