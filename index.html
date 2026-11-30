@@ -437,7 +437,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.3</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.4</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2875,8 +2875,6 @@ async function renderStanding(){
   const getC = async (type) => { if(!state.countryId) return null; try{ const a = await trpc('ranking.getRankingAround', { rankingType: type, entityId: state.countryId }); const arr = Array.isArray(a) ? a : (a?.items || []); const me = arr.find(x => String(x.country) === String(state.countryId)); if(!me) return null; const above = arr.filter(x => x.rank < me.rank).sort((p, q) => q.rank - p.rank)[0]; return { me, above }; }catch(_){ return null; } };
   const [w, all, cw, ca] = await Promise.all([get('weeklyUserDamages'), get('userDamages'), getC('weeklyCountryDamages'), getC('countryDamages')]);
   if(!w && !all){ el.innerHTML = '⚠️ تعذّر جلب الترتيب دلوقتي.'; return; }
-  let mw = null;
-  try{ if(state.lastKnownMuId){ const r = await trpc('ranking.getRankingAround', { rankingType: 'muWeeklyDamages', entityId: state.lastKnownMuId }); const arr = Array.isArray(r) ? r : (r?.items || []); mw = arr.find(x => String(x.mu) === String(state.lastKnownMuId)) || null; } }catch(_){}
   const n = v => fmtBig(Math.round(+v || 0));
   const line = (title, r) => { if(!r) return ''; const gap = r.above ? Math.max(0, r.above.value - r.me.value) : 0; return `<div class="pk-cons-item"><span>${title}</span><b dir="ltr">#${r.me.rank.toLocaleString()} · ${tierAr[r.me.tier] || r.me.tier}</b></div><div class="hint" style="margin:0 0 8px">الضرر: <b>${n(r.me.value)}</b>${r.above ? ` · عشان تطلع مركز محتاج <b style="color:var(--gold)">${n(gap + 1)}</b> ضرر زيادة` : ''}</div>`; };
   el.innerHTML = xpHtml('ده ترتيبك الحقيقي بين كل اللاعبين من الـ API. الأسبوعي بيتصفّر كل أسبوع. «عشان تطلع مركز» = الضرر اللي ناقصك علشان تعدي اللي قدامك.', 'Your real rank among all players from the API. Weekly resets every week. The gap is the damage you need to pass the player right above you.') + line('⚔️ ضرر الأسبوع', w) + line('🏆 إجمالي الضرر', all) + ((cw || ca) ? `<div class="hint" style="margin:10px 0 4px"><b>🌍 ترتيب دولتك بين كل الدول (مجموع ضرر كل مواطنيها)</b></div>` + line('🌍 دولتك · ضرر الأسبوع', cw) + line('🌍 دولتك · إجمالي الضرر', ca) : '');
@@ -2884,10 +2882,13 @@ async function renderStanding(){
     const LB = [150,105,75,54,42,30,21,15]; // base money by weekly rank (screenshot payout / tier multiplier)
     const U_MULT = 1.42, M_MULT = 3.98, M_BASE = 10; // user x1.42 (lvl 37), unit x3.98 (Platinum III); one data point each
     const usd = v => '$' + Math.round(v).toLocaleString();
-    const rowL = (ar, en, r, mult, k, carAr, carEn) => { if(!r) return ''; const b = LB[r.rank - 1]; const m = b ? b * k * mult : 0;
-      return `<div class="pk-cons-item"><span>${ar}</span><b dir="ltr">#${r.rank}${b ? ' ≈ ' + usd(m) + '/wk' : ''}</b></div>` + xpHtml(`${b ? '≈ ' + usd(m / 7) + ' / يوم. ' : 'مركزك برة الجدول المرصود (1-8)، المكافأة غير معروفة. '}${carAr}`, `${b ? '≈ ' + usd(m / 7) + ' / day. ' : 'Rank is outside the observed table (1-8), payout unknown. '}${carEn}`, true); };
-    const lg = rowL('🏅 الدوري الأسبوعي (فردي)', 'Weekly league', w && w.me, U_MULT, 1, 'صناديق للمراكز 1-3 فقط (مرصودة 23+3 / 17+1 / 11).', 'Cases for ranks 1-3 only (observed 23+3 / 17+1 / 11).')
-      + rowL('🛡️ دوري الوحدات', 'Unit league', mw, M_MULT, M_BASE, 'صناديق للمراكز 1-3 فقط (مرصودة 119+8 / 80 / 48). حصة العضو من مكافأة الوحدة غير معروفة.', 'Cases for ranks 1-3 only (observed 119+8 / 80 / 48). A member\'s share of the unit reward is unknown.');
+    const calc = (kind) => { const inp = document.getElementById('lgIn_' + kind), out = document.getElementById('lgOut_' + kind); if(!inp || !out) return; const rk = Math.floor(+inp.value || 0); localStorage.setItem('raad_lg_' + kind, inp.value); if(!rk){ out.innerHTML = ''; return; }
+      const b = LB[rk - 1], mult = kind === 'u' ? U_MULT : M_MULT * M_BASE, m = b ? b * mult : 0;
+      out.innerHTML = xpHtml(b ? `≈ ${usd(m)} / أسبوع ≈ ${usd(m / 7)} / يوم (تقدير)` : 'المركز برة الجدول المرصود (1-8)، المكافأة غير معروفة.', b ? `≈ ${usd(m)} / week ≈ ${usd(m / 7)} / day (estimate)` : 'Rank is outside the observed table (1-8), payout unknown.', true); };
+    window.lgCalc = calc;
+    const rowL = (kind, ar, en, carAr, carEn) => `<div class="pk-cons-item"><span>${ar}</span><input id="lgIn_${kind}" type="number" min="1" inputmode="numeric" placeholder="مركزك (يدوي)" value="${localStorage.getItem('raad_lg_' + kind) || ''}" oninput="lgCalc('${kind}')" style="width:110px"></div><div id="lgOut_${kind}"></div>` + xpHtml(carAr, carEn, true);
+    const lg = rowL('u', '🏅 الدوري الأسبوعي (فردي)', 'Weekly league', 'صناديق للمراكز 1-3 فقط (مرصودة 23+3 / 17+1 / 11).', 'Cases for ranks 1-3 only (observed 23+3 / 17+1 / 11).')
+      + rowL('m', '🛡️ دوري الوحدات', 'Unit league', 'صناديق للمراكز 1-3 فقط (مرصودة 119+8 / 80 / 48). حصة العضو من مكافأة الوحدة غير معروفة.', 'Cases for ranks 1-3 only (observed 119+8 / 80 / 48). A member\'s share of the unit reward is unknown.');
     const src = [
       ['🎯 صناديق الضرب (فرصة الغنيمة × الضربات)', 'Hit loot cases (loot chance x hits)', '✅ مؤكد من سجلك (17.9% فعلي مقابل 19%)', 'confirmed by your history (17.9% real vs 19%)'],
       ['💵 مكافأة الباونتي من المعارك', 'Battle bounty money', '📏 مقاس ≈ $0.014 لكل 1000 ضرر، بيختلف', 'measured ≈ $0.014 per 1000 dmg, varies'],
@@ -2899,7 +2900,8 @@ async function renderStanding(){
       ['♻️ سكراب + 🏭 شركات', 'Scrap + companies', 'سكراب بسعر السوق · الشركات يدوي', 'scrap at market price, companies manual']
     ];
     const srcHtml = src.map(r => `<div class="pk-cons-item"><span>${r[0]}</span></div>` + xpHtml(r[2], r[3], true)).join('');
-    el.innerHTML += `<div class="hint" style="margin:12px 0 4px"><b>💰 كل مصادر الدخل</b></div>` + srcHtml + (lg ? `<div class="hint" style="margin:12px 0 4px"><b>🏆 دخل الدوريات (تقدير، مش مؤكد)</b></div>` + xpHtml('جدول المكافآت مش موجود في الـAPI ولا الـconfig. الأرقام من لقطات شاشة اللعبة يوم 30 نوفمبر (مضاعف الفرد x1.42 لمستوى 37، ومضاعف الوحدة x3.98 لـPlatinum III) على مركزك الحقيقي من الـAPI. مش داخلة في حساب الجير لأن المركز بيتغير خلال الأسبوع.', 'The reward table is not in the API or game config. Numbers come from in-game screenshots on 30 Nov (player x1.42 at level 37, unit x3.98 at Platinum III) applied to your real API rank. Not included in gear math because rank changes during the week.') + lg : '');
+    el.innerHTML += `<div class="hint" style="margin:12px 0 4px"><b>💰 كل مصادر الدخل</b></div>` + srcHtml + (lg ? `<div class="hint" style="margin:12px 0 4px"><b>🏆 دخل الدوريات (تقدير، مش مؤكد)</b></div>` + xpHtml('جدول المكافآت مش موجود في الـAPI ولا الـconfig. الأرقام من لقطات شاشة اللعبة يوم 30 نوفمبر (مضاعف الفرد x1.42 لمستوى 37، ومضاعف الوحدة x3.98 لـPlatinum III) على المركز اللي بتدخله إنت (الـAPI مبيدّيش مركز الدوري، لأن الدوري بيقسّم اللاعبين حسب المستوى/الفئة). مش داخلة في حساب الجير لأن المركز بيتغير خلال الأسبوع.', 'The reward table is not in the API or game config. Numbers come from in-game screenshots on 30 Nov (player x1.42 at level 37, unit x3.98 at Platinum III) applied to the rank you enter (the API does not expose league rank; leagues group players by level/division). Not included in gear math because rank changes during the week.') + lg : '');
+    calc('u'); calc('m');
   }
 
 }
