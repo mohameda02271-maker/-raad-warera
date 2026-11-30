@@ -6,7 +6,7 @@
 <title>رعد — حرب العالم</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1.9.2">
+<link rel="stylesheet" href="style.css?v=1.9.3">
 <!-- visitor stats: GoatCounter, cookieless. The game URL carries a session token,
      so only the path is sent, never the query string. -->
 <script>window.goatcounter = { path: function () { return location.pathname; } };</script>
@@ -27,11 +27,13 @@
     </div>
     <p id="auth-err" class="err"></p>
     <p class="hint center">لو اللعبة لسه متفتحتش، التسجيل مقفول لحد ما صاحبها يدخل بكود المالك.</p>
-    <p class="privacy-line">الموقع بيعدّ الزيارات بعدّاد بدون كوكيز، ومش بيخزّن بيانات شخصية. <button id="privacy-more" type="button">التفاصيل</button></p>
+    <p class="privacy-line">الموقع بيعدّ الزيارات بعدّاد بدون كوكيز، ومش بيبعت اسمك ولا توكن الجلسة. <button id="privacy-more" type="button">التفاصيل</button></p>
     <div id="privacy-box" class="hidden">
-      إحصائيات الزيارة: بنستخدم GoatCounter، عدّاد زيارات بدون كوكيز. بيسجّل عدد مرات فتح الصفحة، وعدد الزوار المختلفين كل يوم (من بصمة مشفّرة للـ IP والمتصفح وبتتغير كل فترة)، وبلد الزيارة.
-      مش بيسجّل اسمك ولا إيميلك ولا عنوان الـ IP، ومش بيتبعت للعدّاد أي حاجة من توكن الجلسة.
-    </div>
+        إحصائيات الزيارة: بنستخدم GoatCounter، عدّاد زيارات بدون كوكيز، ومفيش أي حاجة بتتحفظ على جهازك.
+        اللي بيتسجّل كأرقام مجمّعة: الصفحة اللي اتفتحت، الصفحة اللي جبتك (لو موجودة)، مقاس الشاشة، نوع المتصفح والنظام، لغة المتصفح، وبلد الزيارة.
+        علشان يعدّ الزوار المختلفين، السيرفر بيمسك الـ IP والمتصفح في الذاكرة 8 ساعات بالكتير ويحوّلهم لمعرّف عشوائي، وبعدها مفيش IP ولا متصفح بيتخزن.
+        مش بيتبعت اسمك ولا إيميلك ولا أي جزء من توكن الجلسة، ومفيش بيانات بتتشارك مع طرف تالت.
+      </div>
   </div>
 
   <div id="pick" class="screen hidden">
@@ -92,6 +94,6 @@
     </nav>
   </div>
 </div>
-<script src="app.js?v=1.9.2"></script>
+<script src="app.js?v=1.9.3"></script>
 </body>
 </html>
