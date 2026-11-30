@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.14</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.15</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -666,18 +666,17 @@ html[data-lang=en] .xp .en{display:block}
     </div></details>
     <div class="card">
       <div class="card-title">
-        <span>⚔️ البيلد الأنسب ليك</span>
-        <button class="btn btn-blue btn-sm" onclick="applyFullWarRespec()">⚡ تطبيق البيلد + الجير</button>
+        <span>⚔️ مدخلات البيلد (المعركة والباونتي)</span>
       </div>
       <p class="hint" style="margin-bottom:12px;display:none">يُحسب البيلد ديناميكياً حسب ميزانيتك، دخلك اليومي من المصانع والعمل وغنائم المعارك، وأسعار السوق والمستهلكات، لتحديد التوليفة الأكثر كفاءة وتوازناً.</p>
       <div class="grid-3" style="margin-bottom:12px">
-        <div><label>ميزانية الجير ($) (يدوي)</label><input type="number" id="inBudget" value="500" min="10" oninput="syncWarBuilderFromMain()"></div>
-        <div><label>العائد المتوقع من المعركة ($) (يدوي)</label><input type="number" id="inBattleReward" value="0" step="1" oninput="renderBuilds()"></div>
+        <div style="display:none"><label>ميزانية الجير ($) (يدوي)</label><input type="number" id="inBudget" value="500" min="10" oninput="syncWarBuilderFromMain()"></div>
+        <div style="display:none"><label>العائد المتوقع من المعركة ($) (يدوي)</label><input type="number" id="inBattleReward" value="0" step="1" oninput="renderBuilds()"></div>
         <div><label>بونص المعركة الحالية % (يدوي — من صفحة المعركة)</label><input type="number" id="inBattleBonus" value="60" step="1" oninput="renderBuilds();recalcAll()"></div>
         <div><label>قيمة الباونتي ($) (يدوي — لو في باونتي)</label><input type="number" id="inBountyReward" value="0" step="1" oninput="renderBuilds()"></div>
         <div><label>الضرر المطلوب للباونتي (يدوي)</label><input type="number" id="inBountyDamage" value="0" step="1000" oninput="renderBuilds()"></div>
       </div>
-      <details style="margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">👤 بيانات حسابك (بتتملي لوحدها من الـAPI)</summary><div class="grid-3" style="margin-top:10px">
+      <details style="display:none;margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">👤 بيانات حسابك (بتتملي لوحدها من الـAPI)</summary><div class="grid-3" style="margin-top:10px">
         <div><label>ليفل اللاعب (يتحدث تلقائياً أو يدوياً)</label><input type="number" id="inPlayerLevel" value="1" min="1" max="200" oninput="state.playerLevel=Math.max(1,+this.value||1);if(!$('inSkillPts').dataset.manual)$('inSkillPts').value=state.playerLevel*4;renderBuilds()"></div>
         <div><label>إجمالي نقاط المهارات (Skill Points)</label><input type="number" id="inSkillPts" value="4" min="1" max="500" oninput="this.dataset.manual='1';syncWarBuilderFromMain()"></div>
         <div><label>نمط البيلد المطلوب</label>
@@ -690,7 +689,7 @@ html[data-lang=en] .xp .en{display:block}
         </div>
         <div><label>دخل إضافي من شغل تاني ($/يوم) (يدوي)</label><input type="number" id="inExtraDailyIncome" value="0" step="1" oninput="renderBuilds()"></div>
 </div></details>
-      <details style="margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px">
+      <details style="display:none;margin-bottom:12px;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:10px">
         <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--gold)">🎲 أرقام احتياطية (بتتستخدم بس لو مفيش جير لابسه)</summary>
         <div class="grid-3" style="margin-top:10px">
           <div><label>دفاع الصدر (رول منخفض)</label><input type="number" id="rollChestLow" value="11" oninput="renderBuilds()"></div>
@@ -706,8 +705,9 @@ html[data-lang=en] .xp .en{display:block}
           <div><label>سقف الصرف اليومي من الدخل (%)</label><input type="number" id="inIncomeSpendCap" value="85" min="10" max="150" oninput="renderBuilds()"></div>
         </div>
       </details>
-      <div class="grid-2" id="buildsGrid"></div>
-      <div id="buildOutput" style="margin-top:12px"></div>
+      <div class="hint">النتائج في كروت المحسّن فوق (نفس المعادلات، المدخلات دي بتتحسب فيها: بونص المعركة والباونتي).</div>
+      <div class="grid-2" id="buildsGrid" style="display:none"></div>
+      <div id="buildOutput" style="display:none"></div>
     </div>
 
     <details class="card"><summary style="cursor:pointer;font-weight:800">🏭 حاسبة مصانع يدوية (اختياري، مش بتأثر على دخلك لو مصانعك اتجابت)</summary><div style="margin-top:10px">
@@ -2262,59 +2262,6 @@ function simulateGear(ctx, st, gear, mode){
   return { hit, crit, hits, dmg, hrs, rows, gearCost, ammoCost, foodCost, pillCost, consumables, scrapInc, caseInc, lootInc, compInc, income, cost, net, per1k: dmg > 0 ? net / (dmg / 1000) : 0, hpPerHit };
 }
 
-async function runGearOpt(){
-  const out = document.getElementById('gearOptOut'); const btn = document.getElementById('gearOptBtn');
-  const G = window.gearCtx; if(!G){ out.textContent = 'اجلب بيانات لاعب أولاً.'; return; }
-  btn.disabled = true; out.textContent = 'جاري جلب أسعار القطع وحساب التوليفات…';
-  try{
-    const codes = []; GEAR_SLOTS.forEach(sl => { for(let t = 1; t <= 6; t++) codes.push([sl, t, gearCodeOf(sl, t)]); });
-    for(let attempt = 0; attempt < 4; attempt++){
-      const missing = codes.filter(([sl, t, c]) => !(window.gearPriceCache[c] > 0));
-      if(!missing.length) break;
-      if(attempt) await new Promise(r => setTimeout(r, 600 * attempt));
-      for(let i = 0; i < missing.length; i += 6){
-        await Promise.all(missing.slice(i, i + 6).map(async ([sl, t, c]) => { try{ const v = await fetchGearPrice(c); if(v > 0) window.gearPriceCache[c] = v; }catch(e){} }));
-      }
-    }
-    const stillMissing = codes.filter(([sl, t, c]) => !(window.gearPriceCache[c] > 0));
-    await new Promise(r => setTimeout(r, 30));
-    const { ctx, st, eff, mode } = G;
-    const base = (window.susAuto && window.susAuto.gear) || {};
-    // إحصائيات بدون أي جير
-    const st0 = { ...st };
-    GEAR_SLOTS.forEach(sl => { const c = gearContribution(sl, eff[sl]); st0.atk -= c.atk; st0.crit -= c.critc; st0.critd -= c.critd; st0.prc -= c.prc; st0.arm -= c.arm; st0.ddg -= c.ddg; });
-    const opts = {}; GEAR_SLOTS.forEach(sl => { opts[sl] = []; for(let t = 1; t <= 6; t++){ if(!(window.gearPriceCache[gearCodeOf(sl, t)] > 0) && !(base[sl] && base[sl].tier === t)) continue; const code = gearCodeOf(sl, t); const pr = window.gearPriceCache[code] || 0; const own = base[sl] && base[sl].tier === t ? base[sl] : null; opts[sl].push({ g: own ? { ...own } : { code, tier: t, price: pr, skills: null }, c: gearContribution(sl, own || { tier: t, skills: null }) }); } });
-    if(GEAR_SLOTS.some(sl => !opts[sl].length)){ out.textContent = 'تعذّر جلب أسعار القطع من WarEra (ربما حدّ الطلبات). انتظر دقيقة ثم أعد البحث.'; btn.disabled = false; return; }
-    const cctx = { ...ctx, hasGear: true };
-    const res = []; const cur = simulateGear(ctx, st, eff, mode);
-    for(const w of opts.weapon) for(const h of opts.helmet) for(const gl of opts.gloves) for(const ch of opts.chest) for(const pa of opts.pants) for(const bo of opts.boots){
-      const cs = [w, h, gl, ch, pa, bo];
-      const s2 = { atk: st0.atk, crit: st0.crit, critd: st0.critd, prc: st0.prc, arm: st0.arm, ddg: st0.ddg };
-      for(const x of cs){ s2.atk += x.c.atk; s2.crit += x.c.critc; s2.critd += x.c.critd; s2.prc += x.c.prc; s2.arm += x.c.arm; s2.ddg += x.c.ddg; }
-      const gear = { weapon: w.g, helmet: h.g, gloves: gl.g, chest: ch.g, pants: pa.g, boots: bo.g };
-      const r = simulateGear(cctx, s2, gear, mode);
-      res.push({ t: [w.g.tier, h.g.tier, gl.g.tier, ch.g.tier, pa.g.tier, bo.g.tier], hit: r.hit, hits: r.hits, dmg: r.dmg, cost: r.cost, net: r.net, per1k: r.per1k });
-    }
-    const pick = (arr, fn) => arr.slice().sort(fn);
-    const maxD = pick(res, (a, b) => b.dmg - a.dmg || a.cost - b.cost)[0];
-    const cheap = pick(res, (a, b) => a.cost - b.cost)[0];
-    const strong = res.filter(r => r.dmg >= cur.dmg);
-    const bestK = strong.length ? pick(strong, (a, b) => a.per1k - b.per1k)[0] : null;
-    const bestPerD = pick(res, (a, b) => b.dmg / b.cost - a.dmg / a.cost)[0];
-    let marg = null; res.forEach(r => { const dc = r.cost - cur.cost, dd = r.dmg - cur.dmg; if(dc > 0.01 && dd > 0){ const v = dd / dc; if(!marg || v > marg.v) marg = { ...r, v, dd, dc }; } });
-    const sorted = pick(res, (a, b) => a.cost - b.cost || b.dmg - a.dmg); const front = []; let bd = -1;
-    sorted.forEach(r => { if(r.dmg > bd){ front.push(r); bd = r.dmg; } });
-    const fr = []; const nF = Math.min(6, front.length); for(let i = 0; i < nF; i++){ fr.push(front[Math.round(i * (front.length - 1) / Math.max(1, nF - 1))]); }
-    window.gearOptData = { res, cur, front, maxD, cheap, marg }; window.dispatchEvent(new Event('gearopt')); const f = v => Math.round(v).toLocaleString(); const m = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
-    const nm = t => `${GEAR_NAMES.weapon[t[0]]} · h${t[1]} g${t[2]} c${t[3]} p${t[4]} b${t[5]}`;
-    const th = 'style="padding:4px 6px;text-align:right;border-bottom:1px solid #2a3441;white-space:nowrap"';
-    const row = (lab, r, extra) => `<tr><td ${th}>${lab}</td><td ${th} dir="ltr">${nm(r.t)}</td><td ${th}>${f(r.hit)}</td><td ${th}>${f(r.hits)}</td><td ${th}>${f(r.dmg)}</td><td ${th}>${m(r.cost)}</td><td ${th}>${m(r.per1k)}</td><td ${th}>${extra || ''}<button class="btn btn-sm" onclick="applyGearTiers([${r.t}])">طبّق</button></td></tr>`;
-    const curRow = `<tr style="opacity:.8"><td ${th}>جيرك الحالي</td><td ${th} dir="ltr">${GEAR_SLOTS.map(sl => eff[sl] ? eff[sl].code : '-').join(' · ')}</td><td ${th}>${f(cur.hit)}</td><td ${th}>${f(cur.hits)}</td><td ${th}>${f(cur.dmg)}</td><td ${th}>${m(cur.cost)}</td><td ${th}>${m(cur.per1k)}</td><td ${th}></td></tr>`;
-    const missWarn = stillMissing.length ? `<div class="alert warn" style="margin-bottom:8px">⚠️ تعذّر سعر ${stillMissing.length} قطعة (${stillMissing.slice(0, 4).join(', ')}${stillMissing.length > 4 ? '…' : ''}). استُبعدت هذه المستويات من البحث فقط؛ أعد البحث بعد دقيقة لتشملها.</div>` : '';
-    out.innerHTML = missWarn + `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th ${th}>الترتيب</th><th ${th}>التوليفة</th><th ${th}>ضرر/ضربة</th><th ${th}>ضربات/جلسة</th><th ${th}>ضرر الجلسة</th><th ${th}>تكلفة/جلسة (جير+مستهلكات)</th><th ${th}>صافي لكل 1000 ضرر</th><th ${th}></th></tr></thead><tbody>${curRow}${bestK ? row('⚖️ أقل تكلفة/1000 ضرر بضرر ≥ جيرك', bestK) : ''}${row('🎯 أعلى ضرر لكل $', bestPerD, 'ضرر لكل $: ' + (bestPerD.dmg / bestPerD.cost).toFixed(0) + ' ')}${row('🥇 أعلى ضرر', maxD)}${row('💲 أرخص خيار', cheap)}${marg ? row('📈 أكبر زيادة ضرر لكل $ إضافي', marg, `+${f(marg.dd)} ضرر لـ +${m(marg.dc)} (${f(marg.v)} ضرر/$) `) : ''}${fr.map((r, i) => row('منحنى الكفاءة ' + (i + 1) + '/' + fr.length, r)).join('')}</tbody></table></div><div class="hint" style="margin-top:4px">${res.length.toLocaleString()} توليفة · الأرقام بنموذج "${mode}" · قطعك الفعلية تحتفظ بأرقامها الفعلية، وباقي المستويات بالمتوسط (مثل الـbuilder). h=خوذة g=قفازات c=صدر p=بنطلون b=حذاء، الرقم = المستوى (T).</div>`;
-  }catch(e){ out.textContent = 'تعذّر الحساب: ' + e.message; }
-  btn.disabled = false;
-}
 function applyGearTiers(t){ GEAR_SLOTS.forEach((sl, i) => { window.gearOvr[sl] = t[i]; }); recalcAll(); }
 
 // ===== محسّن المهارات والمستهلكات: بحث عن آلاف التوزيعات وتقييم كل واحدة بنفس نموذج simulateGear =====
@@ -2501,12 +2448,7 @@ const OPX_TIER_EN = { none:'none', basic:'basic', green:'green', blue:'blue', pu
 const OPX_SLOT = { gun:'weapon', helmet:'helmet', chest:'chest', pant:'pants', glove:'gloves', boot:'boots' };
 const OPX_SLOT_AR = { gun:'سلاح', helmet:'خوذة', chest:'صدرية', pant:'بنطلون', glove:'قفازات', boot:'حذاء' };
 const OPX_SLOT_EN = { gun:'Weapon', helmet:'Helmet', chest:'Chest', pant:'Pants', glove:'Gloves', boot:'Boots' };
-async function runSkillOpt(){
-  const out = $('skillOptOut'); const btn = $('skillOptBtn'); const S = window.skillCtx;
-  if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً (محتاج سكيلاتك الحقيقية).', 'Fetch a player first (real skills are needed).'); return; }
-  if(btn) btn.disabled = true;
-  const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
-  try{
+async function opxPrep(out){
     out.innerHTML = xpHtml('جاري جلب أسعار الجير من المعاملات…', 'Fetching gear prices from transactions…');
     const codes = []; for(const sl of GEAR_SLOTS){ for(let t = 1; t <= 6; t++) codes.push(gearCodeOf(sl, t)); }
     for(let attempt = 0; attempt < 3; attempt++){
@@ -2526,19 +2468,15 @@ async function runSkillOpt(){
     const rank = (window.susAuto && window.susAuto.rank) || 0;
     const lp = +($('optLoot') && $('optLoot').value); const lootPer1k = lp >= 0 && isFinite(lp) && $('optLoot').value !== '' ? lp : 0.15;
     const mp = { scrapPrice: +P.scraps || OPX.DEF_PRICES.scrapPrice, casePrice: +P.case1 || OPX.DEF_PRICES.casePrice, redCasePrice: +P.case2 || OPX.DEF_PRICES.redCasePrice, bulletPrice: +P.lightAmmo || OPX.DEF_PRICES.bulletPrice, pillPrice: +P.cocain || OPX.DEF_PRICES.pillPrice, breadPrice: +P.bread || OPX.DEF_PRICES.breadPrice, meatPrice: +P.steak || OPX.DEF_PRICES.meatPrice, fishPrice: +P.cookedFish || OPX.DEF_PRICES.fishPrice };
-    const u = { lvl, companyCount: nComp, avgAePerCompany: nComp ? compInc / nComp : 0, entrep: 0, energy: 0, aeNet: compInc, rankBonus: 1 + rank / 100, countryBonus: 1 + battle / 100, lootPer1k, marketPrices: mp, reservedSP, livePriceTable: table };
-    const presets = ['warFull', 'warEco', 'sustainable']; const res = {}; const t0 = performance.now();
-    for(const nm of presets){
-      const P2 = OPX.params(nm, u);
-      res[nm] = await OPX.run(P2, (i, n) => { out.innerHTML = xpHtml(`جاري الحساب: ${OPX.PRESETS[nm].label} ${i}/${n}`, `Computing: ${OPX.PRESETS[nm].label} ${i}/${n}`); });
-    }
-    const mK = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
-    const kK = v => fmtBig(Math.round(v));
-    const specs = { warFull: ['🪖', 'حرب كامل (جير T6)', 'War (full T6 gear)', '#f5b942', '#ff5f6d', 'كل نقاطك للحرب بجير T6 كامل، من غير حد للتكلفة.', 'All points to war with a full T6 set, no cost limit.'], warEco: ['⚔️', 'حرب + إيكو', 'War-Eco', '#a78bfa', '#58a6ff', 'ضرر عالي مع تغطية التكلفة من دخل الشركات (الحد: 0.8 × صافي الدخل).', 'High damage while income covers the cost (limit: 0.8 x net income).'], sustainable: ['♻️', 'مستدام', 'Sustainable', '#2ee59d', '#58a6ff', 'أعلى ضرر ممكن وصافي التكلفة سالب (بتكسب).', 'Highest damage while the session still earns money.'] };
-    const cur = window.susSkills || {};
-    const cards = presets.map(nm => { const r = res[nm].best, sp = specs[nm];
-      if(!r) return `<div class="hint" style="margin-bottom:10px">${sp[0]} ${B(sp[1], sp[2])}: ${B('مفيش توزيع يحقق الشروط بالأسعار الحالية.', 'No build meets the limits at current prices.')}</div>`;
-      const pf = OPX.PRESETS[nm]; const pb = r.profitBreakdown, cb = r.costBreakdown;
+    const bd = +($('inBountyDamage') && $('inBountyDamage').value) || 0, br = +($('inBountyReward') && $('inBountyReward').value) || 0; const u = { bounty: bd > 0 ? br / bd * 1000 : 0, lvl, companyCount: nComp, avgAePerCompany: nComp ? compInc / nComp : 0, entrep: 0, energy: 0, aeNet: compInc, rankBonus: 1 + rank / 100, countryBonus: 1 + battle / 100, lootPer1k, marketPrices: mp, reservedSP, livePriceTable: table };
+    return { u, usedKey, nLive, lvl, battle, rank, nComp, reservedSP, all, totalPts, mp, table, lootPer1k };
+}
+function opxCardHtml(r, sp, pf, all, foot){
+  const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
+  const mK = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
+  const kK = v => fmtBig(Math.round(v));
+  if(!r) return `<div class="hint" style="margin-bottom:10px">${sp[0]} ${B(sp[1], sp[2])}: ${B('مفيش توزيع يحقق الشروط بالأسعار الحالية.', 'No build meets the limits at current prices.')}</div>`;
+  const pb = r.profitBreakdown, cb = r.costBreakdown;
       const chips = OPX.SK.filter(k => r.skills[k] > 0).map(k => { const old = +(all[SKO_OPX_MAP[k]] || 0); return `<span style="display:inline-block;margin:2px;padding:2px 8px;border-radius:999px;border:1px solid ${sp[3]}66;font-size:11.5px">${B(OPX_NAMES[k][0], OPX_NAMES[k][1])} ${r.skills[k]}${old !== r.skills[k] ? ` <span style="opacity:.6">(${old})</span>` : ''}</span>`; }).join('');
       const gear = ['gun','helmet','chest','pant','glove','boot'].map(k => { const g = r.gear[k]; return `<tr><td style="padding:2px 6px">${B(OPX_SLOT_AR[k], OPX_SLOT_EN[k])}</td><td style="padding:2px 6px">${B(OPX_TIER_AR[g.type], OPX_TIER_EN[g.type])}</td><td style="padding:2px 6px" dir="ltr">${g.buyPrice ? '$' + g.buyPrice.toFixed(2) : '—'}</td></tr>`; }).join('');
       const food = { bread:['خبز','Bread'], meat:['ستيك','Steak'], fish:['سمك','Fish'] }[pf.food];
@@ -2553,8 +2491,26 @@ async function runSkillOpt(){
           ${row('أكل', 'Food', mK(cb.food))}${row('ذخيرة', 'Ammo', mK(cb.bullets))}${row('استهلاك السلاح', 'Weapon wear', mK(cb.guns))}${row('استهلاك الجير', 'Gear wear', mK(cb.equipment))}
           ${row('صناديق', 'Cases', mK(pb.chests + pb.redChests))}${row('لوت', 'Loot', mK(pb.loot))}${row('شركات', 'Companies', mK(pb.companies))}${row('يومي', 'Daily', mK(pb.daily))}${row('أسبوعي', 'Weekly', mK(pb.weekly))}
         </details>
-        <div class="hint" style="font-size:10.5px;margin-top:4px">${res[nm].gearSets} ${B('مجموعة جير', 'gear sets')} · ${res[nm].skillCombos} ${B('توزيع مهارات', 'skill splits')}</div>
-      </div></div>`; }).join('');
+        <div class="hint" style="font-size:10.5px;margin-top:4px">${foot}</div>
+      </div></div>`;
+}
+async function runSkillOpt(){
+  const out = $('skillOptOut'); const btn = $('skillOptBtn'); const S = window.skillCtx;
+  if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً (محتاج سكيلاتك الحقيقية).', 'Fetch a player first (real skills are needed).'); return; }
+  if(btn) btn.disabled = true;
+  const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
+  try{
+    const { u, usedKey, nLive, lvl, battle, rank, nComp, reservedSP, lootPer1k } = await opxPrep(out); const all = window.susSkillAll || window.susSkills;
+    const presets = ['warFull', 'warEco', 'sustainable']; const res = {}; const t0 = performance.now();
+    for(const nm of presets){
+      const P2 = OPX.params(nm, u);
+      res[nm] = await OPX.run(P2, (i, n) => { out.innerHTML = xpHtml(`جاري الحساب: ${OPX.PRESETS[nm].label} ${i}/${n}`, `Computing: ${OPX.PRESETS[nm].label} ${i}/${n}`); });
+    }
+    const mK = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? fmtBig(Math.abs(Math.round(v))) : Math.abs(v).toFixed(2));
+    const kK = v => fmtBig(Math.round(v));
+    const specs = { warFull: ['🪖', 'حرب كامل (جير T6)', 'War (full T6 gear)', '#f5b942', '#ff5f6d', 'كل نقاطك للحرب بجير T6 كامل، من غير حد للتكلفة.', 'All points to war with a full T6 set, no cost limit.'], warEco: ['⚔️', 'حرب + إيكو', 'War-Eco', '#a78bfa', '#58a6ff', 'ضرر عالي مع تغطية التكلفة من دخل الشركات (الحد: 0.8 × صافي الدخل).', 'High damage while income covers the cost (limit: 0.8 x net income).'], sustainable: ['♻️', 'مستدام', 'Sustainable', '#2ee59d', '#58a6ff', 'أعلى ضرر ممكن وصافي التكلفة سالب (بتكسب).', 'Highest damage while the session still earns money.'] };
+    const cur = window.susSkills || {};
+    const cards = presets.map(nm => opxCardHtml(res[nm].best, specs[nm], OPX.PRESETS[nm], all, `${res[nm].gearSets} ${B('مجموعة جير', 'gear sets')} · ${res[nm].skillCombos} ${B('توزيع مهارات', 'skill splits')}`)).join('');
     const warn = nLive < 36 ? `<div class="hint" style="color:#ff9a6b;margin-bottom:8px">${B('بعض أسعار الجير ما اتجابتش، استُخدمت أسعار تقديرية للناقص.', 'Some gear prices could not be fetched; estimated prices were used for those.')}</div>` : '';
     const keyNote = usedKey ? '' : `<div class="hint" style="color:#ff9a6b;margin-bottom:8px">${B('مفيش مفتاح API: أسعار الجير من المتوسط العام مش من المعاملات. ضيف مفتاحك علشان الأسعار تتجاب من المعاملات.', 'No API key: gear prices use the market average, not transactions. Add your key to price from transactions.')}</div>`;
     out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}</style><div class="sko">
@@ -2562,6 +2518,34 @@ async function runSkillOpt(){
       ${keyNote}${warn}${cards}
       <div class="hint" style="font-size:11px">${B('الجلسة = شريط صحة وجوع كامل + تجدد 14 ساعة (8 مع الحبة). أسعار الجير من المعاملات، باقي الأسعار من السوق. الرقم بين قوسين جنب المهارة = مستواك الحالي. بونص المعركة يدوي. دخل اللوت لكل 1000 ضرر = ', 'A session = full health and hunger bars + 14h of regen (8h with a pill). Gear prices come from transactions, other prices from the market. The number in brackets next to a skill is your current level. Battle bonus is manual. Loot income per 1000 damage = ')}$${lootPer1k}. ${Math.round(performance.now() - t0)}ms</div></div>`;
     window.skillOptData = { res, u };
+    { const b = res.warEco && res.warEco.best; if(b){ if($('dashBuild')) $('dashBuild').textContent = 'حرب + إيكو: ' + kK(b.dmg) + ' ضرر/جلسة'; if($('dashFactory')) $('dashFactory').textContent = 'صافي الصرف: ' + mK(b.spent) + ' · دخل الجلسة: ' + mK(b.profit); } }
+  }catch(e){ out.innerHTML = xpHtml('حصل خطأ في الحساب: ' + (e && e.message || e), 'Calculation error: ' + (e && e.message || e)); }
+  if(btn) btn.disabled = false;
+}
+async function runGearOpt(){
+  const out = $('gearOptOut'); const btn = $('gearOptBtn'); const S = window.skillCtx;
+  if(!S || !window.susSkills){ out.innerHTML = xpHtml('اجلب بيانات لاعب أولاً.', 'Fetch a player first.'); return; }
+  if(btn) btn.disabled = true;
+  const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
+  try{
+    const { u, usedKey, nLive, lvl, battle, rank } = await opxPrep(out); const all = window.susSkillAll || window.susSkills;
+    const sk = {}; OPX.SK.forEach(k => { sk[k] = +(all[SKO_OPX_MAP[k]] || 0); });
+    const P = OPX.params('warEco', { ...u, gearTiers: { none: 1, basic: 1, green: 1, blue: 1, purple: 1, gold: 1, red: 1 }, spentLimitOverride: 1e9 });
+    const fd = OPX.foods(P.marketPrices); const food = fd[P.food];
+    const sets = OPX.gearSets(P.marketPrices.scrapPrice, P.gearTiers, P.livePrice, null);
+    const rows = []; let n = 0, ly = Date.now();
+    for(const g of sets){ const r = OPX.session(OPX.skillValues(sk, g), g, P, food); r.gear = g; rows.push(r); if(++n % 2000 === 0 && Date.now() - ly > 40){ await new Promise(z => setTimeout(z, 0)); ly = Date.now(); out.innerHTML = xpHtml(`جاري الحساب ${n}/${sets.length}`, `Computing ${n}/${sets.length}`); } }
+    const maxD = rows.reduce((m, r) => r.dmg > m.dmg ? r : m, rows[0]);
+    const minS = rows.reduce((m, r) => r.spent < m.spent ? r : m, rows[0]);
+    const bal = rows.filter(r => r.dmg >= 0.85 * maxD.dmg).reduce((m, r) => r.spent < m.spent ? r : m, maxD);
+    const pf = { food: P.food, pill: P.usePill };
+    const mk = (r, ico, ar, en, c1, c2, dar, den) => opxCardHtml(Object.assign({}, r, { skills: sk }), [ico, ar, en, c1, c2, dar, den], pf, all, `${sets.length} ${B('توليفة جير', 'gear sets')}`);
+    out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}</style><div class="sko">
+      ${usedKey ? '' : `<div class="hint" style="color:#ff9a6b;margin-bottom:8px">${B('مفيش مفتاح API: أسعار الجير من المتوسط العام مش من المعاملات.', 'No API key: gear prices use the market average, not transactions.')}</div>`}
+      ${mk(maxD, '🥇', 'أعلى ضرر', 'Max damage', '#a78bfa', '#58a6ff', 'أقوى توليفة جير لمهاراتك الحالية.', 'Strongest gear set for your current skills.')}
+      ${mk(bal, '⚖️', 'متوازن', 'Balanced', '#f5b942', '#a78bfa', 'ضرر لا يقل عن 85% من الأعلى بأقل صافي صرف.', 'At least 85% of max damage at the lowest net spent.')}
+      ${mk(minS, '💰', 'أقل صرف', 'Lowest spend', '#2ee59d', '#58a6ff', 'أقل صافي صرف (ممكن ضرر أقل بكتير).', 'Lowest net spent (damage may be much lower).')}
+      <div class="hint" style="font-size:11px">${B(`بمهاراتك الحالية الحقيقية، أكل ${P.food === 'bread' ? 'خبز' : P.food} + حبة، بونص معركة ${battle}% ورتبة +${rank}%. أسعار الجير من المعاملات، باقي المدخلات زي محسّن المهارات.`, `Uses your real current skills, ${P.food} food + pill, battle bonus ${battle}% and rank +${rank}%. Gear prices from transactions; same inputs as the skill optimizer.`)}</div></div>`;
   }catch(e){ out.innerHTML = xpHtml('حصل خطأ في الحساب: ' + (e && e.message || e), 'Calculation error: ' + (e && e.message || e)); }
   if(btn) btn.disabled = false;
 }
@@ -3320,8 +3304,8 @@ function renderBuilds(){
       </div>
     `;
   }
-  if($('dashBuild')) $('dashBuild').textContent = `${({ sustainable:'💰 اقتصادي', tank:'🛡️ تحمّل', assassin:'🎯 ضرر عالي', looter:'💎 غنائم' })[chosen.id] || chosen.name} (${plan.setsCount} طقم)`;
-  if($('dashFactory')) $('dashFactory').textContent = `دخل يومي: $${dailyIncome.toFixed(2)} · تكلفة البيلد: $${totalAllCosts.toFixed(2)} · الدامج: ${totalDamage.toLocaleString()}`;
+  if($('dashBuild') && !window.skillOptData) $('dashBuild').textContent = `${({ sustainable:'💰 اقتصادي', tank:'🛡️ تحمّل', assassin:'🎯 ضرر عالي', looter:'💎 غنائم' })[chosen.id] || chosen.name} (${plan.setsCount} طقم)`;
+  if($('dashFactory') && !window.skillOptData) $('dashFactory').textContent = `دخل يومي: $${dailyIncome.toFixed(2)} · تكلفة البيلد: $${totalAllCosts.toFixed(2)} · الدامج: ${totalDamage.toLocaleString()}`;
 }
 
 function calcFactory(){
