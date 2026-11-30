@@ -849,7 +849,7 @@ function companiesBlock() {
   const types = S.coTypes || {};
   const gname = g => g === 'iron' ? 'حديد' : g === 'wheat' ? 'قمح' : 'ذخيرة';
   let h = `<h3>شركاتك <span class="pill">${C.mine.length}/${y.coSlots || 3} — العامل بياخد أجره وأنت بتاخد إنتاجه</span></h3>`;
-  if (!C.mine.length) h += empty(I.factory, 'مفيش شركات لسه', 'افتح شركة ووظّف ناس من دولتك: كل وردية للعامل بتطلع خامات ليك، وأنت بتدفع أجره.');
+  if (!C.mine.length) h += empty(ART.coWorkshop, 'مفيش شركات لسه', 'افتح شركة ووظّف ناس من دولتك: كل وردية للعامل بتطلع خامات ليك، وأنت بتدفع أجره.');
   for (const co of C.mine) {
     h += `<div class="corow">
       <div class="cardhead"><b>${sic(co.icon)} ${esc(co.name)}</b><span class="pill">${esc(co.typeName)}</span></div>
@@ -860,9 +860,9 @@ function companiesBlock() {
       ${co.employees.map(n => `<div class="regionrow"><span>${av(n)}${esc(n)}</span><button class="ghost" data-fire="${co.id}:${esc(n)}" type="button">فصل</button></div>`).join('') || '<p class="hint">مفيش عمال — أي حد من دولتك يقدر يشتغل عندك.</p>'}
     </div>`;
   }
-  h += `<div class="grid3">${Object.entries(types).map(([k, t]) => `<div class="shopitem">${sic(t.icon)} ${esc(t.name)}<span class="have">${esc(t.desc)}</span><b>${fmt(t.cost)} ج</b><button data-cocreate="${k}" type="button">افتح شركة</button></div>`).join('')}</div>`;
+  h += `<div class="grid3">${Object.entries(types).map(([k, t]) => `<div class="shopitem"><span class="mc-art shop-art">${ART.co[k] || sic(t.icon)}</span>${esc(t.name)}<span class="have">${esc(t.desc)}</span><b>${fmt(t.cost)} ج</b><button data-cocreate="${k}" type="button">افتح شركة</button></div>`).join('')}</div>`;
   h += `<h3>شركات بتوظّف في دولتك</h3>`;
-  h += C.hiring.length ? C.hiring.map(co => `<div class="regionrow"><span>${sic(co.icon)} <b>${esc(co.name)}</b> <span class="lvl">${esc(co.typeName)}</span><br><small class="have">صاحبها ${esc(co.owner)} — أجر ${fmt(co.wage)} ج — ${co.employees.length}/${co.slots} عامل</small></span>
+  h += C.hiring.length ? C.hiring.map(co => `<div class="regionrow"><span><span class="mc-art sm inline-art">${ART.co[co.type] || sic(co.icon)}</span> <b>${esc(co.name)}</b> <span class="lvl">${esc(co.typeName)}</span><br><small class="have">صاحبها ${esc(co.owner)} — أجر ${fmt(co.wage)} ج — ${co.employees.length}/${co.slots} عامل</small></span>
     <button class="cyan" data-applyjob="${co.id}" type="button" ${y.job && y.job.id === co.id ? 'disabled' : ''}>${y.job && y.job.id === co.id ? 'انت موظف هنا' : 'اشتغل هنا'}</button></div>`).join('') : '<p class="hint">مفيش شركات تانية في دولتك.</p>';
   return h;
 }
@@ -910,7 +910,7 @@ function renderHome() {
     const def = sh.factories[f.type];
     const out = def.ammo ? `${Math.round(def.out * f.level * (1 + y.skills.production * 0.10) * 10) / 10} ذخيرة/ساعة (بيستهلك ${def.consumesIron * f.level} حديد/ساعة)` : `${Math.round(def.out * f.level * (1 + y.skills.production * 0.10) * 10) / 10} ${def.good === 'iron' ? 'حديد' : 'قمح'}/ساعة`;
     const idle = y.money < def.upkeep * f.level;
-    return `<div class="regionrow"><span>${def.name} <span class="lvl">مستوى ${f.level}/${sh.factoryMaxLevel}</span><br><small class="have">${out} — صيانة ${def.upkeep * f.level} ج/ساعة${idle ? ' — <b style="color:var(--red)">هيقف: فلوس الصيانة مش كافية</b>' : ''}</small></span>
+    return `<div class="regionrow"><span><span class="mc-art sm inline-art">${ART.co[f.type] || I.factory}</span> ${def.name} <span class="lvl">مستوى ${f.level}/${sh.factoryMaxLevel}</span><br><small class="have">${out} — صيانة ${def.upkeep * f.level} ج/ساعة${idle ? ' — <b style="color:var(--red)">هيقف: فلوس الصيانة مش كافية</b>' : ''}</small></span>
       ${f.level < sh.factoryMaxLevel ? `<button class="cyan" data-fup="${f.id}" type="button">طوّر (${fmt(f.upNext)} ج)</button>` : '<span class="pill">ماكس</span>'}</div>`;
   }).join('')}
   ${companiesBlock()}

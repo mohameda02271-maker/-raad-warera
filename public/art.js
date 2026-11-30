@@ -260,6 +260,51 @@ const ART = {
       <circle cx="0" cy="29" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.2"/>
     </g>`),
 
+  coMine: A(SH2 + `
+    <path d="M10 80 28 42 50 28 74 44 90 80Z" fill="url(#ag-camo)" ${_st}/>
+    <path d="M28 42 50 28 60 34 40 46Z" fill="#fff" opacity=".08"/>
+    <path d="M38 80V58h24v22Z" fill="#0b0818" ${_st}/>
+    <path d="M35 58 50 46 65 58" fill="none" stroke="url(#ag-wood)" stroke-width="4" stroke-linecap="round"/>
+    <path d="M43 80V66h14v14" fill="#05030c"/>
+    <path d="M42 82h16" stroke="#8e99b6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M20 74 34 52" stroke="#a26a33" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M27 48q9-6 16-1" stroke="url(#ag-steel)" stroke-width="3.6" fill="none" stroke-linecap="round"/>`),
+
+  coFarm: A(SH2 + `
+    <rect x="16" y="44" width="40" height="36" rx="2" fill="url(#ag-wood)" ${_st}/>
+    <path d="M12 44 36 22 60 44Z" fill="#a8402c" ${_st}/>
+    <path d="M16 42 36 24 56 42" stroke="#fff" stroke-opacity=".18" stroke-width="2" fill="none"/>
+    <rect x="30" y="56" width="14" height="24" fill="#0d0a18" opacity=".75"/>
+    <rect x="62" y="30" width="17" height="50" rx="4" fill="url(#ag-steel)" ${_st}/>
+    <path d="M62 30q8.5-11 17 0Z" fill="url(#ag-steelD)" ${_st}/>
+    <path d="M64 44h13M64 58h13M64 72h13" stroke="#0d0a18" stroke-opacity=".25" stroke-width="1.6"/>
+    <path d="M18 84h64" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>
+    <path d="M22 84q2-8 6-10M34 84q2-8 6-10M46 84q2-8 6-10" stroke="url(#ag-gold)" stroke-width="2.4" fill="none" stroke-linecap="round"/>`),
+
+  coWorkshop: A(SH2 + `
+    <rect x="14" y="42" width="54" height="38" rx="2" fill="url(#ag-wood)" ${_st}/>
+    <path d="M10 42 41 20 72 42Z" fill="url(#ag-steelD)" ${_st}/>
+    <path d="M14 40 41 22 68 40" stroke="#fff" stroke-opacity=".16" stroke-width="2" fill="none"/>
+    <rect x="28" y="56" width="18" height="24" fill="#0d0a18" opacity=".72"/>
+    <rect x="52" y="54" width="12" height="9" rx="1.5" fill="#0d0a18" opacity=".5"/>
+    <rect x="70" y="60" width="18" height="20" rx="2" fill="url(#ag-olive)" ${_st}/>
+    <path d="M70 66h18M70 74h18" stroke="#0d0a18" stroke-opacity=".35" stroke-width="1.6"/>
+    <rect x="74" y="52" width="10" height="8" rx="1.5" fill="url(#ag-olive)" ${_st}/>`),
+
+  coLab: A(SH2 + `
+    <rect x="12" y="42" width="58" height="38" rx="2" fill="url(#ag-steelD)" ${_st}/>
+    <rect x="20" y="18" width="10" height="24" rx="2" fill="url(#ag-steel)" ${_st}/>
+    <rect x="38" y="12" width="10" height="30" rx="2" fill="url(#ag-steel)" ${_st}/>
+    <rect x="20" y="18" width="4" height="24" fill="#fff" opacity=".2"/>
+    <circle cx="25" cy="10" r="5" fill="#fff" opacity=".1" filter="url(#ag-blur1)"/>
+    <circle cx="43" cy="4" r="6" fill="#fff" opacity=".08" filter="url(#ag-blur1)"/>
+    <rect x="18" y="52" width="12" height="10" rx="1.5" fill="url(#ag-cyan)" opacity=".55" stroke="#0d0a18" stroke-width="1.4"/>
+    <rect x="36" y="52" width="12" height="10" rx="1.5" fill="url(#ag-cyan)" opacity=".55" stroke="#0d0a18" stroke-width="1.4"/>
+    <rect x="54" y="52" width="10" height="10" rx="1.5" fill="url(#ag-cyan)" opacity=".4" stroke="#0d0a18" stroke-width="1.4"/>
+    <circle cx="79" cy="62" r="13" fill="url(#ag-steel)" ${_st}/>
+    <path d="M79 50v24M68 62h22" stroke="#0d0a18" stroke-opacity=".22" stroke-width="1.6"/>
+    <path d="M70 62h-6" stroke="#0d0a18" stroke-width="3" stroke-linecap="round"/>`),
+
   coin: A(`
     <circle cx="50" cy="50" r="30" fill="url(#ag-gold)" ${_st}/>
     <circle cx="50" cy="50" r="21" fill="none" stroke="#7d5210" stroke-width="2" opacity=".6"/>
@@ -268,5 +313,6 @@ const ART = {
 ART.weapon = [ART.knife, ART.pistol, ART.rifle, ART.sniper, ART.tank, ART.jet];
 ART.armor = [ART.clothes, ART.leather, ART.vest, ART.field, ART.adv, ART.legend];
 ART.food = { bread: ART.bread, meal: ART.meal, feast: ART.feast };
+ART.co = { mine: ART.coMine, farm: ART.coFarm, workshop: ART.coWorkshop, ammolab: ART.coLab };
 ART.case = (id) => (id === 'gold' ? ART.caseGold : ART.caseWar);
 window.ART = ART;

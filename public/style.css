@@ -1155,3 +1155,6 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .rankrow{display:flex;align-items:center;gap:8px;min-width:0}
 .rankrow .rr-n,.rankrow .rr-l,.rankrow .rr-c{flex:none}
 .rankrow b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-art.inline-art{width:34px;height:34px;display:inline-flex;vertical-align:middle;margin-inline-end:7px;border-radius:10px}
+.mc-art.inline-art .art{padding:1px}
+.empty .art{width:56px;height:56px;margin:0 auto 6px;opacity:.9}
