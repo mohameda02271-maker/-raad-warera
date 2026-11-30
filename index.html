@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.15</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.16</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2449,6 +2449,7 @@ const OPX_SLOT = { gun:'weapon', helmet:'helmet', chest:'chest', pant:'pants', g
 const OPX_SLOT_AR = { gun:'سلاح', helmet:'خوذة', chest:'صدرية', pant:'بنطلون', glove:'قفازات', boot:'حذاء' };
 const OPX_SLOT_EN = { gun:'Weapon', helmet:'Helmet', chest:'Chest', pant:'Pants', glove:'Gloves', boot:'Boots' };
 async function opxPrep(out){
+    const S = window.skillCtx;
     out.innerHTML = xpHtml('جاري جلب أسعار الجير من المعاملات…', 'Fetching gear prices from transactions…');
     const codes = []; for(const sl of GEAR_SLOTS){ for(let t = 1; t <= 6; t++) codes.push(gearCodeOf(sl, t)); }
     for(let attempt = 0; attempt < 3; attempt++){
