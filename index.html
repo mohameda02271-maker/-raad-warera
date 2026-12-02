@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.22</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.23-design</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1815,7 +1815,7 @@ async function fetchPlayer(){
         if(tier < 1) continue;
         gearList.push({ slot, it, code, tier, price: 0 });
       }
-      await Promise.all(gearList.map(async g => { try { g.price = await fetchGearPrice(g.code, rollSum(typeof g.it === 'object' ? g.it.skills : null)); } catch(e) {} }));
+      await Promise.all(gearList.map(async g => { try { g.price = await fetchGearPrice(g.code, typeof g.it === 'object' ? g.it.skills : null); } catch(e) {} }));
       gearList.forEach(({ slot, it, code, tier, price }) => {
         window.susAuto.gear[slot] = { code, tier, price, skills: (typeof it === 'object' && it.skills) || null, state: (typeof it === 'object' && it.state != null) ? Number(it.state) : null, maxState: (typeof it === 'object' && it.maxState != null) ? Number(it.maxState) : null };
       });
@@ -2144,41 +2144,57 @@ function gearCodeOf(slot, t){ return slot === 'weapon' ? GEAR_NAMES.weapon[t] : 
 window.gearPriceMeta = window.gearPriceMeta || {};
 window.gearModels = window.gearModels || {};
 function rollSum(sk){ return sk ? Object.values(sk).reduce((a, v) => a + (Number(v) || 0), 0) : 0; }
-function priceAtRoll(code, roll){
-  const m = window.gearModels[code]; if(!m) return 0;
-  if(!m.fit || !(roll > 0)) return m.med;
-  const r = Math.min(m.maxR, Math.max(m.minR, roll));
-  return Math.min(m.maxP * 1.25, Math.max(m.minP * 0.9, m.a + m.b * r));
+function medArr(a){ const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; }
+function statSig(sk){ return Object.keys(sk || {}).filter(k => +sk[k] > 0).sort().map(k => k + '=' + Math.round(sk[k])).join('|'); }
+// Per-stat-value pricing: group the piece's recent sales by their EXACT rolled stats and price
+// each stat combination from its own sales. Fallback chain when a value has fewer than 3 sales:
+// 1) 'near'  - sales where every stat is within +/-1 (or +/-4% for large values) of the target
+// 2) 'primary' - sales matching only the piece's main stat (weapon: attack) within the same tolerance
+// 3) 'median' - the plain median of all recent sales; 'avg' - the game's average (no API key)
+function priceAtStats(code, skills){
+  const m = window.gearModels[code];
+  if(!m || !m.sales || !m.sales.length) return { p: m && m.med || 0, n: 0, how: m ? 'median' : 'none' };
+  const keys = Object.keys(skills || {}).filter(k => +skills[k] > 0).sort();
+  if(!keys.length) return { p: m.med, n: m.n, how: 'median' };
+  const tol = t => Math.max(1, Math.round(Math.abs(t) * 0.04));
+  const sig = statSig(skills);
+  const exact = m.sales.filter(x => statSig(x.sk) === sig).map(x => x.p);
+  if(exact.length >= 3) return { p: medArr(exact), n: exact.length, how: 'exact' };
+  const near = m.sales.filter(x => keys.every(k => Math.abs((+x.sk[k] || 0) - (+skills[k])) <= tol(+skills[k]))).map(x => x.p);
+  if(near.length >= 3) return { p: medArr(near), n: near.length, how: 'near' };
+  const pk = keys[0], t = +skills[pk];
+  const prim = m.sales.filter(x => Math.abs((+x.sk[pk] || 0) - t) <= tol(t)).map(x => x.p);
+  if(prim.length >= 3) return { p: medArr(prim), n: prim.length, how: 'primary', k: pk };
+  return { p: m.med, n: m.n, how: 'median' };
 }
-async function fetchGearPrice(code, roll){
+async function fetchGearPrice(code, skills){
   const avgP = async () => { window.gearPriceMeta[code] = { src: 'avg' }; return Number(await trpc('gameStat.getEquipmentAvgByCode', { itemCode: code })) || 0; };
   if(!($('wareraKey')?.value || '').trim()) return avgP();
   try{
     const d = await trpc('transaction.getPaginatedTransactions', { itemCode: code, transactionType: 'itemMarket', limit: 100 });
-    const S = (d?.items || []).map(x => ({ r: rollSum(x.item?.skills), p: Number(x.money) / Math.max(1, Number(x.quantity) || 1) })).filter(x => x.p > 0);
+    const S = (d?.items || []).map(x => ({ sk: (typeof x.item === 'object' && x.item?.skills) || null, p: Number(x.money) / Math.max(1, Number(x.quantity) || 1) })).filter(x => x.p > 0);
     if(S.length >= 3){
-      const ps = S.map(x => x.p).sort((a, b) => a - b);
-      const med = ps.length % 2 ? ps[(ps.length - 1) / 2] : (ps[ps.length / 2 - 1] + ps[ps.length / 2]) / 2;
-      const rs = S.map(x => x.r).filter(v => v > 0);
-      const model = { med, n: S.length, minP: ps[0], maxP: ps[ps.length - 1], fit: false, minR: 0, maxR: 0, a: med, b: 0 };
-      if(rs.length >= 12 && new Set(rs).size >= 3){
-        const R = S.filter(x => x.r > 0), mx = R.reduce((a, x) => a + x.r, 0) / R.length, my = R.reduce((a, x) => a + x.p, 0) / R.length;
-        const sxx = R.reduce((a, x) => a + (x.r - mx) ** 2, 0), syy = R.reduce((a, x) => a + (x.p - my) ** 2, 0), sxy = R.reduce((a, x) => a + (x.r - mx) * (x.p - my), 0);
-        const corr = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
-        if(corr >= 0.3 && sxx > 0){
-          model.fit = true; model.b = sxy / sxx; model.a = my - model.b * mx; model.corr = corr;
-          model.minR = Math.min(...rs); model.maxR = Math.max(...rs);
-          model.lo = priceAtRoll2(model, model.minR); model.hi = priceAtRoll2(model, model.maxR);
-        }
+      const med = medArr(S.map(x => x.p));
+      const rs = S.map(x => rollSum(x.sk)).filter(v => v > 0);
+      const model = { med, n: S.length, minP: Math.min(...S.map(x => x.p)), maxP: Math.max(...S.map(x => x.p)), sales: S, minR: 0, maxR: 0 };
+      if(rs.length){
+        model.minR = Math.min(...rs); model.maxR = Math.max(...rs);
+        const loP = S.filter(x => rollSum(x.sk) === model.minR).map(x => x.p), hiP = S.filter(x => rollSum(x.sk) === model.maxR).map(x => x.p);
+        if(loP.length) model.lo = medArr(loP);
+        if(hiP.length) model.hi = medArr(hiP);
       }
       window.gearModels[code] = model;
-      window.gearPriceMeta[code] = { src: 'sales', n: S.length, lo: model.lo, hi: model.hi, fit: model.fit };
-      return roll > 0 ? priceAtRoll(code, roll) : med;
+      window.gearPriceMeta[code] = { src: 'sales', n: S.length, lo: model.lo, hi: model.hi };
+      if(skills && rollSum(skills) > 0){
+        const r = priceAtStats(code, skills);
+        window.gearPriceMeta[code].lastHow = r.how; window.gearPriceMeta[code].lastN = r.n;
+        return r.p;
+      }
+      return med;
     }
   }catch(_){}
   return avgP();
 }
-function priceAtRoll2(m, r){ return Math.min(m.maxP * 1.25, Math.max(m.minP * 0.9, m.a + m.b * r)); }
 function loadGearPrice(code){
   if(window.gearPriceCache[code] != null || window.gearPricePending[code]) return;
   window.gearPricePending[code] = true;
@@ -2445,7 +2461,7 @@ const OPX = (() => {
     if(best) best.values = skillValues(best.skills, best.gear);
     return { best, ...meta, evaluated, ms:Date.now() - t0 };
   }
-  return { SK, TIERS, PRESETS, DEF_PRICES, params, run, session, skillValues, enumerate, gearSets, foods };
+  return { SK, TIERS, PRESETS, DEF_PRICES, GEAR, params, run, session, skillValues, enumerate, gearSets, foods };
 })();
 
 const SKO_OPX_MAP = { attack:'attack', precision:'precision', cChance:'criticalChance', cDmg:'criticalDamages', armor:'armor', dodge:'dodge', health:'health', hunger:'hunger', loot:'lootChance', companies:'companies', production:'production', energy:'energy', enter:'entrepreneurship' };
@@ -2454,6 +2470,10 @@ const OPX_TIER_AR = { none:'بدون', basic:'أساسي', green:'أخضر', blu
 const OPX_TIER_EN = { none:'none', basic:'basic', green:'green', blue:'blue', purple:'purple', gold:'gold', red:'red (T6)' };
 const OPX_SLOT = { gun:'weapon', helmet:'helmet', chest:'chest', pant:'pants', glove:'gloves', boot:'boots' };
 const OPX_SLOT_STATS = { gun:['attack','cChance'], helmet:['cDmg'], chest:['armor'], pant:['armor'], glove:['precision'], boot:['dodge'] };
+const OPX2API_STAT = { attack:'attack', cChance:'criticalChance', cDmg:'criticalDamages', precision:'precision', armor:'armor', dodge:'dodge' };
+const STAT_AR = { attack:'هجوم', criticalChance:'كريت', criticalDamages:'ضرر كريت', precision:'دقة', armor:'درع', dodge:'مراوغة' };
+const STAT_EN = { attack:'ATK', criticalChance:'CRIT', criticalDamages:'CDMG', precision:'PRC', armor:'ARM', dodge:'DDG' };
+const STAT_PCT = { attack:'', criticalChance:'%', criticalDamages:'%', precision:'%', armor:'', dodge:'' };
 const OPX_SLOT_AR = { gun:'سلاح', helmet:'خوذة', chest:'صدرية', pant:'بنطلون', glove:'قفازات', boot:'حذاء' };
 const OPX_SLOT_EN = { gun:'Weapon', helmet:'Helmet', chest:'Chest', pant:'Pants', glove:'Gloves', boot:'Boots' };
 function opxBtn(btn, on){
@@ -2476,7 +2496,8 @@ async function opxPrep(out){
       for(let i = 0; i < missing.length; i += 6) await Promise.all(missing.slice(i, i + 6).map(async c => { try{ const v = await fetchGearPrice(c); if(v > 0) window.gearPriceCache[c] = v; }catch(e){} }));
     }
     const TN = ['none','basic','green','blue','purple','gold','red']; const table = {}; let nLive = 0;
-    Object.keys(OPX_SLOT).forEach(k => { table[k] = {}; for(let t = 1; t <= 6; t++){ const pr = window.gearPriceCache[gearCodeOf(OPX_SLOT[k], t)]; if(pr > 0){ table[k][TN[t]] = pr; nLive++; } } });
+    const statsOf = (k, t) => { const o = {}; OPX_SLOT_STATS[k].forEach((kk, j) => { o[OPX2API_STAT[kk]] = OPX.GEAR[k][t - 1][j]; }); return o; };
+    Object.keys(OPX_SLOT).forEach(k => { table[k] = {}; for(let t = 1; t <= 6; t++){ const code = gearCodeOf(OPX_SLOT[k], t); const r = priceAtStats(code, statsOf(k, t)); const pr = r.p > 0 ? r.p : window.gearPriceCache[code]; if(pr > 0){ table[k][TN[t]] = pr; nLive++; } } });
     const usedKey = !!(($('wareraKey') && $('wareraKey').value || '').trim());
     const P = window.susPrices || {}; const all = window.susSkillAll || window.susSkills; const totalPts = window.susTotalPts || S.budget;
     const lvl = S.lvl; const cost = l => l * (l + 1) / 2;
@@ -2501,19 +2522,15 @@ function opxCardHtml(r, sp, pf, all, foot){
   const pb = r.profitBreakdown, cb = r.costBreakdown;
       const chips = OPX.SK.filter(k => r.skills[k] > 0).map(k => { const old = +(all[SKO_OPX_MAP[k]] || 0); return `<span style="display:inline-block;margin:2px;padding:2px 8px;border-radius:999px;border:1px solid ${sp[3]}66;font-size:11.5px">${B(OPX_NAMES[k][0], OPX_NAMES[k][1])} ${r.skills[k]}${old !== r.skills[k] ? ` <span style="opacity:.6">(${old})</span>` : ''}</span>`; }).join('');
       const gear = ['gun','helmet','chest','pant','glove','boot'].map(k => { const g = r.gear[k]; const ti = ['none','basic','green','blue','purple','gold','red'].indexOf(g.type); const ic = k === 'gun' ? GEAR_NAMES.weapon[ti] : OPX_SLOT[k]; const tc = ['#555','#9aa4b2','#2ee59d','#58a6ff','#a78bfa','#f5b942','#ff5f6d'][ti];
-        let rollHtml = '';
+        let sub = '';
         if(ti > 0){
-          const gm = window.gearModels[gearCodeOf(OPX_SLOT[k], ti)];
-          const rng = gm && gm.fit && gm.minR > 0 && gm.maxR > gm.minR ? gm : null;
-          if(g.realRoll){
-            const myRoll = OPX_SLOT_STATS[k].reduce((s, kk) => s + (g[kk] || 0), 0);
-            const pct = rng ? Math.max(0, Math.min(100, Math.round((Math.min(rng.maxR, Math.max(rng.minR, myRoll)) - rng.minR) / (rng.maxR - rng.minR) * 100))) : null;
-            rollHtml = `<tr><td colspan="3" style="padding:0 6px 5px"><span class="roll-wrap" dir="ltr"><span class="roll-badge mine">★ ${B('رولك', 'your roll')} <b>${myRoll}${pct != null ? ' · ' + pct + '%' : ''}</b></span>${rng ? `<span class="roll-bar"><i style="width:${pct}%"></i><b style="left:${pct}%"></b></span>` : ''}</span></td></tr>`;
-          } else if(rng){
-            rollHtml = `<tr><td colspan="3" style="padding:0 6px 5px"><span class="roll-wrap" dir="ltr"><span class="roll-badge">${B('رول', 'roll')} <b>${rng.minR}–${rng.maxR}</b></span><span class="roll-bar"><i style="width:100%"></i></span></span></td></tr>`;
-          }
+          const statsLine = OPX_SLOT_STATS[k].map(kk => { const ak = OPX2API_STAT[kk]; return `${B(STAT_AR[ak], STAT_EN[ak])} <b dir="ltr">${Math.round(g[kk] || 0)}${STAT_PCT[ak]}</b>`; }).join(' · ');
+          const apiStats = {}; OPX_SLOT_STATS[k].forEach(kk => { apiStats[OPX2API_STAT[kk]] = g[kk] || 0; });
+          const pr = priceAtStats(gearCodeOf(OPX_SLOT[k], ti), apiStats);
+          const howLbl = { exact: B(`${pr.n} بيعة بنفس الإحصائيات`, `${pr.n} sales with these stats`), near: B(`≈ ${pr.n} بيعة قريبة الإحصائيات`, `≈ ${pr.n} sales with nearby stats`), primary: B(`≈ ${pr.n} بيعة بنفس ال${STAT_AR[pr.k] || 'رول'}`, `≈ ${pr.n} sales with the same ${STAT_EN[pr.k] || 'stat'}`), median: B(`وسيط آخر ${pr.n} بيعة`, `median of last ${pr.n} sales`), none: B('متوسط السوق العام', 'global market average') }[pr.how] || B('متوسط السوق العام', 'global market average');
+          sub = `<tr><td colspan="3" style="padding:0 6px 5px"><div class="gstats">${g.realRoll ? '<span style="color:#2ee59d">★</span> ' : ''}${statsLine}</div><div class="gprice">${howLbl}</div></td></tr>`;
         }
-        return `<tr><td style="padding:2px 6px;white-space:nowrap"><img src="https://media.warera.io/images/items/${ic}.png" alt="" loading="lazy" style="width:30px;height:30px;vertical-align:middle;margin-inline-end:6px;border-radius:8px;padding:2px;background:#ffffff0d;border:1.5px solid ${tc}" onerror="this.style.display='none'">${B(OPX_SLOT_AR[k], OPX_SLOT_EN[k])}</td><td style="padding:2px 6px">${B(OPX_TIER_AR[g.type], OPX_TIER_EN[g.type])}</td><td style="padding:2px 6px" dir="ltr">${g.buyPrice ? '$' + g.buyPrice.toFixed(2) : '—'}</td></tr>${rollHtml}`; }).join('');
+        return `<tr><td style="padding:2px 6px;white-space:nowrap"><img src="https://media.warera.io/images/items/${ic}.png" alt="" loading="lazy" style="width:30px;height:30px;vertical-align:middle;margin-inline-end:6px;border-radius:8px;padding:2px;background:#ffffff0d;border:1.5px solid ${tc}" onerror="this.style.display='none'">${B(OPX_SLOT_AR[k], OPX_SLOT_EN[k])}</td><td style="padding:2px 6px">${B(OPX_TIER_AR[g.type], OPX_TIER_EN[g.type])}</td><td style="padding:2px 6px" dir="ltr">${g.buyPrice ? '$' + g.buyPrice.toFixed(2) : '—'}</td></tr>${sub}`; }).join('');
       const food = { bread:['خبز','Bread'], meat:['ستيك','Steak'], fish:['سمك','Fish'] }[pf.food];
       const row = (ar, en, v) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:1px 0"><span>${B(ar, en)}</span><span dir="ltr">${v}</span></div>`;
       return `<div style="border-radius:16px;padding:1.5px;background:linear-gradient(135deg,${sp[3]},${sp[4]});margin-bottom:12px"><div style="border-radius:15px;background:#150a26;padding:12px">
@@ -2548,10 +2565,10 @@ async function runSkillOpt(){
     const cards = presets.map(nm => opxCardHtml(res[nm].best, specs[nm], OPX.PRESETS[nm], all, `${res[nm].gearSets} ${B('مجموعة جير', 'gear sets')} · ${res[nm].skillCombos} ${B('توزيع مهارات', 'skill splits')}`)).join('');
     const warn = nLive < 36 ? `<div class="hint" style="color:#ff9a6b;margin-bottom:8px">${B('بعض أسعار الجير ما اتجابتش، استُخدمت أسعار تقديرية للناقص.', 'Some gear prices could not be fetched; estimated prices were used for those.')}</div>` : '';
     const keyNote = usedKey ? '' : `<div class="hint" style="color:#ff9a6b;margin-bottom:8px">${B('مفيش مفتاح API: أسعار الجير من المتوسط العام مش من المعاملات. ضيف مفتاحك علشان الأسعار تتجاب من المعاملات.', 'No API key: gear prices use the market average, not transactions. Add your key to price from transactions.')}</div>`;
-    out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}.roll-wrap{display:flex;align-items:center;gap:8px;width:100%}.roll-badge{display:inline-flex;flex:none;align-items:center;gap:3px;padding:1px 8px;border-radius:999px;font-size:9.8px;font-weight:700;letter-spacing:.2px;color:#bcd7ff;border:1px solid #58a6ff55;background:linear-gradient(90deg,#a78bfa26,#58a6ff26);white-space:nowrap}.roll-badge b{font-family:var(--font-num);font-weight:800;color:#fff}.roll-badge.mine{color:#c9ffe9;border-color:#2ee59d77;background:linear-gradient(90deg,#2ee59d2e,#58a6ff2e);box-shadow:0 0 8px #2ee59d22}.roll-bar{flex:1;position:relative;height:4px;border-radius:99px;background:#ffffff12}.roll-bar i{position:absolute;top:0;bottom:0;left:0;border-radius:99px;background:linear-gradient(90deg,#a78bfa,#58a6ff)}.roll-bar b{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#2ee59d;box-shadow:0 0 6px #2ee59d;transform:translate(-50%,-50%)}</style><div class="sko">
+    out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}.gstats{display:block;font-size:11.5px;font-weight:700;color:#d7e7ff;line-height:1.7}.gstats b{font-family:var(--font-num);color:#7fc8ff;font-weight:800}.gprice{display:block;font-size:9.8px;color:#9fb4d8;margin-top:1px}</style><div class="sko">
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="badge">${B('مستوى', 'Level')} ${lvl}</span><span class="badge">${B('نقاط', 'Points')} ${lvl * 4 - reservedSP}</span><span class="badge">${B('بونص المعركة', 'Battle bonus')} ${battle}%</span><span class="badge">${B('رتبة', 'Rank')} +${rank}%</span><span class="badge">${B('شركات', 'Companies')} ${nComp}</span></div>
       ${keyNote}${warn}${cards}
-      <div class="hint" style="font-size:11px">${B('الجلسة = شريط صحة وجوع كامل + تجدد 8 ساعات داخل نافذة بفّ الحبة (من غير حبة: 14 ساعة). لو البيلد اقترح نفس مستوى قطعة لابسها فعلاً، بيتستخدم رول قطعتك الحقيقي في الحساب؛ غير كده بيتستخدم متوسط المستوى. أسعار الجير من المعاملات، باقي الأسعار من السوق. الرقم بين قوسين جنب المهارة = مستواك الحالي. بونص المعركة يدوي. دخل اللوت لكل 1000 ضرر = ', 'A session = full health and hunger bars + 8h of regen inside the pill buff window (14h without a pill). When the build suggests the same tier as a piece you already wear, your piece\'s real roll is used in the calculation; otherwise the tier average is used. Gear prices come from transactions, other prices from the market. The number in brackets next to a skill is your current level. Battle bonus is manual. Loot income per 1000 damage = ')}<span dir="ltr">$${lootPer1k}</span> <span dir="ltr">· ${Math.round(performance.now() - t0)}ms</span></div></div>`;
+      <div class="hint" style="font-size:11px">${B('الجلسة = شريط صحة وجوع كامل + تجدد 8 ساعات داخل نافذة بفّ الحبة (من غير حبة: 14 ساعة). لو البيلد اقترح نفس مستوى قطعة لابسها فعلاً، بيتستخدم رول قطعتك الحقيقي في الحساب؛ غير كده بيتستخدم متوسط المستوى. سعر كل قطعة من آخر 100 بيعة ليها بنفس إحصائياتها بالظبط، ولو مفيش بيعات كفاية بنفس القيمة بنستخدم أقرب بيعات أو وسيط كل البيعات (مكتوب تحت كل قطعة). الرقم بين قوسين جنب المهارة = مستواك الحالي. بونص المعركة يدوي. دخل اللوت لكل 1000 ضرر = ', 'A session = full health and hunger bars + 8h of regen inside the pill buff window (14h without a pill). When the build suggests the same tier as a piece you already wear, your piece\'s real roll is used in the calculation; otherwise the tier average is used. Each piece is priced from its last 100 sales with the exact same stats; if a value has too few sales we fall back to nearby sales or the overall median (stated under each piece). The number in brackets next to a skill is your current level. Battle bonus is manual. Loot income per 1000 damage = ')}<span dir="ltr">$${lootPer1k}</span> <span dir="ltr">· ${Math.round(performance.now() - t0)}ms</span></div></div>`;
     window.skillOptData = { res, u };
     { const b = res.warEco && res.warEco.best; if(b){ if($('dashBuild')) $('dashBuild').textContent = 'حرب + إيكو: ' + kK(b.dmg) + ' ضرر/جلسة'; if($('dashFactory')) $('dashFactory').textContent = 'صافي الصرف: ' + mK(b.spent) + ' · دخل الجلسة: ' + mK(b.profit); } }
   }catch(e){ out.innerHTML = xpHtml('حصل خطأ في الحساب: ' + (e && e.message || e), 'Calculation error: ' + (e && e.message || e)); }
@@ -2575,7 +2592,7 @@ async function runGearOpt(){
     const bal = rows.filter(r => r.dmg >= 0.85 * maxD.dmg).reduce((m, r) => r.spent < m.spent ? r : m, maxD);
     const pf = { food: P.food, pill: P.usePill };
     const mk = (r, ico, ar, en, c1, c2, dar, den) => opxCardHtml(Object.assign({}, r, { skills: sk }), [ico, ar, en, c1, c2, dar, den], pf, all, `${sets.length} ${B('توليفة جير', 'gear sets')}`);
-    out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}.roll-wrap{display:flex;align-items:center;gap:8px;width:100%}.roll-badge{display:inline-flex;flex:none;align-items:center;gap:3px;padding:1px 8px;border-radius:999px;font-size:9.8px;font-weight:700;letter-spacing:.2px;color:#bcd7ff;border:1px solid #58a6ff55;background:linear-gradient(90deg,#a78bfa26,#58a6ff26);white-space:nowrap}.roll-badge b{font-family:var(--font-num);font-weight:800;color:#fff}.roll-badge.mine{color:#c9ffe9;border-color:#2ee59d77;background:linear-gradient(90deg,#2ee59d2e,#58a6ff2e);box-shadow:0 0 8px #2ee59d22}.roll-bar{flex:1;position:relative;height:4px;border-radius:99px;background:#ffffff12}.roll-bar i{position:absolute;top:0;bottom:0;left:0;border-radius:99px;background:linear-gradient(90deg,#a78bfa,#58a6ff)}.roll-bar b{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#2ee59d;box-shadow:0 0 6px #2ee59d;transform:translate(-50%,-50%)}</style><div class="sko">
+    out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}.gstats{display:block;font-size:11.5px;font-weight:700;color:#d7e7ff;line-height:1.7}.gstats b{font-family:var(--font-num);color:#7fc8ff;font-weight:800}.gprice{display:block;font-size:9.8px;color:#9fb4d8;margin-top:1px}</style><div class="sko">
       ${usedKey ? '' : `<div class="hint" style="color:#ff9a6b;margin-bottom:8px">${B('مفيش مفتاح API: أسعار الجير من المتوسط العام مش من المعاملات.', 'No API key: gear prices use the market average, not transactions.')}</div>`}
       ${mk(maxD, '🥇', 'أعلى ضرر', 'Max damage', '#a78bfa', '#58a6ff', 'أقوى توليفة جير لمهاراتك الحالية.', 'Strongest gear set for your current skills.')}
       ${mk(bal, '⚖️', 'متوازن', 'Balanced', '#f5b942', '#a78bfa', 'ضرر لا يقل عن 85% من الأعلى بأقل صافي صرف.', 'At least 85% of max damage at the lowest net spent.')}
@@ -2873,7 +2890,7 @@ function gearChip(iconCode, label, t, priceSlot){
   loadGearPrice(priceCode);
   const pr = window.gearPriceCache[priceCode];
   const color = TIER_COLOR[t];
-  return `<div class="mk-item" style="border-color:${color}"><img src="https://media.warera.io/images/items/${iconCode}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b style="color:${color}" dir="ltr">${label}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span>${(window.gearPriceMeta[priceCode]||{}).src === 'sales' ? `<small style="opacity:.65;font-size:9px">آخر ${window.gearPriceMeta[priceCode].n} بيعة${window.gearPriceMeta[priceCode].fit ? ' · $' + window.gearPriceMeta[priceCode].lo.toFixed(0) + '–$' + window.gearPriceMeta[priceCode].hi.toFixed(0) : ''}</small>` : ''}</div></div>`;
+  return `<div class="mk-item" style="border-color:${color}"><img src="https://media.warera.io/images/items/${iconCode}.png" alt="" loading="lazy" onerror="this.style.display='none'"><div class="mk-txt"><b style="color:${color}" dir="ltr">${label}</b><span>${pr > 0 ? '$' + pr.toFixed(2) : '—'}</span>${(window.gearPriceMeta[priceCode]||{}).src === 'sales' ? `<small style="opacity:.65;font-size:9px">آخر ${window.gearPriceMeta[priceCode].n} بيعة${window.gearPriceMeta[priceCode].lo != null ? ' · $' + window.gearPriceMeta[priceCode].lo.toFixed(0) + '–$' + window.gearPriceMeta[priceCode].hi.toFixed(0) : ''}</small>` : ''}</div></div>`;
 }
 function renderGearMarket(){
   const el = $('marketGearGrid'); if(!el) return;
@@ -3264,7 +3281,7 @@ function renderBuilds(){
       const m0 = GEAR_MODS[slot][t] || {};
       rollEN = eq.skills ? Object.entries(eq.skills).filter(([k,v])=>+v>0).map(([k,v])=>`${SKILL_EN[k]||k} ${v}`).join(' · ')
         : [m0.atk ? `ATK ${m0.atk}` : '', m0.critc ? `CRIT% ${m0.critc}` : '', m0.critd ? `CDMG% ${m0.critd}` : '', m0.prc ? `PRC% ${m0.prc}` : '', m0.arm ? `ARM ${m0.arm}` : '', m0.ddg ? `DDG ${m0.ddg}` : ''].filter(Boolean).join(' · ');
-      { const mm = window.gearPriceMeta[eq.code] || {}; tag = `جيرك الحالي${(eq.state != null && eq.maxState) ? ` · متانة ${eq.state}/${eq.maxState}` : ''}${mm.src === 'sales' ? (mm.fit ? ' · السعر حسب رولك' : ' · وسيط المبيعات') : ' · متوسط السوق'}`; }
+      { const mm = window.gearPriceMeta[eq.code] || {}; tag = `جيرك الحالي${(eq.state != null && eq.maxState) ? ` · متانة ${eq.state}/${eq.maxState}` : ''}${mm.src === 'sales' ? (mm.lastHow === 'exact' ? ' · السعر من بيعات نفس رولك' : mm.lastHow === 'near' || mm.lastHow === 'primary' ? ' · سعر قريب من رولك' : ' · وسيط المبيعات') : ' · متوسط السوق'}`; }
     }else{
       t = slot === 'weapon' ? 3 : 2;
       let bestD = 1e12;
@@ -3272,7 +3289,7 @@ function renderBuilds(){
       pr = window.gearPriceCache[gearCodeOf(slot, t)] || slotTargets[slot];
       const m = GEAR_MODS[slot][t] || {};
       rollEN = [m.atk ? `ATK ${m.atk}` : '', m.critc ? `CRIT% ${m.critc}` : '', m.critd ? `CDMG% ${m.critd}` : '', m.prc ? `PRC% ${m.prc}` : '', m.arm ? `ARM ${m.arm}` : '', m.ddg ? `DDG ${m.ddg}` : ''].filter(Boolean).join(' · ');
-      { const mm = window.gearPriceMeta[gearCodeOf(slot, t)] || {}; tag = 'رول مقترح من السوق' + (mm.fit ? ` · سعر رول واطي $${mm.lo.toFixed(2)} / رول عالي $${mm.hi.toFixed(2)}` : ''); }
+      { const mm = window.gearPriceMeta[gearCodeOf(slot, t)] || {}; tag = 'رول مقترح من السوق' + (mm.lo != null ? ` · سعر رول واطي $${mm.lo.toFixed(2)} / رول عالي $${mm.hi.toFixed(2)}` : ''); }
     }
     tierChosen[slot] = t;
     const code2 = eq && eq.tier >= 1 ? eq.code : gearCodeOf(slot, t);
