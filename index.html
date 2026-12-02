@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.23-design</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.23</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2334,7 +2334,7 @@ const OPX = (() => {
     boot:  [[5,2,1.6],[10,5.1,4.5],[15,19,22],[22,55,55],[34,153,151],[57,426,426]]
   };
   // gear sets for allowed tiers. livePrice(slot, tierName) -> real market price or null
-  function gearSets(scrapPrice, allowed, livePrice, forcedNone, equipped){
+  function gearSets(scrapPrice, allowed, livePrice, forcedNone){
     const sc = {}; TIERS.forEach(t => { sc[t] = SCRAP_N[t] * scrapPrice; });
     const opts = {};
     for(const slot of Object.keys(GEAR)){
@@ -2346,12 +2346,6 @@ const OPX = (() => {
         SLOT_STATS[slot].forEach((k, j) => { o[k] = row[j]; });
         const lp = livePrice && livePrice(slot, type);
         if(lp > 0){ o.buyPrice = lp; o.price = lp - sc[type]; }
-        const eq = equipped && equipped[slot];
-        if(eq && eq.type === type && eq.skills){
-          SLOT_STATS[slot].forEach(k => { o[k] = eq.skills[k] || 0; });
-          if(eq.price > 0){ o.buyPrice = eq.price; o.price = eq.price - sc[type]; }
-          o.realRoll = true;
-        }
         arr.push(o);
       });
       let f = arr.filter(o => allowed[o.type]);
@@ -2430,7 +2424,7 @@ const OPX = (() => {
   }
   async function run(P, onProg){
     const t0 = Date.now(); const fd = foods(P.marketPrices); const food = fd[P.food] ?? fd.fish;
-    const sets = gearSets(P.marketPrices.scrapPrice, P.gearTiers, P.livePrice, P.forcedNone, P.equipped);
+    const sets = gearSets(P.marketPrices.scrapPrice, P.gearTiers, P.livePrice, P.forcedNone);
     const mins = P.minSkills, maxs = { ...CAPS, ...P.maxSkills };
     const combos = enumerate(P.lvl, mins, maxs, P.dom, false, P.reservedSP);
     const meta = { gearSets:sets.length, skillCombos:combos.length };
@@ -2509,9 +2503,7 @@ async function opxPrep(out){
     const lp = +($('optLoot') && $('optLoot').value); const lootPer1k = lp >= 0 && isFinite(lp) && $('optLoot').value !== '' ? lp : 0.15;
     const mp = { scrapPrice: +P.scraps || OPX.DEF_PRICES.scrapPrice, casePrice: +P.case1 || OPX.DEF_PRICES.casePrice, redCasePrice: +P.case2 || OPX.DEF_PRICES.redCasePrice, bulletPrice: +P.lightAmmo || OPX.DEF_PRICES.bulletPrice, pillPrice: +P.cocain || OPX.DEF_PRICES.pillPrice, breadPrice: +P.bread || OPX.DEF_PRICES.breadPrice, meatPrice: +P.steak || OPX.DEF_PRICES.meatPrice, fishPrice: +P.cookedFish || OPX.DEF_PRICES.fishPrice };
     const bd = +($('inBountyDamage') && $('inBountyDamage').value) || 0, br = +($('inBountyReward') && $('inBountyReward').value) || 0; const u = { bounty: bd > 0 ? br / bd * 1000 : 0, lvl, companyCount: nComp, avgAePerCompany: nComp ? compInc / nComp : 0, entrep: 0, energy: 0, aeNet: compInc, rankBonus: 1 + rank / 100, countryBonus: 1 + battle / 100, lootPer1k, marketPrices: mp, reservedSP, livePriceTable: table };
-    const API2OPX = { attack:'attack', criticalChance:'cChance', criticalDamages:'cDmg', precision:'precision', armor:'armor', dodge:'dodge' }; const equipped = {}; const ag = (window.susAuto && window.susAuto.gear) || {};
-    Object.keys(OPX_SLOT).forEach(k => { const e = ag[OPX_SLOT[k]]; if(e && e.tier >= 1 && e.skills){ const sk = {}; Object.entries(e.skills).forEach(([kk, v]) => { if(API2OPX[kk] && +v > 0) sk[API2OPX[kk]] = +v; }); equipped[k] = { type: TN[e.tier] || 'none', skills: sk, price: +e.price || 0 }; } });
-    u.equipped = equipped;
+    // Per user request (Dec 2, 2026): builds and prices ignore what the player has equipped.
     return { u, usedKey, nLive, lvl, battle, rank, nComp, reservedSP, all, totalPts, mp, table, lootPer1k };
 }
 function opxCardHtml(r, sp, pf, all, foot){
@@ -2528,7 +2520,7 @@ function opxCardHtml(r, sp, pf, all, foot){
           const apiStats = {}; OPX_SLOT_STATS[k].forEach(kk => { apiStats[OPX2API_STAT[kk]] = g[kk] || 0; });
           const pr = priceAtStats(gearCodeOf(OPX_SLOT[k], ti), apiStats);
           const howLbl = { exact: B(`${pr.n} بيعة بنفس الإحصائيات`, `${pr.n} sales with these stats`), near: B(`≈ ${pr.n} بيعة قريبة الإحصائيات`, `≈ ${pr.n} sales with nearby stats`), primary: B(`≈ ${pr.n} بيعة بنفس ال${STAT_AR[pr.k] || 'رول'}`, `≈ ${pr.n} sales with the same ${STAT_EN[pr.k] || 'stat'}`), median: B(`وسيط آخر ${pr.n} بيعة`, `median of last ${pr.n} sales`), none: B('متوسط السوق العام', 'global market average') }[pr.how] || B('متوسط السوق العام', 'global market average');
-          sub = `<tr><td colspan="3" style="padding:0 6px 5px"><div class="gstats">${g.realRoll ? '<span style="color:#2ee59d">★</span> ' : ''}${statsLine}</div><div class="gprice">${howLbl}</div></td></tr>`;
+          sub = `<tr><td colspan="3" style="padding:0 6px 5px"><div class="gstats">${statsLine}</div><div class="gprice">${howLbl}</div></td></tr>`;
         }
         return `<tr><td style="padding:2px 6px;white-space:nowrap"><img src="https://media.warera.io/images/items/${ic}.png" alt="" loading="lazy" style="width:30px;height:30px;vertical-align:middle;margin-inline-end:6px;border-radius:8px;padding:2px;background:#ffffff0d;border:1.5px solid ${tc}" onerror="this.style.display='none'">${B(OPX_SLOT_AR[k], OPX_SLOT_EN[k])}</td><td style="padding:2px 6px">${B(OPX_TIER_AR[g.type], OPX_TIER_EN[g.type])}</td><td style="padding:2px 6px" dir="ltr">${g.buyPrice ? '$' + g.buyPrice.toFixed(2) : '—'}</td></tr>${sub}`; }).join('');
       const food = { bread:['خبز','Bread'], meat:['ستيك','Steak'], fish:['سمك','Fish'] }[pf.food];
@@ -2568,7 +2560,7 @@ async function runSkillOpt(){
     out.innerHTML = `<style>.sko .en{display:none}html[data-lang=en] .sko .ar{display:none}html[data-lang=en] .sko .en{display:inline}.gstats{display:block;font-size:11.5px;font-weight:700;color:#d7e7ff;line-height:1.7}.gstats b{font-family:var(--font-num);color:#7fc8ff;font-weight:800}.gprice{display:block;font-size:9.8px;color:#9fb4d8;margin-top:1px}</style><div class="sko">
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="badge">${B('مستوى', 'Level')} ${lvl}</span><span class="badge">${B('نقاط', 'Points')} ${lvl * 4 - reservedSP}</span><span class="badge">${B('بونص المعركة', 'Battle bonus')} ${battle}%</span><span class="badge">${B('رتبة', 'Rank')} +${rank}%</span><span class="badge">${B('شركات', 'Companies')} ${nComp}</span></div>
       ${keyNote}${warn}${cards}
-      <div class="hint" style="font-size:11px">${B('الجلسة = شريط صحة وجوع كامل + تجدد 8 ساعات داخل نافذة بفّ الحبة (من غير حبة: 14 ساعة). لو البيلد اقترح نفس مستوى قطعة لابسها فعلاً، بيتستخدم رول قطعتك الحقيقي في الحساب؛ غير كده بيتستخدم متوسط المستوى. سعر كل قطعة من آخر 100 بيعة ليها بنفس إحصائياتها بالظبط، ولو مفيش بيعات كفاية بنفس القيمة بنستخدم أقرب بيعات أو وسيط كل البيعات (مكتوب تحت كل قطعة). الرقم بين قوسين جنب المهارة = مستواك الحالي. بونص المعركة يدوي. دخل اللوت لكل 1000 ضرر = ', 'A session = full health and hunger bars + 8h of regen inside the pill buff window (14h without a pill). When the build suggests the same tier as a piece you already wear, your piece\'s real roll is used in the calculation; otherwise the tier average is used. Each piece is priced from its last 100 sales with the exact same stats; if a value has too few sales we fall back to nearby sales or the overall median (stated under each piece). The number in brackets next to a skill is your current level. Battle bonus is manual. Loot income per 1000 damage = ')}<span dir="ltr">$${lootPer1k}</span> <span dir="ltr">· ${Math.round(performance.now() - t0)}ms</span></div></div>`;
+      <div class="hint" style="font-size:11px">${B('الجلسة = شريط صحة وجوع كامل + تجدد 8 ساعات داخل نافذة بفّ الحبة (من غير حبة: 14 ساعة). إحصائيات كل قطعة هي متوسط مستواها. سعر كل قطعة من آخر 100 بيعة ليها بنفس إحصائياتها بالظبط، ولو مفيش بيعات كفاية بنفس القيمة بنستخدم أقرب بيعات أو وسيط كل البيعات (مكتوب تحت كل قطعة). الرقم بين قوسين جنب المهارة = مستواك الحالي. بونص المعركة يدوي. دخل اللوت لكل 1000 ضرر = ', 'A session = full health and hunger bars + 8h of regen inside the pill buff window (14h without a pill). Each piece uses its tier-average stats and is priced from its last 100 sales with the exact same stats; if a value has too few sales we fall back to nearby sales or the overall median (stated under each piece). The number in brackets next to a skill is your current level. Battle bonus is manual. Loot income per 1000 damage = ')}<span dir="ltr">$${lootPer1k}</span> <span dir="ltr">· ${Math.round(performance.now() - t0)}ms</span></div></div>`;
     window.skillOptData = { res, u };
     { const b = res.warEco && res.warEco.best; if(b){ if($('dashBuild')) $('dashBuild').textContent = 'حرب + إيكو: ' + kK(b.dmg) + ' ضرر/جلسة'; if($('dashFactory')) $('dashFactory').textContent = 'صافي الصرف: ' + mK(b.spent) + ' · دخل الجلسة: ' + mK(b.profit); } }
   }catch(e){ out.innerHTML = xpHtml('حصل خطأ في الحساب: ' + (e && e.message || e), 'Calculation error: ' + (e && e.message || e)); }
@@ -2584,7 +2576,7 @@ async function runGearOpt(){
     const sk = {}; OPX.SK.forEach(k => { sk[k] = +(all[SKO_OPX_MAP[k]] || 0); });
     const P = OPX.params('warEco', { ...u, gearTiers: { none: 1, basic: 1, green: 1, blue: 1, purple: 1, gold: 1, red: 1 }, spentLimitOverride: 1e9 });
     const fd = OPX.foods(P.marketPrices); const food = fd[P.food];
-    const sets = OPX.gearSets(P.marketPrices.scrapPrice, P.gearTiers, P.livePrice, null, P.equipped);
+    const sets = OPX.gearSets(P.marketPrices.scrapPrice, P.gearTiers, P.livePrice, null);
     const rows = []; let n = 0, ly = Date.now();
     for(const g of sets){ const r = OPX.session(OPX.skillValues(sk, g), g, P, food); r.gear = g; rows.push(r); if(++n % 2000 === 0 && Date.now() - ly > 40){ await new Promise(z => setTimeout(z, 0)); ly = Date.now(); opxBusy(out, `جاري الحساب ${n}/${sets.length}`, `Computing ${n}/${sets.length}`, n / sets.length * 100); } }
     const maxD = rows.reduce((m, r) => r.dmg > m.dmg ? r : m, rows[0]);
