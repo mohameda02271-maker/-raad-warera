@@ -1723,14 +1723,16 @@ async function renderLvlAdvisor(){
   const pct = nxt ? Math.min(100, Math.round(into / span * 100)) : 100;
   const days = Math.max(1, (Date.now() - (Date.parse(u.createdAt || '') || Date.now())) / 86400e3);
   const pace = xp / days;
+  const dDays = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`;
+  const dMonths = n => n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? `${n} شهور` : `${n} شهر`;
   const eta = target => {
     const rem = Math.max(0, LEVEL_XP[target] - xp);
     if(!rem) return B('وصلتله ✅', 'reached ✅');
     const d = rem / Math.max(1, pace);
     if(d < 1) return B('أقل من يوم', 'under a day');
-    if(d < 45) return B(`≈ ${Math.ceil(d)} يوم`, `≈ ${Math.ceil(d)} days`);
-    const m = (d / 30.4).toFixed(1).replace(/\.0$/, '');
-    return B(`≈ ${m} شهر`, `≈ ${m} months`);
+    if(d < 45){ const n = Math.ceil(d); return B(`≈ ${dDays(n)}`, `≈ ${n} day${n === 1 ? '' : 's'}`); }
+    const m = Math.max(1, Math.round(d / 30.4));
+    return B(`≈ ${dMonths(m)}`, `≈ ${m} month${m === 1 ? '' : 's'}`);
   };
   const st = u.stats || {};
   const missionXp = Math.max(0, +u.missions?.totalXpClaimed || 0);
