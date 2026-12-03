@@ -986,7 +986,7 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
 .cb-odd b{text-align:end;color:#d8d2f2;font-variant-numeric:tabular-nums}
 .casebox .wide{margin-top:2px}
 @media (min-width:900px){
-  .mgrid{grid-template-columns:repeat(3,1fr)}
+  .mgrid{grid-template-columns:repeat(auto-fill,minmax(228px,1fr))}
   .cgrid{grid-template-columns:repeat(2,1fr)}
 }
 
