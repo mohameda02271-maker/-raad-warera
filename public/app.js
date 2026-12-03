@@ -376,8 +376,32 @@ function decorateMap(stageEl) {
     const pathEl = svg.querySelector(`path[data-c="${CSS.escape(w.to)}"]`);
     if (!pathEl) continue;
     let bb; try { bb = pathEl.getBBox(); } catch (e) { continue; }
-    const mx = bb.x + bb.width * 0.74, my = bb.y + bb.height * 0.24;
     const u = 1 / kz;
+    const aEl = svg.querySelector(`path[data-c="${CSS.escape(w.from)}"]`);
+    if (aEl) {
+      try {
+        const ab = aEl.getBBox();
+        const ax = ab.x + ab.width / 2, ay = ab.y + ab.height / 2;
+        const tx2 = bb.x + bb.width / 2, ty2 = bb.y + bb.height / 2;
+        const dx2 = tx2 - ax, dy2 = ty2 - ay;
+        const len = Math.hypot(dx2, dy2) || 1;
+        const ex = tx2 - dx2 / len * 13 * u, ey = ty2 - dy2 / len * 13 * u; // stop short of the badge
+        const cx2 = ax + dx2 / 2 - dy2 * 0.16, cy2 = ay + dy2 / 2 + dx2 * 0.16;
+        const arc = document.createElementNS(SVGNS, 'path');
+        arc.setAttribute('d', `M${ax} ${ay} Q${cx2} ${cy2} ${ex} ${ey}`);
+        arc.setAttribute('class', 'war-arrow');
+        arc.setAttribute('stroke-width', (2.1 * u).toFixed(2));
+        arc.setAttribute('stroke-dasharray', `${(6.5 * u).toFixed(2)} ${(4.5 * u).toFixed(2)}`);
+        g.appendChild(arc);
+        const ang = Math.atan2(ey - cy2, ex - cx2);
+        const hs = 7 * u;
+        const head = document.createElementNS(SVGNS, 'path');
+        head.setAttribute('d', `M${ex} ${ey} L${ex - hs * Math.cos(ang - .45)} ${ey - hs * Math.sin(ang - .45)} L${ex - hs * Math.cos(ang + .45)} ${ey - hs * Math.sin(ang + .45)} Z`);
+        head.setAttribute('fill', '#ff4d6d'); head.setAttribute('opacity', '.92');
+        g.appendChild(head);
+      } catch (e) { /* arrow is decorative */ }
+    }
+    const mx = bb.x + bb.width * 0.74, my = bb.y + bb.height * 0.24;
     const bg = document.createElementNS(SVGNS, 'g');
     bg.setAttribute('transform', `translate(${mx},${my})`);
     const add = (tag, a) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); bg.appendChild(e); return e; };

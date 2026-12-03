@@ -68,8 +68,8 @@ button.ghost:hover{color:var(--txt);background:#161c26}
     repeating-linear-gradient(90deg, #0e141d 0 1px, transparent 1px 72px),
     #070910}
 .stage>svg{position:absolute;inset:0;width:100%;height:100%;will-change:transform;transform-origin:0 0}
-.stage path{fill:#1a2130;stroke:#0a0d14;stroke-width:.45;transition:fill .5s ease;cursor:pointer}
-.stage path:hover{fill:#232c3d}
+.stage path[data-c]{fill:#1a2130;stroke:#0a0d14;stroke-width:.45;transition:fill .5s ease;cursor:pointer}
+.stage path[data-c]:hover{fill:#232c3d}
 .stage path.cit{fill:#1d3247}
 .stage path.own{fill:#4a3a9e;stroke:#b8a6ff;stroke-width:.75}
 .stage path.ally{fill:#155e63;stroke:#22d3ee;stroke-width:.55}
@@ -612,8 +612,8 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
     radial-gradient(900px 620px at 50% 32%,#0a1120 0%,#05080f 68%),
     radial-gradient(700px 500px at 82% 88%,#08141c 0%,transparent 60%),
     #04060b}
-.stage path{fill:var(--ct,#22304a);stroke:#04070d;stroke-width:.5;transition:fill .45s ease,filter .3s}
-.stage path:hover{fill:color-mix(in srgb,var(--ct,#22304a) 74%,#8b5cf5 26%);filter:drop-shadow(0 0 6px #8b5cf5aa)}
+.stage path[data-c]{fill:var(--ct,#22304a);stroke:#04070d;stroke-width:.5;transition:fill .45s ease,filter .3s}
+.stage path[data-c]:hover{fill:color-mix(in srgb,var(--ct,#22304a) 74%,#8b5cf5 26%);filter:drop-shadow(0 0 6px #8b5cf5aa)}
 .stage path.cit{fill:color-mix(in srgb,var(--ct,#22304a) 68%,#2fa8c9 32%)}
 .stage path.own{fill:#6a4fd6;stroke:#cbb8ff;stroke-width:.8;filter:drop-shadow(0 0 3px #8b5cf5aa)}
 .stage path.ally{fill:#136a72;stroke:#3ee0f0;stroke-width:.6;filter:drop-shadow(0 0 3px #22d3ee88)}
@@ -1106,6 +1106,8 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .shop-art{width:58px;height:58px;margin:0 auto 5px}
 .shop-art .art{padding:2px}
 .warbadge-glow{animation:wbPulse 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.war-arrow{fill:none;stroke:#ff4d6d;stroke-opacity:.85;stroke-linecap:round;animation:arrowflow 1.5s linear infinite}
+@keyframes arrowflow{to{stroke-dashoffset:-11}}
 @keyframes wbPulse{0%,100%{opacity:.14;transform:scale(.9)}50%{opacity:.34;transform:scale(1.15)}}
 /* map mode chips (were unstyled and inheriting the full-bleed svg rule) */
 #mapmodes{position:absolute;z-index:8;display:flex;gap:5px;flex-wrap:wrap;inset-inline-start:10px;top:calc(env(safe-area-inset-top) + 96px)}
