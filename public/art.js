@@ -28,160 +28,111 @@ const SH = '<ellipse cx="50" cy="90" rx="27" ry="5" fill="url(#ag-shadow)"/>';
 
 const ART = {
   knife: A(SH2 + `
-    <path d="M50 5 65 39 60 63 50 72 40 63 35 39Z" fill="url(#ag-blade)" ${_st}/>
-    <path d="M50 5 57 39 53 61 50 68 45 61 41 39Z" fill="#fff" opacity=".16"/>
-    <path d="M50 5 43 39 47 61 50 68Z" fill="#0d0a18" opacity=".14"/>
-    <path d="M50 8 62 38" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <path d="M50 14v46" stroke="#0d0a18" stroke-opacity=".26" stroke-width="1.4"/>
-    <rect x="29" y="69" width="42" height="9" rx="4.5" fill="url(#ag-gold)" ${_st}/>
-    <rect x="31" y="70.5" width="38" height="3" rx="1.5" fill="#fff" opacity=".3"/>
-    <rect x="44" y="77" width="12" height="21" rx="6" fill="url(#ag-leather)" ${_st}/>
-    <path d="M45 82h10M45 87h10M45 92h10" stroke="#0d0a18" stroke-opacity=".45" stroke-width="1.4"/>
-    <circle cx="50" cy="97" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.4"/>`),
+    <path d="M50 8 61 40 57 62 50 70 43 62 39 40Z" fill="#0b0e18"/>
+    <rect x="33" y="68" width="34" height="8" rx="4" fill="#0b0e18"/>
+    <rect x="43" y="76" width="14" height="18" rx="6" fill="#0b0e18"/>
+    <path d="M50 9 40 39 43.5 61" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M34 68h32" stroke="#8ae9f7" stroke-width="1.4" opacity=".45"/>
+    <circle cx="50" cy="93" r="2.6" fill="#ff4d6d"/>`),
 
   pistol: A(SH2 + `
-    <path d="M14 33h57a9 9 0 0 1 9 9v13H14Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M17 35h54" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
-    <path d="M19 39v12M23 39v12M27 39v12" stroke="#0d0a18" stroke-opacity=".32" stroke-width="1.6"/>
-    <path d="M66 39v12M70 39v12M74 39v12" stroke="#0d0a18" stroke-opacity=".32" stroke-width="1.6"/>
-    <rect x="52" y="38" width="13" height="6" rx="1.5" fill="#0d0a18" opacity=".4"/>
-    <rect x="20" y="28.5" width="7" height="5" rx="1.5" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.5"/>
-    <rect x="71" y="28.5" width="5" height="5" rx="1.5" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.5"/>
-    <path d="M14 46h66v9H14Z" fill="#0d0a18" opacity=".16"/>
-    <path d="M14 55h66v6H38l3 5H30Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M50 61q13 0 13 11.5T51 80" fill="none" stroke="#0d0a18" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="M55 61v9" stroke="#0d0a18" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M24 61h17l-4 24a5 5 0 0 1-5 4.2H21a5 5 0 0 1-5-5.4Z" fill="url(#ag-leather)" ${_st}/>
-    <path d="M23 66h13M22.6 72h13M22.2 78h13" stroke="#0d0a18" stroke-opacity=".4" stroke-width="1.4"/>
-    <circle cx="27" cy="64" r="1.4" fill="#0d0a18" opacity=".5"/>
-    <rect x="76" y="40" width="4" height="8" rx="1" fill="#0d0a18" opacity=".45"/>`),
+    <path d="M17 33h57a8 8 0 0 1 8 8v11H17v6h60v5l-37 1-4 5H26l2-5h-9Z" fill="#0b0e18"/>
+    <path d="M25 64h16l-4.5 22a5.5 5.5 0 0 1-5.5 4.5h-8.5a5.5 5.5 0 0 1-5.5-6Z" fill="#0b0e18"/>
+    <path d="M50 63q11 0 11 9.5T51 81" fill="none" stroke="#0b0e18" stroke-width="4"/>
+    <path d="M17 33h57a8 8 0 0 1 8 8" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M25 64h15" stroke="#8ae9f7" stroke-width="1.4" opacity=".45"/>
+    <circle cx="77" cy="37" r="2.2" fill="#ff4d6d"/>`),
 
   rifle: A(SH2 + `
-    <path d="M4 44l24-4v15L4 60Z" fill="url(#ag-wood)" ${_st}/>
-    <path d="M8 47l18-2M8 52l18-2M8 57l18-2" stroke="#3a2410" stroke-opacity=".45" stroke-width="1.2"/>
-    <path d="M28 40h31v18H28Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M30 42h27" stroke="#fff" stroke-opacity=".45" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M32 46h24M32 50h24" stroke="#0d0a18" stroke-opacity=".22" stroke-width="1.2"/>
-    <path d="M59 45h30v7H59Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M59 35h23v5H59Z" fill="url(#ag-steelD)" ${_st}/>
-    <rect x="80" y="40" width="9" height="5" rx="1.5" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M35 58q3 14 0 22h12q3-12 1-22Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M39 62q2 8 1 14" stroke="#fff" stroke-opacity=".2" stroke-width="1.6"/>
-    <path d="M63 58l9 17h-9Z" fill="url(#ag-wood)" ${_st}/>
-    <path d="M86 33v12" stroke="#0d0a18" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="60" cy="58" r="3" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.4"/>`),
+    <path d="M20 38h45v14H20Z" fill="#0b0e18"/>
+    <path d="M55 40h33v6H55Z" fill="#0b0e18"/>
+    <path d="M20 40 10 45v9l10 1Z" fill="#0b0e18"/>
+    <path d="M38 52h10l-3 14h-9Z" fill="#0b0e18"/>
+    <path d="M26 52h8l-2.5 12h-7Z" fill="#0b0e18"/>
+    <rect x="30" y="32" width="16" height="6" rx="2" fill="#0b0e18"/>
+    <rect x="82" y="36" width="3" height="4" fill="#0b0e18"/>
+    <path d="M20 38h45M55 40h33" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M30 32h16" stroke="#8ae9f7" stroke-width="1.4" opacity=".5"/>
+    <circle cx="44" cy="35" r="2.2" fill="#ff4d6d"/>`),
 
   sniper: A(SH2 + `
-    <path d="M3 48l24-6v19L3 64Z" fill="url(#ag-wood)" ${_st}/>
-    <path d="M7 51l17-4M7 57l17-4" stroke="#3a2410" stroke-opacity=".45" stroke-width="1.2"/>
-    <path d="M26 42h28v21H26Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M28 44h24" stroke="#fff" stroke-opacity=".45" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M54 47h41v7H54Z" fill="url(#ag-steelD)" ${_st}/>
-    <rect x="86" y="43" width="9" height="13" rx="3" fill="url(#ag-steelD)" ${_st}/>
-    <rect x="89" y="46" width="3" height="7" rx="1" fill="#0d0a18" opacity=".5"/>
-    <rect x="33" y="24" width="39" height="13" rx="6.5" fill="url(#ag-steelD)" ${_st}/>
-    <ellipse cx="37" cy="30.5" rx="4.6" ry="5.2" fill="url(#ag-cyan)" stroke="#0d0a18" stroke-width="1.6"/>
-    <ellipse cx="35.5" cy="28.5" rx="1.6" ry="2" fill="#fff" opacity=".75"/>
-    <path d="M45 25h20" stroke="#fff" stroke-opacity=".22" stroke-width="1.6" stroke-linecap="round"/>
-    <rect x="48" y="37" width="5" height="7" fill="#0d0a18" opacity=".65"/>
-    <path d="M60 42l4 6" stroke="#0d0a18" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="65" cy="50" r="3" fill="url(#ag-steel)" stroke="#0d0a18" stroke-width="1.4"/>
-    <path d="M74 55l-12 27M74 55l14 25" stroke="#0d0a18" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M62 82h-5M88 80h5" stroke="#0d0a18" stroke-width="2.4" stroke-linecap="round"/>`),
+    <path d="M16 40h42v13H16Z" fill="#0b0e18"/>
+    <path d="M58 42h32v4H58Z" fill="#0b0e18"/>
+    <rect x="86" y="39" width="5" height="9" rx="1.5" fill="#0b0e18"/>
+    <path d="M16 42 8 47v8l8 2Z" fill="#0b0e18"/>
+    <rect x="28" y="30" width="22" height="7" rx="3" fill="#0b0e18"/>
+    <rect x="33" y="53" width="8" height="9" fill="#0b0e18"/>
+    <path d="M62 53l-4 13M67 53l4 13" stroke="#0b0e18" stroke-width="3" stroke-linecap="round"/>
+    <path d="M16 40h42M58 42h32" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M28 30h22" stroke="#8ae9f7" stroke-width="1.4" opacity=".5"/>
+    <circle cx="50" cy="33.5" r="2.4" fill="#ff4d6d"/>`),
 
   tank: A(SH2 + `
-    <rect x="8" y="63" width="80" height="21" rx="10.5" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M12 70h72M12 77h72" stroke="#0d0a18" stroke-opacity=".28" stroke-width="1.4"/>
-    <circle cx="23" cy="73.5" r="5.5" fill="url(#ag-steel)" stroke="#0d0a18" stroke-width="1.8"/>
-    <circle cx="39" cy="73.5" r="5.5" fill="url(#ag-steel)" stroke="#0d0a18" stroke-width="1.8"/>
-    <circle cx="55" cy="73.5" r="5.5" fill="url(#ag-steel)" stroke="#0d0a18" stroke-width="1.8"/>
-    <circle cx="71" cy="73.5" r="5.5" fill="url(#ag-steel)" stroke="#0d0a18" stroke-width="1.8"/>
-    <path d="M16 63l10-17h42l12 17Z" fill="url(#ag-camo)" ${_st}/>
-    <path d="M24 62l8-13h10l-4 13Z" fill="#fff" opacity=".07"/>
-    <path d="M48 49h10l6 14H46Z" fill="#000" opacity=".12"/>
-    <path d="M30 46q20-12 38-2l-2 8H32Z" fill="url(#ag-camo)" ${_st}/>
-    <path d="M33 45q17-8 32-2" stroke="#fff" stroke-opacity=".28" stroke-width="1.8" stroke-linecap="round"/>
-    <rect x="64" y="40" width="31" height="6" rx="3" fill="url(#ag-steelD)" ${_st}/>
-    <rect x="89" y="37" width="7" height="12" rx="2.5" fill="url(#ag-steelD)" ${_st}/>
-    <rect x="41" y="39" width="13" height="5" rx="2" fill="#0d0a18" opacity=".45"/>
-    <path d="M55 38v-9" stroke="#0d0a18" stroke-width="1.8" stroke-linecap="round"/>`),
+    <rect x="14" y="58" width="72" height="16" rx="8" fill="#0b0e18"/>
+    <path d="M18 50h64l7 8H11Z" fill="#0b0e18"/>
+    <path d="M38 34h24l8 10v6H30v-10Z" fill="#0b0e18"/>
+    <rect x="62" y="40" width="26" height="5" fill="#0b0e18"/>
+    <rect x="84" y="38.5" width="5" height="8" rx="1.5" fill="#0b0e18"/>
+    <path d="M38 34h24M62 40h26" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M18 50h60" stroke="#8ae9f7" stroke-width="1.4" opacity=".4"/>
+    <circle cx="45" cy="40" r="2.2" fill="#ff4d6d"/>`),
 
   jet: A(SH2 + `
-    <path d="M50 4 57 28 64 64 58 83H42L36 64 43 28Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M50 8 54 28 54 64 50 80Z" fill="#fff" opacity=".16"/>
-    <path d="M45 34 5 64l2 10 38-12Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M55 34 95 64l-2 10-38-12Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M10 66l30-10" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M90 66 60 56" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M44 71 31 86l18-6M56 71l13 15-18-6" fill="url(#ag-steelD)" ${_st}/>
-    <ellipse cx="50" cy="28" rx="5" ry="8.5" fill="url(#ag-cyan)" stroke="#0d0a18" stroke-width="1.8"/>
-    <ellipse cx="48.5" cy="25" rx="1.8" ry="3" fill="#fff" opacity=".7"/>
-    <circle cx="50" cy="82" r="6" fill="url(#ag-cyan)" opacity=".8" filter="url(#ag-blur1)"/>
-    <circle cx="50" cy="82" r="3" fill="#fff" opacity=".8"/>`),
+    <path d="M14 52 34 44h30l24 8-24 5H34Z" fill="#0b0e18"/>
+    <path d="M40 53 27 66h21l6-11Z" fill="#0b0e18"/>
+    <path d="M26 46 19 34h9l7 12Z" fill="#0b0e18"/>
+    <path d="M58 44q8 0 13 6H56Z" fill="#0b0e18"/>
+    <path d="M15 52 34 44.5h29" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M27 65.5h20" stroke="#8ae9f7" stroke-width="1.4" opacity=".4"/>
+    <circle cx="63" cy="47" r="2.2" fill="#ff4d6d"/>`),
 
   clothes: A(SH2 + `
-    <path d="M37 22l8-4h10l8 4 13 10-8 12-6-5v41H38V39l-6 5-8-12Z" fill="url(#ag-fabric)" ${_st}/>
-    <path d="M44 19l6 9 6-9" fill="#0d0a18" opacity=".4"/>
-    <path d="M38 42v38M62 42v38" stroke="#0d0a18" stroke-opacity=".22" stroke-width="1.4"/>
-    <path d="M50 30v50" stroke="#0d0a18" stroke-opacity=".3" stroke-width="1.4"/>
-    <circle cx="50" cy="42" r="1.8" fill="#0d0a18" opacity=".5"/><circle cx="50" cy="52" r="1.8" fill="#0d0a18" opacity=".5"/>
-    <circle cx="50" cy="62" r="1.8" fill="#0d0a18" opacity=".5"/>
-    <path d="M40 34l-6 4M60 34l6 4" stroke="#fff" stroke-opacity=".22" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M42 76h16" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>`),
+    <path d="M34 30 26 36 20 50l10 4 2-6v30h36V48l2 6 10-4-6-14-8-6q-16 8-32 0Z" fill="#0b0e18"/>
+    <path d="M27 35.5 34 30M66 30l7 5.5" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M36 31q14 7 28 0" fill="none" stroke="#8ae9f7" stroke-width="1.4" opacity=".45"/>
+    <circle cx="50" cy="50" r="2.2" fill="#ff4d6d"/>`),
 
   leather: A(SH2 + `
-    <path d="M37 22l8-4h10l8 4 14 10-8 13-7-6v41H38V39l-7 6-8-13Z" fill="url(#ag-leather)" ${_st}/>
-    <path d="M44 19l6 10 6-10" fill="#0d0a18" opacity=".45"/>
-    <path d="M38 44v36M62 44v36" stroke="#0d0a18" stroke-opacity=".3" stroke-width="1.6"/>
-    <path d="M50 31v52" stroke="#f2c352" stroke-width="2" stroke-dasharray="3 3" opacity=".8"/>
-    <path d="M40 36l-6 5M60 36l6 5" stroke="#fff" stroke-opacity=".2" stroke-width="1.8" stroke-linecap="round"/>
-    <rect x="43" y="70" width="14" height="10" rx="2" fill="url(#ag-leather)" ${_st}/>
-    <path d="M45 73h10" stroke="#0d0a18" stroke-opacity=".4" stroke-width="1.4"/>
-    <path d="M40 52h6M54 52h6M40 62h6M54 62h6" stroke="#0d0a18" stroke-opacity=".22" stroke-width="1.4"/>`),
+    <path d="M40 28 32 33 24 39 20 53l10 4 2-6v27h36V51l2 6 10-4-4-14-8-6-8-5-10 12Z" fill="#0b0e18"/>
+    <path d="M40 28l10 12 10-12 5 3.5L50 47 35 31.5Z" fill="#0b0e18"/>
+    <path d="M25 38.5 32 33M68 33l7 5.5" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M40.5 28.5 50 40 59.5 28.5" fill="none" stroke="#8ae9f7" stroke-width="1.4" opacity=".45"/>
+    <circle cx="50" cy="54" r="2" fill="#ff4d6d"/>`),
 
   vest: A(SH2 + `
-    <path d="M37 20h26l5 8 11 7-7 12-9-5v40H37V42l-9 5-7-12 11-7Z" fill="url(#ag-olive)" ${_st}/>
-    <path d="M40 20l10 9 10-9" fill="#0d0a18" opacity=".3"/>
-    <path d="M40 34v44M60 34v44" stroke="#0d0a18" stroke-opacity=".25" stroke-width="1.6"/>
-    <rect x="40" y="49" width="20" height="16" rx="3" fill="url(#ag-olive)" ${_st}/>
-    <rect x="42" y="69" width="7" height="9" rx="1.6" fill="url(#ag-olive)" ${_st}/>
-    <rect x="51" y="69" width="7" height="9" rx="1.6" fill="url(#ag-olive)" ${_st}/>
-    <path d="M43 53h14M43 57h14" stroke="#0d0a18" stroke-opacity=".3" stroke-width="1.4"/>
-    <path d="M38 30h24" stroke="#fff" stroke-opacity=".18" stroke-width="1.8"/>
-    <rect x="36" y="62" width="4" height="7" rx="1.4" fill="#0d0a18" opacity=".35"/>
-    <rect x="60" y="62" width="4" height="7" rx="1.4" fill="#0d0a18" opacity=".35"/>`),
+    <path d="M36 30h8v8h12v-8h8l8 12v36H28V42Z" fill="#0b0e18"/>
+    <path d="M36 30h8M56 30h8" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M29 41.5 36 30.5M64 30.5l7 11" fill="none" stroke="#8ae9f7" stroke-width="1.4" opacity=".45"/>
+    <rect x="45" y="52" width="10" height="4.5" rx="2" fill="#ff4d6d"/>`),
 
   field: A(SH2 + `
-    <path d="M26 26l-13 8 8 11 11-7Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M74 26l13 8-8 11-11-7Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M50 11l26 9v31c0 15-11 24-26 29-15-5-26-14-26-29V20Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M50 19l19 7v23c0 11-8 18-19 22-11-4-19-11-19-22V26Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M50 19v52" stroke="#fff" stroke-opacity=".18" stroke-width="1.8"/>
-    <path d="M31 22 50 15" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="33" cy="30" r="2" fill="#0d0a18" opacity=".5"/><circle cx="67" cy="30" r="2" fill="#0d0a18" opacity=".5"/>
-    <circle cx="37" cy="64" r="2" fill="#0d0a18" opacity=".5"/><circle cx="63" cy="64" r="2" fill="#0d0a18" opacity=".5"/>
-    <path d="M34 44h8M58 44h8" stroke="#0d0a18" stroke-opacity=".3" stroke-width="2"/>`),
+    <path d="M34 32h8v6h16v-6h8l10 12v34H24V44Z" fill="#0b0e18"/>
+    <circle cx="27" cy="45" r="7" fill="#0b0e18"/>
+    <circle cx="73" cy="45" r="7" fill="#0b0e18"/>
+    <rect x="24" y="66" width="52" height="7" fill="#0b0e18"/>
+    <path d="M34 32h8M58 32h8" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M21.5 42a7 7 0 0 1 10-3.5M68.5 38.5a7 7 0 0 1 10 3.5" fill="none" stroke="#8ae9f7" stroke-width="1.4" opacity=".5"/>
+    <circle cx="73" cy="45" r="2.2" fill="#ff4d6d"/>`),
 
   adv: A(SH2 + `
-    <circle cx="50" cy="48" r="30" fill="url(#ag-glow)" opacity=".18"/>
-    <path d="M50 12l24 9v30c0 16-11 25-24 30-13-5-24-14-24-30V21Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M50 20l16 6v24c0 11-7 17-16 21-9-4-16-10-16-21V26Z" fill="url(#ag-purple)" ${_st}/>
-    <path d="M50 28l9 5v13l-9 12-9-12V33Z" fill="url(#ag-steelD)" ${_st}/>
-    <circle cx="50" cy="42" r="5" fill="url(#ag-cyan)" stroke="#0d0a18" stroke-width="1.8"/>
-    <circle cx="50" cy="42" r="10" fill="url(#ag-glow)" opacity=".55"/>
-    <path d="M32 26l-6 4M68 26l6 4" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
-    <path d="M36 56l-4 8M64 56l4 8" stroke="#4cd8f2" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>`),
+    <path d="M38 27a12 12 0 0 1 24 0v6H38Z" fill="#0b0e18"/>
+    <circle cx="29" cy="47" r="10" fill="#0b0e18"/>
+    <circle cx="71" cy="47" r="10" fill="#0b0e18"/>
+    <path d="M36 42h28l6 10v26H30V52Z" fill="#0b0e18"/>
+    <path d="M39.5 25.5a10.5 10.5 0 0 1 21 0" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M20.5 44a10 10 0 0 1 14-5M65.5 39a10 10 0 0 1 14 5" fill="none" stroke="#8ae9f7" stroke-width="1.4" opacity=".5"/>
+    <rect x="41" y="28.5" width="18" height="3.5" rx="1.7" fill="#ff4d6d"/>`),
 
   legend: A(SH2 + `
-    <circle cx="50" cy="48" r="34" fill="url(#ag-glow)" opacity=".32"/>
-    <path d="M24 27l11-7 6 9-11 8Z" fill="url(#ag-gold)" ${_st}/>
-    <path d="M76 27l-11-7-6 9 11 8Z" fill="url(#ag-gold)" ${_st}/>
-    <path d="M50 12l25 10v30c0 16-11 26-25 30-14-4-25-14-25-30V22Z" fill="url(#ag-gold)" ${_st}/>
-    <path d="M50 20l17 7v23c0 12-8 19-17 23-9-4-17-11-17-23V27Z" fill="url(#ag-purple)" ${_st}/>
-    <path d="M50 30l8 11-8 11-8-11Z" fill="url(#ag-cyan)" stroke="#0d0a18" stroke-width="1.8"/>
-    <path d="M50 26v3M50 54v3" stroke="#fff" stroke-opacity=".55" stroke-width="1.8"/>
-    <path d="M30 22 50 14" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="50" cy="41" r="13" fill="url(#ag-glow)" opacity=".45"/>`),
+    <path d="M40 24 43 13l4 8 3-10 3 10 4-8 3 11a12 12 0 0 1 2 8v4H38v-4a12 12 0 0 1 2-8Z" fill="#0b0e18"/>
+    <path d="M28 42q-15 4-13 19 11-2 19-9Z" fill="#0b0e18"/>
+    <path d="M72 42q15 4 13 19-11-2-19-9Z" fill="#0b0e18"/>
+    <path d="M36 40h28l6 12v26H30V52Z" fill="#0b0e18"/>
+    <path d="M33 54 27 86h9l6-30Z" fill="#0b0e18"/>
+    <path d="M67 54l6 32h-9l-6-30Z" fill="#0b0e18"/>
+    <path d="M40.5 23 43 13.5M57 13.5 59.5 23" fill="none" stroke="#8ae9f7" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+    <path d="M16.5 58q8-2 15-7M68.5 51q7 5 15 7" fill="none" stroke="#8ae9f7" stroke-width="1.4" opacity=".5"/>
+    <circle cx="50" cy="17" r="2.4" fill="#ff4d6d"/>`),
 
   bread: A(SH + `
     <ellipse cx="50" cy="58" rx="31" ry="20" fill="url(#ag-wood)" ${_st}/>
