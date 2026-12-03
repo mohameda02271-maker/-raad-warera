@@ -131,17 +131,22 @@ async function auth(kind) {
 }
 
 /* ---------- world map ---------- */
+/* WarEra-style terrain tints: each country gets a stable muted color */
+const TINTS = ['#26422e', '#1e3626', '#3c3526', '#46312b', '#40222e', '#332947', '#2a2440',
+  '#1d3a3c', '#20344a', '#3d3a28', '#2c3a26', '#432b22', '#25304a', '#37402b', '#2f2a1f', '#1f2f3d'];
+const tintOf = name => { let h2 = 0; for (let i = 0; i < name.length; i++) h2 = (h2 * 31 + name.charCodeAt(i)) >>> 0; return TINTS[h2 % TINTS.length]; };
 function mapSVG() {
   let h = `<svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>
     <radialGradient id="raad-ocean" cx="46%" cy="40%" r="78%">
-      <stop offset="0" stop-color="#17244f"/><stop offset=".5" stop-color="#0e1738"/><stop offset="1" stop-color="#060a18"/>
+      <stop offset="0" stop-color="#0d1626"/><stop offset=".5" stop-color="#070c17"/><stop offset="1" stop-color="#03050a"/>
     </radialGradient>
     <linearGradient id="raad-land" x1="0" y1="0" x2="0.35" y2="1">
       <stop offset="0" stop-color="#2b3465"/><stop offset=".55" stop-color="#212a54"/><stop offset="1" stop-color="#1a2145"/>
     </linearGradient>
   </defs>
-  <rect x="-300" y="-300" width="1600" height="1120" fill="url(#raad-ocean)"/>`;
-  for (const [name, path] of Object.entries(MAP.paths)) h += `<path d="${path}" data-c="${esc(name)}"></path>`;
+  <rect x="-300" y="-300" width="1600" height="1120" fill="url(#raad-ocean)"/>
+  <g stroke="#9db4d8" stroke-opacity=".045" stroke-width="1">${(() => { let gl = ''; for (let gx = -300; gx <= 1300; gx += 50) gl += `M${gx} -300V820`; for (let gy = -300; gy <= 820; gy += 50) gl += `M-300 ${gy}H1300`; return `<path d="${gl}" fill="none"/>`; })()}</g>`;
+  for (const [name, path] of Object.entries(MAP.paths)) h += `<path d="${path}" data-c="${esc(name)}" style="--ct:${tintOf(name)}"></path>`;
   return h + '</svg>';
 }
 function makePannable(stage, onTap) {
@@ -1128,6 +1133,7 @@ function renderWar() {
     }
     h += `<div class="card bdetail">
       <div class="bc-banner bd-banner">
+        <span class="bc-scene">${ART.warbanner}</span>
         <span class="bc-bflag">${flag(w.from)}</span>
         <span class="bc-emblem">${ART.swords}</span>
         <span class="bc-bflag">${flag(w.to)}</span>
@@ -1207,6 +1213,7 @@ function renderWar() {
       const myOrder = w.orders && w.orders[y.country];
       return `<div class="card battlecard ${mine ? 'mine' : ''}" data-open="${w.id}">
         <div class="bc-banner">
+          <span class="bc-scene">${ART.warbanner}</span>
           <span class="bc-bflag">${flag(w.from)}</span>
           <span class="bc-emblem">${ART.swords}</span>
           <span class="bc-bflag">${flag(w.to)}</span>

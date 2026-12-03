@@ -308,7 +308,40 @@ const ART = {
   coin: A(`
     <circle cx="50" cy="50" r="30" fill="url(#ag-gold)" ${_st}/>
     <circle cx="50" cy="50" r="21" fill="none" stroke="#7d5210" stroke-width="2" opacity=".6"/>
-    <path d="M50 34v32M42 42h12a7 7 0 0 1 0 14H42" fill="none" stroke="#7d5210" stroke-width="3" stroke-linecap="round"/>`)
+    <path d="M50 34v32M42 42h12a7 7 0 0 1 0 14H42" fill="none" stroke="#7d5210" stroke-width="3" stroke-linecap="round"/>`),
+
+  warbanner: `<svg class="art scene" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="wb-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#120a1c"/><stop offset=".52" stop-color="#33122a"/><stop offset=".8" stop-color="#7a2a1e"/><stop offset="1" stop-color="#c95a1e"/>
+      </linearGradient>
+      <radialGradient id="wb-blast"><stop offset="0" stop-color="#ffd97a"/><stop offset=".42" stop-color="#ff8a3c" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a2a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="wb-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c0f14"/><stop offset="1" stop-color="#0a0509"/></linearGradient>
+    </defs>
+    <rect width="400" height="120" fill="url(#wb-sky)"/>
+    <circle cx="285" cy="88" r="52" fill="url(#wb-blast)" opacity=".95"/>
+    <circle cx="105" cy="96" r="30" fill="url(#wb-blast)" opacity=".45"/>
+    <g fill="#241019" opacity=".55" filter="url(#ag-soft)">
+      <ellipse cx="285" cy="54" rx="30" ry="13"/><ellipse cx="266" cy="38" rx="20" ry="9"/><ellipse cx="105" cy="70" rx="18" ry="8"/><ellipse cx="352" cy="48" rx="22" ry="9"/>
+    </g>
+    <g fill="#0b0610">
+      <path d="M0 120V78h26v-12l8-6 6 8h14v52Z"/>
+      <path d="M52 120V70h18l4-10 6 10h12v50Z"/>
+      <path d="M330 120V64h20v-8l10-6 8 10h16v60Z"/>
+      <path d="M384 120V80h16v40Z"/>
+    </g>
+    <rect y="103" width="400" height="17" fill="url(#wb-ground)"/>
+    <g fill="#070409">
+      <rect x="92" y="88" width="58" height="17" rx="8.5"/>
+      <path d="M102 90l7-12h24l7 12Z"/>
+      <rect x="148" y="80" width="28" height="4.5" rx="2.2"/>
+      <circle cx="104" cy="97" r="3.8" fill="#150c18"/><circle cx="119" cy="97" r="3.8" fill="#150c18"/><circle cx="134" cy="97" r="3.8" fill="#150c18"/>
+    </g>
+    <g fill="#ffb35c">
+      <circle cx="250" cy="70" r="1.6"/><circle cx="310" cy="58" r="1.2"/><circle cx="150" cy="80" r="1.3"/><circle cx="96" cy="72" r="1.1"/><circle cx="352" cy="86" r="1.4"/><circle cx="60" cy="90" r="1.2"/><circle cx="205" cy="64" r="1"/>
+    </g>
+    <rect width="400" height="120" fill="#0a0512" opacity=".18"/>
+  </svg>`
 };
 ART.weapon = [ART.knife, ART.pistol, ART.rifle, ART.sniper, ART.tank, ART.jet];
 ART.armor = [ART.clothes, ART.leather, ART.vest, ART.field, ART.adv, ART.legend];

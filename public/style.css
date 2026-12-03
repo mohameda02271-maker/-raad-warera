@@ -609,17 +609,15 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
 
 /* --- stage --- */
 .stage{background:
-    radial-gradient(900px 620px at 50% 32%,#1a1440 0%,#0b0818 68%),
-    radial-gradient(700px 500px at 82% 88%,#0c2a36 0%,transparent 60%),
-    repeating-linear-gradient(0deg,#161030 0 1px,transparent 1px 72px),
-    repeating-linear-gradient(90deg,#161030 0 1px,transparent 1px 72px),
-    #07050e}
-.stage path{fill:url(#raad-land);stroke:#0a0f22;stroke-width:.45;transition:fill .45s ease,filter .3s}
-.stage path:hover{fill:#2c3468;filter:drop-shadow(0 0 6px #8b5cf5aa)}
-.stage path.cit{fill:#243a63}
+    radial-gradient(900px 620px at 50% 32%,#0a1120 0%,#05080f 68%),
+    radial-gradient(700px 500px at 82% 88%,#08141c 0%,transparent 60%),
+    #04060b}
+.stage path{fill:var(--ct,#22304a);stroke:#04070d;stroke-width:.5;transition:fill .45s ease,filter .3s}
+.stage path:hover{fill:color-mix(in srgb,var(--ct,#22304a) 74%,#8b5cf5 26%);filter:drop-shadow(0 0 6px #8b5cf5aa)}
+.stage path.cit{fill:color-mix(in srgb,var(--ct,#22304a) 68%,#2fa8c9 32%)}
 .stage path.own{fill:#6a4fd6;stroke:#cbb8ff;stroke-width:.8;filter:drop-shadow(0 0 3px #8b5cf5aa)}
 .stage path.ally{fill:#136a72;stroke:#3ee0f0;stroke-width:.6;filter:drop-shadow(0 0 3px #22d3ee88)}
-.stage path.war{fill:#a01f36;stroke:#ff8a9e;stroke-width:.65;filter:drop-shadow(0 0 3px #ff4d6d88)}
+.stage path.war{fill:color-mix(in srgb,var(--ct,#7a1a2c) 38%,#a01f36 62%);stroke:#ff8a9e;stroke-width:.65;filter:drop-shadow(0 0 4px #ff4d6d99)}
 .stage path.occ{fill:#8a5214;stroke:#f7b955;stroke-width:.5}
 .stage .maplabel{fill:#f6f3ff;letter-spacing:.6px;text-shadow:0 0 6px #000}
 .marker-ring{fill:#ff4d6d33;stroke:#ff7a90}
@@ -1111,14 +1109,15 @@ input[type=number]{font-variant-numeric:tabular-nums}
 #mapmodes .ic{width:13px;height:13px;stroke-width:1.9}
 /* battle card banner */
 .bc-banner{position:relative;height:92px;margin:-11px -11px 8px;border-radius:12px 12px 0 0;overflow:hidden;
-  display:flex;align-items:center;justify-content:space-between;padding:0 16px;
-  background:radial-gradient(70% 120% at 50% 50%,#3a1f3f 0%,#1b1230 55%,#120d22 100%)}
+  display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#120a1c}
+.bc-scene{position:absolute;inset:0;pointer-events:none}
+.bc-scene svg{width:100%;height:100%;display:block}
 .bc-banner::after{content:'';position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,#ff2d5518,transparent 35%,transparent 65%,#22d3ee18)}
+  background:linear-gradient(90deg,#ff2d5514,transparent 35%,transparent 65%,#22d3ee14),linear-gradient(180deg,#0a051240,transparent 40%,transparent 70%,#0a051280)}
 .bc-bflag{position:relative;z-index:1}
 .bc-bflag .flag{width:52px;height:34px;border-radius:6px;object-fit:cover;
   box-shadow:0 6px 16px -6px #000,0 0 0 1px #ffffff22}
-.bc-emblem{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.bc-emblem{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .bc-emblem .art{width:64px;height:64px;opacity:.95;filter:drop-shadow(0 4px 10px #0008)}
 .bc-bround{position:absolute;top:7px;inset-inline-start:8px;z-index:2;font-size:9px;font-weight:800;color:#ffd9df;
   background:#2a0b16cc;border:1px solid #ff4d6d55;border-radius:999px;padding:2px 7px;display:inline-flex;align-items:center;gap:4px}
