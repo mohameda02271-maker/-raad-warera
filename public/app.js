@@ -319,13 +319,12 @@ function decorateMap(stageEl) {
   };
   const myC = S.you.country;
   const myAl = (S.alliances || []).find(a => a.members.includes(myC));
-  const show = new Set([myC]);
-  for (const [cid, pub] of Object.entries(S.countries || {})) {
-    if (!pub) continue;
-    if ((pub.citizens || []).length || (pub.wars || []).length || (myAl && myAl.members.includes(cid))) show.add(cid);
-  }
-  for (const cid of show) {
+  // collect label candidates, then place with collision handling: own/war/ally first, then bigger countries
+  const cands = [];
+  for (const cid of Object.keys(MAP.defs || {})) {
     if (!cid) continue;
+    const pub0 = (S.countries || {})[cid] || {};
+    const special = cid === myC || (pub0.citizens || []).length || (pub0.wars || []).length || (myAl && myAl.members.includes(cid));
     const pathEl = svg.querySelector(`path[data-c="${CSS.escape(cid)}"]`);
     if (!pathEl) continue;
     let bb;
@@ -333,6 +332,18 @@ function decorateMap(stageEl) {
     if (!bb || !bb.width) continue;
     const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
     if (!onScreen(cx, cy)) continue;
+    // WarEra labels every country; small ones appear as you zoom in
+    if (!special && bb.width * sc0 * stt.k < 26) continue;
+    cands.push({ cid, cx, cy, special, area: bb.width * bb.height });
+  }
+  cands.sort((a, b2) => (b2.special - a.special) || (b2.area - a.area));
+  const placed = [];
+  for (const cand of cands) {
+    const { cid, cx, cy } = cand;
+    const pw = 34 / kz, ph = 17 / kz; // pin + label box in map units
+    const bx = cx - pw / 2, by = cy - ph - 6 / kz;
+    if (placed.some(r => bx < r.x + r.w && bx + pw > r.x && by < r.y + r.h && by + ph + 14 / kz > r.y)) continue;
+    placed.push({ x: bx, y: by, w: pw, h: ph + 14 / kz });
     const iso = ISO[cid];
     if (iso) {
       const fw = 24 / kz, fh = 16 / kz, py = cy - fh - 7 / kz;
