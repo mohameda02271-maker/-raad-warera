@@ -40,18 +40,21 @@ const ART = {
     <circle cx="50" cy="97" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.4"/>`),
 
   pistol: A(SH2 + `
-    <path d="M16 31h53a10 10 0 0 1 10 10v13H16Z" fill="url(#ag-steel)" ${_st}/>
-    <path d="M18 33h50" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
-    <path d="M22 37v11M26 37v11M30 37v11" stroke="#0d0a18" stroke-opacity=".3" stroke-width="1.4"/>
-    <rect x="57" y="37" width="13" height="6" rx="1.5" fill="#0d0a18" opacity=".32"/>
-    <path d="M16 46h63v8H16Z" fill="#0d0a18" opacity=".16"/>
-    <path d="M43 54h24l-6 27a5 5 0 0 1-5 4H44l3-13Z" fill="url(#ag-steelD)" ${_st}/>
-    <path d="M47 58l3 20M52 58l2 20M57 58l1 20" stroke="#0d0a18" stroke-opacity=".3" stroke-width="1.6"/>
-    <path d="M52 57q12 1 13 12" fill="none" stroke="#0d0a18" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M58 58v6" stroke="#0d0a18" stroke-width="2"/>
-    <rect x="76" y="36" width="4" height="8" rx="1" fill="#0d0a18" opacity=".45"/>
-    <rect x="22" y="27" width="7" height="5" rx="1.5" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.6"/>
-    <rect x="70" y="27" width="5" height="5" rx="1.5" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.6"/>`),
+    <path d="M14 33h57a9 9 0 0 1 9 9v13H14Z" fill="url(#ag-steel)" ${_st}/>
+    <path d="M17 35h54" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+    <path d="M19 39v12M23 39v12M27 39v12" stroke="#0d0a18" stroke-opacity=".32" stroke-width="1.6"/>
+    <path d="M66 39v12M70 39v12M74 39v12" stroke="#0d0a18" stroke-opacity=".32" stroke-width="1.6"/>
+    <rect x="52" y="38" width="13" height="6" rx="1.5" fill="#0d0a18" opacity=".4"/>
+    <rect x="20" y="28.5" width="7" height="5" rx="1.5" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.5"/>
+    <rect x="71" y="28.5" width="5" height="5" rx="1.5" fill="url(#ag-steelD)" stroke="#0d0a18" stroke-width="1.5"/>
+    <path d="M14 46h66v9H14Z" fill="#0d0a18" opacity=".16"/>
+    <path d="M14 55h66v6H38l3 5H30Z" fill="url(#ag-steelD)" ${_st}/>
+    <path d="M50 61q13 0 13 11.5T51 80" fill="none" stroke="#0d0a18" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M55 61v9" stroke="#0d0a18" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M24 61h17l-4 24a5 5 0 0 1-5 4.2H21a5 5 0 0 1-5-5.4Z" fill="url(#ag-leather)" ${_st}/>
+    <path d="M23 66h13M22.6 72h13M22.2 78h13" stroke="#0d0a18" stroke-opacity=".4" stroke-width="1.4"/>
+    <circle cx="27" cy="64" r="1.4" fill="#0d0a18" opacity=".5"/>
+    <rect x="76" y="40" width="4" height="8" rx="1" fill="#0d0a18" opacity=".45"/>`),
 
   rifle: A(SH2 + `
     <path d="M4 44l24-4v15L4 60Z" fill="url(#ag-wood)" ${_st}/>

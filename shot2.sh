@@ -58,6 +58,12 @@ api /api/market/sell '{"kind":"weapon","idx":1,"price":900}' "$T2"; echo
 api /api/buy '{"kind":"armor","id":1}' "$T4" > /dev/null
 api /api/buy '{"kind":"armor","id":2}' "$T4" > /dev/null
 api /api/market/sell '{"kind":"armor","idx":1,"price":750}' "$T4"; echo
+api /api/buy '{"kind":"weapon","id":4}' "$T1" > /dev/null
+api /api/buy '{"kind":"weapon","id":3}' "$T1" > /dev/null
+api /api/buy '{"kind":"armor","id":4}' "$T1" > /dev/null
+api /api/market/sell '{"kind":"weapon","idx":4,"price":8200}' "$T1"; echo
+api /api/market/sell '{"kind":"weapon","idx":3,"price":3900}' "$T1"; echo
+api /api/market/sell '{"kind":"armor","idx":4,"price":5200}' "$T1"; echo
 api /api/market/sell '{"kind":"good","good":"iron","qty":5,"price":40}' "$T1" > /dev/null
 
 api /api/chat '{"channel":"global","text":"مبروك على الحلف الجديد"}' "$T2" > /dev/null
