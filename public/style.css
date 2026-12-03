@@ -644,7 +644,10 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
 .kv b{color:#f3f0ff}
 .grid2,.grid3{gap:8px}
 .shopitem{background:var(--grad-surface2);border:1px solid #2b2350;border-radius:12px;padding:10px 8px;
-  font-size:11.5px;box-shadow:var(--ring);transition:transform .14s,box-shadow .16s,border-color .16s}
+  font-size:11.5px;box-shadow:var(--ring);transition:transform .14s,box-shadow .16s,border-color .16s;
+  position:relative;overflow:hidden}
+.shopitem::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 50% -12%,var(--rc,#8b5cf6),transparent 64%);opacity:.11}
 .shopitem:hover{transform:translateY(-2px);border-color:#453a7a;box-shadow:var(--ring),0 16px 30px -22px #8b5cf599}
 .shopitem b{color:#ffd97a;font-size:12.5px;text-shadow:0 0 12px #f7c85c44}
 .shopitem .have{color:#8f86b8;font-size:10px}
@@ -699,10 +702,10 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
 .statgrid{gap:8px}
 .statcard{background:var(--grad-surface2);border:1px solid #2b2350;border-radius:13px;padding:11px 12px;
   position:relative;overflow:hidden;box-shadow:var(--ring),0 12px 28px -24px #000}
-.statcard::after{content:'';position:absolute;top:-40%;inset-inline-end:-25%;width:75%;height:90%;pointer-events:none;
-  background:radial-gradient(circle,#8b5cf636,transparent 70%)}
+.statcard::after{content:'';position:absolute;top:-30%;inset-inline-end:-14%;width:52%;height:72%;pointer-events:none;
+  background:radial-gradient(circle,var(--sc,#8b5cf6),transparent 72%);opacity:.15}
 .sc-label{font-size:9.5px;letter-spacing:.9px;color:#9d93c9;display:flex;align-items:center;gap:5px;font-weight:700}
-.sc-label .ic{width:12px;height:12px;color:#8ae9f7;margin:0}
+.sc-label .ic{width:12px;height:12px;color:var(--sc,#8ae9f7);margin:0}
 .sc-mid b{font-size:21px;letter-spacing:-.6px;color:#fff;text-shadow:0 0 20px #8b5cf544}
 .sc-name{font-size:12px;font-weight:800;color:#f3f0ff}
 .sc-meta{color:#9d93c9;font-size:10px}
@@ -1103,7 +1106,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .cb-track{display:block;height:6px;border-radius:3px;background:#2b2452;overflow:hidden}
 .cb-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8b5cf6,#22d3ee);min-width:4px}
 .shopitem{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
-.shop-art{width:58px;height:58px;margin:0 auto 5px}
+.shop-art{width:64px;height:64px;margin:0 auto 5px}
 .shop-art .art{padding:2px}
 .warbadge-glow{animation:wbPulse 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 .war-arrow{fill:none;stroke:#ff4d6d;stroke-opacity:.85;stroke-linecap:round;animation:arrowflow 1.5s linear infinite}

@@ -983,7 +983,7 @@ function renderHome() {
   <p class="hint chain">السلسلة: <b>منجم ← حديد ← ذخيرة وسلاح ← الحرب</b> — ومزرعة ← قمح ← أكل. المصنع بيدفع صيانة كل ساعة، ولو الفلوس خلصت بيقف.</p>
   <div class="kv"><span>مخزونك</span><b>حديد: ${fmt(y.goods.iron)} — قمح: ${fmt(y.goods.wheat)}</b></div>
   <div class="grid3">${Object.entries(sh.factories).map(([k, f]) =>
-    `<div class="shopitem">${f.name}<span class="have">${f.desc} — صيانة ${f.upkeep} ج/ساعة</span><b>${f.price} ج</b><button data-fbuild="${k}" type="button">ابنِ</button></div>`).join('')}</div>
+    `<div class="shopitem" style="--rc:${k === 'mine' ? '#9fb0c9' : k === 'farm' ? '#4dff88' : k === 'workshop' ? '#e8c46a' : '#ff7a90'}">${f.name}<span class="have">${f.desc} — صيانة ${f.upkeep} ج/ساعة</span><b>${f.price} ج</b><button data-fbuild="${k}" type="button">ابنِ</button></div>`).join('')}</div>
   ${y.factories.map(f => {
     const def = sh.factories[f.type];
     const out = def.ammo ? `${Math.round(def.out * f.level * (1 + y.skills.production * 0.10) * 10) / 10} ذخيرة/ساعة (بيستهلك ${def.consumesIron * f.level} حديد/ساعة)` : `${Math.round(def.out * f.level * (1 + y.skills.production * 0.10) * 10) / 10} ${def.good === 'iron' ? 'حديد' : 'قمح'}/ساعة`;
@@ -998,23 +998,24 @@ function renderHome() {
       const ok = Object.entries(r.needs).every(([k, v]) => (y.goods[k] || 0) >= v);
       const need = Object.entries(r.needs).map(([k, v]) => `${v} ${k === 'iron' ? 'حديد' : 'قمح'}`).join(' + ');
       const rArt = /عيش/.test(r.name) ? ART.bread : /وجبة/.test(r.name) ? ART.meal : /وليمة/.test(r.name) ? ART.feast : /ذخيرة/.test(r.name) ? ART.ammo : I.box;
-      return `<div class="shopitem"><span class="mc-art shop-art">${rArt}</span>${esc(r.name)}<span class="have">${need}</span><span class="have">${esc(r.gives)}</span><button data-craft="${r.id}" type="button" ${ok ? '' : 'disabled'}>اصنع</button></div>`;
+      const rTint = /ذخيرة/.test(r.name) ? '#ff7a90' : '#ffb300';
+      return `<div class="shopitem" style="--rc:${rTint}"><span class="mc-art shop-art">${rArt}</span>${esc(r.name)}<span class="have">${need}</span><span class="have">${esc(r.gives)}</span><button data-craft="${r.id}" type="button" ${ok ? '' : 'disabled'}>اصنع</button></div>`;
     }).join('')}
   </div>
   <h3>الأكل <span class="pill">الأكل بيعالج الصحة وبياخد 1 جوع</span></h3>
   <div class="grid3">${Object.entries(sh.foods).map(([k, f]) =>
-    `<div class="shopitem"><span class="mc-art shop-art">${ART.food[k] || ART.bread}</span>${f.name} <span class="have">(+${f.heal} صحة)</span><b>${f.price} ج</b><span class="have">عندك: ${y.foods[k] || 0}</span>
+    `<div class="shopitem" style="--rc:#ffb300"><span class="mc-art shop-art">${ART.food[k] || ART.bread}</span>${f.name} <span class="have">(+${f.heal} صحة)</span><b>${f.price} ج</b><span class="have">عندك: ${y.foods[k] || 0}</span>
      <button data-buy="food:${k}" type="button">اشتري</button>
      <button class="cyan" data-eat="${k}" type="button">كل</button></div>`).join('')}</div>
   <h3>الذخيرة</h3>
   <div class="grid3">${Object.entries(sh.ammos).map(([k, a]) =>
-    `<div class="shopitem"><span class="mc-art shop-art">${ART.ammo}</span>${a.name}<b>${a.price} ج</b><span class="have">عندك: ${fmt(y.ammo[k] || 0)}</span><button data-buy="ammo:${k}" type="button">اشتري</button></div>`).join('')}</div>
+    `<div class="shopitem" style="--rc:#ff7a90"><span class="mc-art shop-art">${ART.ammo}</span>${a.name}<b>${a.price} ج</b><span class="have">عندك: ${fmt(y.ammo[k] || 0)}</span><button data-buy="ammo:${k}" type="button">اشتري</button></div>`).join('')}</div>
   <h3>السلاح <span class="pill">الحالي: ${esc(wName)}</span></h3>
   <div class="grid3">${sh.weapons.map((w, i) => i <= y.weapon ? '' :
-    `<div class="shopitem"><span class="mc-art shop-art">${ART.weapon[i] || ART.rifle}</span>${w.name} <span class="have">(هجوم ${w.atk} — كريت ${w.crit}%)</span><b>${w.price} ج أو ${sh.weaponIron[i]} حديد</b><button data-buy="weapon:${i}" type="button">اشتري</button><button class="cyan" data-craft="weapon:${i}" type="button">اصنع</button></div>`).join('')}</div>
+    `<div class="shopitem" style="--rc:#8ae9f7"><span class="mc-art shop-art">${ART.weapon[i] || ART.rifle}</span>${w.name} <span class="have">(هجوم ${w.atk} — كريت ${w.crit}%)</span><b>${w.price} ج أو ${sh.weaponIron[i]} حديد</b><button data-buy="weapon:${i}" type="button">اشتري</button><button class="cyan" data-craft="weapon:${i}" type="button">اصنع</button></div>`).join('')}</div>
   <h3>الدرع <span class="pill">الحالي: ${esc(aName)}</span></h3>
   <div class="grid3">${sh.armors.map((a, i) => i <= y.armorGear ? '' :
-    `<div class="shopitem"><span class="mc-art shop-art">${ART.armor[i] || ART.vest}</span>${a.name} <span class="have">(امتصاص ${a.armor}%)</span><b>${a.price} ج</b><button data-buy="armor:${i}" type="button">اشتري</button></div>`).join('')}</div>
+    `<div class="shopitem" style="--rc:#b9a3ff"><span class="mc-art shop-art">${ART.armor[i] || ART.vest}</span>${a.name} <span class="have">(امتصاص ${a.armor}%)</span><b>${a.price} ج</b><button data-buy="armor:${i}" type="button">اشتري</button></div>`).join('')}</div>
   <h3>المهارات <span class="pill">نقاط متاحة: <b>${y.skillPoints}</b></span></h3>
   <h3 style="border:none;color:var(--red);font-size:13px">شجرة الحرب</h3>
   ${sh.skills.filter(s => s.side === 'war').map(skillRow).join('')}
@@ -1846,7 +1847,7 @@ function renderCountryPage(cid) {
 
   if (govTab === 'home') {
     const hd = (st.hist || []);
-    const card = (label, icon, val, rk, pts, color) => `<div class="statcard">
+    const card = (label, icon, val, rk, pts, color) => `<div class="statcard" style="--sc:${color}">
       <span class="sc-label">${icon} ${label}</span>
       <div class="sc-mid"><b>${val}</b>${spark(pts, color)}</div>
       ${rankChip(rk)}
@@ -1857,7 +1858,7 @@ function renderCountryPage(cid) {
       ${card('إجمالي الضرر', I.sword, fmt(st.totalDmg || 0), st.rankDmg, hd.map(x => x.dmg), '#b9a3ff')}
       ${card('السكان', I.people, st.pop || 0, st.rankPop, hd.map(x => x.pop), '#00e5ff')}
     </div>
-    <div class="statcard wide">
+    <div class="statcard wide" style="--sc:#4dff88">
       <span class="sc-label">${I.hammer} التنمية</span>
       <div class="sc-mid"><b>${fmt(st.dev || 0)}</b>${spark(hd.map(x => x.dev), '#4dff88')}</div>
       ${rankChip(st.rankDev)}
