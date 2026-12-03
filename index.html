@@ -439,7 +439,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.23</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.24-design</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -646,6 +646,9 @@ html[data-lang=en] .xp .en{display:block}
 
   <!-- TAB 3: MULTIPLE BUILDS & FACTORIES -->
   <section id="tab-build" class="tab-view">
+    <div class="card" id="lvlAdvisorCard" style="border-color:#2ee59d">
+      <div id="lvlAdvisorOut"></div>
+    </div>
     <div class="card" id="skillOptCard" style="border-color:var(--purple,#a855f7)">
       <div class="card-title" style="margin-bottom:8px"><span>🧪 محسّن المهارات: مقارنة بنائك الحالي بأفضل البنايات</span></div>
       <p class="hint">يجرّب كل توزيعات نقاط المهارة مع كل توليفات الجير (T1 إلى T6) بأسعار المعاملات، ويعرض 3 بناءات: حرب كامل بجير T6، حرب + إيكو، ومستدام. بونص المعركة الافتراضي 60%.</p>
@@ -1400,7 +1403,7 @@ async function runPlayerSplit(force){
 }
 
 // ---- speed layer: localStorage TTL cache for slow-changing data + short in-flight dedupe for live data ----
-const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'transaction.getPaginatedTransactions': 30*60e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
+const TRPC_LS_TTL = { 'gameConfig.getGameConfig': 24*3600e3, 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'transaction.getPaginatedTransactions': 30*60e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
 const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000, 'tradingOrder.getTopOrders': 20000 };
 const __trpcMem = {};
 function fmtBig(v){
@@ -1689,6 +1692,87 @@ function extractPlayerLevel(user, searchItem){
   return 1;
 }
 
+// ---- Leveling advisor: fastest legitimate leveling path from the player's real state ----
+// Cumulative XP required to BE each level, from the official WarEra client (app.warera.io bundle),
+// verified against live profiles (e.g. level 38 = 51,600 XP, 4 skill points per level, max level 50).
+const LEVEL_XP = [0, 0, 100, 200, 300, 500, 700, 900, 1200, 1600, 2100, 2700, 3400, 4200, 5100, 6100, 7200, 8400, 9700, 11100, 12600, 14200, 15900, 17700, 19600, 21600, 23600, 25600, 27600, 29600, 31600, 34100, 36600, 39100, 41600, 44100, 46600, 49100, 51600, 54100, 56600, 59600, 62600, 65600, 68600, 71600, 74600, 77600, 80600, 83600, 86600];
+const LVL_MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+async function renderLvlAdvisor(){
+  const out = $('lvlAdvisorOut'); if(!out) return;
+  const B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
+  const u = state.userRaw;
+  if(!u || !u.leveling){
+    out.innerHTML = `<div class="card-title" style="margin-bottom:6px"><span>🎯 ${B('مستشار التسوية', 'Leveling advisor')}</span></div><div class="hint">${B('اجلب بيانات لاعب من فوق علشان يظهر تحليل مستواك الحقيقي.', 'Fetch a player above to see the real leveling analysis.')}</div>`;
+    return;
+  }
+  const lv = u.leveling || {};
+  const lvl = Math.max(1, Math.min(50, +lv.level || +state.playerLevel || 1));
+  const xp = Math.max(0, +lv.totalXp || +lv.xp || 0);
+  // Live game config (cached 24h); fallbacks are the official config values.
+  let cfg = {};
+  try{ cfg = await trpc('gameConfig.getGameConfig', {}) || {}; }catch(_){}
+  const uc = cfg.user || {}, mc = (cfg.mission && cfg.mission.reward) || {};
+  const dailyXpCap = +uc.dailyXp || 100, xpPerAction = +uc.xpPerAction || 10, loginXp = +(uc.dailyReward && uc.dailyReward.xp) || 50;
+  const mD = +mc.daily?.xp || 10, mDAll = +mc.daily?.xpWhenFinished || 100;
+  const mW = +mc.weekly?.xp || 50, mWAll = +mc.weekly?.xpWhenFinished || 500;
+  const mM = +mc.monthly?.xp || 100, mMAll = +mc.monthly?.xpWhenFinished || 1000;
+  const prest = uc.prestige || {};
+  const cur = LEVEL_XP[lvl], nxt = lvl < 50 ? LEVEL_XP[lvl + 1] : null;
+  const into = Math.max(0, xp - cur), span = nxt ? Math.max(1, nxt - cur) : 1;
+  const need = nxt ? Math.max(0, nxt - xp) : 0;
+  const pct = nxt ? Math.min(100, Math.round(into / span * 100)) : 100;
+  const days = Math.max(1, (Date.now() - (Date.parse(u.createdAt || '') || Date.now())) / 86400e3);
+  const pace = xp / days;
+  const eta = target => {
+    const rem = Math.max(0, LEVEL_XP[target] - xp);
+    if(!rem) return B('وصلتله ✅', 'reached ✅');
+    const d = rem / Math.max(1, pace);
+    if(d < 1) return B('أقل من يوم', 'under a day');
+    if(d < 45) return B(`≈ ${Math.ceil(d)} يوم`, `≈ ${Math.ceil(d)} days`);
+    const m = (d / 30.4).toFixed(1).replace(/\.0$/, '');
+    return B(`≈ ${m} شهر`, `≈ ${m} months`);
+  };
+  const st = u.stats || {};
+  const missionXp = Math.max(0, +u.missions?.totalXpClaimed || 0);
+  const milestoneXp = Math.max(0, +st.milestoneXpClaimed || 0);
+  const otherXp = Math.max(0, xp - missionXp - milestoneXp);
+  const pc = v => xp ? Math.round(v / xp * 100) : 0;
+  const g = u.missions?.generatedAt || {}, cl = u.missions?.claimedAt || {};
+  const isPending = (gen, cla) => gen ? !(cla && Date.parse(cla) >= Date.parse(gen)) : null;
+  const dP = isPending(g.daily, cl.daily), wP = isPending(g.weekly, cl.weekly), mP = isPending(g.monthly, cl.monthly);
+  const arDate = iso => { const d = new Date(iso); return `${d.getDate()} ${LVL_MONTHS_AR[d.getMonth()]}`; };
+  const row = (ar, en, vHtml) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;padding:2.5px 0"><span>${B(ar, en)}</span><span style="white-space:nowrap;text-align:end">${vHtml}</span></div>`;
+  const streak = +st.dailyRewardStreak || 0;
+  const xpLeft = lv.dailyXpLeft != null ? Math.max(0, +lv.dailyXpLeft) : null;
+  const sec = (ar, en) => `<div style="font-size:12px;font-weight:800;color:#2ee59d;margin:10px 0 3px">${B(ar, en)}</div>`;
+  const missionHeavy = xp > 0 && missionXp / xp >= 0.5;
+  out.innerHTML = `<style>.lvl .en{display:none}html[data-lang=en] .lvl .ar{display:none}html[data-lang=en] .lvl .en{display:inline}</style><div class="lvl">
+    <div class="card-title" style="margin-bottom:2px"><span>🎯 ${B('مستشار التسوية: أسرع طريق شرعي تكبر بيه', 'Leveling advisor: the fastest legitimate way to grow')}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 4px"><b style="font-size:15px">${B(`مستوى ${lvl}${nxt ? ' ← ' + (lvl + 1) : ''}`, `Level ${lvl}${nxt ? ' → ' + (lvl + 1) : ''}`)}</b><span class="hint" dir="ltr">${fmtBig(Math.round(into))} / ${fmtBig(span)} XP (${pct}%)</span></div>
+    <div style="height:10px;border-radius:99px;background:#ffffff14;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#2ee59d,#58a6ff)"></div></div>
+    ${nxt ? `<div class="hint" style="font-size:11px;margin-top:4px">${B(`فاضل ${fmtBig(need)} XP للمستوى ${lvl + 1} (+4 نقاط مهارة، المجموع ${(lvl + 1) * 4}). جرّب توزيعها في محسّن المهارات تحت.`, `${fmtBig(need)} XP to level ${lvl + 1} (+4 skill points, total ${(lvl + 1) * 4}). Try spending them in the skill optimizer below.`)}</div>` : `<div class="hint" style="font-size:11px;margin-top:4px">${B('أقصى مستوى (50).', 'Max level (50).')}</div>`}
+    ${sec('النهارده', 'Today')}
+    ${row('إجراءات اليوم', 'Actions today', xpLeft == null ? '—' : xpLeft <= 0 ? B('✅ خلّصت حد اليوم', '✅ daily cap done') : B(`متبقي ${xpLeft}/${dailyXpCap} XP`, `${xpLeft}/${dailyXpCap} XP left`))}
+    <div class="hint" style="font-size:10.5px">${B(`كل إجراء بيدي ${xpPerAction} XP، وحد الإجراءات اليومي ${dailyXpCap} XP.`, `Each action gives ${xpPerAction} XP; the daily action cap is ${dailyXpCap} XP.`)}</div>
+    ${row('الدخول اليومي', 'Daily login', B(`+${loginXp} XP · سلسلة ${streak} يوم`, `+${loginXp} XP · ${streak}-day streak`))}
+    ${row('المهام اليومية', 'Daily missions', dP === null ? '—' : dP ? B(`⚠️ لسه مكتملتش · +${mDAll} XP عند الإتمام`, `⚠️ not finished · +${mDAll} XP on completion`) : B('✅ اتستلمت النهارده', '✅ claimed today'))}
+    ${row('المهام الأسبوعية', 'Weekly missions', wP === null ? '—' : wP ? B(`⚠️ متاحة · +${mWAll} XP عند الإتمام`, `⚠️ open · +${mWAll} XP on completion`) : B(`✅ اتستلمت (${arDate(cl.weekly)})`, `✅ claimed (${arDate(cl.weekly)})`))}
+    ${row('المهام الشهرية', 'Monthly missions', mP === null ? '—' : mP ? B(`⚠️ متاحة · +${mMAll} XP عند الإتمام`, `⚠️ open · +${mMAll} XP on completion`) : B(`✅ اتستلمت (${arDate(cl.monthly)})`, `✅ claimed (${arDate(cl.monthly)})`))}
+    ${sec('خبرتك جاية منين (من حسابك الحقيقي)', 'Where your XP comes from (your real account)')}
+    ${row('المهام', 'Missions', `<b dir="ltr">${fmtBig(missionXp)} XP · ${pc(missionXp)}%</b>`)}
+    ${row('مكافآت المستويات', 'Milestone rewards', `<b dir="ltr">${fmtBig(milestoneXp)} XP · ${pc(milestoneXp)}%</b>`)}
+    ${row('إجراءات ودخول', 'Actions & login', `<b dir="ltr">${fmtBig(otherXp)} XP · ${pc(otherXp)}%</b>`)}
+    ${missionHeavy ? `<div class="hint" style="font-size:11px;margin-top:3px">${B('أكتر من نص خبرتك من المهام، فأسرع طريق ليك هو إتمام مهامك أول بأول — طحن الإجراءات لوحده محدود بـ ' + dailyXpCap + ' XP في اليوم.', 'Over half your XP comes from missions, so finishing missions first is your fastest route - grinding actions alone is capped at ' + dailyXpCap + ' XP per day.')}</div>` : ''}
+    ${sec('التوقعات على وتيرتك الحقيقية', 'Projections at your real pace')}
+    ${row('وتيرتك', 'Your pace', B(`≈ ${fmtBig(Math.round(pace))} XP/يوم منذ ${arDate(u.createdAt || new Date().toISOString())}`, `≈ ${fmtBig(Math.round(pace))} XP/day since ${arDate(u.createdAt || new Date().toISOString())}`))}
+    ${nxt ? row(`المستوى ${lvl + 1}`, `Level ${lvl + 1}`, eta(lvl + 1)) : ''}
+    ${lvl < 40 ? row('المستوى 40', 'Level 40', eta(40)) : ''}
+    ${lvl < 50 ? row('المستوى 50 (البريستيج)', 'Level 50 (prestige)', eta(50)) : ''}
+    ${prest.enabled && lvl < 50 ? `<div class="hint" style="font-size:11px;margin-top:4px">${B(`البريستيج بيتفتح عند مستوى ${prest.enabledLevel || 50}: إعادة مع خصم ${fmtBig(+prest.xpPenalty || 0)} XP، لكن +${+prest.xpMultiplierPercent || 0}% XP أسرع (+${+prest.xpMultiplierPerLevelPercent || 0}% زيادة لكل مستوى بريستيج) و+${+prest.skillBonusLevels || 0} مستوى مهارة إضافي.`, `Prestige unlocks at level ${prest.enabledLevel || 50}: a reset costing ${fmtBig(+prest.xpPenalty || 0)} XP, but +${+prest.xpMultiplierPercent || 0}% faster XP (+${+prest.xpMultiplierPerLevelPercent || 0}% more per prestige level) and +${+prest.skillBonusLevels || 0} extra skill level.`)}</div>` : ''}
+    <div class="hint" style="font-size:10.5px;margin-top:8px">${B('كل الأرقام من ملفك الحقيقي على الـAPI الرسمي وإعدادات اللعبة الرسمية. التوقعات بتفترض إنك هتحافظ على نفس وتيرتك.', 'All numbers come from your real profile on the official API and the official game config. Projections assume you keep the same pace.')}</div>
+  </div>`;
+}
+
 async function fetchPlayer(){
   const q = $('playerInput').value.trim();
   if(!q) return;
@@ -1719,6 +1803,7 @@ async function fetchPlayer(){
     trpc('company.getCompanies', { userId: state.userId }).catch(()=>{});
     trpc('itemTrading.getPrices', {}).catch(()=>{});
     state.playerLevel = extractPlayerLevel(user, searchHit);
+    state.userRaw = user;
     if($('inPlayerLevel')) $('inPlayerLevel').value = state.playerLevel;
     if($('homeLevelInput')) $('homeLevelInput').value = state.playerLevel;
     if($('inSkillPts')) delete $('inSkillPts').dataset.manual;
@@ -1844,6 +1929,7 @@ async function fetchPlayer(){
     $('profileMsg').textContent = `✅ تم سحب بيانات ${user.username || 'اللاعب'} (Lv.${state.playerLevel}).`;
     await fetchCompanies();
     try{ renderStanding(); }catch(_){}
+    try{ renderLvlAdvisor(); }catch(_){}
     try{ renderCountryMus(); }catch(_){}
     recalcAll();
   }catch(err){
