@@ -320,12 +320,13 @@ const ART = {
       </linearGradient>
       <radialGradient id="wb-blast"><stop offset="0" stop-color="#ffd97a"/><stop offset=".42" stop-color="#ff8a3c" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a2a" stop-opacity="0"/></radialGradient>
       <linearGradient id="wb-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c0f14"/><stop offset="1" stop-color="#0a0509"/></linearGradient>
+      <filter id="wb-smokeblur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
     </defs>
     <rect width="400" height="120" fill="url(#wb-sky)"/>
     <circle cx="285" cy="88" r="52" fill="url(#wb-blast)" opacity=".95"/>
     <circle cx="105" cy="96" r="30" fill="url(#wb-blast)" opacity=".45"/>
-    <g fill="#241019" opacity=".55" filter="url(#ag-soft)">
-      <ellipse cx="285" cy="54" rx="30" ry="13"/><ellipse cx="266" cy="38" rx="20" ry="9"/><ellipse cx="105" cy="70" rx="18" ry="8"/><ellipse cx="352" cy="48" rx="22" ry="9"/>
+    <g fill="#4a3247" opacity=".34" filter="url(#wb-smokeblur)">
+      <ellipse cx="285" cy="50" rx="38" ry="16"/><ellipse cx="262" cy="34" rx="24" ry="11"/><ellipse cx="105" cy="68" rx="24" ry="10"/><ellipse cx="352" cy="44" rx="27" ry="11"/>
     </g>
     <g fill="#0b0610">
       <path d="M0 120V78h26v-12l8-6 6 8h14v52Z"/>
