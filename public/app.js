@@ -1162,6 +1162,7 @@ function renderWar() {
         <span class="bc-emblem">${ART.swords}</span>
         <span class="bc-bflag">${flag(w.to)}</span>
         <span class="bc-bround">جولة ${Math.min(w.round, 3)}/3 ${roundsDots(w)}</span>
+        <span class="bc-time">باقي ${mins >= 60 ? Math.floor(mins / 60) + ' س ' + mins % 60 + ' د' : mins + ' د'}</span>
       </div>
       <div class="row" style="justify-content:space-between"><button class="cyan" id="btn-back-battles" type="button">← كل المعارك</button><span class="pill">${I.target} ${esc(w.regionName || '—')}</span></div>
       <h4 style="font-size:16px;text-align:center"><span class="side ${frameClass(w, w.from)}">${esc(nm(w.from))}</span> <b class="wscore" dir="ltr">${w.roundWins.att} - ${w.roundWins.def}</b> <span class="side ${frameClass(w, w.to)}">${esc(nm(w.to))}</span></h4>
@@ -1242,6 +1243,7 @@ function renderWar() {
           <span class="bc-emblem">${ART.swords}</span>
           <span class="bc-bflag">${flag(w.to)}</span>
           <span class="bc-bround">جولة ${Math.min(w.round, 3)}/3 ${roundsDots(w)}</span>
+          <span class="bc-time">باقي ${(() => { const mm = Math.max(0, Math.round((w.endsAt - Date.now()) / 60000)); return mm >= 60 ? Math.floor(mm / 60) + ' س' + (mm % 60 ? ' ' + mm % 60 + ' د' : '') : mm + ' د'; })()}</span>
         </div>
         <div class="bc-names"><b>${esc(nm(w.from))}</b><span class="bc-vs">VS</span><b>${esc(nm(w.to))}</b></div>
         <div class="bc-meta">
