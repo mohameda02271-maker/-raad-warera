@@ -340,7 +340,8 @@ function decorateMap(stageEl) {
   const placed = [];
   for (const cand of cands) {
     const { cid, cx, cy } = cand;
-    const pw = 34 / kz, ph = 17 / kz; // pin + label box in map units
+    const nm = MAP.defs[cid] ? MAP.defs[cid].name : cid;
+    const pw = Math.max(34, nm.length * 4.8 + 8) / kz, ph = 17 / kz; // pin + label box in map units
     const bx = cx - pw / 2, by = cy - ph - 6 / kz;
     if (placed.some(r => bx < r.x + r.w && bx + pw > r.x && by < r.y + r.h && by + ph + 14 / kz > r.y)) continue;
     placed.push({ x: bx, y: by, w: pw, h: ph + 14 / kz });
