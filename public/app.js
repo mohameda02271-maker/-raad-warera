@@ -997,7 +997,7 @@ function renderHome() {
     ${(S.recipes || []).map(r => {
       const ok = Object.entries(r.needs).every(([k, v]) => (y.goods[k] || 0) >= v);
       const need = Object.entries(r.needs).map(([k, v]) => `${v} ${k === 'iron' ? 'حديد' : 'قمح'}`).join(' + ');
-      const rArt = /عيش/.test(r.name) ? ART.bread : /وجبة/.test(r.name) ? ART.meal : /وليمة/.test(r.name) ? ART.feast : /ذخيرة/.test(r.name) ? ART.ammo : I.box;
+      const rArt = r.id.startsWith('ammo:') ? (ART.ammo[r.id.slice(5)] || ART.ammo.mid) : /عيش/.test(r.name) ? ART.bread : /وجبة/.test(r.name) ? ART.meal : /وليمة/.test(r.name) ? ART.feast : I.box;
       const rTint = /ذخيرة/.test(r.name) ? '#ff7a90' : '#ffb300';
       return `<div class="shopitem" style="--rc:${rTint}"><span class="mc-art shop-art">${rArt}</span>${esc(r.name)}<span class="have">${need}</span><span class="have">${esc(r.gives)}</span><button data-craft="${r.id}" type="button" ${ok ? '' : 'disabled'}>اصنع</button></div>`;
     }).join('')}
@@ -1009,7 +1009,7 @@ function renderHome() {
      <button class="cyan" data-eat="${k}" type="button">كل</button></div>`).join('')}</div>
   <h3>الذخيرة</h3>
   <div class="grid3">${Object.entries(sh.ammos).map(([k, a]) =>
-    `<div class="shopitem" style="--rc:#ff7a90"><span class="mc-art shop-art">${ART.ammo}</span>${a.name}<b>${a.price} ج</b><span class="have">عندك: ${fmt(y.ammo[k] || 0)}</span><button data-buy="ammo:${k}" type="button">اشتري</button></div>`).join('')}</div>
+    `<div class="shopitem" style="--rc:#ff7a90"><span class="mc-art shop-art">${ART.ammo[k] || ART.ammo.mid}</span>${a.name}<b>${a.price} ج</b><span class="have">عندك: ${fmt(y.ammo[k] || 0)}</span><button data-buy="ammo:${k}" type="button">اشتري</button></div>`).join('')}</div>
   <h3>السلاح <span class="pill">الحالي: ${esc(wName)}</span></h3>
   <div class="grid3">${sh.weapons.map((w, i) => i <= y.weapon ? '' :
     `<div class="shopitem" style="--rc:#8ae9f7"><span class="mc-art shop-art">${ART.weapon[i] || ART.rifle}</span>${w.name} <span class="have">(هجوم ${w.atk} — كريت ${w.crit}%)</span><b>${w.price} ج أو ${sh.weaponIron[i]} حديد</b><button data-buy="weapon:${i}" type="button">اشتري</button><button class="cyan" data-craft="weapon:${i}" type="button">اصنع</button></div>`).join('')}</div>
@@ -1223,7 +1223,7 @@ function renderWar() {
           <button class="cyan" data-supply="iron:${w.id}" type="button" ${(y.goods.iron || 0) < sh.supply.iron.amount ? 'disabled' : ''}>زوّد ${sh.supply.iron.amount}</button>
         </div>
         <div class="sup-row">
-          <span class="mc-art sm">${ART.ammo}</span>
+          <span class="mc-art sm">${ART.ammo.heavy}</span>
           <span class="sup-info"><b>ذخيرة ثقيلة</b><small>عندك ${fmt(y.ammo.heavy || 0)} — كل ${sh.supply.heavy.amount} = +${sh.supply.heavy.points} نقطة</small></span>
           <button class="cyan" data-supply="heavy:${w.id}" type="button" ${(y.ammo.heavy || 0) < sh.supply.heavy.amount ? 'disabled' : ''}>زوّد ${sh.supply.heavy.amount}</button>
         </div>
@@ -2017,7 +2017,7 @@ function renderCountryPage(cid) {
 
   if (isOwn) h += `<div class="card"><h4>منطقة المالك</h4>
     <p class="hint">لو انت صاحب اللعبة وحسابك مش واخد الإدارة: اكتب كود المالك هنا.</p>
-    <div class="row"><input type="text" id="claim-secret" placeholder="كود المالك (ADMIN_SECRET)"><button class="cyan" id="btn-claim" type="button">استلم الملكية</button></div>
+    <div class="row"><input type="text" id="claim-secret" placeholder="كود المالك"><button class="cyan" id="btn-claim" type="button">استلم الملكية</button></div>
   </div>`;
   return h;
 }

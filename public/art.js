@@ -136,22 +136,25 @@ const ART = {
 
   bread: A(SH + `
     <path d="M22 58q28-22 56 0 5 5 0 9-28 15-56 0-5-4 0-9Z" fill="#0b0e18"/>
+    <path d="M38 53l8 6M52 51l8 6M66 53l6 5" stroke="#05030c" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M25 56q25-19 50 0" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
     <circle cx="66" cy="53" r="2" fill="#ff4d6d"/>`),
 
   meal: A(SH + `
+    <path d="M60 42 76 16" stroke="#0b0e18" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M66 45 80 24" stroke="#0b0e18" stroke-width="4.5" stroke-linecap="round"/>
     <path d="M22 46h56v6a28 16 0 0 1-56 0Z" fill="#0b0e18"/>
     <ellipse cx="50" cy="46" rx="28" ry="5" fill="#0b0e18"/>
     <path d="M22 46h56" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
-    <path d="M41 37q3-5 0-10M54 37q-3-5 0-10" fill="none" stroke="#8ae9f7" stroke-width="1.8" stroke-linecap="round" opacity=".35"/>
+    <path d="M38 38q3-5 0-10M47 37q-3-5 0-10" fill="none" stroke="#8ae9f7" stroke-width="1.8" stroke-linecap="round" opacity=".35"/>
     <circle cx="64" cy="56" r="2.2" fill="#ff4d6d"/>`),
 
   feast: A(SH + `
     <ellipse cx="50" cy="66" rx="31" ry="6" fill="#0b0e18"/>
-    <path d="M33 62q-1-20 17-20t17 20Z" fill="#0b0e18"/>
-    <path d="M62 48l10-9" stroke="#0b0e18" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="74" cy="37" r="3.4" fill="#0b0e18"/>
-    <path d="M35 46q15-9 30 0" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M31 62q-1-22 19-22t19 22Z" fill="#0b0e18"/>
+    <path d="M63 45l11-11" stroke="#0b0e18" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="77" cy="31" r="3.6" fill="#0b0e18"/>
+    <path d="M34 44q16-9 32 0" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
     <path d="M21 64.5h18" stroke="#8ae9f7" stroke-width="1.6" opacity=".45"/>
     <circle cx="50" cy="47" r="2.2" fill="#ff4d6d"/>`),
 
@@ -189,32 +192,56 @@ const ART = {
     <path d="M24 41a28 13 0 0 1 52 0" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
     <rect x="45" y="50" width="10" height="8" rx="2" fill="#ff4d6d"/>`),
 
-  ammo: A(SH + `
-    <path d="M24 28q6-12 12 0v6H24Z" fill="#0b0e18"/>
-    <rect x="24" y="34" width="12" height="30" rx="2" fill="#0b0e18"/>
-    <path d="M44 22q6-12 12 0v6H44Z" fill="#0b0e18"/>
-    <rect x="44" y="28" width="12" height="36" rx="2" fill="#0b0e18"/>
-    <path d="M64 28q6-12 12 0v6H64Z" fill="#0b0e18"/>
-    <rect x="64" y="34" width="12" height="30" rx="2" fill="#0b0e18"/>
-    <path d="M50 12q-6 8-6 16v30" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
-    <path d="M30 18q-5 7-5.5 13M70 24q-5 7-5.5 13" fill="none" stroke="#8ae9f7" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>
-    <circle cx="50" cy="13.5" r="2.1" fill="#ff4d6d"/>`),
+  ammoLight: A(SH + `
+    <path d="M42 22q8-14 16 0v8H42Z" fill="#0b0e18"/>
+    <rect x="42" y="30" width="16" height="38" rx="2.5" fill="#0b0e18"/>
+    <path d="M50 10q-8 10-8 20v34" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <circle cx="50" cy="11.5" r="2.3" fill="#ff4d6d"/>`),
+
+  ammoMid: A(SH + `
+    <path d="M40 26h20v36l-10 10H40Z" fill="#0b0e18"/>
+    <rect x="44" y="19" width="12" height="7" rx="2" fill="#0b0e18"/>
+    <rect x="45" y="34" width="4" height="10" rx="2" fill="#05030c"/>
+    <rect x="45" y="49" width="4" height="10" rx="2" fill="#05030c"/>
+    <path d="M40 26v36l4 4" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M44 19h12" stroke="#8ae9f7" stroke-width="1.5" opacity=".5"/>
+    <circle cx="50" cy="16.5" r="2.2" fill="#ff4d6d"/>`),
+
+  ammoHeavy: A(SH + `
+    <path d="M30 40q3.5-8 7 0v5h-7Z" fill="#0b0e18"/>
+    <rect x="30" y="45" width="7" height="25" rx="1.5" fill="#0b0e18"/>
+    <path d="M40 40q3.5-8 7 0v5h-7Z" fill="#0b0e18"/>
+    <rect x="40" y="45" width="7" height="25" rx="1.5" fill="#0b0e18"/>
+    <path d="M50 40q3.5-8 7 0v5h-7Z" fill="#0b0e18"/>
+    <rect x="50" y="45" width="7" height="25" rx="1.5" fill="#0b0e18"/>
+    <path d="M60 40q3.5-8 7 0v5h-7Z" fill="#0b0e18"/>
+    <rect x="60" y="45" width="7" height="25" rx="1.5" fill="#0b0e18"/>
+    <path d="M70 40q3.5-8 7 0v5h-7Z" fill="#0b0e18"/>
+    <rect x="70" y="45" width="7" height="25" rx="1.5" fill="#0b0e18"/>
+    <rect x="37" y="53" width="3" height="7" fill="#0b0e18"/>
+    <rect x="47" y="53" width="3" height="7" fill="#0b0e18"/>
+    <rect x="57" y="53" width="3" height="7" fill="#0b0e18"/>
+    <rect x="67" y="53" width="3" height="7" fill="#0b0e18"/>
+    <path d="M33.5 33q-3.5 6-3.5 10v24" fill="none" stroke="#8ae9f7" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <circle cx="53.5" cy="34" r="2.1" fill="#ff4d6d"/>`),
+
 
   swords: A(`<circle cx="50" cy="50" r="30" fill="url(#ag-glow)" opacity=".2"/>` + `
     <g transform="translate(50 50) rotate(45)">
-      <path d="M-3.2 -34 3.2 -34 3.2 8 -3.2 8Z" fill="url(#ag-blade)" stroke="#0d0a18" stroke-width="1.6"/>
-      <path d="M-1.2 -32 0 -32 0 6 -1.2 6Z" fill="#fff" opacity=".45"/>
-      <rect x="-11" y="8" width="22" height="5" rx="2.5" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.4"/>
-      <rect x="-3.4" y="13" width="6.8" height="14" rx="3" fill="url(#ag-leather)" stroke="#0d0a18" stroke-width="1.4"/>
-      <circle cx="0" cy="29" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.2"/>
+      <path d="M-3.2 -34 3.2 -34 3.2 8 -3.2 8Z" fill="#0b0e18"/>
+      <rect x="-11" y="8" width="22" height="5" rx="2.5" fill="#0b0e18"/>
+      <rect x="-3.4" y="13" width="6.8" height="14" rx="3" fill="#0b0e18"/>
+      <path d="M-3.2 -33V7" stroke="#8ae9f7" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+      <circle cx="0" cy="29" r="3" fill="#ff4d6d"/>
     </g>
     <g transform="translate(50 50) rotate(-45)">
-      <path d="M-3.2 -34 3.2 -34 3.2 8 -3.2 8Z" fill="url(#ag-blade)" stroke="#0d0a18" stroke-width="1.6"/>
-      <path d="M-1.2 -32 0 -32 0 6 -1.2 6Z" fill="#fff" opacity=".45"/>
-      <rect x="-11" y="8" width="22" height="5" rx="2.5" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.4"/>
-      <rect x="-3.4" y="13" width="6.8" height="14" rx="3" fill="url(#ag-leather)" stroke="#0d0a18" stroke-width="1.4"/>
-      <circle cx="0" cy="29" r="3" fill="url(#ag-gold)" stroke="#0d0a18" stroke-width="1.2"/>
+      <path d="M-3.2 -34 3.2 -34 3.2 8 -3.2 8Z" fill="#0b0e18"/>
+      <rect x="-11" y="8" width="22" height="5" rx="2.5" fill="#0b0e18"/>
+      <rect x="-3.4" y="13" width="6.8" height="14" rx="3" fill="#0b0e18"/>
+      <path d="M-3.2 -33V7" stroke="#8ae9f7" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+      <circle cx="0" cy="29" r="3" fill="#ff4d6d"/>
     </g>`),
+
 
   coMine: A(SH2 + `
     <path d="M10 80 28 42 50 28 74 44 90 80Z" fill="#0b0e18"/>
@@ -292,6 +319,7 @@ const ART = {
 ART.weapon = [ART.knife, ART.pistol, ART.rifle, ART.sniper, ART.tank, ART.jet];
 ART.armor = [ART.clothes, ART.leather, ART.vest, ART.field, ART.adv, ART.legend];
 ART.food = { bread: ART.bread, meal: ART.meal, feast: ART.feast };
+ART.ammo = { light: ART.ammoLight, mid: ART.ammoMid, heavy: ART.ammoHeavy };
 ART.co = { mine: ART.coMine, farm: ART.coFarm, workshop: ART.coWorkshop, ammolab: ART.coLab };
 ART.case = (id) => (id === 'gold' ? ART.caseGold : ART.caseWar);
 window.ART = ART;
