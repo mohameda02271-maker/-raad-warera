@@ -1627,6 +1627,7 @@ const server = http.createServer(async (req, res) => {
             t.money += Number(body.money) || 0;
             if (body.bars) t.bars = { health: barMax(t, 'health'), hunger: barMax(t, 'hunger'), energy: barMax(t, 'energy') };
             for (const k of ['light', 'mid', 'heavy']) if (body.ammo) t.ammo[k] += Number(body.ammo) || 0;
+            if (body.goods) for (const g of ['iron', 'wheat']) t.goods[g] += Number(body.goods[g]) || 0;
             mark(); save();
             return json(res, 200, { ok: true });
         }
@@ -1650,6 +1651,31 @@ const server = http.createServer(async (req, res) => {
             logLine(`الإدارة أعلنت حرب: ${DEFS[body.from].name} ضد ${DEFS[body.to].name}`);
             mark(); save();
             return json(res, 200, { ok: true });
+        }
+        if (P === '/api/admin/hit') { // seed/demo tool: lands a real-formula hit as a named player, no costs
+            const w = db.wars[Number(body.warId)];
+            const t = db.users[String(body.name || '')]?.player;
+            if (need(w && t, 'بيانات غلط')) return;
+            resolveWar(w);
+            if (need(!w.over, 'المعركة خلصت')) return;
+            const side = warSide(t, w);
+            if (need(side, 'مش طرف في المعركة دي')) return;
+            const ammoKind = AMMOS[body.ammo] ? body.ammo : null;
+            let hd = hitDamage(t, ammoKind);
+            for (let i = 0; i < 12 && hd.missed; i++) hd = hitDamage(t, ammoKind);
+            const dmg = hd.dmg;
+            const r = roundOf(w);
+            if (side === 'att') { w.attDmg += dmg; r.poolAtt += dmg; r.tickAtt += dmg; }
+            else { w.defDmg += dmg; r.poolDef += dmg; r.tickDef += dmg; }
+            w.contrib[t.name] = (w.contrib[t.name] || 0) + dmg;
+            w.sideOf[t.name] = side;
+            r.contrib = r.contrib || {};
+            r.contrib[t.name] = (r.contrib[t.name] || 0) + dmg;
+            w.hits.push({ t: Date.now(), side, name: t.name, country: t.country, dmg, crit: hd.crit, missed: false, ammo: ammoKind, weapon: t.weapon, level: t.level });
+            if (w.hits.length > 30) w.hits.splice(0, w.hits.length - 30);
+            t.totalDamage += dmg;
+            mark(); save();
+            return json(res, 200, { ok: true, dmg, crit: hd.crit });
         }
         if (P === '/api/admin/president') {
             if (need(DEFS[body.country], 'دولة غير معروفة')) return;

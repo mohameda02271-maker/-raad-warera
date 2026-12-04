@@ -739,6 +739,7 @@ function render(force) {
   updateBadges();
   const sheetOpen = curTab !== 'map' || !!selCountry;
   $('#sheet').classList.toggle('hidden', !sheetOpen);
+  $('#sheet').classList.toggle('fit', curTab === 'gov');
   ['map', 'home', 'war', 'gov', 'market', 'admin'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== curTab));
 
   /* map colors */
@@ -1860,8 +1861,9 @@ function renderCountryPage(cid) {
     </div>
     <div class="statcard wide" style="--sc:#4dff88">
       <span class="sc-label">${I.hammer} التنمية</span>
-      <div class="sc-mid"><b>${fmt(st.dev || 0)}</b>${spark(hd.map(x => x.dev), '#4dff88')}</div>
-      ${rankChip(st.rankDev)}
+      <div class="sc-mid"><b>${fmt(st.dev || 0)}</b>${spark(hd.map(x => x.dev), '#4dff88')}${rankChip(st.rankDev)}</div>
+      <div class="devchips">${pub.regions.map(r => `<span class="pill">${esc(r.name)} <b>${fmt((pub.dev && pub.dev[r.id]) || 0)}</b></span>`).join('')}</div>
+      <span class="hint">كل 100 ج تنمية = نقطة تطوير للدولة في الترتيب.</span>
     </div>`;
     if (pub.clogs && pub.clogs.length) h += `<div class="card ministrip"><h4>${I.megaphone} آخر قرارات الدولة</h4>` +
       pub.clogs.slice(0, 5).map(l => `<div class="clogline">${esc(l.msg)}</div>`).join('') + `</div>`;

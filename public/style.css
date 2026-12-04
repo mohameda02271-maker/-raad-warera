@@ -458,6 +458,7 @@ h3 .ic,h4 .ic{width:14px;height:14px;color:var(--gold)}
   #moremenu{inset-inline-end:8px;top:48px}
   #sheet{inset-inline:0;bottom:calc(env(safe-area-inset-bottom) + 58px);top:auto;height:78dvh;
     border-radius:12px 12px 0 0;box-shadow:0 -8px 30px #000000aa}
+  #sheet.fit{height:auto;max-height:78dvh}
   #sheet-grip{display:flex}
   #sheet-scroll{padding:8px 10px 20px}
   .panelcard{max-height:92dvh;border-radius:12px 12px 0 0}
@@ -481,6 +482,7 @@ h3 .ic,h4 .ic{width:14px;height:14px;color:var(--gold)}
   #battles{inset-inline-start:104px;inset-inline-end:calc(38vw + 104px);bottom:40px;justify-content:flex-start}
   #sheet{position:absolute;top:88px;bottom:22px;inset-inline:96px;max-width:1080px;margin:0 auto;
     border-radius:10px;box-shadow:0 24px 60px #000000cc}
+  #sheet.fit{bottom:auto;max-height:calc(100dvh - 110px)}
   #panel{padding:40px}
   .panelcard{max-width:560px}
   .statgrid{grid-template-columns:repeat(4,1fr)}
@@ -708,6 +710,9 @@ button.ghost:hover{background:#1d1540;color:#fff;border-color:#3d3170}
 .sc-label .ic{width:12px;height:12px;color:var(--sc,#8ae9f7);margin:0}
 .sc-mid b{font-size:21px;letter-spacing:-.6px;color:#fff;text-shadow:0 0 20px #8b5cf544}
 .sc-name{font-size:12px;font-weight:800;color:#f3f0ff}
+.devchips{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 5px}
+.devchips .pill{margin:0}
+.devchips .pill b{color:#4dff88;font-variant-numeric:tabular-nums}
 .sc-meta{color:#9d93c9;font-size:10px}
 .cfacts>div{background:var(--grad-surface2);border-color:#2b2350;border-radius:11px;box-shadow:var(--ring)}
 .cfacts span{color:#9d93c9;font-size:9.5px;letter-spacing:.5px}

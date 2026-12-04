@@ -42,29 +42,61 @@ TRR=$(curl -s http://localhost:$PORT/api/mapdata | jq -r '.defs.Turkey.regions[0
 api /api/admin/war "{\"from\":\"Egypt\",\"to\":\"Libya\",\"regionId\":\"$LYR\"}" "$T1" > /dev/null
 api /api/admin/war "{\"from\":\"Syria\",\"to\":\"Turkey\",\"regionId\":\"$TRR\"}" "$T1" > /dev/null
 
-# richer world: shop stock, a few real hits, market listings
-api /api/admin/give '{"name":"sara","money":9000}' "$T1" > /dev/null
-api /api/admin/give '{"name":"lina","money":9000}' "$T1" > /dev/null
+# richer world: gear for several players, landed hits with distinct names, fuller market
+api /api/admin/give '{"name":"sara","money":9000,"bars":true,"ammo":40}' "$T1" > /dev/null
+api /api/admin/give '{"name":"lina","money":9000,"bars":true,"ammo":40}' "$T1" > /dev/null
+api /api/admin/give '{"name":"omar","money":9000,"bars":true,"ammo":40}' "$T1" > /dev/null
+api /api/admin/give '{"name":"karim","money":9000,"bars":true,"ammo":40}' "$T1" > /dev/null
+api /api/admin/give '{"name":"nour","money":9000}' "$T1" > /dev/null
 api /api/buy '{"kind":"weapon","id":1}' "$T1" > /dev/null
 api /api/buy '{"kind":"weapon","id":2}' "$T1" > /dev/null
 api /api/buy '{"kind":"armor","id":1}' "$T1" > /dev/null
 api /api/buy '{"kind":"food","id":"meal"}' "$T1" > /dev/null
-for i in 1 2 3; do api /api/hit "{\"warId\":1,\"ammo\":\"none\"}" "$T1"; echo; done
-api /api/hit '{"warId":1,"ammo":"none"}' "$T2" > /dev/null
-api /api/hit '{"warId":1,"ammo":"none"}' "$T4" > /dev/null
 api /api/buy '{"kind":"weapon","id":1}' "$T2" > /dev/null
 api /api/buy '{"kind":"weapon","id":2}' "$T2" > /dev/null
-api /api/market/sell '{"kind":"weapon","idx":1,"price":900}' "$T2"; echo
+api /api/buy '{"kind":"armor","id":1}' "$T2" > /dev/null
+api /api/buy '{"kind":"weapon","id":2}' "$T4" > /dev/null
 api /api/buy '{"kind":"armor","id":1}' "$T4" > /dev/null
+api /api/buy '{"kind":"weapon","id":1}' "$T3" > /dev/null
+api /api/buy '{"kind":"weapon","id":1}' "$T6" > /dev/null
+
+ahit() { api /api/admin/hit "{\"warId\":$1,\"name\":\"$2\",\"ammo\":\"$3\"}" "$T1" | jq -c '{dmg,crit}'; }
+ahit 1 raad mid
+ahit 1 sara light
+ahit 1 raad mid
+ahit 1 lina light
+ahit 1 sara light
+ahit 1 lina light
+ahit 2 omar light
+ahit 2 karim light
+
+# market: several sellers, several tiers
+api /api/market/sell '{"kind":"weapon","idx":1,"price":900}' "$T2"; echo
 api /api/buy '{"kind":"armor","id":2}' "$T4" > /dev/null
 api /api/market/sell '{"kind":"armor","idx":1,"price":750}' "$T4"; echo
 api /api/buy '{"kind":"weapon","id":4}' "$T1" > /dev/null
 api /api/buy '{"kind":"weapon","id":3}' "$T1" > /dev/null
-api /api/buy '{"kind":"armor","id":4}' "$T1" > /dev/null
+api /api/buy '{"kind":"weapon","id":3}' "$T1" > /dev/null
 api /api/market/sell '{"kind":"weapon","idx":4,"price":8200}' "$T1"; echo
 api /api/market/sell '{"kind":"weapon","idx":3,"price":3900}' "$T1"; echo
+api /api/buy '{"kind":"armor","id":4}' "$T1" > /dev/null
+api /api/buy '{"kind":"armor","id":4}' "$T1" > /dev/null
 api /api/market/sell '{"kind":"armor","idx":4,"price":5200}' "$T1"; echo
+api /api/buy '{"kind":"weapon","id":2}' "$T6" > /dev/null
+api /api/market/sell '{"kind":"weapon","idx":1,"price":260}' "$T6"; echo
+api /api/buy '{"kind":"weapon","id":3}' "$T5" > /dev/null
+api /api/buy '{"kind":"weapon","id":3}' "$T5" > /dev/null
+api /api/market/sell '{"kind":"weapon","idx":3,"price":2100}' "$T5"; echo
+api /api/buy '{"kind":"armor","id":2}' "$T3" > /dev/null
+api /api/buy '{"kind":"armor","id":2}' "$T3" > /dev/null
+api /api/market/sell '{"kind":"armor","idx":2,"price":650}' "$T3"; echo
+api /api/buy '{"kind":"armor","id":3}' "$T2" > /dev/null
+api /api/buy '{"kind":"armor","id":3}' "$T2" > /dev/null
+api /api/market/sell '{"kind":"armor","idx":3,"price":1450}' "$T2"; echo
+api /api/admin/give '{"name":"raad","goods":{"iron":40,"wheat":60}}' "$T1" > /dev/null
+api /api/admin/give '{"name":"sara","goods":{"wheat":25}}' "$T1" > /dev/null
 api /api/market/sell '{"kind":"good","good":"iron","qty":5,"price":40}' "$T1" > /dev/null
+api /api/market/sell '{"kind":"good","good":"wheat","qty":12,"price":9}' "$T2" > /dev/null
 
 api /api/chat '{"channel":"global","text":"مبروك على الحلف الجديد"}' "$T2" > /dev/null
 api /api/chat '{"channel":"global","text":"حد عنده حديد للبيع؟"}' "$T4" > /dev/null
