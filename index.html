@@ -429,6 +429,7 @@ label{font-weight:700}
 .xp{font-size:13.5px;line-height:1.75;color:var(--muted);background:rgba(88,166,255,.08);border-inline-start:3px solid var(--blue);border-radius:8px;padding:9px 12px;margin:0 0 14px}
 .xp.s{font-size:12px;line-height:1.55;margin:6px 0 0;padding:5px 9px;font-weight:500}
 .xp .en{display:none;direction:ltr;text-align:left}
+.en{display:none}html[data-lang=en] .en{display:inline}html[data-lang=en] .ar{display:none}
 html[data-lang=en] .xp .ar{display:none}
 html[data-lang=en] .xp .en{display:block}
 </style>
@@ -1165,7 +1166,8 @@ const EN_PHRASES=Object.entries({"الصحة":"Health","🌍 ترتيب دولت
 const EN_WORDS = new Set(['الصحة','الجوع','ضربات','س','ساعة','ضرر','حبة','مع','من','بعد','بيع','أكل','قطعة','ضربة','الأكل','الحبة','وحدة','نقطة','سكراب','أكياس','خبز','سمك','ورق','خشب','حديد','قمح','ساعات','مربعات','وجبة','خامات','إجمالي','فرق','صندوق','تقدير','ستيك']);
 function enDynamic(raw){
   let t = raw.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\u066B/g, '.').replace(/\u066C/g, ',').replace(/\u060C/g, ',').replace(/(\d)\s*م(?![\u0600-\u06FF])/g, '$1 PM').replace(/(\d)\s*ص(?![\u0600-\u06FF])/g, '$1 AM');
-  for(const [a, e] of EN_PHRASES){
+  for(const [a0, e] of EN_PHRASES){
+    const a = a0.replace(/\u060C/g, ',');
     if(t.indexOf(a) < 0) continue;
     if(EN_WORDS.has(a)){ const re = new RegExp('(^|[^\\u0621-\\u064A])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\u0621-\\u064A])', 'g'); t = t.replace(re, (m, p) => p + e); }
     else t = t.split(a).join(e);
@@ -1413,7 +1415,7 @@ function fmtBig(v){
   if(a >= 1e3) return sg + d(a / 1e3) + 'K';
   return sg + Math.round(a).toLocaleString();
 }
-function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
+function xpHtml(ar, en, small){ if(en==null) en=ar; return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
 // ---- request scheduler: keeps RAAD under the API limit (100/min anonymous, 200/min with a key) ----
 const __RQ = { q: [], active: 0, starts: [], pausedUntil: 0, total: 0, byProc: {}, timer: null };
 const RQ_PRIO = { 'gameConfig.getDates': 0, 'user.getUserById': 0, 'user.getUserLite': 0, 'ranking.getRankingAround': 4, 'search.searchUsers': 0, 'inventory.fetchCurrentEquipment': 1, 'company.getCompanies': 2, 'itemTrading.getPrices': 2, 'company.getById': 3 };
@@ -4816,7 +4818,7 @@ recalcAll();
 
 
 // ===== v5.4: plain-language explanations under every card / section / number (Arabic + English) =====
-function xpHtml(ar, en, small){ return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
+function xpHtml(ar, en, small){ if(en==null) en=ar; return `<div class="xp${small ? ' s' : ''}"><span class="ar">${ar}</span><span class="en">${en}</span></div>`; }
 const XP_TITLES = [
   ['بطاقة اللاعب', 'اكتب اسمك في اللعبة واضغط «جلب البيانات». الموقع بيسحب ليفلك وسكيلاتك والجير اللي لابسه ومصانعك من API اللعبة الرسمي، وبعدها كل التابات بتشتغل على أرقامك أنت.', 'Type your in-game name and press Fetch. RAAD reads your level, skills, equipped gear and companies from the official game API, then every tab uses your own numbers.'],
   ['نظرة شاملة', 'ملخص سريع لأهم الأرقام. اضغط على أي كارت يفتحلك التاب الخاص بيه بالتفصيل.', 'A quick summary of the key numbers. Tap a card to open its tab.'],
