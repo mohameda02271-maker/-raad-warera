@@ -1652,7 +1652,7 @@ const server = http.createServer(async (req, res) => {
             mark(); save();
             return json(res, 200, { ok: true });
         }
-        if (P === '/api/admin/hit') { // seed/demo tool: lands a real-formula hit as a named player, no costs
+        if (P === '/api/admin/hit' && process.env.RAAD_TEST_HARNESS === '1') { // test-only seed tool, off unless RAAD_TEST_HARNESS=1: lands a real-formula hit as a named player, no costs
             const w = db.wars[Number(body.warId)];
             const t = db.users[String(body.name || '')]?.player;
             if (need(w && t, 'بيانات غلط')) return;

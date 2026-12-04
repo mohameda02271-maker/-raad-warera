@@ -5,7 +5,7 @@ cd /downloads/raad-server
 PORT=3112
 DATA=/tmp/ui.json
 rm -f "$DATA"
-ADMIN_SECRET=s DATA_FILE="$DATA" PORT=$PORT node server.js > /tmp/ui.log 2>&1 &
+RAAD_TEST_HARNESS=1 ADMIN_SECRET=s DATA_FILE="$DATA" PORT=$PORT node server.js > /tmp/ui.log 2>&1 &
 SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT
 for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:$PORT/ && break; sleep 0.25; done

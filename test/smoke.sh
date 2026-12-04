@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 PORT=${SMOKE_PORT:-3399}
 DATA=$(mktemp /tmp/raad-smoke-XXXX.json)
 rm -f "$DATA"
-ADMIN_SECRET=s DATA_FILE="$DATA" PORT=$PORT node server.js > /tmp/raad-smoke.log 2>&1 &
+RAAD_TEST_HARNESS=1 ADMIN_SECRET=s DATA_FILE="$DATA" PORT=$PORT node server.js > /tmp/raad-smoke.log 2>&1 &
 SRV=$!
 trap 'kill $SRV 2>/dev/null; rm -f "$DATA"' EXIT
 for i in $(seq 1 40); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep 0.25; done
@@ -60,6 +60,16 @@ SRV=$!
 for i in $(seq 1 40); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep 0.25; done
 T1B=$(api /api/login '{"name":"owner","pass":"p"}' | jq -r .token)
 okv "world survives restart" "$(curl -s -H "x-token: $T1B" "http://localhost:$PORT/api/state")" '.you.country=="Egypt" and (.wars|length)>=1'
+
+# gate check: a server started WITHOUT the harness flag must 404 the harness route (admin token, valid body)
+kill $SRV 2>/dev/null; sleep 0.4
+ADMIN_SECRET=s DATA_FILE="$DATA" PORT=$PORT node server.js >> /tmp/raad-smoke.log 2>&1 &
+SRV=$!
+for i in $(seq 1 40); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep 0.25; done
+T1C=$(api /api/login '{"name":"owner","pass":"p"}' | jq -r .token)
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://localhost:$PORT/api/admin/hit" -H 'content-type: application/json' -H "x-token: $T1C" -d '{"warId":1,"name":"owner","ammo":"mid"}')
+[ "$CODE" = "404" ] && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: admin/hit without flag returned $CODE (want 404)"; }
+okv "other admin routes still work without flag" "$(api /api/admin/give '{"name":"owner","money":1}' "$T1C")" '.ok==true'
 
 echo "smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
