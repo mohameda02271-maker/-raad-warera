@@ -1220,6 +1220,7 @@ function saveKeys(){
   localStorage.setItem('raad_gemini_key', $('geminiKey').value.trim());
   updateAiBadge();
   if(typeof updateKeyStatus === 'function') updateKeyStatus();
+  if(/^wae_/i.test(($('wareraKey').value||'').trim()) && !state.userId && !($('playerInput').value||'').trim()) $('playerInput').focus();
 }
 
 function loadKeys(){
@@ -1234,7 +1235,7 @@ function updateKeyStatus(){
   const k = ($('wareraKey').value || '').trim();
   if(!k){ el.textContent = 'لا يوجد مفتاح: يعمل الموقع بالقراءة العامة (حدّها 100 طلب في الدقيقة).'; return; }
   const ok = /^wae_/i.test(k);
-  el.innerHTML = ok ? `✅ مفتاح محفوظ (${escapeHtml(k.slice(0, 4))}…${escapeHtml(k.slice(-4))}) ويُرسل إلى api2.warera.io فقط.` : '⚠️ المفتاح لا يبدأ بـ wae_، تأكد أنك نسخته كاملاً.';
+  el.innerHTML = ok ? `✅ مفتاح محفوظ (${escapeHtml(k.slice(0, 4))}…${escapeHtml(k.slice(-4))}) ويُرسل إلى api2.warera.io فقط.` + (state.userId ? '' : '<br><b>المفتاح لوحده مش بيربط حساب:</b> اكتب اسمك في اللعبة في خانة «اسم اللاعب» فوق واضغط «جلب البيانات».') : '⚠️ المفتاح لا يبدأ بـ wae_، تأكد أنك نسخته كاملاً.';
 }
 
 function toggleKeyVisible(){
@@ -1458,9 +1459,10 @@ const u286H = (ar, en) => xpHtml(ar, en, true);
 
 function updUnitCalc(){
   const out = $('upd286UnitOut'); if(!out) return;
-  const place = Math.max(1, Math.min(8, Math.floor(+(($('upd286Place') || {}).value || 1))));
+  const place = Math.max(0, Math.min(8, Math.floor(+(($('upd286Place') || {}).value || 0))));
   try{ localStorage.setItem('raad_u286_place', String(place)); }catch(_){}
   const info = window.susMuInfo || {};
+  if(!place){ out.innerHTML = u286H('الـAPI مش بيطلّع مركز وحدتك في الدوري، فاكتبه إنت من صفحة الدوري في اللعبة (1-8) ونحسب الجايزة ونصيبك. مفيش مركز افتراضي.', 'The API does not expose your unit league place, so type it from the league page in the game (1-8) and we compute the prize and your share. No default place is assumed.'); return; }
   const base = U286.placeBase(place), mult = info.div ? U286.divMult(info.div) : 0;
   if(!base || !mult){
     out.innerHTML = u286H('اختار مركز من 1 لـ8 وجيب بياناتك الأول علشان مضاعف قسم وحدتك يتحسب.', 'Pick a place from 1 to 8 and fetch your data first so your unit division multiplier is known.');
@@ -1512,14 +1514,14 @@ function renderUpdateCard(){
   // unit league
   const divTxt = info.div ? (info.divName + ' · ' + pct(U286.divMult(info.div))) : '—';
   const divTxtAr = info.div ? (info.divNameAr + ' · ' + pct(U286.divMult(info.div))) : '—';
-  const placeVal = Math.max(1, Math.min(8, Math.floor(+((localStorage.getItem('raad_u286_place')) || 1))));
+  const placeVal = (localStorage.getItem('raad_u286_place') || '');
   html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + u286B('🛡️ دوري الوحدات (من 7 ديسمبر)', '🛡️ Unit league (from Dec 7)') + '</span></div>'
     + '<div class="grid-2" style="margin-bottom:8px">'
     + u286R('قسم وحدتك (من الـAPI)', 'Your unit division (API)', info.div ? '<span class="ar">' + divTxtAr + '</span><span class="en">' + divTxt + '</span>' : '—')
     + u286R('مقاتلين وحدتك (من الـAPI)', 'Fighters in your unit (API)', info.fighters || '—')
     + '</div>'
-    + '<div class="pk-cons-item" style="margin-bottom:8px"><span>' + u286B('مركز وحدتك في الدوري', 'Your unit league place') + '</span>'
-    + '<input id="upd286Place" type="number" min="1" max="8" value="' + placeVal + '" oninput="updUnitCalc()" style="width:90px;text-align:center"></div>'
+    + '<div class="pk-cons-item" style="margin-bottom:8px"><span>' + u286B('مركز وحدتك في الدوري (يدوي من اللعبة)', 'Your unit league place (manual, from the game)') + '</span>'
+    + '<input id="upd286Place" type="number" min="1" max="8" value="' + placeVal + '" placeholder="1-8" oninput="updUnitCalc()" style="width:90px;text-align:center"></div>'
     + '<div id="upd286UnitOut"></div>'
     + u286H('المركز الأول 250 × مضاعف القسم لحد 182 للتامن (المقال)، والمضاعف من ×1 في Bronze III لحد ×69 في Master III (+1.3 لكل قسم، ×1.38 عند طلوع فئة). كل الوحدات في نفس المركز بتتقاضى، ونصيب العضو 20% كحد أقصى: الزيادة بتتوزع على الباقي بالضرر، ولو الوحدة أقل من 5 مقاتلين الباقي بيضيع. الأرقام من الـAPI للقسم وعدد المقاتلين، والجوائز من المقال الرسمي.',
              '1st place 250 x the division multiplier down to 182 for 8th (article), with the multiplier running x1 at Bronze III to x69 at Master III (+1.3 per division, x1.38 into the next tier). Every unit at a place gets paid, and a member is capped at 20%: the extra goes to the others by damage, and with fewer than 5 fighters the rest is lost. Division and fighter count come from the API; prizes come from the official article.');
@@ -3221,8 +3223,8 @@ async function renderStanding(){
   const [oth, cR, mR] = await Promise.all([Promise.all(OTHER.map(o => getF(o[1]))), ctry ? getF('weeklyUserDamages', { countryId: ctry }) : null, muid ? getF('weeklyUserDamages', { muId: muid }) : null]);
   const gen = (title, r) => { if(!r) return ''; const g = r.above ? Math.max(0, r.above.value - r.me.value) : 0; const nn = v => fmtBig(+(+v).toFixed(2)); return `<div class="pk-cons-item"><span>${title}</span><b dir="ltr">#${r.me.rank.toLocaleString()} · ${tierAr[r.me.tier] || r.me.tier}</b></div><div class="hint" style="margin:0 0 8px">القيمة: <b>${nn(r.me.value)}</b>${r.above ? ` · ناقصك <b style="color:var(--gold)">${nn(g)}</b> علشان تعدي اللي قدامك` : ''}</div>`; };
   const SA = window.susAuto || {};
-  const rkCard = SA.rankLvl ? `<div class="pk-cons-item"><span>🎖️ الرتبة العسكرية</span><b dir="ltr">${SA.rankLvl}</b></div><div class="hint" style="margin:0 0 8px">بونص الضرب من الرتبة: <b style="color:var(--gold)">+${SA.rank}%</b> (من الـ API، محسوب في كل أرقام الضرر) · ضررك الكلي: <b>${fmtBig(SA.dmgTotal)}</b>.<br>حدود الرتب مش موجودة في الـ API، فمقدرش أحسب الضرر المطلوب للرتبة الجاية بدقة.</div>` : '';
-  const extra = rkCard + `<div class="hint" style="margin:10px 0 4px"><b>📍 ترتيبك جوه دولتك ووحدتك (ضرر الأسبوع)</b></div>` + gen('🌍 أقرب لاعب فوقك في دولتك', cR) + genF('🛡️ أقرب لاعب فوقك في وحدتك', mR)
+  const rkCard = SA.rankLvl ? `<div class="pk-cons-item"><span>🎖️ الرتبة العسكرية (رقم من الـAPI)</span><b dir="ltr">${SA.rankLvl}</b></div><div class="hint" style="margin:0 0 8px">بونص الضرب من الرتبة: <b style="color:var(--gold)">+${SA.rank}%</b> (من الـ API، محسوب في كل أرقام الضرر) · ضررك الكلي: <b>${fmtBig(SA.dmgTotal)}</b>.<br>حدود الرتب مش موجودة في الـ API، فمقدرش أحسب الضرر المطلوب للرتبة الجاية بدقة.</div>` : '';
+  const extra = rkCard + `<div class="hint" style="margin:10px 0 4px"><b>📍 أقرب اللاعبين فوقك في دولتك ووحدتك (ضرر الأسبوع)</b></div>` + gen('🌍 أقرب لاعب فوقك في دولتك (ترتيبه عالمي)', cR) + gen('🛡️ أقرب لاعب فوقك في وحدتك (ترتيبه عالمي)', mR)
     + `<div class="hint" style="margin:10px 0 4px"><b>📊 باقي الترتيبات العامة (كلها من الـ API)</b></div>` + OTHER.map((o, i) => gen(o[0], oth[i])).join('');
   el.innerHTML = xpHtml('ده ترتيبك الحقيقي بين كل اللاعبين من الـ API. الأسبوعي بيتصفّر كل أسبوع. «عشان تطلع مركز» = الضرر اللي ناقصك علشان تعدي اللي قدامك.', 'Your real rank among all players from the API. Weekly resets every week. The gap is the damage you need to pass the player right above you.') + line('⚔️ ضرر الأسبوع', w) + line('🏆 إجمالي الضرر', all) + ((cw || ca) ? `<div class="hint" style="margin:10px 0 4px"><b>🌍 ترتيب دولتك بين كل الدول (مجموع ضرر كل مواطنيها)</b></div>` + line('🌍 دولتك · ضرر الأسبوع', cw) + line('🌍 دولتك · إجمالي الضرر', ca) : '') + extra;
   { // income sources list + league income (league payouts observed in-game 30 Nov 2026, not in API/config)
