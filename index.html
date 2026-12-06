@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.23</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.24</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -557,6 +557,10 @@ html[data-lang=en] .xp .en{display:block}
       </div>
     </div>
     <div class="card" id="standingCard"><div class="card-title"><span>🏅 ترتيبك في اللعبة</span></div><div id="standingBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان يظهر ترتيبك.</div></div>
+    <div class="card" id="upd286Card">
+      <div class="card-title"><span>🧬 تحديث WarEra v0.28.6 — الماستري ودوري الوحدات والأدوات والمهام</span><span class="badge">v0.28.6</span></div>
+      <div id="upd286Body" class="hint">اكتب اسمك واضغط «جلب البيانات» علشان الأرقام تتحسب من حسابك الحقيقي.</div>
+    </div>
     <div class="card" id="countryMuCard"><div class="card-title"><span>🛡️ أقوى الوحدات واللاعبين في دولتك</span></div><div id="countryMuBody" class="hint">اكتب اسمك واضغط جلب البيانات علشان تظهر وحدات دولتك.</div></div>
   </section>
 
@@ -1147,6 +1151,7 @@ function normalizeAr(str){
 
 function navTo(name){
   if(name === 'market'){ try{ renderOrderBook(); }catch(_){} }
+  if(name === 'home'){ try{ renderUpdateCard(); loadUpdateMuInfo(); }catch(_){} }
   if(name === 'ai'){ try{ if(!window.__advShown || window.__advShown !== state.userId){ if(window.susSkills){ window.__advShown = state.userId; setTimeout(() => appendMsg(advisorText('all'), 'ai'), 50); } } }catch(_){} }
   try{ if(typeof injectExplanations === 'function') injectExplanations(); }catch(_){}
   document.querySelectorAll('.tab-view').forEach(el=>el.classList.remove('active'));
@@ -1405,6 +1410,174 @@ async function runPlayerSplit(force){
 const TRPC_LS_TTL = { 'search.searchUsers': 24*3600e3, 'country.getAllCountries': 24*3600e3, 'country.getCountryById': 600e3, 'country.getById': 600e3, 'mu.getById': 600e3, 'transaction.getPaginatedTransactions': 30*60e3, 'militaryUnit.getById': 600e3, 'gameStat.getEquipmentAvgByCode': 6*3600e3, 'company.getById': 15*60e3, 'company.getCompanies': 10*60e3 };
 const TRPC_MEM_TTL = { 'user.getUserById': 8000, 'inventory.fetchCurrentEquipment': 8000, 'itemTrading.getPrices': 45000, 'tradingOrder.getTopOrders': 20000 };
 const __trpcMem = {};
+
+// ===== WarEra v0.28.6 alignment (Prestige -> Mastery): mastery + level cap, league rating,
+// unit league divisions/prizes, tool hammers + crafting, recruiting, mission targets.
+// XP totals 1-50 are the real in-game table; 51-70 follow the official article (10,000 at 51, +20% each).
+const U286 = (function(){
+  const XP = {1:0,2:100,3:200,4:300,5:500,6:700,7:900,8:1200,9:1600,10:2100,11:2700,12:3400,13:4200,14:5100,15:6100,16:7200,17:8400,18:9700,19:11100,20:12600,21:14200,22:15900,23:17700,24:19600,25:21600,26:23600,27:25600,28:27600,29:29600,30:31600,31:34100,32:36600,33:39100,34:41600,35:44100,36:46600,37:49100,38:51600,39:54100,40:56600,41:59600,42:62600,43:65600,44:68600,45:71600,46:74600,47:77600,48:80600,49:83600,50:86600,51:96600,52:108600,53:123000,54:140280,55:161016,56:185899,57:215759,58:251591,59:294589,60:346187,61:408104,62:482405,63:571566,64:678559,65:806951,66:961021,67:1145906,68:1367767,69:1634000,70:1953480};
+  const MAXLV = 70;
+  const TIER = ['Bronze','Silver','Gold','Platinum','Diamond','Master'];
+  const TIER_AR = ['برونزي','فضي','ذهبي','بلاتيني','ماسي','ماستر'];
+  const ROM = ['I','II','III'];
+  const HAMMERS = [
+    {code:'hammer1', en:"Cracked Hammer",      ar:'مطرقة مشروخة',  rar:'Common',    rarAr:'عادية',   prod:'3-6',   scraps:6,    steel:1},
+    {code:'hammer2', en:"Blacksmith's Hammer", ar:'مطرقة الحداد',   rar:'Uncommon',  rarAr:'غير شائعة', prod:'7-12',  scraps:18,   steel:2},
+    {code:'hammer3', en:'Forge Hammer',        ar:'مطرقة الكور',    rar:'Rare',      rarAr:'نادرة',   prod:'13-20', scraps:54,   steel:4},
+    {code:'hammer4', en:'Anvilbreaker',        ar:'كاسر السندان',   rar:'Epic',      rarAr:'ملحمية',  prod:'21-30', scraps:162,  steel:8},
+    {code:'hammer5', en:'Molten Maul',         ar:'المرزبة المنصهرة', rar:'Legendary', rarAr:'أسطورية', prod:'31-45', scraps:486,  steel:16},
+    {code:'hammer6', en:'Starforge Hammer',    ar:'مطرقة نجم الحدادة', rar:'Mythic',  rarAr:'خرافية',  prod:'46-65', scraps:1458, steel:32}
+  ];
+  // Division multiplier: x1 at Bronze III, x1.3 per division inside a tier, x1.38 into the next tier.
+  // Article endpoints check out: Gold III = x5.44 (1,360 / 250), Master III = x69 (17,250 / 250).
+  function divMult(d){
+    if(!(d > 3)) return 1;
+    let m = 1;
+    for(let i = 4; i <= d; i++) m *= (i % 3 === 1) ? 1.38 : 1.3;
+    return m;
+  }
+  function divName(d){ if(!(d >= 1)) return ''; const i = Math.min(17, d - 1); return TIER[Math.floor(i / 3)] + ' ' + ROM[i % 3]; }
+  function divNameAr(d){ if(!(d >= 1)) return ''; const i = Math.min(17, d - 1); return TIER_AR[Math.floor(i / 3)] + ' ' + ROM[i % 3]; }
+  // Money by place: article gives 250 (1st) down to 182 (8th); places between follow the same
+  // geometric curve the old table used (0.7-ish steps), so 1st/8th match the article exactly.
+  function placeBase(place){
+    if(!(place >= 1 && place <= 8)) return 0;
+    return 250 * Math.pow(182 / 250, (place - 1) / 7);
+  }
+  function missionMult(level){
+    const L = Math.min(50, Math.max(1, +level || 1));
+    if(L <= 5) return 3.1;
+    if(L <= 25) return 3.1 + (4.8 - 3.1) * (L - 5) / 20;
+    return 4.8 + (5.8 - 4.8) * (L - 25) / 25;
+  }
+  return { XP, MAXLV, TIER, TIER_AR, ROM, HAMMERS, divMult, divName, divNameAr, placeBase, missionMult };
+})();
+const u286B = (ar, en) => `<span class="ar">${ar}</span><span class="en">${en}</span>`;
+const u286R = (ar, en, val) => `<div class="pk-cons-item"><span>${u286B(ar, en)}</span><b dir="ltr">${val}</b></div>`;
+const u286H = (ar, en) => xpHtml(ar, en, true);
+
+function updUnitCalc(){
+  const out = $('upd286UnitOut'); if(!out) return;
+  const place = Math.max(1, Math.min(8, Math.floor(+(($('upd286Place') || {}).value || 1))));
+  try{ localStorage.setItem('raad_u286_place', String(place)); }catch(_){}
+  const info = window.susMuInfo || {};
+  const base = U286.placeBase(place), mult = info.div ? U286.divMult(info.div) : 0;
+  if(!base || !mult){
+    out.innerHTML = u286H('اختار مركز من 1 لـ8 وجيب بياناتك الأول علشان مضاعف قسم وحدتك يتحسب.', 'Pick a place from 1 to 8 and fetch your data first so your unit division multiplier is known.');
+    return;
+  }
+  const pool = base * mult, fighters = Math.max(0, +info.fighters || 0);
+  const sharePct = Math.min(0.2, fighters ? 1 / fighters : 0.2);
+  const share = pool * sharePct;
+  const cases = [15, 10, 6][place - 1] || 0;
+  const elite = place === 1 ? 1 : 0;
+  const usd = v => '$' + Math.round(v).toLocaleString();
+  out.innerHTML = u286R('إجمالي جائزة الوحدة', 'Unit prize pool', usd(pool))
+    + u286R('نصيبك الأسبوعي', 'Your weekly share', fighters ? usd(share) + ' · ' + Math.round(sharePct * 100) + '%' : '—')
+    + u286R('صناديق المركز', 'Cases for this place', cases ? (cases + (elite ? ' + ' + elite + ' Elite' : '')) : '—')
+    + u286H(fighters ? `الجائزة × ${Math.round(mult * 100) / 100} (قسم ${info.divName || ''}) · ${fighters} مقاتل في وحدتك، وكل عضو سقفه 20%${fighters < 5 ? ' — أقل من 5 مقاتلين فالباقي بيضيع' : ''}.` : 'عدد المقاتلين مش متاح دلوقتي فحسبنا نصيبك على سقف 20%.',
+             fighters ? `Prize x ${Math.round(mult * 100) / 100} (${info.divName || ''}) · ${fighters} fighters in your unit, capped at 20% per member${fighters < 5 ? ' - under 5 fighters the rest is lost' : ''}.` : 'Fighter count unavailable right now, so the share is computed at the 20% cap.');
+}
+
+function renderUpdateCard(){
+  const el = $('upd286Body'); if(!el) return;
+  const lv = Math.max(1, Math.min(U286.MAXLV, Math.floor(+state.playerLevel || 1)));
+  const mp = Math.max(0, lv - 50);
+  const rating = Math.min(50, lv) + 3 * mp;
+  const L = window.susLeveling || {};
+  const totalXp = Number.isFinite(+L.totalXp) && +L.totalXp > 0 ? +L.totalXp : null;
+  const xpNext = U286.XP[Math.min(U286.MAXLV, lv + 1)];
+  const toNext = (totalXp != null && xpNext != null && lv < U286.MAXLV) ? Math.max(0, xpNext - totalXp) : null;
+  const toMax = (totalXp != null && lv < U286.MAXLV) ? Math.max(0, U286.XP[U286.MAXLV] - totalXp) : null;
+  const skillCap = Math.min(lv, 50) * 4;
+  const pts = Number(L.totalSkillPoints) || (skillCap);
+  const hp = +(window.susVitals && window.susVitals.hp && window.susVitals.hp.max) || +(($('inHpMax') || {}).value) || 0;
+  const mMult = U286.missionMult(lv);
+  const hits = hp ? Math.round(hp * 0.15) : 0;
+  const info = window.susMuInfo || {};
+  const fmtN = v => fmtBig(Math.round(v));
+  const pct = v => (Math.round(v * 100) / 100) + '×';
+
+  let html = '<div class="grid-2" style="margin-bottom:8px">'
+    + u286R('ليفلك / السقف الجديد', 'Your level / new cap', 'Lv.' + lv + ' / ' + U286.MAXLV)
+    + u286R('نقاط الماستري (كل ليفل فوق 50)', 'Mastery points (1 per level past 50)', mp)
+    + u286R('تقييم الدوري: Level + 3×Mastery', 'League rating: level + 3 per mastery', rating)
+    + u286R('نقاط مهاراتك / السقف', 'Your skill points / cap', pts + ' / ' + skillCap)
+    + '</div>'
+    + u286H(totalXp != null ? (lv < U286.MAXLV ? `باقي <b>${fmtN(toNext)}</b> XP لليفل ${lv + 1} · باقي <b>${fmtN(toMax)}</b> XP لليفل ${U286.MAXLV} (إجمالي XP عندك ${fmtN(totalXp)}).` : `إنت على السقف ${U286.MAXLV} — مفيش ليفل بعد كده.`) : 'جيب بيانات لاعب علشان نقرا XP الحقيقي من الـAPI.',
+             totalXp != null ? (lv < U286.MAXLV ? `<b>${fmtN(toNext)}</b> XP to level ${lv + 1} · <b>${fmtN(toMax)}</b> XP to level ${U286.MAXLV} (your total XP ${fmtN(totalXp)}).` : `You are at the ${U286.MAXLV} cap - there is no next level.`) : 'Fetch a player to read the real XP from the API.')
+    + u286H('الليفل 51 بياخد 10,000 XP وكل ليفل بعده +20%. مفيش بريستيج ولا تصفير، والليفلات فوق 50 بتتحسب 50 في المهام وتطوير الأقاليم والبطولات، وبتدي نقاط ماستري بدل نقاط المهارات. (المقال الرسمي v0.28.6 + إعدادات اللعبة)',
+             'Level 51 takes 10,000 XP and every level after adds 20%. No prestige and no reset; levels past 50 count as 50 for missions, region development and tournaments, and they give mastery points instead of skill points. (official v0.28.6 article + game config)');
+
+  // unit league
+  const divTxt = info.div ? (info.divName + ' · ' + pct(U286.divMult(info.div))) : '—';
+  const divTxtAr = info.div ? (info.divNameAr + ' · ' + pct(U286.divMult(info.div))) : '—';
+  const placeVal = Math.max(1, Math.min(8, Math.floor(+((localStorage.getItem('raad_u286_place')) || 1))));
+  html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + u286B('🛡️ دوري الوحدات (من 7 ديسمبر)', '🛡️ Unit league (from Dec 7)') + '</span></div>'
+    + '<div class="grid-2" style="margin-bottom:8px">'
+    + u286R('قسم وحدتك (من الـAPI)', 'Your unit division (API)', info.div ? '<span class="ar">' + divTxtAr + '</span><span class="en">' + divTxt + '</span>' : '—')
+    + u286R('مقاتلين وحدتك (من الـAPI)', 'Fighters in your unit (API)', info.fighters || '—')
+    + '</div>'
+    + '<div class="pk-cons-item" style="margin-bottom:8px"><span>' + u286B('مركز وحدتك في الدوري', 'Your unit league place') + '</span>'
+    + '<input id="upd286Place" type="number" min="1" max="8" value="' + placeVal + '" oninput="updUnitCalc()" style="width:90px;text-align:center"></div>'
+    + '<div id="upd286UnitOut"></div>'
+    + u286H('المركز الأول 250 × مضاعف القسم لحد 182 للتامن (المقال)، والمضاعف من ×1 في Bronze III لحد ×69 في Master III (+1.3 لكل قسم، ×1.38 عند طلوع فئة). كل الوحدات في نفس المركز بتتقاضى، ونصيب العضو 20% كحد أقصى: الزيادة بتتوزع على الباقي بالضرر، ولو الوحدة أقل من 5 مقاتلين الباقي بيضيع. الأرقام من الـAPI للقسم وعدد المقاتلين، والجوائز من المقال الرسمي.',
+             '1st place 250 x the division multiplier down to 182 for 8th (article), with the multiplier running x1 at Bronze III to x69 at Master III (+1.3 per division, x1.38 into the next tier). Every unit at a place gets paid, and a member is capped at 20%: the extra goes to the others by damage, and with fewer than 5 fighters the rest is lost. Division and fighter count come from the API; prizes come from the official article.');
+
+  // tools
+  html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + u286B('🔨 الأدوات: مطرقة واحدة لكل فئة + تصنيعها', '🔨 Tools: one hammer per tier + crafting') + '</span></div>'
+    + '<div style="overflow-x:auto"><table style="font-size:12px"><thead><tr><th>' + u286B('الفئة', 'Tier') + '</th><th>' + u286B('الأداة', 'Tool') + '</th><th>' + u286B('الإنتاج', 'Production') + '</th><th>' + u286B('التصنيع', 'Crafting') + '</th></tr></thead><tbody>'
+    + U286.HAMMERS.map(h => '<tr><td>' + u286B(h.rarAr, h.rar) + '</td><td>' + u286B(h.ar, h.en) + '</td><td dir="ltr">' + h.prod + '</td><td dir="ltr">' + h.scraps + ' scraps + ' + h.steel + ' steel</td></tr>').join('')
+    + '</tbody></table></div>'
+    + u286H('تكلفة التصنيع = خردة أدوات + صول (6 و1 للعادية لحد 1,458 و32 للخرافية، ×3 للخردة و×2 للصول كل فئة). أي أداة بتشتغل في أي شركة، والأداة المكسورة بتتحسب كأنها مش موجودة (بونص Handy بيقف وImproviser بيشتغل).',
+             'Crafting cost = tool scraps + steel (6 and 1 at common up to 1,458 and 32 at mythic, x3 scraps and x2 steel per tier). Any tool works in any company, and a broken tool counts as no tool (Handy stops, Improviser kicks in).');
+
+  // recruiting
+  html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + u286B('👷 التوظيف', '👷 Recruiting') + '</span></div>'
+    + '<div class="grid-2" style="margin-bottom:8px">'
+    + u286R('مرشحين جدد', 'New candidates', '3 / 10 ⚡')
+    + u286R('ريرول اليد', 'Reroll a hand', '10 ⚡')
+    + u286R('التوظيف نفسه', 'Hiring itself', u286B('مجاني (كان 10 ⚡)', 'Free (was 10 ⚡)'))
+    + u286R('نسبة الفئات', 'Rarity odds', '55 / 25 / 13 / 5 / 2%')
+    + u286R('البوتنشال', 'Potential', '6-10 (كان 3-10)')
+    + u286R('إجمالي الستات', 'Stat points', '5-6 لحد 16-17')
+    + '</div>'
+    + u286H('الأرقام من المقال الرسمي v0.28.6؛ المدير (Management) بيرفع نسب الفئات الأعلى، ومن Rare وطالع مفيش ترايت وحش.',
+             'Numbers from the official v0.28.6 article; Management raises the better rarity odds, and Rare and up never carry a bad trait.');
+
+  // missions
+  html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + u286B('🎯 أهداف المهام', '🎯 Mission targets') + '</span></div>'
+    + '<div class="grid-2" style="margin-bottom:8px">'
+    + u286R('مضاعف هدف الضرر لليفلك', 'Damage target multiplier at your level', pct(mMult))
+    + u286R('هدف الضربات = 15% من صحتك', 'Hit target = 15% of your health', hits ? (hits + ' ' + ((document.documentElement.getAttribute('data-lang') === 'en') ? 'hits' : 'ضربة')) : '—')
+    + '</div>'
+    + u286H(`مضاعف هدف الضرر: ×3.1 عند ليفل 5، ×4.8 عند 25، ×5.8 عند 50 (وبتتحسب كأنك 50 لو ليفلك أعلى). الضربات بقت 15% من صحتك${hp ? ' (صحتك ' + Math.round(hp) + ')' : ''}، وكل حاجة بعدها (كريت، مراوغة، ضرر مصدود، غنيمة) بتتحسب على عدد الضربات ده ونسبك في كل ضربة.`,
+             `Damage target multiplier: x3.1 at level 5, x4.8 at 25, x5.8 at 50 (a higher level counts as 50). Hits are now 15% of your health${hp ? ' (your health ' + Math.round(hp) + ')' : ''}, and crits, dodges, blocked damage and loot are all computed from that hit count and your per-hit odds.`);
+
+  // changelog
+  html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + u286B('📝 جديد v9.24', '📝 New in v9.24') + '</span></div>'
+    + '<div class="hint" style="line-height:1.9">' + u286B(
+      '• الماستري بدل البريستيج: سقف 70، نقاط ماستري، وتقييم الدوري الجديد<br>• دوري الوحدات: مضاعف القسم ×1 لـ×69 وجوائز كل المراكز من 250 لـ182 ونصيب العضو 20%<br>• الأدوات: أسماء وسقوف إنتاج وتكلفة تصنيع المطارق الستة<br>• التوظيف: 10 طاقة لـ3 مرشحين، ريرول 10، بوتنشال 6-10<br>• المهام: أهداف ضرر ×3.1/×4.8/×5.8 وضربات 15% من الصحة',
+      '• Mastery replaces prestige: cap 70, mastery points, new league rating<br>• Unit league: division multiplier x1 to x69, every place paid 250 down to 182, 20% member cap<br>• Tools: all six hammer names, production ranges and craft costs<br>• Recruiting: 10 energy for 3 candidates, 10 to reroll, potential 6-10<br>• Missions: damage targets x3.1/x4.8/x5.8 and hits at 15% of health')
+    + '</div>';
+
+  el.innerHTML = html;
+  el.classList.remove('hint');
+  updUnitCalc();
+}
+
+async function loadUpdateMuInfo(){
+  if(window.susMuInfo || !state.lastKnownMuId) return;
+  try{
+    const m = await trpc('mu.getById', { muId: state.lastKnownMuId });
+    if(m && (m._id || m.name)){
+      const d = +m.leagueDivision || 0;
+      window.susMuInfo = { div: d, divName: U286.divName(d), divNameAr: U286.divNameAr(d), fighters: (m.members || []).length, name: m.name || '' };
+      try{ renderUpdateCard(); }catch(_){}
+    }
+  }catch(_){}
+}
+
 function fmtBig(v){
   const n = +v; if(!isFinite(n)) return '0';
   const a = Math.abs(n), sg = n < 0 ? '-' : '';
@@ -1798,7 +1971,8 @@ async function fetchPlayer(){
     if(sk.precision?.level != null) setNum('inPrec', Math.min(10, sk.precision.level));
     window.susSkills = {};
     ['attack','precision','criticalChance','criticalDamages','armor','dodge','health','hunger','lootChance','production','energy','management'].forEach(k=>{ window.susSkills[k] = +(sk[k]?.level) || 0; });
-    window.susSkillAll = {}; Object.keys(sk).forEach(k => { window.susSkillAll[k] = +(sk[k]?.level) || 0; }); window.susTotalPts = +(user.leveling?.totalSkillPoints) || 0; window.susFreeReset = +(user.leveling?.freeReset) || 0;
+    window.susSkillAll = {}; Object.keys(sk).forEach(k => { window.susSkillAll[k] = +(sk[k]?.level) || 0; }); window.susTotalPts = +(user.leveling?.totalSkillPoints) || 0;
+    window.susLeveling = { level: +user.leveling?.level || state.playerLevel || 1, totalXp: +user.leveling?.totalXp || 0, xp: +user.leveling?.xp || 0, totalSkillPoints: +user.leveling?.totalSkillPoints || 0 }; window.susFreeReset = +(user.leveling?.freeReset) || 0;
     { const realPts = Math.max(skillSpent(window.susSkills), (state.playerLevel || 1) * 4);
       if($('inSkillPts')){ $('inSkillPts').value = realPts; $('inSkillPts').dataset.manual = '1'; }
       if(sk.health?.total != null) setNum('inHpMax', sk.health.total);
@@ -1847,6 +2021,7 @@ async function fetchPlayer(){
     await fetchCompanies();
     try{ renderStanding(); }catch(_){}
     try{ renderCountryMus(); }catch(_){}
+    try{ loadUpdateMuInfo(); renderUpdateCard(); }catch(_){}
     recalcAll();
   }catch(err){
     const typedLv = Math.max(1, Math.floor(Number($('homeLevelInput')?.value || $('inPlayerLevel')?.value || state.playerLevel || 1)));
@@ -3047,7 +3222,7 @@ async function renderStanding(){
   const gen = (title, r) => { if(!r) return ''; const g = r.above ? Math.max(0, r.above.value - r.me.value) : 0; const nn = v => fmtBig(+(+v).toFixed(2)); return `<div class="pk-cons-item"><span>${title}</span><b dir="ltr">#${r.me.rank.toLocaleString()} · ${tierAr[r.me.tier] || r.me.tier}</b></div><div class="hint" style="margin:0 0 8px">القيمة: <b>${nn(r.me.value)}</b>${r.above ? ` · ناقصك <b style="color:var(--gold)">${nn(g)}</b> علشان تعدي اللي قدامك` : ''}</div>`; };
   const SA = window.susAuto || {};
   const rkCard = SA.rankLvl ? `<div class="pk-cons-item"><span>🎖️ الرتبة العسكرية</span><b dir="ltr">${SA.rankLvl}</b></div><div class="hint" style="margin:0 0 8px">بونص الضرب من الرتبة: <b style="color:var(--gold)">+${SA.rank}%</b> (من الـ API، محسوب في كل أرقام الضرر) · ضررك الكلي: <b>${fmtBig(SA.dmgTotal)}</b>.<br>حدود الرتب مش موجودة في الـ API، فمقدرش أحسب الضرر المطلوب للرتبة الجاية بدقة.</div>` : '';
-  const extra = rkCard + `<div class="hint" style="margin:10px 0 4px"><b>📍 ترتيبك جوه دولتك ووحدتك (ضرر الأسبوع)</b></div>` + genF('🌍 أقرب لاعب فوقك في دولتك', cR) + genF('🛡️ أقرب لاعب فوقك في وحدتك', mR)
+  const extra = rkCard + `<div class="hint" style="margin:10px 0 4px"><b>📍 ترتيبك جوه دولتك ووحدتك (ضرر الأسبوع)</b></div>` + gen('🌍 أقرب لاعب فوقك في دولتك', cR) + genF('🛡️ أقرب لاعب فوقك في وحدتك', mR)
     + `<div class="hint" style="margin:10px 0 4px"><b>📊 باقي الترتيبات العامة (كلها من الـ API)</b></div>` + OTHER.map((o, i) => gen(o[0], oth[i])).join('');
   el.innerHTML = xpHtml('ده ترتيبك الحقيقي بين كل اللاعبين من الـ API. الأسبوعي بيتصفّر كل أسبوع. «عشان تطلع مركز» = الضرر اللي ناقصك علشان تعدي اللي قدامك.', 'Your real rank among all players from the API. Weekly resets every week. The gap is the damage you need to pass the player right above you.') + line('⚔️ ضرر الأسبوع', w) + line('🏆 إجمالي الضرر', all) + ((cw || ca) ? `<div class="hint" style="margin:10px 0 4px"><b>🌍 ترتيب دولتك بين كل الدول (مجموع ضرر كل مواطنيها)</b></div>` + line('🌍 دولتك · ضرر الأسبوع', cw) + line('🌍 دولتك · إجمالي الضرر', ca) : '') + extra;
   { // income sources list + league income (league payouts observed in-game 30 Nov 2026, not in API/config)
@@ -3055,12 +3230,14 @@ async function renderStanding(){
     const U_MULT = 1.42, M_MULT = 3.98, M_BASE = 10; // user x1.42 (lvl 37), unit x3.98 (Platinum III); one data point each
     const usd = v => '$' + Math.round(v).toLocaleString();
     const calc = (kind) => { const inp = document.getElementById('lgIn_' + kind), out = document.getElementById('lgOut_' + kind); if(!inp || !out) return; const rk = Math.floor(+inp.value || 0); localStorage.setItem('raad_lg_' + kind, inp.value); if(!rk){ out.innerHTML = ''; return; }
-      const b = LB[rk - 1], mult = kind === 'u' ? U_MULT : M_MULT * M_BASE, m = b ? b * mult : 0;
+      if(kind === 'm'){ const info = window.susMuInfo || {}; const base = U286.placeBase(rk), mult = info.div ? U286.divMult(info.div) : 0; const pool = base && mult ? base * mult : 0; const f = Math.max(0, +info.fighters || 0); const share = pool * Math.min(0.2, f ? 1 / f : 0.2);
+        out.innerHTML = xpHtml(pool ? `الوحدة ≈ ${usd(pool)} / أسبوع · نصيبك ${f ? `(${f} مقاتل) ≈ ${usd(share)}` : '≈ ' + usd(share) + ' (سقف 20%)'}` : 'جيب بياناتك الأول علشان قسم وحدتك يتحسب (المراكز 1-8).', pool ? `Unit ≈ ${usd(pool)} / week · your share ${f ? `(${f} fighters) ≈ ${usd(share)}` : '≈ ' + usd(share) + ' (20% cap)'}` : 'Fetch your data first so your unit division is known (places 1-8).', true); return; }
+      const b = LB[rk - 1], mult = U_MULT, m = b ? b * mult : 0;
       out.innerHTML = xpHtml(b ? `≈ ${usd(m)} / أسبوع ≈ ${usd(m / 7)} / يوم (تقدير)` : 'المركز برة الجدول المرصود (1-8)، المكافأة غير معروفة.', b ? `≈ ${usd(m)} / week ≈ ${usd(m / 7)} / day (estimate)` : 'Rank is outside the observed table (1-8), payout unknown.', true); };
     window.lgCalc = calc;
     const rowL = (kind, ar, en, carAr, carEn) => `<div class="pk-cons-item"><span>${ar}</span><input id="lgIn_${kind}" type="number" min="1" inputmode="numeric" placeholder="مركزك (يدوي)" value="${localStorage.getItem('raad_lg_' + kind) || ''}" oninput="lgCalc('${kind}')" style="width:110px"></div><div id="lgOut_${kind}"></div>` + xpHtml(carAr, carEn, true);
     const lg = rowL('u', '🏅 الدوري الأسبوعي (فردي)', 'Weekly league', 'صناديق للمراكز 1-3 فقط (مرصودة 23+3 / 17+1 / 11).', 'Cases for ranks 1-3 only (observed 23+3 / 17+1 / 11).')
-      + rowL('m', '🛡️ دوري الوحدات', 'Unit league', 'صناديق للمراكز 1-3 فقط (مرصودة 119+8 / 80 / 48). حصة العضو من مكافأة الوحدة غير معروفة.', 'Cases for ranks 1-3 only (observed 119+8 / 80 / 48). A member\'s share of the unit reward is unknown.');
+      + rowL('m', '🛡️ دوري الوحدات', 'Unit league', 'المراكز 1-8 بتتقاضى: 250 × مضاعف قسم وحدتك لحد 182، ونصيب العضو 20% كحد أقصى (v0.28.6).', 'Places 1-8 are paid: 250 x your unit division multiplier down to 182, member capped at 20% (v0.28.6).');
     const src = [
       ['🎯 صناديق الضرب (فرصة الغنيمة × الضربات)', 'Hit loot cases (loot chance x hits)', '✅ مؤكد من سجلك (17.9% فعلي مقابل 19%)', 'confirmed by your history (17.9% real vs 19%)'],
       ['💵 مكافأة الباونتي من المعارك', 'Battle bounty money', '📏 مقاس ≈ $0.014 لكل 1000 ضرر، بيختلف', 'measured ≈ $0.014 per 1000 dmg, varies'],
@@ -3072,7 +3249,7 @@ async function renderStanding(){
       ['♻️ سكراب + 🏭 شركات', 'Scrap + companies', 'سكراب بسعر السوق · الشركات يدوي', 'scrap at market price, companies manual']
     ];
     const srcHtml = src.map(r => `<div class="pk-cons-item"><span>${r[0]}</span></div>` + xpHtml(r[2], r[3], true)).join('');
-    el.innerHTML += `<div class="hint" style="margin:12px 0 4px"><b>💰 كل مصادر الدخل</b></div>` + srcHtml + (lg ? `<div class="hint" style="margin:12px 0 4px"><b>🏆 دخل الدوريات (تقدير، مش مؤكد)</b></div>` + xpHtml('جدول المكافآت مش موجود في الـAPI ولا الـconfig. الأرقام من لقطات شاشة اللعبة يوم 30 نوفمبر (مضاعف الفرد x1.42 لمستوى 37، ومضاعف الوحدة x3.98 لـPlatinum III) على المركز اللي بتدخله إنت (الـAPI مبيدّيش مركز الدوري، لأن الدوري بيقسّم اللاعبين حسب المستوى/الفئة). مش داخلة في حساب الجير لأن المركز بيتغير خلال الأسبوع.', 'The reward table is not in the API or game config. Numbers come from in-game screenshots on 30 Nov (player x1.42 at level 37, unit x3.98 at Platinum III) applied to the rank you enter (the API does not expose league rank; leagues group players by level/division). Not included in gear math because rank changes during the week.') + lg : '');
+    el.innerHTML += `<div class="hint" style="margin:12px 0 4px"><b>💰 كل مصادر الدخل</b></div>` + srcHtml + (lg ? `<div class="hint" style="margin:12px 0 4px"><b>🏆 دخل الدوريات (تقدير، مش مؤكد)</b></div>` + xpHtml('جوائز الدوري مش في الـAPI ولا الـconfig. دوري الوحدات من المقال الرسمي v0.28.6 (250 × مضاعف قسم وحدتك الجاي من الـAPI)، والدوري الفردي من لقطات 30 نوفمبر (مضاعف x1.42 لمستوى 37) على المركز اللي بتدخله إنت (الـAPI مبيدّيش مركز الدوري، لأن الدوري بيقسّم اللاعبين حسب المستوى/الفئة). مش داخلة في حساب الجير لأن المركز بيتغير خلال الأسبوع.', 'League prizes are not in the API or game config. The unit league comes from the official v0.28.6 article (250 x your unit division multiplier from the API), and the player league from 30 Nov screenshots (x1.42 at level 37) applied to the rank you enter (the API does not expose league rank; leagues group players by level/division). Not included in gear math because rank changes during the week.') + lg : '');
     calc('u'); calc('m');
   }
 
