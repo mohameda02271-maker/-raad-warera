@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.27</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.28</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2567,9 +2567,8 @@ function simulateGear(ctx, st, gear, mode){
   const a0 = calcHitDamage({ atk: st.atk, ammo: ctx.ammo, rank: ctx.rank, crit: st.crit, critMult: st.critd, prc: st.prc, battle: ctx.battle, pill: pp });
   const dmg = hits * a0.avg, hit = a0.avg, crit = a0.crit;
   const rows = []; let gearCost = 0, scrapQty = 0;
-  const armDecay = 1 - st.ddg / (st.ddg + 40);
   for(const slot in gear){
-    const g = gear[slot]; const decay = slot === 'weapon' ? 1 : armDecay;
+    const g = gear[slot]; const decay = 1;
     const cost = (g.price / 100) * hits * decay;
     const q = Math.max(0.01, Math.round((hits * decay / 100) * 100) / 100);
     const sq = (SCRAP[g.tier] / 3) * q;
@@ -2617,7 +2616,7 @@ function bopSession(ctx, st, gear, o){
   const g = gear || {}; const price = sl => (g[sl] && +g[sl].price) || 0;
   const noAmmo = (ctx.hasGear && !g.weapon) || (g.weapon && g.weapon.code === 'knife');
   const food = hgN * o.foodPrice, ammoC = noAmmo ? 0 : hits * o.ammoPrice, gunC = price('weapon') / 100 * hits;
-  const armC = ['helmet','gloves','chest','pants','boots'].reduce((x, sl) => x + price(sl), 0) / 100 * hits * (1 - ddgEff);
+  const armC = ['helmet','gloves','chest','pants','boots'].reduce((x, sl) => x + price(sl), 0) / 100 * hits;
   const pillC = o.pill ? ctx.pillPrice : 0;
   const cost = food + ammoC + gunC + armC + pillC;
   const landed = hits * Math.min(1, Math.max(0, st.prc) / 100);
@@ -2694,7 +2693,7 @@ const OPX = (() => {
     const dmg = (miss * (atk / 2) + normal * atk + crit * ((100 + cd) / 100) * atk) * gunMult * pillMult * P.rankBonus * P.countryBonus * dmgMul;
     const dmgInit = dmg * initPct;
     const foodCost = hgPool * food.price, ammo = basic ? 0 : hits * P.marketPrices.bulletPrice, gunC = g.gun.price / 100 * hits;
-    const setPrice = g.chest.price + g.pant.price + g.helmet.price + g.glove.price + g.boot.price, equip = setPrice / 100 * hits * ((100 - v.dodge) / 100);
+    const setPrice = g.chest.price + g.pant.price + g.helmet.price + g.glove.price + g.boot.price, equip = setPrice / 100 * hits;
     const pill = pillMult > 1 ? P.marketPrices.pillPrice : 0, cost = foodCost + ammo + gunC + equip + pill;
     const work = exDaily ? 0 : v.energy / 10 * 2.4 * v.production * P.salary, selfW = exDaily ? 0 : v.enter / 10 * 2.4 * v.production * P.ppSelfWorkBonus * P.ppSelfWorkPrice;
     const comp = exDaily ? 0 : v.companies * P.companyProfit + P.workersProfit;
@@ -2715,7 +2714,6 @@ const OPX = (() => {
     (function rec(i, left, cur){
       if(i === order.length){ if(left === 0){ const o = {}; order.forEach((k, j) => { o[k] = cur[j]; }); res.push(o); } return; }
       const l0 = lo[i], k = order[i]; let h = hi[i];
-      if(!noCaps && COMBAT.has(k) && k !== d && cur.length > 0) h = Math.min(h, cur[0]);
       if(!noCaps && ENERGY_SK.has(k) && cur.length > pIdx) h = Math.min(h, cur[pIdx]);
       if(h < l0) return;
       for(let l = l0; l <= h; l++){ const c = tri[l] - tri[l0]; if(c > left) break; cur.push(l); rec(i + 1, left - c, cur); cur.pop(); }
@@ -2752,7 +2750,7 @@ const OPX = (() => {
     // group skill combos by the 8 combat skills (the other skills never change damage)
     const keyOf = s2 => ((((((s2.attack * 11 + s2.precision) * 11 + s2.cChance) * 11 + s2.cDmg) * 11 + s2.armor) * 11 + s2.dodge) * 11 + s2.health) * 11 + s2.hunger;
     const gm = new Map(); combos.forEach(c => { const k = keyOf(c); let a = gm.get(k); if(!a){ a = []; gm.set(k, a); } a.push(c); });
-    const glist = P.noGroup ? [combos] : [...gm.values()]; const top = ranked[0].g;
+    const glist = [...gm.values()]; const top = ranked[0].g;
     const gd = glist.map(arr => session(skillValues(arr[0], top), top, P, food).dmg);
     const order = glist.map((_, i) => i).sort((x, y) => gd[y] - gd[x]);
     let best = null, evaluated = 0; const maxD = P.objective === 'maxDmg';
@@ -2760,7 +2758,7 @@ const OPX = (() => {
     for(const r0 of ranked){ if(maxD && best && r0.ub < best.dmg) break; const g = r0.g; gi++;
       if(Date.now() - lastY > 40){ await new Promise(r => setTimeout(r, 0)); lastY = Date.now(); if(onProg) onProg(gi, ranked.length); }
       for(const oi of order){ if(maxD && best && gd[oi] < best.dmg) break; const arr = glist[oi];
-        if(!P.noGroup){ const first = session(skillValues(arr[0], g), g, P, food); if(maxD && best && first.dmg < best.dmg) continue; }
+        { const first = session(skillValues(arr[0], g), g, P, food); if(maxD && best && first.dmg < best.dmg) continue; }
         for(const s2 of arr){ const r = session(skillValues(s2, g), g, P, food); evaluated++; if(r.spent > P.spentLimit) continue;
           if(!best){ best = Object.assign(r, { gear:g, skills:s2 }); continue; }
           const dS = r.spent - best.spent, dD = r.dmg - best.dmg;
