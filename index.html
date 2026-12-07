@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.25</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.26</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1663,6 +1663,45 @@ async function renderBuyList(payload){
     + `<div class="pk-cons-item" style="margin-top:10px"><span>${blB('إجمالي تكلفة البيلد','Total build cost')}</span><b dir="ltr" style="font-size:15px">${usd(total)}</b></div>`
     + blH('السعر ده تكلفة القطع نفسها بس، من غير الذخيرة والأكل. الأسعار من متوسط السوق الرسمي لكل قطعة (gameStat.getEquipmentAvgByCode) لأن الـAPI الرسمي مش بيوفّر عروض جير ولا سجل صفقات جير للمفاتيح، فمفيش سعر لكل رول على حدة.',
            'This is the cost of the pieces only, without ammo and food. Prices are the official per-piece market average (gameStat.getEquipmentAvgByCode), because the official API exposes no gear offers and no gear trade history to API keys, so there is no per-roll price.');
+
+  // ===== what the build buys in damage (same session model as the gear panel) =====
+  let dmgHtml = '';
+  try{
+    if(window.gearCtx && window.gearCtx.ctx && typeof simulateGear === 'function'){
+      const sumD = list => list.reduce((a, g) => { const d = gearContribution(g.slot, g.g); a.atk += d.atk; a.critc += d.critc; a.critd += d.critd; a.prc += d.prc; a.arm += d.arm; a.ddg += d.ddg; return a; }, { atk:0, critc:0, critd:0, prc:0, arm:0, ddg:0 });
+      const wornBase = (window.susAuto && window.susAuto.gear) || {};
+      const bldList = out.map(o => ({ slot: o.r.slot, g: { code: o.r.code, tier: o.r.tier, price: o.price, skills: o.r.skills } }));
+      // baseline: exactly what he wears, with no what-if overrides applied
+      const saved = Object.assign({}, window.gearOvr || {});
+      window.gearOvr = {}; recalcAll();
+      const bctx = window.gearCtx;
+      window.gearOvr = saved; recalcAll();
+      if(bctx && bctx.st && bctx.sim){
+        const simC = bctx.sim;
+        const wornList = GEAR_SLOTS.filter(s => wornBase[s]).map(s => ({ slot: s, g: wornBase[s] }));
+        const dW = sumD(wornList), dB = sumD(bldList);
+        const stB = { atk: bctx.st.atk - dW.atk + dB.atk, crit: bctx.st.crit - dW.critc + dB.critc, critd: bctx.st.critd - dW.critd + dB.critd, prc: bctx.st.prc - dW.prc + dB.prc, arm: bctx.st.arm - dW.arm + dB.arm, ddg: bctx.st.ddg - dW.ddg + dB.ddg };
+        const bldGear = {}; bldList.forEach(x => { bldGear[x.slot] = x.g; });
+        const simB = simulateGear(bctx.ctx, stB, bldGear, bctx.mode);
+        const gain = simC.dmg > 0 ? (simB.dmg - simC.dmg) / simC.dmg * 100 : 0;
+        const cpkC = simC.dmg > 0 ? simC.gearCost / simC.dmg * 1000 : 0;
+        const cpkB = simB.dmg > 0 ? simB.gearCost / simB.dmg * 1000 : 0;
+        const usd2 = v => '$' + (v >= 10 ? Math.round(v).toLocaleString() : v.toFixed(2));
+        const sameAsWorn = wornList.length === bldList.length && wornList.every((x, i) => x.g.code === bldList[i].g.code);
+        dmgHtml = '<div class="grid-2" style="margin-top:12px">'
+          + u286R('ضرر الجلسة بالبيلد ده', 'Session damage with this build', fmtBig(Math.round(simB.dmg)))
+          + u286R('ضرر الجلسة بجيرك اللابس', 'Session damage with the gear you wear', fmtBig(Math.round(simC.dmg)))
+          + u286R('الفرق عن اللي لابسه', 'Gain over what you wear', (gain >= 0 ? '+' : '') + Math.round(gain) + '%')
+          + u286R('تكلفة الجير لكل 1000 ضرر', 'Gear cost per 1000 damage', usd2(cpkB) + ' <span style="color:var(--muted)">(' + usd2(cpkC) + ')</span>')
+          + '</div>'
+          + blH('ضرر الجلسة = كل ضربات جلسة واحدة (شريط صحة وجوع كامل + تجدد) بنفس نموذج حاسبة الجير ونفس وضع الحبة المختار فوق. تكلفة الجير لكل 1000 ضرر = استهلاك القطع (سعر القطعة ÷ متانتها 100) مقسوم على ضرر الجلسة؛ الرقم بين قوسين هو جيرك اللابس.',
+               'Session damage = every hit of one session (full health and hunger bars plus regen) using the same model as the gear calculator and the pill mode selected above. Gear cost per 1000 damage = piece wear (price / 100 durability) divided by session damage; the number in brackets is the gear you wear.');
+        if(sameAsWorn) dmgHtml += blH('البيلد ده هو نفس جيرك اللابس، فالفرق صفر. غيّر مستوى أي قطعة في «تجربة جير مخصص» فوق، والقايمة والفرق هيتحسبوا من جديد.', 'This build is exactly the gear you wear, so the gain is zero. Change any piece tier in the custom gear test above and the list and the gain recompute.');
+      }
+    }
+  }catch(_){}
+
+  html += dmgHtml;
   el.innerHTML = html;
   window.__blTotal = total;
 }
