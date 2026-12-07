@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.28</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.29</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -2679,6 +2679,10 @@ const OPX = (() => {
       cDmg:100 + s.cDmg * 20 + g.helmet.cDmg, armor:a / (a + 40) * 100, dodge:d / (d + 40) * 100, health:100 + s.health * 10, hunger:4 + s.hunger,
       loot:5 + s.loot * 2, enter:30 + s.enter * 5, energy:30 + s.energy * 10, production:10 + s.production * 3, companies:2 + s.companies };
   }
+  // damage only (same arithmetic as session) so the pruning pass does not pay for income maths
+  function preOf(s){
+    return [100 + s.attack * 25, 50 + s.precision * 5, 10 + s.cChance * 5, 100 + s.cDmg * 20, s.armor * 6, s.dodge * 4, s.health, s.hunger];
+  }
   const weeklyCases = dmg => dmg >= 1200000 ? 63 : dmg >= 400000 ? 53 : dmg >= 25000 ? 43 : 39;
   function session(v, g, P, food){
     const basic = g.gun.type === 'basic' || g.gun.type === 'none', gunMult = basic ? 1 : 1.1, pillMult = P.usePill ? 1.6 : 1;
@@ -2707,17 +2711,29 @@ const OPX = (() => {
   function enumerate(lvl, mins, maxs, dom, noCaps, reserved){
     const pts = lvl * 4 - (reserved || 0); const d = SK.includes(dom) ? dom : 'attack'; const order = [d, ...SK.filter(k => k !== d)]; const pIdx = order.indexOf('production');
     const tri = Array.from({ length: MAXLV + 1 }, (_, i) => i * (i + 1) / 2);
+    const n = order.length;
     const lo = order.map(k => Math.max(0, mins[k] ?? 0)), hi = order.map(k => Math.min(MAXLV, maxs[k] ?? MAXLV));
-    for(let i = 0; i < order.length; i++) if(lo[i] > hi[i]) return [];
-    const base = lo.reduce((a, l) => a + tri[l], 0), left0 = pts - base; if(left0 < 0) return [];
-    const res = [];
-    (function rec(i, left, cur){
-      if(i === order.length){ if(left === 0){ const o = {}; order.forEach((k, j) => { o[k] = cur[j]; }); res.push(o); } return; }
+    for(let i = 0; i < n; i++) if(lo[i] > hi[i]) return [];
+    let base = 0; for(let i = 0; i < n; i++) base += tri[lo[i]];
+    const left0 = pts - base; if(left0 < 0) return [];
+    // how many points the skills after i can still absorb, at least and at most
+    const maxRest = new Array(n + 1).fill(0), minRest = new Array(n + 1).fill(0);
+    for(let i = n - 1; i >= 0; i--){ maxRest[i] = maxRest[i + 1] + (tri[hi[i]] - tri[lo[i]]); minRest[i] = minRest[i + 1]; }
+    const res = []; const cur = new Array(n).fill(0);
+    (function rec(i, left){
+      if(i === n){ if(left === 0){ const o = {}; for(let j = 0; j < n; j++) o[order[j]] = cur[j]; res.push(o); } return; }
       const l0 = lo[i], k = order[i]; let h = hi[i];
-      if(!noCaps && ENERGY_SK.has(k) && cur.length > pIdx) h = Math.min(h, cur[pIdx]);
+      if(!noCaps && ENERGY_SK.has(k) && i > pIdx) h = Math.min(h, cur[pIdx]);
       if(h < l0) return;
-      for(let l = l0; l <= h; l++){ const c = tri[l] - tri[l0]; if(c > left) break; cur.push(l); rec(i + 1, left - c, cur); cur.pop(); }
-    })(0, left0, []);
+      const maxAfter = maxRest[i + 1], minAfter = minRest[i + 1];
+      for(let l = l0; l <= h; l++){
+        const c = tri[l] - tri[l0]; const rest = left - c;
+        if(rest < 0) break;
+        if(rest < minAfter) break;
+        if(rest > maxAfter) continue;
+        cur[i] = l; rec(i + 1, rest);
+      }
+    })(0, left0);
     return res;
   }
   const PRESETS = {
@@ -2747,23 +2763,71 @@ const OPX = (() => {
     const hi2 = {}; SK.forEach(k => { hi2[k] = maxs[k] ?? MAXLV; }); const dv = hi2[P.dom]; COMBAT.forEach(k => { if(k !== P.dom) hi2[k] = Math.min(hi2[k], dv); }); ENERGY_SK.forEach(k => { hi2[k] = Math.min(hi2[k], hi2.production); });
     const ranked = feasible.map(g => ({ g, ub: session(skillValues(hi2, g), g, P, food).dmg })).sort((x, y) => y.ub - x.ub);
     if(!ranked.length) return { best:null, ...meta, evaluated:0, ms:Date.now() - t0 };
-    // group skill combos by the 8 combat skills (the other skills never change damage)
+    const top = ranked[0].g;
+    // group skill combos by the 8 combat skills (the other skills never change damage); flat, no per-group arrays
+    const n = combos.length;
     const keyOf = s2 => ((((((s2.attack * 11 + s2.precision) * 11 + s2.cChance) * 11 + s2.cDmg) * 11 + s2.armor) * 11 + s2.dodge) * 11 + s2.health) * 11 + s2.hunger;
-    const gm = new Map(); combos.forEach(c => { const k = keyOf(c); let a = gm.get(k); if(!a){ a = []; gm.set(k, a); } a.push(c); });
-    const glist = [...gm.values()]; const top = ranked[0].g;
-    const gd = glist.map(arr => session(skillValues(arr[0], top), top, P, food).dmg);
-    const order = glist.map((_, i) => i).sort((x, y) => gd[y] - gd[x]);
-    let best = null, evaluated = 0; const maxD = P.objective === 'maxDmg';
+    let cap = 1; while(cap < n * 2) cap <<= 1;
+    const mask = cap - 1, hkey = new Int32Array(cap), hval = new Int32Array(cap), gid = new Int32Array(n), cnt = [];
+    let ng = 0;
+    for(let i = 0; i < n; i++){ const k = keyOf(combos[i]); let slot = Math.imul(k, 0x9e3779b1) & mask, v;
+      for(;;){ const kk = hkey[slot]; if(kk === 0){ v = ng++; hkey[slot] = k + 1; hval[slot] = v; cnt.push(0); break; }
+        if(kk === k + 1){ v = hval[slot]; break; } slot = (slot + 1) & mask; }
+      gid[i] = v; cnt[v]++; }
+    const gstart = new Int32Array(ng + 1); for(let i = 0; i < ng; i++) gstart[i + 1] = gstart[i] + cnt[i];
+    const gmem = new Int32Array(n), fp = gstart.slice(0, ng);
+    for(let i = 0; i < n; i++){ const v = gid[i]; gmem[fp[v]++] = i; }
+    // damage with the strongest set, used to order the scan (top gear dominates every other set)
+    const hours0 = P.hours ?? (P.usePill ? 8 : 14);
+    const gunMult0 = top.gun.type === 'basic' || top.gun.type === 'none' ? 1 : 1.1, pillMult0 = P.usePill ? 1.6 : 1, dmgMul0 = P.dmgMultiplier ?? 1;
+    const gA = top.chest.armor + top.pant.armor, gD = top.boot.dodge, ga = top.gun.attack, gp = top.glove.precision, gc = top.gun.cChance, gh = top.helmet.cDmg;
+    const gd = new Float64Array(ng);
+    for(let g = 0; g < ng; g++){ const p = preOf(combos[gmem[gstart[g]]]); const vH = 100 + p[6] * 10, vG = 4 + p[7];
+      const hpPool = vH + vH / 10 * hours0, hgPool = Math.floor(vG + vG / 10 * hours0), heal = food.inc / 100 * vH;
+      const a = p[4] + gA, dd = p[5] + gD;
+      const vArmor = a / (a + 40) * 100, vDodge = dd / (dd + 40) * 100, hitCost = (100 - vArmor) / 10, hits = (hpPool + hgPool * heal) / ((100 - vDodge) / 100 * hitCost);
+      const prc0 = p[1] + gp, cc0 = p[2] + gc, cd0 = p[3] + gh;
+      const pr = Math.min(prc0, 100), prOver = Math.max(prc0 - 100, 0), atk = p[0] + ga + prOver * 4;
+      const cc = Math.min(cc0, 100), ccOver = Math.max(cc0 - 100, 0), cd = cd0 + ccOver * 4;
+      const miss = hits * (100 - pr) / 100, land = hits - miss, normal = land * (100 - cc) / 100, crit = land * cc / 100;
+      gd[g] = (miss * (atk / 2) + normal * atk + crit * ((100 + cd) / 100) * atk) * gunMult0 * pillMult0 * P.rankBonus * P.countryBonus * dmgMul0; }
+    // bucket-sort the groups by that damage so the scan walks memory in order and can stop at a bucket edge
+    const NB = 4096; let gmin = Infinity, gmax = -Infinity;
+    for(let i = 0; i < ng; i++){ const v = gd[i]; if(v < gmin) gmin = v; if(v > gmax) gmax = v; }
+    const span = gmax > gmin ? gmax - gmin : 1, bcnt = new Int32Array(NB), bmax = new Float64Array(NB).fill(-Infinity), bucket = new Int32Array(ng);
+    for(let i = 0; i < ng; i++){ let b = ((gd[i] - gmin) / span * NB) | 0; if(b >= NB) b = NB - 1; if(b < 0) b = 0; bucket[i] = b; bcnt[b]++; if(gd[i] > bmax[b]) bmax[b] = gd[i]; }
+    const restMax = new Float64Array(NB); for(let b = 0, m = -Infinity; b < NB; b++){ if(bmax[b] > m) m = bmax[b]; restMax[b] = m; }
+    const bstart = new Int32Array(NB + 1); for(let b = 0; b < NB; b++) bstart[b + 1] = bstart[b] + bcnt[b];
+    const fb = bstart.slice(0, NB), ord = new Int32Array(ng);
+    for(let i = 0; i < ng; i++) ord[fb[bucket[i]]++] = i;
+    const PFS = new Float64Array(ng * 7), mstart = new Int32Array(ng + 1), mord = new Int32Array(n);
+    { let mo = 0;
+      for(let k = 0; k < ng; k++){ const g = ord[k], t = k * 7, p = preOf(combos[gmem[gstart[g]]]); const vH = 100 + p[6] * 10, vG = 4 + p[7];
+        const hpPool = vH + vH / 10 * hours0, hgPool = Math.floor(vG + vG / 10 * hours0), heal = food.inc / 100 * vH;
+        PFS[t] = p[0]; PFS[t + 1] = p[1]; PFS[t + 2] = p[2]; PFS[t + 3] = p[3]; PFS[t + 4] = p[4]; PFS[t + 5] = p[5]; PFS[t + 6] = hpPool + hgPool * heal;
+        mstart[k] = mo; for(let m = gstart[g], me = gstart[g + 1]; m < me; m++) mord[mo++] = gmem[m]; }
+      mstart[ng] = mo; }
+    let best = null, evaluated = 0, bestDmg = -Infinity, bestSpent = Infinity; const maxD = P.objective === 'maxDmg';
     let lastY = Date.now(), gi = 0;
-    for(const r0 of ranked){ if(maxD && best && r0.ub < best.dmg) break; const g = r0.g; gi++;
+    for(const r0 of ranked){ if(maxD && r0.ub < bestDmg) break; const g = r0.g; gi++;
       if(Date.now() - lastY > 40){ await new Promise(r => setTimeout(r, 0)); lastY = Date.now(); if(onProg) onProg(gi, ranked.length); }
-      for(const oi of order){ if(maxD && best && gd[oi] < best.dmg) break; const arr = glist[oi];
-        { const first = session(skillValues(arr[0], g), g, P, food); if(maxD && best && first.dmg < best.dmg) continue; }
-        for(const s2 of arr){ const r = session(skillValues(s2, g), g, P, food); evaluated++; if(r.spent > P.spentLimit) continue;
-          if(!best){ best = Object.assign(r, { gear:g, skills:s2 }); continue; }
-          const dS = r.spent - best.spent, dD = r.dmg - best.dmg;
-          const better = P.noGroup ? (r.dmg > best.dmg || (r.dmg === best.dmg && r.spent < best.spent)) : P.objective === 'minSpent' ? r.spent < best.spent : ((dS <= 0 && dD > 0) || (dS < 0 && dD === 0) || (dS > 0 && dD > 0 && dD / dS >= P.minDmgPerExtraDollar));
-          if(better) best = Object.assign(r, { gear:g, skills:s2 }); } } }
+      const kA = g.chest.armor + g.pant.armor, kD = g.boot.dodge, ka = g.gun.attack, kp = g.glove.precision, kc = g.gun.cChance, kh = g.helmet.cDmg;
+      const kGun = g.gun.type === 'basic' || g.gun.type === 'none' ? 1 : 1.1, kPill = P.usePill ? 1.6 : 1, kDmg = P.dmgMultiplier ?? 1;
+      for(let b = NB - 1; b >= 0; b--){ if(maxD && restMax[b] < bestDmg) break;
+        for(let k = bstart[b], ke = bstart[b + 1]; k < ke; k++){
+          if(maxD){ const o = k * 7; const a = PFS[o + 4] + kA, dd = PFS[o + 5] + kD;
+            const vArmor = a / (a + 40) * 100, vDodge = dd / (dd + 40) * 100, hitCost = (100 - vArmor) / 10, hits = PFS[o + 6] / ((100 - vDodge) / 100 * hitCost);
+            const prc0 = PFS[o + 1] + kp, cc0 = PFS[o + 2] + kc, cd0 = PFS[o + 3] + kh;
+            const pr = Math.min(prc0, 100), prOver = Math.max(prc0 - 100, 0), atk = PFS[o] + ka + prOver * 4;
+            const cc = Math.min(cc0, 100), ccOver = Math.max(cc0 - 100, 0), cd = cd0 + ccOver * 4;
+            const miss = hits * (100 - pr) / 100, land = hits - miss, normal = land * (100 - cc) / 100, crit = land * cc / 100;
+            const dv2 = (miss * (atk / 2) + normal * atk + crit * ((100 + cd) / 100) * atk) * kGun * kPill * P.rankBonus * P.countryBonus * kDmg;
+            if(dv2 < bestDmg) continue; }
+          for(let m = mstart[k], me = mstart[k + 1]; m < me; m++){ const s2 = combos[mord[m]]; const r = session(skillValues(s2, g), g, P, food); evaluated++; if(r.spent > P.spentLimit) continue;
+            if(!best){ best = Object.assign(r, { gear:g, skills:s2 }); bestDmg = r.dmg; bestSpent = r.spent; continue; }
+            const dS = r.spent - bestSpent, dD = r.dmg - bestDmg;
+            const better = P.noGroup ? (r.dmg > bestDmg || (r.dmg === bestDmg && r.spent < bestSpent)) : P.objective === 'minSpent' ? r.spent < bestSpent : ((dS <= 0 && dD > 0) || (dS < 0 && dD === 0) || (dS > 0 && dD > 0 && dD / dS >= P.minDmgPerExtraDollar));
+            if(better){ best = Object.assign(r, { gear:g, skills:s2 }); bestDmg = r.dmg; bestSpent = r.spent; } } } } }
     if(best) best.values = skillValues(best.skills, best.gear);
     return { best, ...meta, evaluated, ms:Date.now() - t0 };
   }
