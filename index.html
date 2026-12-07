@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.29</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.30</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -499,10 +499,10 @@ html[data-lang=en] .xp .en{display:block}
       <details style="margin-top:10px">
         <summary style="cursor:pointer;font-size:12px;color:var(--muted)">⚙️ ضبط يدوي للحالة (اختياري)</summary>
         <div class="grid-3" style="margin-top:10px">
-          <div><label>نسبة الصحة الحالية %</label><input type="number" id="inHpPct" value="80" min="0" max="100" oninput="recalcAll()"></div>
-          <div><label>أقصى صحة (لحساب الزيادة/ساعة)</label><input type="number" id="inHpMax" value="150" oninput="recalcAll()"></div>
-          <div><label>نسبة الجوع الحالية %</label><input type="number" id="inHgPct" value="75" min="0" max="100" oninput="recalcAll()"></div>
-          <div><label>أقصى جوع (عدد المربعات)</label><input type="number" id="inHgMax" value="8" min="1" max="20" oninput="recalcAll()"></div>
+          <div><label>نسبة الصحة الحالية %</label><input type="number" id="inHpPct" value="80" min="0" max="100" oninput="window.manualVitals=1;recalcAll()"></div>
+          <div><label>أقصى صحة (لحساب الزيادة/ساعة)</label><input type="number" id="inHpMax" value="150" oninput="window.manualVitals=1;recalcAll()"></div>
+          <div><label>نسبة الجوع الحالية %</label><input type="number" id="inHgPct" value="75" min="0" max="100" oninput="window.manualVitals=1;recalcAll()"></div>
+          <div><label>أقصى جوع (عدد المربعات)</label><input type="number" id="inHgMax" value="8" min="1" max="20" oninput="window.manualVitals=1;recalcAll()"></div>
           <div>
             <label>حالة الحبة (Booster Pill)</label>
             <select id="inPillStatus" onchange="recalcAll()">
@@ -3109,11 +3109,13 @@ function recalcAll(){
   const hpNow = hpMax * (hpPct / 100);
   const hgNow = hgMax * (hgPct / 100);
   const hitsAvailable = Math.floor(hpNow / hpPerHit);
+  // empty state: with no live player and nothing typed by hand, the form defaults are not the visitor's state
+  const liveVit = !!(V.hp && V.hp.max), showVit = liveVit || !!window.manualVitals;
   renderVitalBars({
-    hp: V.hp && V.hp.max ? V.hp : { cur: hpNow, max: hpMax, regen: hpRate },
-    hg: V.hg && V.hg.max ? V.hg : { cur: hgNow, max: hgMax, regen: hgRate },
+    hp: V.hp && V.hp.max ? V.hp : (showVit ? { cur: hpNow, max: hpMax, regen: hpRate } : { cur: 0, max: 0, regen: 0 }),
+    hg: V.hg && V.hg.max ? V.hg : (showVit ? { cur: hgNow, max: hgMax, regen: hgRate } : { cur: 0, max: 0, regen: 0 }),
     en: V.en || { cur: 0, max: 0, regen: 0 },
-    hits: hitsAvailable
+    hits: showVit ? hitsAvailable : null
   });
 
   const atk = Math.max(0, (+$('inAtk').value || 0) + GX.d.atk);
