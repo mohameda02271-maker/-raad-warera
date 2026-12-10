@@ -2101,6 +2101,7 @@ function myCrew() {
   return CREWS.find(c => c.id === v) || null;
 }
 window.__myCrew = myCrew;
+window.__crewColour = function (id) { const c = CREWS.find(x => x.id === id); return c ? c.col : null; };
 (function buildCrews() {
   const box = document.getElementById('crews');
   if (!box) return;

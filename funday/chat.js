@@ -258,7 +258,8 @@ import * as THREE from 'three';
     if (!a) {
       let h = 0;
       for (let i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) % 9973;
-      a = { group: makeAvatar(p.name || 'PLAYER', COLORS[h % COLORS.length]), bubble: null, bubbleUntil: 0, last: 0 };
+      const crewCol = p.mu && window.__crewColour ? window.__crewColour(p.mu) : null;
+      a = { group: makeAvatar(p.name || 'PLAYER', crewCol || COLORS[h % COLORS.length]), bubble: null, bubbleUntil: 0, last: 0, mu: p.mu || null };
       plaza.scene.add(a.group);
       remote.set(p.id, a);
     }
@@ -481,6 +482,10 @@ import * as THREE from 'three';
       if (a) popReaction(a.group, d.emoji);
       return;
     }
+    if (d.type === 'gphoto') {
+      if (window.__groupPhoto) window.__groupPhoto();
+      return;
+    }
     if (d.type === 'spot') {
       if (window.__spotPlayer) window.__spotPlayer(d.id, d.name);
       return;
@@ -511,7 +516,8 @@ import * as THREE from 'three';
     if (now - lastPos < 2200) return;
     lastPos = now;
     if (window.FundayRelay) {
-      FundayRelay.sendPresence({ id: pid, name: myName(), x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
+      const crew = window.__myCrew ? window.__myCrew() : null;
+      FundayRelay.sendPresence({ id: pid, name: myName(), mu: crew ? crew.id : '', x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
     }
   }
 

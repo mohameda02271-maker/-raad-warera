@@ -117,6 +117,9 @@
       <h2>Room <span id="roomCount" style="color:#8b7cc0"></span></h2>
       <div id="roomList"></div>
       <div class="row" style="margin-top:10px">
+        <button class="primary" id="gphotoBtn" style="flex:1">صورة الحفلة 📸</button>
+      </div>
+      <div class="row" style="margin-top:10px">
         <input type="text" id="banName" placeholder="اسم تمنعه" style="flex:1;min-width:140px" />
         <button class="ghost" id="banBtn">منع الاسم</button>
       </div>
@@ -428,6 +431,12 @@
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
   $('plazaLink').textContent = here;
   $('adminLink').textContent = here + 'admin.html';
+
+  const gpBtn = $('gphotoBtn');
+  if (gpBtn) gpBtn.addEventListener('click', () => {
+    FundayRelay.sendEvent({ type: 'gphoto' });
+    toast('صورة الحفلة… استنى ثانيتين');
+  });
 
   const banBtn = $('banBtn');
   if (banBtn) banBtn.addEventListener('click', () => {
