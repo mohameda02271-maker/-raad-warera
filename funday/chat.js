@@ -515,6 +515,7 @@ import * as THREE from 'three';
       if (d.id === pid) return;
       const a = remote.get(d.id);
       if (a) { floatEmoji(a.group, d.kind); animateBody(a.group, d.kind); }
+      if (window.__bumpHype) window.__bumpHype(4);
       return;
     }
     if (d.type === 'gphoto') {
@@ -712,6 +713,7 @@ import * as THREE from 'three';
     lastEmote = now;
     if (window.FundayRelay) FundayRelay.sendEvent({ type: 'emote', id: pid, name: myName(), kind });
     if (plaza) { floatEmoji(plaza.player, kind); animateBody(plaza.player, kind); }
+    if (window.__bumpHype) window.__bumpHype(7);
   }
 
   let lastQuick = 0;
