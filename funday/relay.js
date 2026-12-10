@@ -56,7 +56,13 @@ window.FundayRelay = (function () {
     };
   }
 
-  function pushState() { emit('state', snapshot()); }
+  let lastPush = 0;
+  function pushState(force) {
+    const t = Date.now();
+    if (!force && t - lastPush < 700) return;
+    lastPush = t;
+    emit('state', snapshot());
+  }
 
   /* ---------------- server mode ---------------- */
   function startServer() {
@@ -127,7 +133,7 @@ window.FundayRelay = (function () {
       }
       pushState();
     });
-    setInterval(pushState, 2000);
+    setInterval(() => pushState(true), 2000);
     setInterval(() => {
       if (client && client.connected && myId) {
         client.publish(BASE + '/timeq', JSON.stringify({ t: 'timeq', from: myId, to: '*', t0: Date.now() }), { qos: 0 });

@@ -139,11 +139,13 @@
     }
     if (t.id !== curTrackId) {
       curTrackId = t.id;
+      audio.playbackRate = 1;
+      audio.preload = 'auto';
       audio.src = t.url;
       audio.load();
       const want = targetMs(s);
       const seekAndPlay = () => {
-        try { audio.currentTime = Math.max(0, want / 1000); } catch (_) {}
+        try { audio.currentTime = Math.max(0, want / 1000); lastSeekAt = performance.now(); } catch (_) {}
         if (!s.paused && wantPlay) audio.play().then(hideSound).catch(askSound);
       };
       if (audio.readyState >= 1) seekAndPlay();
@@ -155,11 +157,11 @@
     const want = targetMs(s) / 1000;
     if (s.paused) {
       if (!audio.paused) audio.pause();
-      if (Math.abs(audio.currentTime - want) > 0.35) { try { audio.currentTime = want; } catch (_) {} }
+      if (Math.abs(audio.currentTime - want) > 1.5) { hardSeek(want); }
     } else {
-      if (Math.abs(audio.currentTime - want) > 0.4) { try { audio.currentTime = want; } catch (_) {} }
       if (audio.paused && wantPlay) audio.play().then(hideSound).catch(askSound);
       if (audio.paused && !wantPlay) askSound();
+      correctDrift(want);
     }
     render();
   }
@@ -194,6 +196,40 @@
   document.addEventListener('keydown', unlock);
   const enterBtn = document.getElementById('enterBtn');
   if (enterBtn) enterBtn.addEventListener('click', unlock);
+
+
+  /* ---- drift correction that does not fight the buffer ----
+     hard-seek only when the gap is big, nudge the rate for small gaps,
+     and stay out of the way while the track is buffering or just seeked. */
+  const HARD_SEEK = 1.6;        // seconds of drift before we jump
+  const SOFT_DRIFT = 0.35;      // above this we bend the rate instead
+  let lastSeekAt = 0;
+  let lastCorrection = 0;
+  window.__audioDiag = { seeks: 0, rateNudges: 0, skippedBuffering: 0 };
+
+  function hardSeek(sec) {
+    try {
+      audio.currentTime = Math.max(0, sec);
+      lastSeekAt = performance.now();
+      window.__audioDiag.seeks++;
+    } catch (_) {}
+  }
+
+  function correctDrift(want) {
+    const t = performance.now();
+    if (t - lastCorrection < 1200) return;
+    lastCorrection = t;
+    if (t - lastSeekAt < 3500) return;
+    if (audio.seeking || audio.readyState < 3 || audio.networkState === 2) { window.__audioDiag.skippedBuffering++; return; }
+    const drift = audio.currentTime - want;
+    if (Math.abs(drift) > HARD_SEEK) { hardSeek(want); audio.playbackRate = 1; return; }
+    if (Math.abs(drift) > SOFT_DRIFT) {
+      audio.playbackRate = drift > 0 ? 0.97 : 1.03;
+      window.__audioDiag.rateNudges++;
+    } else if (audio.playbackRate !== 1) {
+      audio.playbackRate = 1;
+    }
+  }
 
   function hook() {
     if (!window.FundayRelay) { setTimeout(hook, 150); return; }

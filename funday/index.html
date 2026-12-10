@@ -393,37 +393,69 @@ const buildingMats = winTex.map(t => new THREE.MeshStandardMaterial({
   }
 }
 
-// neon billboards on the skyline
-function billboardTexture(text, colorA, colorB) {
+// neon billboards on the skyline (party lines, rotating)
+const BILL_LINES = [
+  'طرش الطرش يا جدعان',
+  'اللي مش بيرقص يمشي',
+  'الدي جي مولع النار',
+  'الليل لسه بدري',
+  'ارقص كأن مفيش بكرة',
+  'السماعة هتقع من الدبدبة',
+  'من أول الأغنية للآخر',
+  'الجو نار والدنيا حلوة',
+  'كله بيترقص مفيش حد قاعد',
+  'هات الأغنية اللي بتفكك',
+  'الديسكو ولا بلاش',
+  'اللي بيرقص وحش .. برضه بنحبه'
+];
+const billboards = [];
+function makeBillboard(x, y, z, w, ry, a, b) {
   const c = makeCanvas(512, 256), g = c.getContext('2d');
+  const tex = texFrom(c);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.5),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = ry;
+  scene.add(mesh);
+  const bb = { c, g, tex, a, b };
+  billboards.push(bb);
+  return bb;
+}
+function drawBillboard(bb, text) {
+  const g = bb.g;
   g.fillStyle = '#0a0614'; g.fillRect(0, 0, 512, 256);
-  g.strokeStyle = colorA; g.lineWidth = 8; g.strokeRect(10, 10, 492, 236);
+  g.strokeStyle = bb.a; g.lineWidth = 8; g.strokeRect(10, 10, 492, 236);
   const grd = g.createLinearGradient(0, 0, 512, 256);
-  grd.addColorStop(0, colorA); grd.addColorStop(1, colorB);
+  grd.addColorStop(0, bb.a); grd.addColorStop(1, bb.b);
   g.fillStyle = grd;
-  g.font = 'bold 96px "IBM Plex Mono", monospace';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.shadowColor = colorA; g.shadowBlur = 34;
-  g.fillText(text, 256, 120);
+  let size = 78;
+  g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+  while (g.measureText(text).width > 440 && size > 26) {
+    size -= 4;
+    g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+  }
+  g.shadowColor = bb.a; g.shadowBlur = 30;
+  g.fillText(text, 256, 116);
   g.shadowBlur = 0;
-  g.font = 'bold 30px "IBM Plex Mono", monospace';
+  g.font = 'bold 24px "IBM Plex Mono", monospace';
   g.fillStyle = '#ffffff';
-  g.fillText('OPEN ALL NIGHT', 256, 200);
-  return texFrom(c);
+  g.fillText('FUN DAY · CAIRO', 256, 208);
+  bb.tex.needsUpdate = true;
 }
-function addBillboard(text, a, b, x, y, z, w, ry) {
-  const mat = new THREE.MeshBasicMaterial({
-    map: billboardTexture(text, a, b), transparent: false,
-    toneMapped: true, side: THREE.DoubleSide
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.5), mat);
-  m.position.set(x, y, z);
-  m.rotation.y = ry;
-  scene.add(m);
+makeBillboard(-46, 30, -78, 28, 0.28, '#ff2fd0', '#8b5cff');
+makeBillboard(52, 34, -66, 26, -0.42, '#22e6ff', '#3b7bff');
+makeBillboard(6, 40, -120, 30, 0.02, '#ffb03b', '#ff2fd0');
+makeBillboard(-70, 26, 30, 24, 1.15, '#8b5cff', '#22e6ff');
+makeBillboard(72, 28, 18, 24, -1.2, '#ff2fd0', '#ffb03b');
+{
+  let li = 0;
+  for (const bb of billboards) drawBillboard(bb, BILL_LINES[li++ % BILL_LINES.length]);
+  setInterval(() => {
+    const bb = billboards[Math.floor(Math.random() * billboards.length)];
+    drawBillboard(bb, BILL_LINES[li++ % BILL_LINES.length]);
+  }, 6500);
 }
-addBillboard('FUN DAY', '#ff2fd0', '#8b5cff', -46, 30, -78, 28, 0.28);
-addBillboard('THURSDAY', '#22e6ff', '#3b7bff', 52, 34, -66, 26, -0.42);
-addBillboard('8 PM', '#ffb03b', '#ff2fd0', 6, 40, -120, 30, 0.02);
 
 // ---------------------------------------------------------------- ground
 function floorTexture() {
@@ -1279,51 +1311,105 @@ stage.add(boothGlow);
 let lastScreenDraw = -1;
 function drawScreen(beat, time) {
   const g = screenCtx, W = 1024, H = 512;
-  const grad = g.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, '#2a0a4a');
-  grad.addColorStop(0.5, '#4b0a53');
-  grad.addColorStop(1, '#12042a');
-  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  const kick = Math.pow(1 - (beat % 1), 3);
+  const hue = (time * 22) % 360;
 
-  // scanning rings behind the text
+  // colour sweep background
+  const grad = g.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, 'hsl(' + ((hue + 300) % 360) + ',85%,10%)');
+  grad.addColorStop(0.5, 'hsl(' + hue + ',80%,16%)');
+  grad.addColorStop(1, 'hsl(' + ((hue + 60) % 360) + ',85%,12%)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+
+  // light bands sweeping across
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    const x = ((time * (60 + i * 35)) % (W + 400)) - 200;
+    const lg = g.createLinearGradient(x - 160, 0, x + 160, 0);
+    lg.addColorStop(0, 'rgba(255,47,208,0)');
+    lg.addColorStop(0.5, 'rgba(139,92,255,' + (0.1 + kick * 0.12).toFixed(3) + ')');
+    lg.addColorStop(1, 'rgba(34,230,255,0)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, W, H);
+  }
+  g.globalCompositeOperation = 'source-over';
+
+  // radial burst + rings
   g.save();
-  g.translate(W / 2, H * 0.42);
-  for (let i = 0; i < 5; i++) {
-    const r = 120 + i * 70 + Math.sin(beat * Math.PI * 0.5 + i) * 16;
+  g.translate(W / 2, H * 0.44);
+  const spokes = 24;
+  for (let i = 0; i < spokes; i++) {
+    const a = (i / spokes) * Math.PI * 2 + time * 0.3;
+    const len = 110 + kick * 180 + Math.sin(beat * Math.PI + i) * 24;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * 58, Math.sin(a) * 58);
+    g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+    g.strokeStyle = 'hsla(' + ((hue + i * 12) % 360) + ',95%,' + (55 + kick * 25) + '%,' + (0.1 + kick * 0.22).toFixed(3) + ')';
+    g.lineWidth = 6 + kick * 8;
+    g.stroke();
+  }
+  for (let i = 0; i < 4; i++) {
+    const r = 90 + i * 64 + Math.sin(beat * Math.PI * 0.5 + i) * 18;
     g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
-    g.strokeStyle = `rgba(34,230,255,${0.16 - i * 0.026})`;
+    g.strokeStyle = 'rgba(34,230,255,' + (0.22 - i * 0.045).toFixed(3) + ')';
     g.lineWidth = 3; g.stroke();
   }
   g.restore();
 
-  // title
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = 'bold 118px "IBM Plex Mono", monospace';
-  g.shadowColor = '#ff2fd0'; g.shadowBlur = 44;
-  g.fillStyle = '#ffffff';
-  g.fillText(EVENT.name, W / 2, H * 0.34);
-  g.shadowBlur = 0;
-
-  g.font = 'bold 38px "IBM Plex Mono", monospace';
-  g.fillStyle = '#22e6ff';
-  g.fillText(EVENT.tagline, W / 2, H * 0.5);
-  g.font = 'bold 30px "IBM Plex Mono", monospace';
-  g.fillStyle = '#ffb03b';
-  g.fillText(EDITION + '  ·  124 BPM', W / 2, H * 0.62);
-
-  // equalizer
-  const bars = 40, bw = 15, gap = 9;
-  const total = bars * bw + (bars - 1) * gap;
-  const x0 = (W - total) / 2;
-  for (let i = 0; i < bars; i++) {
-    const v = (Math.sin(beat * Math.PI * 2 + i * 0.7) * 0.5 + 0.5) * 0.65 +
-              (Math.sin(beat * Math.PI * 4 + i * 1.9) * 0.5 + 0.5) * 0.35;
-    const h = 12 + v * 96;
-    const grd = g.createLinearGradient(0, H * 0.86 - h, 0, H * 0.86);
-    grd.addColorStop(0, '#ff2fd0'); grd.addColorStop(1, '#22e6ff');
-    g.fillStyle = grd;
-    g.fillRect(x0 + i * (bw + gap), H * 0.86 - h, bw, h);
+  // waveform
+  g.beginPath();
+  for (let x = 0; x <= W; x += 8) {
+    const p = x / W;
+    const y = H * 0.44 +
+      Math.sin(p * 22 + time * 5) * (10 + kick * 26) * Math.sin(p * Math.PI) +
+      Math.sin(p * 57 + time * 9) * (4 + kick * 12) * Math.sin(p * Math.PI);
+    if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
   }
+  g.strokeStyle = 'rgba(255,255,255,' + (0.5 + kick * 0.45).toFixed(3) + ')';
+  g.lineWidth = 3; g.stroke();
+
+  // spectrum
+  const bars = 48, bw = W / bars;
+  for (let i = 0; i < bars; i++) {
+    const v = (Math.sin(beat * Math.PI * 2 + i * 0.6) * 0.5 + 0.5) * 0.6 +
+              (Math.sin(beat * Math.PI * 4 + i * 1.7) * 0.5 + 0.5) * 0.4;
+    const h = 10 + v * (70 + kick * 50);
+    const grd2 = g.createLinearGradient(0, H - h, 0, H);
+    grd2.addColorStop(0, 'hsl(' + ((hue + i * 4) % 360) + ',95%,65%)');
+    grd2.addColorStop(1, 'rgba(20,6,40,0.9)');
+    g.fillStyle = grd2;
+    g.fillRect(i * bw + 2, H - h, bw - 4, h);
+  }
+
+  // headline every 8 beats
+  const ph = beat % 8;
+  if (ph < 2.2) {
+    const a = Math.max(0, 1 - ph / 2.2);
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 150px "IBM Plex Mono", monospace';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(255,255,255,' + (a * 0.85).toFixed(3) + ')';
+    g.shadowColor = '#ff2fd0'; g.shadowBlur = 40 * a;
+    g.strokeText('FUN DAY', W / 2, H * 0.2);
+    g.restore();
+  }
+
+  // scrolling party ticker
+  g.save();
+  g.fillStyle = 'rgba(6,3,14,0.78)';
+  g.fillRect(0, H - 54, W, 42);
+  g.font = 'bold 26px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  const line = BILL_LINES.join('   ✦   ') + '   ✦   ';
+  const lw = g.measureText(line).width;
+  const off = (time * 90) % lw;
+  g.fillStyle = '#9cf3ff';
+  g.fillText(line, -off, H - 32);
+  g.fillText(line, -off + lw, H - 32);
+  g.restore();
+
   screenTex.needsUpdate = true;
 }
 
