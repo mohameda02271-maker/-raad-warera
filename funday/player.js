@@ -202,6 +202,44 @@
   try { document.body.appendChild(ytWrap); } catch (_) {}
   let ytFrame = null, ytId = null, ytPausedSent = null;
 
+  /* ---------------- cinema mode ----------------
+     One <video> element sitting over the scene. No post-processing, no texture
+     uploads: a phone pays for the decode only. The DJ starts, pauses and seeks;
+     every client follows the same room clock, and the music element stands down
+     while the film runs. */
+  const cineStyle = document.createElement('style');
+  cineStyle.textContent = [
+    '.cine{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:min(86vw,calc(84vh * 16 / 9));',
+    'aspect-ratio:16/9;z-index:36;display:none;border-radius:10px;overflow:hidden;background:#000;',
+    'box-shadow:0 18px 60px rgba(0,0,0,.62),0 0 0 1px rgba(190,170,255,.28)}',
+    '.cine.on{display:block}',
+    '.cine video{width:100%;height:100%;object-fit:contain;background:#000;display:block}',
+    '.cine-tag{position:absolute;left:8px;top:6px;font:800 7px "IBM Plex Mono",monospace;letter-spacing:.18em;',
+    'color:#e2d8ff;background:rgba(10,6,24,.62);padding:3px 6px;border-radius:4px;pointer-events:none}',
+    'body.touch .cine{width:min(92vw,calc(88vh * 16 / 9));top:47%}',
+    '.plist-panel .cineadd{display:none}',
+    '.plist-panel.djmode .cineadd{display:block;border-top:1px solid rgba(160,140,220,.22);padding:6px 8px 8px}',
+    '.cineadd .crow,.cineadd .crow2{display:flex;gap:4px}',
+    '.cineadd .crow2{margin-top:4px}',
+    '.cineadd .crow2 button{flex:1}',
+    '.cineadd input{flex:1;min-width:0;background:rgba(12,8,26,.9);border:1px solid rgba(150,130,210,.35);',
+    'border-radius:6px;color:#e8e0ff;font:600 9px "IBM Plex Mono",monospace;padding:5px 6px}',
+    '.cineadd button{background:rgba(140,110,255,.28);border:1px solid rgba(170,140,255,.45);color:#efe9ff;',
+    'border-radius:6px;font:700 9px "IBM Plex Mono",monospace;padding:5px 7px;cursor:pointer}',
+    '.cineadd .msg{display:block;font:700 8px "IBM Plex Mono",monospace;color:#ffd9a8;margin-top:3px;min-height:9px}'
+  ].join('');
+  try { document.head.appendChild(cineStyle); } catch (_) {}
+  const cineEl = document.createElement('div');
+  cineEl.className = 'cine';
+  cineEl.innerHTML = '<video class="cine-v" playsinline preload="metadata"></video><div class="cine-tag">CINEMA</div>';
+  try { document.body.appendChild(cineEl); } catch (_) {}
+  const cineV = cineEl.querySelector('video');
+  let cineOn = false, cineUrl = '';
+  window.__cinema = {
+    on: () => cineOn, url: () => cineUrl, t: () => (cineV.currentTime || 0),
+    paused: () => cineV.paused, ready: () => cineV.readyState, el: () => cineEl
+  };
+
   function ytCmd(func, args) {
     try { ytFrame && ytFrame.contentWindow && ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*'); } catch (_) {}
   }
@@ -320,6 +358,7 @@
     wantPlay = true;
     initGraph();
     if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    if (cineOn) { try { cineV.play().catch(() => {}); } catch (_) {} return; }
     if (!cur || cur.paused) { hideSound(); return; }
     audio.play().then(hideSound).catch(() => { askSound(); });
   }
@@ -367,6 +406,13 @@
     if (s && s.current && !s.paused && !partyFired) {
       partyFired = true;
       try { if (window.__fireworks) window.__fireworks(); } catch (_) {}
+    }
+    applyCinema(s.cinema);
+    if (cineOn) {
+      // the film owns the sound: the music element stands down, its clock keeps running
+      if (!audio.paused) { try { audio.pause(); } catch (_) {} }
+      render();
+      return;
     }
     wasPaused = !s || !s.current ? true : !!s.paused;
     window.__fundayPlayer.state = s;
@@ -775,6 +821,10 @@
   panel.innerHTML = '<div class="ph"><b>قائمة الأغاني</b><span>PLAYLIST</span></div><div class="pl"></div>' +
     '<div class="foot" id="plFoot"><span class="lk2"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9b8ff" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg></span><span class="ft">الدي جي بس يغيّر الأغاني</span><span class="ub">اكتب الكود</span></div>' +
     '<div class="code" id="plCodeRow"><input id="plCode" type="password" placeholder="كود الدي جي" autocomplete="off"><button type="button" id="plGo">فتح</button></div>';
+  panel.insertAdjacentHTML('beforeend', '<div class="cineadd" id="cineAdd">' +
+    '<div class="crow"><input id="cineUrl" type="url" placeholder="لينك الفيلم mp4"><button type="button" id="cineSet">شغّل</button></div>' +
+    '<div class="crow2"><button type="button" id="cinePlay">▶</button><button type="button" id="cinePause">❚❚</button><button type="button" id="cineB10">-10</button><button type="button" id="cineF10">+10</button><button type="button" id="cineOff">قفل</button></div>' +
+    '<span class="msg" id="cineMsg"></span></div>');
   panel.insertAdjacentHTML('beforeend', '<div class="ytadd" id="ytAdd"><input id="ytUrl" type="url" inputmode="url" placeholder="الصق لينك يوتيوب"><button type="button" id="ytGo">زود الأغنية</button><span class="msg" id="ytMsg"></span></div>');
   document.body.appendChild(panel);
   const plBody = panel.querySelector('.pl');
@@ -800,6 +850,7 @@
     if (!plFoot) return;
     plFoot.classList.toggle('open', djOpen);
     panel.classList.toggle('dj', djOpen && YT_ENABLED);
+    panel.classList.toggle('djmode', djOpen);
     plFoot.classList.remove('warn');
     plLk2.innerHTML = djOpen ? OPEN_SVG : LOCK_SVG;
     plFt.textContent = djOpen ? 'الدي جي مفتوح · اضغط أي أغنية' : 'الدي جي بس يغيّر الأغاني';
@@ -949,6 +1000,69 @@
   if (plBtn) plBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePanel(); });
   setInterval(paintPanel, 900);
   window.__playlistPanel = togglePanel;
+
+  /* ---------------- cinema: follow the room clock ---------------- */
+  function applyCinema(c) {
+    const on = !!(c && c.on && c.url);
+    if (!on) {
+      if (cineOn) { cineOn = false; cineEl.classList.remove('on'); try { cineV.pause(); } catch (_) {} }
+      return;
+    }
+    if (c.url !== cineUrl) { cineUrl = c.url; try { cineV.src = c.url; cineV.load(); } catch (_) {} }
+    cineOn = true;
+    cineEl.classList.add('on');
+    const target = ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000;
+    const tSec = Math.max(0, target);
+    // a real jump only when it is more than a second out: seeking a film is expensive
+    if (cineV.readyState >= 1 && Math.abs((cineV.currentTime || 0) - tSec) > 1.2) {
+      try { cineV.currentTime = tSec; } catch (_) {}
+    }
+    if (c.paused) {
+      if (!cineV.paused) { try { cineV.pause(); } catch (_) {} }
+      if (cineV.playbackRate !== 1) cineV.playbackRate = 1;
+      hideSound();
+      return;
+    }
+    if (cineV.paused) cineV.play().then(hideSound).catch(() => askSound());
+    // small drift is corrected with the rate, never with a seek; the DJ never corrects
+    const dj = !!(window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj());
+    const drift = tSec - (cineV.currentTime || 0);
+    const rate = dj ? 1 : (Math.abs(drift) > 0.35 ? (drift > 0 ? 1.04 : 0.96) : 1);
+    if (Math.abs(cineV.playbackRate - rate) > 0.001) cineV.playbackRate = rate;
+  }
+
+  // ---- cinema controls, DJ only: a normal player can watch but never drive
+  const cineMsgEl = panel.querySelector('#cineMsg');
+  const cineUrlEl = panel.querySelector('#cineUrl');
+  function cineSay(t) {
+    if (!cineMsgEl) return;
+    cineMsgEl.textContent = t;
+    setTimeout(() => { if (cineMsgEl.textContent === t) cineMsgEl.textContent = ''; }, 2600);
+  }
+  function cineCmd(cmd) {
+    if (!djOpen) return Promise.resolve({ error: 'dj only' });
+    if (!window.FundayRelay || !FundayRelay.cinemaCommand) return Promise.resolve({ error: 'no relay' });
+    return FundayRelay.cinemaCommand(cmd).catch(() => ({ error: 'failed' }));
+  }
+  function cineStart() {
+    const u = ((cineUrlEl && cineUrlEl.value) || '').trim();
+    if (!/^https?:\/\//i.test(u) && !/^[\w./-]+\.(mp4|webm|m4v|ogv)(\?|$)/i.test(u)) { cineSay('لينك مش مفهوم'); return; }
+    wantPlay = true;
+    tryPlay();
+    cineCmd({ action: 'set', url: u }).then(r => cineSay(r && r.error ? 'مش راضي' : 'السينما شغالة'));
+    cineUrlEl.value = '';
+  }
+  const cineBtn = (id, fn) => { const el = panel.querySelector('#' + id); if (el) el.addEventListener('click', e => { e.stopPropagation(); fn(); }); };
+  cineBtn('cineSet', cineStart);
+  cineBtn('cinePlay', () => { cineCmd({ action: 'play' }); });
+  cineBtn('cinePause', () => { cineCmd({ action: 'pause' }); });
+  cineBtn('cineB10', () => { cineCmd({ action: 'seek', positionMs: Math.max(0, (cineV.currentTime - 10) * 1000) }); });
+  cineBtn('cineF10', () => { cineCmd({ action: 'seek', positionMs: Math.max(0, (cineV.currentTime + 10) * 1000) }); });
+  cineBtn('cineOff', () => { cineCmd({ action: 'off' }); cineSay('رجعت للحفلة'); });
+  if (cineUrlEl) {
+    cineUrlEl.addEventListener('click', e => e.stopPropagation());
+    cineUrlEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); cineStart(); } });
+  }
 
   function hook() {
     if (!window.FundayRelay) { setTimeout(hook, 150); return; }

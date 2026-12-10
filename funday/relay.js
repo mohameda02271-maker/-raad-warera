@@ -16,7 +16,9 @@ window.FundayRelay = (function () {
   let client = null;
   let offset = 0;              // relay clock - local clock
   let lastMusic = null;
-  let lastRev = -1, lastAt = 0;          // monotonic ordering: older state never wins
+  let lastRev = -1, lastAt = 0;
+  let lastCinema = null;                  // cinema mode: one film for the whole room
+  let lastCineRev = -1, lastCineAt = 0;          // monotonic ordering: older state never wins
   // exactly one source of truth: only the DJ client (the one that unlocked with the code) publishes track state
   function isDj() { try { return !!localStorage.getItem('fundayDj'); } catch (_) { return false; } }
   let lastVotes = null;
@@ -56,9 +58,28 @@ window.FundayRelay = (function () {
       positionMs: musicPosition(m),
       current: cur,
       playlist: pl,
+      cinema: cinemaSnapshot(),
       chat: chatLog.slice(-12),
       players: activePlayers(),
       mode: mode
+    };
+  }
+
+  function cinemaPosition(c) {
+    if (!c) return 0;
+    if (c.paused) return Math.max(0, Number(c.positionMs) || 0);
+    return Math.max(0, (Number(c.positionMs) || 0) + (Date.now() + offset) - (Number(c.at) || Date.now()));
+  }
+
+  function cinemaSnapshot() {
+    const c = lastCinema;
+    return {
+      on: c ? !!c.on : false,
+      url: (c && c.url) || '',
+      paused: c ? !!c.paused : true,
+      positionMs: cinemaPosition(c),
+      serverNow: Date.now() + offset,
+      rev: (c && c.rev) || 0
     };
   }
 
@@ -147,6 +168,12 @@ window.FundayRelay = (function () {
         if (rv < lastRev || (rv === lastRev && at <= lastAt)) return;   // stale or out of order: ignore
         lastRev = rv; lastAt = at;
         lastMusic = d;
+        setOffset(d.at);
+      } else if (leaf === 'cinema' && d.url !== undefined) {
+        const rv = Number(d.rev) || 0, at = Number(d.at) || 0;
+        if (rv < lastCineRev || (rv === lastCineRev && at <= lastCineAt)) return;   // stale never wins
+        lastCineRev = rv; lastCineAt = at;
+        lastCinema = d;
         setOffset(d.at);
       } else if (leaf === 'timeq') {
         // a client asked for the relay clock
@@ -385,10 +412,52 @@ window.FundayRelay = (function () {
     return publishMusic(doc);
   }
 
+  // cinema: retained doc so a late joiner lands on the same second of the film
+  function publishCinema(doc) {
+    lastCinema = doc;
+    lastCineRev = Number(doc.rev) || 0; lastCineAt = Number(doc.at) || 0;
+    if (mode === 'server') {
+      fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'cinema' }, doc)) }).catch(() => {});
+    } else if (client && client.connected) {
+      client.publish(BASE + '/cinema', JSON.stringify(doc), { qos: 0, retain: true });
+    }
+    pushState(true);
+    return Promise.resolve(snapshot());
+  }
+
+  // only the DJ client may drive the film: everyone else can only watch
+  function cinemaCommand(cmd) {
+    if (mode === 'relay' && !isDj()) return Promise.resolve({ error: 'dj only' });
+    const c = lastCinema || { on: false, url: '', paused: true, positionMs: 0, rev: 0 };
+    const pos = cinemaPosition(c);
+    const doc = { on: !!c.on, url: c.url || '', paused: !!c.paused, positionMs: pos, rev: Date.now(), at: Date.now() };
+    const a = cmd && cmd.action;
+    if (a === 'set') {
+      const u = String(cmd.url || '').trim();
+      if (!u) return Promise.resolve({ error: 'no url' });
+      doc.url = u; doc.on = true; doc.paused = false; doc.positionMs = 0;
+    } else if (a === 'on') {
+      if (!doc.url) return Promise.resolve({ error: 'no film' });
+      doc.on = true; doc.paused = false;
+    } else if (a === 'off') {
+      doc.on = false; doc.paused = true; doc.positionMs = 0;
+    } else if (a === 'play') {
+      if (!doc.url) return Promise.resolve({ error: 'no film' });
+      doc.on = true; doc.paused = false;
+    } else if (a === 'pause') {
+      doc.on = true; doc.paused = true;
+    } else if (a === 'seek') {
+      doc.positionMs = Math.max(0, Number(cmd.positionMs) || 0);
+    } else {
+      return Promise.resolve({ error: 'bad action' });
+    }
+    return publishCinema(doc);
+  }
+
   function state() { return snapshot(); }
   function getMode() { return mode; }
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();
