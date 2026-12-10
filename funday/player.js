@@ -1019,7 +1019,16 @@
       }
       return;
     }
-    if (c.url !== cineUrl) { cineUrl = c.url; try { cineV.src = c.url; cineV.load(); } catch (_) {} }
+    if (c.url !== cineUrl) {
+      cineUrl = c.url;
+      try {
+        // a film on another host must be CORS-clean or it cannot become a texture
+        const same = !/^https?:\/\//i.test(c.url) || c.url.indexOf(location.origin) === 0;
+        cineV.crossOrigin = same ? null : 'anonymous';
+        cineV.src = c.url;
+        cineV.load();
+      } catch (_) {}
+    }
     cineOn = true;
     if (window.__hall && window.__hall.setFilm) {
       // the hall has a real screen: the element moves off-screen and feeds it
