@@ -1259,6 +1259,12 @@ function startAntic() {
   }
 }
 
+window.__sayAt = function (x, z, text) {
+  let best = null, bd = 1e9;
+  for (const a of crowd) { const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; best = a; } }
+  bubbleAt(best, text || 'الجو نار 🔥', 5200);
+  return best ? { x: best.x, z: best.z } : null;
+};
 window.__say = function (text) {
   const p = player.position;
   const who = crowdNear(p.x, p.z, 3.5, 9) || crowd[0];
@@ -2622,7 +2628,7 @@ setTimeout(() => {
 }, 350);
 
 // exposed for the chat / player overlays
-window.__plaza = { THREE, scene, player };
+window.__plaza = { THREE, scene, player, get cam() { return camera; } };
 
 // debug helpers for automated screenshots
 window.__world = {
