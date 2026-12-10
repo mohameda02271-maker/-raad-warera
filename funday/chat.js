@@ -49,6 +49,8 @@ import * as THREE from 'three';
   .emo{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:21px;cursor:pointer;
     border:1px solid rgba(139,92,255,.35);background:rgba(255,255,255,.06);pointer-events:auto}
   .emo:active{transform:scale(.93);background:rgba(255,47,208,.28)}
+  .emo.dance{border-color:currentColor;box-shadow:0 0 10px rgba(255,255,255,.06) inset}
+  .emo.stop{opacity:.8}
   .qph{font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700;color:#120a1f;
     background:#fff;border:1px solid rgba(20,10,40,.2);border-radius:11px;padding:9px 11px;cursor:pointer;
     text-align:right;direction:rtl;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.35)}
@@ -489,7 +491,7 @@ import * as THREE from 'three';
         }
       }
       const a = ensureRemote(p);
-      a.group.position.set(p.x, 0, p.z);
+      if (dancing.has(p.id)) { a.group.position.x = p.x; a.group.position.z = p.z; } else { a.group.position.set(p.x, 0, p.z); }
       a.group.rotation.y = p.ry || 0;
       a.last = Date.now();
     }
@@ -553,6 +555,11 @@ import * as THREE from 'three';
     if (d.type === 'lava') {
       if (window.__setLava) window.__lavaBroadcast = false, window.__setLava(d.on, d.seconds);
       window.__lavaBroadcast = true;
+      return;
+    }
+    if (d.type === 'dance') {
+      if (d.id === pid) return;
+      setDance(d.id, d.kind || null);
       return;
     }
     if (d.type === 'emote') {
@@ -667,6 +674,52 @@ import * as THREE from 'three';
     heart: '<path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9z"/>',
     fire: '<path d="M12 3c3 4 5 5.5 5 9a5 5 0 0 1-10 0c0-2 1-3.2 2.4-4.6C10.8 6 12 4.6 12 3z"/><path d="M12 12c1.2 1.4 2 2.2 2 3.6a2 2 0 1 1-4 0c0-1.4.8-2.2 2-3.6z"/>'
   };
+  /* ---------------- dances ----------------
+     Four blocky moves on the avatar root (no new materials, no allocations per frame).
+     A dance stops the moment the player moves, so it never fights the walk animation. */
+  const DANCES = [
+    { k: 'bounce', label: 'bounce', col: '#ff2fd0' },
+    { k: 'sway', label: 'sway', col: '#22e6ff' },
+    { k: 'jump', label: 'jump', col: '#ffd23f' },
+    { k: 'clap', label: 'clap', col: '#a8ffcd' }
+  ];
+  const dancing = new Map();     // id -> { kind, t0, x, z }
+  const DANCE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="5.4" r="2.1"/><path d="M12 7.8v6.2M12 14l-2.6 6M12 14l2.6 6M6.6 10.4 12 9.4l5.4 1"/></svg>';
+  const STOP_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="1.6"/></svg>';
+
+  function setDance(id, kind) {
+    if (!kind) { dancing.delete(id); return; }
+    const g = id === pid ? (plaza && plaza.player) : (remote.get(id) || {}).group;
+    dancing.set(id, { kind: kind, t0: performance.now(), x: g ? g.position.x : 0, z: g ? g.position.z : 0 });
+  }
+  function dancePose(group, st, now) {
+    const p = (now - st.t0) / 1000;
+    let y = 0, rz = 0, sy = 1;
+    if (st.kind === 'bounce') { y = Math.abs(Math.sin(p * 7)) * 0.24; rz = Math.sin(p * 7) * 0.07; }
+    else if (st.kind === 'sway') { y = 0.05 + Math.sin(p * 3) * 0.05; rz = Math.sin(p * 3) * 0.22; }
+    else if (st.kind === 'jump') { const j = Math.max(0, Math.sin(p * 4)); y = j * 0.45; sy = 1 - Math.max(0, 0.12 - j * 0.12); }
+    else if (st.kind === 'clap') { y = Math.abs(Math.sin(p * 11)) * 0.1; rz = Math.sin(p * 11) * 0.13; }
+    group.position.y = y;
+    group.rotation.z = rz;
+    group.scale.y = sy;
+  }
+  function stopDance(id, quiet) {
+    const had = dancing.has(id);
+    dancing.delete(id);
+    const g = id === pid ? (plaza && plaza.player) : (remote.get(id) || {}).group;
+    if (g) { g.position.y = 0; g.rotation.z = 0; g.scale.y = 1; }
+    if (had && !quiet && id === pid && window.FundayRelay) {
+      try { FundayRelay.sendEvent({ type: 'dance', id: pid, kind: null }); } catch (_) {}
+    }
+  }
+  function doDance(kind) {
+    if (!plaza) return;
+    if (dancing.get(pid) && dancing.get(pid).kind === kind) { stopDance(pid); return; }   // tap again = stop
+    setDance(pid, kind);
+    if (window.FundayRelay) { try { FundayRelay.sendEvent({ type: 'dance', id: pid, kind: kind }); } catch (_) {} }
+  }
+  window.__dance = { doDance: doDance, stop: () => stopDance(pid), get active() { return dancing.size; }, get mine() { return (dancing.get(pid) || {}).kind || null; } };
+
   const EMOTES = [
     { k: 'dance' }, { k: 'clap' }, { k: 'wave' }, { k: 'heart' }, { k: 'fire' }
   ];
@@ -711,7 +764,26 @@ import * as THREE from 'three';
     b.addEventListener('click', () => { quickSay(ph.t); emoPanel.classList.remove('on'); });
     phraseRow.appendChild(b);
   }
+  const danceRow = document.createElement('div');
+  danceRow.className = 'emorow';
+  for (const d of DANCES) {
+    const b = document.createElement('div');
+    b.className = 'emo dance';
+    b.title = d.label;
+    b.style.color = d.col;
+    b.innerHTML = DANCE_ICON;
+    b.addEventListener('click', () => { doDance(d.k); });
+    danceRow.appendChild(b);
+  }
+  const stopB = document.createElement('div');
+  stopB.className = 'emo stop';
+  stopB.title = 'stop';
+  stopB.style.color = '#ff9ad5';
+  stopB.innerHTML = STOP_ICON;
+  stopB.addEventListener('click', () => { stopDance(pid); });
+  danceRow.appendChild(stopB);
   emoPanel.appendChild(emoRow);
+  emoPanel.appendChild(danceRow);
   emoPanel.appendChild(phraseRow);
   document.body.appendChild(emoPanel);
   emoBtn.addEventListener('click', () => emoPanel.classList.toggle('on'));
@@ -814,6 +886,15 @@ import * as THREE from 'three';
   function tick() {
     const t = performance.now();
     try { tickAnims(t); } catch (_) {}
+    // dances: pose them each frame, and end a dance as soon as its player moves
+    try {
+      for (const [id, st] of dancing) {
+        const g = id === pid ? (plaza && plaza.player) : (remote.get(id) || {}).group;
+        if (!g) { dancing.delete(id); continue; }
+        if (Math.abs(g.position.x - st.x) + Math.abs(g.position.z - st.z) > 0.16) { stopDance(id); continue; }
+        dancePose(g, st, t);
+      }
+    } catch (_) {}
     if (ownBubble && t > ownBubbleUntil) {
       plaza.player.remove(ownBubble);
       ownBubble.material.map.dispose();
