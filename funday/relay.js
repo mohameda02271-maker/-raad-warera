@@ -64,7 +64,7 @@ window.FundayRelay = (function () {
   let lastPush = 0;
   function pushState(force) {
     const t = Date.now();
-    if (!force && t - lastPush < 700) return;
+    if (!force && t - lastPush < 250) return;   // other players' avatars move smoothly, not in steps
     lastPush = t;
     emit('state', snapshot());
   }
