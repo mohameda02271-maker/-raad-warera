@@ -798,35 +798,28 @@ function selfGlow(shader) {
 matCloth.onBeforeCompile = selfGlow;
 matSkin.onBeforeCompile = selfGlow;
 
-// rounded silhouette: capsules and spheres instead of cubes
-const CAP_TORSO = new THREE.CapsuleGeometry(0.36, 0.3, 4, 12);
-const CAP_LIMB = new THREE.CapsuleGeometry(0.36, 0.28, 3, 10);
-const SPH_HEAD = new THREE.SphereGeometry(0.5, 14, 12);
-const SPH_HAND = new THREE.SphereGeometry(0.5, 8, 6);
-const CYL_SKIRT = new THREE.CylinderGeometry(0.4, 0.62, 1, 12, 1, true);
-
 const parts = {
-  torso: instMesh(CAP_TORSO, matCloth),
-  head: instMesh(SPH_HEAD, matSkin),
-  hair: instMesh(SPH_HEAD, matCloth),
-  hair2: instMesh(SPH_HEAD, matCloth),
-  hood: instMesh(SPH_HEAD, matCloth),
-  cap: instMesh(SPH_HEAD, matCloth),
+  torso: instMesh(BOX, matCloth),
+  head: instMesh(BOX, matSkin),
+  hair: instMesh(BOX, matCloth),
+  hair2: instMesh(BOX, matCloth),
+  hood: instMesh(BOX, matCloth),
+  cap: instMesh(BOX, matCloth),
   brim: instMesh(BOX, matCloth),
   eyeL: instMesh(BOX, matDark),
   eyeR: instMesh(BOX, matDark),
   mouth: instMesh(BOX, matDark),
-  armL: instMesh(CAP_LIMB, matCloth),
-  armR: instMesh(CAP_LIMB, matCloth),
-  handL: instMesh(SPH_HAND, matSkin),
-  handR: instMesh(SPH_HAND, matSkin),
-  legL: instMesh(CAP_LIMB, matCloth),
-  legR: instMesh(CAP_LIMB, matCloth),
-  shoeL: instMesh(SPH_HAND, matCloth),
-  shoeR: instMesh(SPH_HAND, matCloth),
+  armL: instMesh(BOX, matCloth),
+  armR: instMesh(BOX, matCloth),
+  handL: instMesh(BOX, matSkin),
+  handR: instMesh(BOX, matSkin),
+  legL: instMesh(BOX, matCloth),
+  legR: instMesh(BOX, matCloth),
+  shoeL: instMesh(BOX, matCloth),
+  shoeR: instMesh(BOX, matCloth),
   pack: instMesh(BOX, matCloth),
   trim: instMesh(BOX, matNeon),
-  skirt: instMesh(CYL_SKIRT, matCloth)
+  skirt: instMesh(BOX, matCloth)
 };
 const partKeys = Object.keys(parts);
 for (const k of partKeys) scene.add(parts[k]);
