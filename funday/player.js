@@ -28,6 +28,12 @@
     background:rgba(20,10,40,.9);border:1px solid rgba(255,47,208,.6);
     font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:.08em;color:#fff;
     box-shadow:0 0 40px rgba(255,47,208,.45)}
+  body.touch .np{top:10px;right:46px;left:auto;bottom:auto;max-width:52vw;padding:6px 9px;gap:7px;border-radius:10px}
+  body.touch .np .ss{display:none}
+  body.touch .np .tt{font-size:10.5px}
+  body.touch .np .eq{height:14px;width:16px}
+  body.touch .np button{width:24px;height:24px;font-size:11px}
+  body.touch .beat{display:none}
   @media (max-width:760px){
     .np{top:12px;right:48px;left:auto;bottom:auto;max-width:54vw;padding:6px 9px;gap:7px;border-radius:10px}
     body.touch .beat{display:none}
