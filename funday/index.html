@@ -160,8 +160,18 @@
     background:linear-gradient(140deg,var(--cyan),var(--violet) 60%,var(--pink));
     box-shadow:0 0 26px rgba(139,92,255,.55)}
   .entry button:active{transform:scale(.98)}
+  .entry-sub{font-size:12px;letter-spacing:.02em;color:#b9a8e8;margin:-2px 0 6px;text-align:center;direction:rtl}
+  #entryMute{background:rgba(20,10,40,.72);border:1px solid rgba(139,92,255,.45);color:#d9c9ff;
+    border-radius:11px;padding:7px 12px;font-size:12px;font-family:inherit;cursor:pointer;margin:2px 0 8px;direction:rtl}
+  #entryMute:active{transform:scale(.97)}
   .entry-note{margin-top:12px;font-size:11.5px;color:#8f7fbb;line-height:1.5}
 
+  .load-box{width:min(74vw,340px);text-align:center;direction:rtl}
+  .load-title{font-size:13px;letter-spacing:.12em;color:#cbb6ff;margin-bottom:12px}
+  .load-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;border:1px solid rgba(139,92,255,.3)}
+  .load-bar i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#8b5cff,#ff2fd0);transition:width .18s linear}
+  .load-row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:#9b8bc4}
+  .load-pct{color:#e7dbff;font-variant-numeric:tabular-nums}
   .loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#07040f;
     transition:opacity .7s ease;font-family:"IBM Plex Mono",monospace;letter-spacing:.24em;font-size:12px;color:#8b5cff}
   .loading.gone{opacity:0;pointer-events:none}
@@ -220,11 +230,32 @@
     <input id="nameInput" maxlength="16" placeholder="اسمك هنا" autocomplete="off" spellcheck="false" />
     <div class="crews" id="crews"></div>
     <button id="enterBtn">ادخل الحفلة</button>
+    <div class="entry-sub">شات مكتوب · مزيكا لايف · رقص · ميني جيمز</div>
+    <button id="entryMute" type="button" aria-label="sound">🔊 الصوت شغال</button>
     <div class="entry-note">كل خميس 8 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
   </div>
 </div>
 
-<div class="loading" id="loading">BUILDING THE PLAZA<span class="dot">…</span></div>
+<div class="loading" id="loading">
+  <div class="load-box">
+    <div class="load-title">بنجهز البلاازا<span class="dot">…</span></div>
+    <div class="load-bar"><i id="loadFill"></i></div>
+    <div class="load-row"><span class="load-pct" id="loadPct">0%</span><span class="load-tip" id="loadTip">الأغنية الأولى جاهزة</span></div>
+  </div>
+</div>
+<script>
+  (function () {
+    const fill = document.getElementById('loadFill'), pct = document.getElementById('loadPct'), tip = document.getElementById('loadTip');
+    const tips = ['بنجهز المزيكا 🎧', 'بنجهز الفرق الأربعة 🔥', 'الليلة هنا القاهرة على الاستيج', 'بنجهز الأنوار والليزر ✨', 'الجو هيبقى نار 🔥'];
+    let p = 0, shown = 0, ti = 0;
+    window.__loadStep = function (n, text) { p = Math.max(p, Math.max(0, Math.min(100, n))); if (text) tip.textContent = text; };
+    window.__loadTick = function () { shown += Math.max(0, p - shown) * 0.35; if (p >= 100) shown = 100;
+      fill.style.width = shown.toFixed(1) + '%'; pct.textContent = Math.round(shown) + '%'; };
+    setInterval(window.__loadTick, 90);
+    setInterval(function () { if (shown < 92) { ti = (ti + 1) % tips.length; tip.textContent = tips[ti]; } }, 2600);
+    window.__loadStep(6);
+  })();
+</script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -2077,6 +2108,7 @@ function onResize() {
 }
 
 // ---------------------------------------------------------------- composer
+window.__loadStep && window.__loadStep(34, 'بنجهز الأنوار والليزر ✨');
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / (IS_SMALL ? 3 : 2), window.innerHeight / (IS_SMALL ? 3 : 2)), IS_SMALL ? 0.5 : 0.62, 0.45, IS_SMALL ? 0.85 : 0.8);
@@ -2126,6 +2158,22 @@ window.__crewColour = function (id) { const c = CREWS.find(x => x.id === id); re
 })();
 
 const nameInput = document.getElementById('nameInput');
+const entryMute = document.getElementById('entryMute');
+function paintEntryMute() {
+  const muted = localStorage.getItem('fundayMuted') === '1';
+  if (entryMute) entryMute.textContent = muted ? '🔇 الصوت مقفول' : '🔊 الصوت شغال';
+  if (window.__fundayPlayer && window.__fundayPlayer.audio) {
+    window.__fundayPlayer.audio.muted = muted;
+    const mb = document.querySelector('.player .mute');
+    if (mb) mb.innerHTML = muted ? '&#128263;' : '&#128266;';
+  }
+}
+if (entryMute) entryMute.addEventListener('click', () => {
+  localStorage.setItem('fundayMuted', localStorage.getItem('fundayMuted') === '1' ? '0' : '1');
+  paintEntryMute();
+});
+paintEntryMute();
+
 const enterBtn = document.getElementById('enterBtn');
 let entered = false;
 
@@ -2341,6 +2389,7 @@ const beams = [];
   }
 }
 window.__beams = beams;
+window.__loadStep && window.__loadStep(74, 'بنجهز الفرق الأربعة 🔥');
 
 function updateShow(beat, kick, t, dt) {
   // singer moves with the beat
@@ -2623,7 +2672,8 @@ animate();
 
 // hide the loader once we have rendered something
 setTimeout(() => {
-  document.getElementById('loading').classList.add('gone');
+  window.__loadStep && window.__loadStep(100, 'جاهزين 🔥');
+  setTimeout(function () { document.getElementById('loading').classList.add('gone'); }, 260);
   window.__ready = true;
 }, 350);
 

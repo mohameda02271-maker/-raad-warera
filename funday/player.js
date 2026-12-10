@@ -71,6 +71,7 @@
   audio.preload = 'auto';
   audio.volume = 0.85;
   audio.crossOrigin = 'anonymous';
+  audio.muted = localStorage.getItem('fundayMuted') === '1';
   window.__fundayPlayer = { audio, state: null };
 
   let offset = 0;            // serverNow - clientNow
@@ -211,6 +212,7 @@
   muteBtn.addEventListener('click', () => {
     if (audio.paused) { wantPlay = true; initGraph(); if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); audio.play().then(hideSound).catch(() => {}); return; }
     audio.muted = !audio.muted;
+    localStorage.setItem('fundayMuted', audio.muted ? '1' : '0');
     muteBtn.innerHTML = audio.muted ? '&#128263;' : '&#128266;';
   });
 
@@ -326,6 +328,7 @@
       elementMode = true;
       graphReady = true;
       audio.volume = 1;
+      audio.muted = localStorage.getItem('fundayMuted') === '1';
       return;
     }
     try {
