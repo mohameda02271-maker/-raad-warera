@@ -2970,6 +2970,27 @@ setTimeout(() => {
 }, 350);
 
 // exposed for the chat / player overlays
+// ---------------------------------------------------------------- deferred scenery
+// The heavy scenery (env map, stage dressing, atmosphere, floor tiles, posters, victory decor)
+// is registered in DEFERRED and built here one item per idle slice, so the plaza is on screen
+// and moving before any of it runs.
+(function runDeferred() {
+  let i = 0;
+  function step() {
+    if (i >= DEFERRED.length) {
+      try { applyQuality(); } catch (e) {}
+      window.__deferredDone = true;
+      window.__deferredLeft = 0;
+      return;
+    }
+    const fn = DEFERRED[i++];
+    try { fn(); } catch (e) { window.__deferredErr = String((e && e.message) || e); }
+    window.__deferredLeft = DEFERRED.length - i;
+    setTimeout(step, 60);
+  }
+  setTimeout(step, 700);
+})();
+
 // ---------------------------------------------------------------- stage dressing: truss, rigging, hanging lights, wedges
 DEFERRED.push(function dressStage() {
   const metal = new THREE.MeshStandardMaterial({ color: 0x2a2f3d, roughness: 0.45, metalness: 0.85 });
