@@ -51,6 +51,7 @@ import * as THREE from 'three';
   .emo:active{transform:scale(.93);background:rgba(255,47,208,.28)}
   .emo.dance{border-color:currentColor;box-shadow:0 0 10px rgba(255,255,255,.06) inset}
   .emo.stop{opacity:.8}
+  .emo.fw.cool{opacity:.35}
   .qph{font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700;color:#120a1f;
     background:#fff;border:1px solid rgba(20,10,40,.2);border-radius:11px;padding:9px 11px;cursor:pointer;
     text-align:right;direction:rtl;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.35)}
@@ -557,6 +558,11 @@ import * as THREE from 'three';
       window.__lavaBroadcast = true;
       return;
     }
+    if (d.type === 'fireworks') {
+      if (d.id === pid) return;
+      try { if (window.__fireworks) window.__fireworks(); } catch (_) {}
+      return;
+    }
     if (d.type === 'dance') {
       if (d.id === pid) return;
       setDance(d.id, d.kind || null);
@@ -719,6 +725,20 @@ import * as THREE from 'three';
     if (window.FundayRelay) { try { FundayRelay.sendEvent({ type: 'dance', id: pid, kind: kind }); } catch (_) {} }
   }
   window.__dance = { doDance: doDance, stop: () => stopDance(pid), get active() { return dancing.size; }, get mine() { return (dancing.get(pid) || {}).kind || null; } };
+  // fireworks on demand: same burst the party opens with, for the whole room, 15 s cooldown
+  let lastFw = 0;
+  const FW_MS = 15000;
+  function doFireworks() {
+    const now = Date.now();
+    if (now - lastFw < FW_MS) return false;
+    lastFw = now;
+    try { if (window.__fireworks) window.__fireworks(); } catch (_) {}
+    if (window.FundayRelay) { try { FundayRelay.sendEvent({ type: 'fireworks', id: pid }); } catch (_) {} }
+    const b = document.querySelector('.emo.fw');
+    if (b) { b.classList.add('cool'); setTimeout(() => b.classList.remove('cool'), FW_MS); }
+    return true;
+  }
+  window.__fireworksButton = doFireworks;
 
   const EMOTES = [
     { k: 'dance' }, { k: 'clap' }, { k: 'wave' }, { k: 'heart' }, { k: 'fire' }
@@ -782,6 +802,13 @@ import * as THREE from 'three';
   stopB.innerHTML = STOP_ICON;
   stopB.addEventListener('click', () => { stopDance(pid); });
   danceRow.appendChild(stopB);
+  const fwB = document.createElement('div');
+  fwB.className = 'emo fw';
+  fwB.title = 'fireworks';
+  fwB.style.color = '#ffd23f';
+  fwB.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21M5.6 5.6l2.4 2.4M16 16l2.4 2.4M18.4 5.6 16 8M8 16l-2.4 2.4"/><circle cx="12" cy="12" r="2.6"/></svg>';
+  fwB.addEventListener('click', (e) => { e.stopPropagation(); doFireworks(); });
+  danceRow.appendChild(fwB);
   emoPanel.appendChild(emoRow);
   emoPanel.appendChild(danceRow);
   emoPanel.appendChild(phraseRow);
