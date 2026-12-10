@@ -3134,10 +3134,10 @@ const HALL = (function () {
     if (hallMode === 'cinema') {
       BOUNDS.x = ROOM_W / 2 - 1.9;
       BOUNDS.zMin = HZ + 3.2;
-      BOUNDS.zMax = HZ + ROOM_D - 8.0;
-      player.position.set(0, hallGround(HZ + ROOM_D - 10), HZ + ROOM_D - 10);
+      BOUNDS.zMax = HZ + ROOM_D - 9.0;
+      player.position.set(0, hallGround(HZ + ROOM_D - 12), HZ + ROOM_D - 12);
       facing = Math.PI;            // face the screen
-      camYaw = 0; camPitch = 0.12; camDist = 5.0;
+      camYaw = 0; camPitch = 0.16; camDist = 7.2;
       player.rotation.y = Math.PI;
       if (window.__fundayPlayer) window.__fundayPlayer.hall = 'cinema';
     } else {
