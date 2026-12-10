@@ -1,0 +1,21 @@
+# FUNDAY private broker
+# Railway terminates TLS, so mosquitto serves plain websockets on $PORT and the
+# world reaches it as wss://<service>.up.railway.app over 443.
+listener __PORT__
+protocol websockets
+allow_anonymous false
+password_file /mosquitto/data/passwd
+per_listener_settings false
+
+# retained docs (music, cinema, hall, chat seed) must survive a restart
+persistence true
+persistence_location /mosquitto/data/
+autosave_interval 30
+
+max_connections -1
+max_queued_messages 1000
+message_size_limit 0
+log_dest stdout
+log_type error
+log_type warning
+log_type notice

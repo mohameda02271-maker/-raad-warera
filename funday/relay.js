@@ -9,7 +9,22 @@ window.FundayRelay = (function () {
   const ROOM = (params.get('room') || 'plaza-01').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
   const BASE = 'funday/v2/' + ROOM;
   const YT_ENABLED = false;   // YouTube tracks off for tonight; the code stays behind this flag
-  const RELAY_URL = 'wss://broker.hivemq.com:8884/mqtt';
+  const RELAY_URL = 'wss://broker.hivemq.com:8884/mqtt';   // public fallback, always last
+
+  // Brokers to try, in order. A private broker is set by localStorage `fundayBroker`
+  // or window.FUNDAY_BROKER; the public relay stays at the end as the safety net.
+  function brokerList() {
+    const out = [];
+    try {
+      const raw = localStorage.getItem('fundayBroker');
+      if (raw) { const c = JSON.parse(raw); if (c && c.url) out.push(c); }
+    } catch (_) {}
+    if (window.FUNDAY_BROKER && window.FUNDAY_BROKER.url) out.push(window.FUNDAY_BROKER);
+    out.push({ url: RELAY_URL });
+    return out;
+  }
+  const BROKERS = brokerList();
+  let brokerIdx = 0;
 
   let mode = 'probe';
   const bans = new Set();
@@ -127,20 +142,44 @@ window.FundayRelay = (function () {
   /* ---------------- relay mode ---------------- */
   function startRelay() {
     if (typeof mqtt === 'undefined') { console.warn('mqtt client missing'); return; }
-    client = mqtt.connect(RELAY_URL, {
+    const cfg = BROKERS[brokerIdx] || { url: RELAY_URL };
+    const opts = {
       clientId: 'fd_' + Math.random().toString(16).slice(2, 10),
       keepalive: 30,
       reconnectPeriod: 2500,
       connectTimeout: 8000,
       clean: true
-    });
+    };
+    if (cfg.user) opts.username = cfg.user;
+    if (cfg.pass) opts.password = cfg.pass;
+    client = mqtt.connect(cfg.url, opts);
+    // if this broker never answers, fall through to the next one (the public relay last)
+    let settled = false;
+    const giveUp = setTimeout(() => {
+      if (settled) return;
+      if (brokerIdx < BROKERS.length - 1) {
+        brokerIdx++;
+        try { client.end(true); } catch (_) {}
+        console.warn('funday: broker ' + cfg.url + ' did not answer, trying the next one');
+        startRelay();
+      }
+    }, 7000);
     client.on('connect', () => {
-      emit('status', { connected: true, mode: 'relay' });
+      settled = true; clearTimeout(giveUp);
+      emit('status', { connected: true, mode: 'relay', broker: cfg.url });
       client.subscribe(BASE + '/#', { qos: 0 });
       client.publish(BASE + '/hello', JSON.stringify({ t: 'hello', id: myId }), { qos: 0 });
     });
     client.on('close', () => emit('status', { connected: false, mode: 'relay' }));
-    client.on('error', () => {});
+    client.on('error', () => {
+      if (settled) return;
+      if (brokerIdx < BROKERS.length - 1) {
+        brokerIdx++;
+        clearTimeout(giveUp);
+        try { client.end(true); } catch (_) {}
+        startRelay();
+      }
+    });
     client.on('message', (topic, payload) => {
       let d;
       try { d = JSON.parse(payload.toString()); } catch (_) { return; }
@@ -484,6 +523,7 @@ window.FundayRelay = (function () {
   function getMode() { return mode; }
   function getRoom() { return ROOM; }
   function getClient() { return client; }
+  function getBroker() { return (BROKERS[brokerIdx] || {}).url || RELAY_URL; }
 
-  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, getOffset: () => offset };
 })();
