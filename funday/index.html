@@ -2872,8 +2872,8 @@ let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
 // Everything is flat shapes and emissive materials, three lights total.
 const HALL = (function () {
   const HZ = 520;
-  const ROOM_W = 23, ROOM_D = 33, ROOM_H = 12.4;
-  const SCREEN_W = 18.4, SCREEN_H = SCREEN_W * 9 / 16, SCREEN_Y = 2.0;
+  const ROOM_W = 23, ROOM_D = 33, ROOM_H = 13.6;
+  const SCREEN_W = 19.6, SCREEN_H = SCREEN_W * 9 / 16, SCREEN_Y = 1.7;
   const CURVE_R = 34;                                   // the arc the screen sits on
   const ROWS = 10, ROW0 = 8.2, ROW_GAP = 1.9, RAKE = 0.27;
   const SEAT_X = [-8.3, -7.05, -5.8, -4.55, -3.3, -2.05, 2.05, 3.3, 4.55, 5.8, 7.05, 8.3];
@@ -2937,7 +2937,7 @@ const HALL = (function () {
   // ---- the screen: a wide arc, the biggest thing in the room
   const thetaLen = SCREEN_W / CURVE_R;
   const screenGeo = new THREE.CylinderGeometry(CURVE_R, CURVE_R, SCREEN_H, 36, 1, true, -thetaLen / 2, thetaLen);
-  const screenMat = new THREE.MeshBasicMaterial({ color: 0x0d0b10, side: THREE.BackSide });
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x0d0b10 });   // the arc faces the audience
   const screen = new THREE.Mesh(screenGeo, screenMat);
   screen.position.set(0, SCREEN_Y + SCREEN_H / 2, HZ + 1.0 - CURVE_R);
   g.add(screen);
@@ -3035,7 +3035,7 @@ const HALL = (function () {
     run.rotation.x = -Math.PI / 2;
     run.position.set(0, y + 0.018, z - 0.55);
     g.add(run);
-    const tone = 0.55 + r * 0.045;                        // a warm ramp front to back
+    const tone = 0.44 + r * 0.038;                        // a warm ramp front to back
     col.setRGB(0.86 * tone, 0.28 * tone, 0.34 * tone);
     for (let c = 0; c < SEAT_X.length; c++) {
       m4.makeTranslation(SEAT_X[c], y + 0.23, z);
