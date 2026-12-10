@@ -66,6 +66,8 @@
   const muteBtn = bar.querySelector('.mute');
 
   const audio = new Audio();
+  // iOS is happier playing a media element that is actually in the document
+  try { audio.style.display = 'none'; audio.setAttribute('playsinline', ''); document.body.appendChild(audio); } catch (_) {}
   audio.preload = 'auto';
   audio.volume = 0.85;
   audio.crossOrigin = 'anonymous';
@@ -94,16 +96,27 @@
   function askSound() {
     if (soundBtn) return;
     soundBtn = document.createElement('div');
-    soundBtn.className = 'sound';
-    soundBtn.textContent = 'اضغط للصوت · TAP FOR SOUND';
-    soundBtn.addEventListener('click', () => {
-      wantPlay = true;
-      audio.play().then(hideSound).catch(() => {});
-    });
+    soundBtn.className = 'soundGate';
+    ensureGateStyle();
+    soundBtn.innerHTML = '<div class="sgIcon">🔊</div><div class="sgBig">اضغط للصوت</div><div class="sgSmall">TAP FOR SOUND</div>';
+    soundBtn.addEventListener('click', (e) => { e.stopPropagation(); tryPlay(); });
     document.body.appendChild(soundBtn);
   }
   function hideSound() {
     if (soundBtn) { soundBtn.remove(); soundBtn = null; }
+  }
+  // any gesture anywhere retries playback: iOS only allows play() inside a gesture,
+  // and the first gesture often happens before the track has loaded.
+  let lastTry = 0;
+  function tryPlay() {
+    const now = Date.now();
+    if (now - lastTry < 400) return;
+    lastTry = now;
+    wantPlay = true;
+    initGraph();
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    if (!cur || cur.paused) { hideSound(); return; }
+    audio.play().then(hideSound).catch(() => { askSound(); });
   }
 
   function render() {
@@ -186,16 +199,12 @@
   });
 
   const unlock = () => {
-    wantPlay = true;
-    initGraph();
-    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
     if (window.__fundayFullscreen) { try { window.__fundayFullscreen(); } catch (_) {} }
-    if (cur && !cur.paused) audio.play().then(hideSound).catch(() => {});
-    document.removeEventListener('pointerdown', unlock);
-    document.removeEventListener('keydown', unlock);
+    tryPlay();
   };
-  document.addEventListener('pointerdown', unlock);
-  document.addEventListener('keydown', unlock);
+  // never removed: a blocked autoplay must be recoverable on any later tap
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('keydown', unlock, true);
   const enterBtn = document.getElementById('enterBtn');
   if (enterBtn) enterBtn.addEventListener('click', unlock);
 
@@ -269,6 +278,27 @@
   }
 
   let elementMode = false;
+
+  function ensureGateStyle() {
+    if (document.getElementById('soundGateStyle')) return;
+    const st = document.createElement('style');
+    st.id = 'soundGateStyle';
+    st.textContent = `
+    .soundGate{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;
+      display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;pointer-events:auto;
+      padding:18px 30px;border-radius:22px;background:rgba(10,4,22,.88);
+      border:2px solid rgba(255,47,208,.85);box-shadow:0 0 40px rgba(255,47,208,.55);
+      font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;color:#fff;text-align:center;
+      animation:sgPulse 1.4s ease-in-out infinite}
+    .soundGate .sgIcon{font-size:34px;line-height:1}
+    .soundGate .sgBig{font-size:22px;font-weight:800}
+    .soundGate .sgSmall{font-size:11px;letter-spacing:.16em;color:#ffb6ee;font-weight:700}
+    @keyframes sgPulse{0%,100%{transform:translate(-50%,-50%) scale(1);box-shadow:0 0 34px rgba(255,47,208,.45)}
+      50%{transform:translate(-50%,-50%) scale(1.05);box-shadow:0 0 60px rgba(255,47,208,.8)}}
+    @media (max-width:760px){ .soundGate{padding:14px 22px} .soundGate .sgBig{font-size:19px} }
+    `;
+    document.head.appendChild(st);
+  }
 
   function initGraph() {
     if (graphReady) return;
