@@ -30,10 +30,19 @@ import * as THREE from 'three';
     word-break:break-word}
   .feed .m.on{opacity:1;transform:none}
   .feed .m b{color:var(--cyan);font-weight:700}
+  .rxbar{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:12;display:flex;gap:7px;pointer-events:auto}
+  .rxbtn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(139,92,255,.42);
+    background:rgba(10,5,22,.72);backdrop-filter:blur(8px);cursor:pointer;padding:0;
+    display:grid;place-items:center;font-size:18px;line-height:1;box-shadow:0 0 14px rgba(139,92,255,.22)}
+  .rxbtn:active{transform:scale(.92)}
+  body.touch .rxbar{left:auto;transform:none;right:12px;bottom:18px;gap:5px}
+  body.touch .rxbtn{width:34px;height:34px;font-size:16px}
   @media (max-width:760px){
     .ch{width:calc(100% - 28px);bottom:16px}
     .ch input{padding:8px 12px;font-size:12.5px}
     .ch button{padding:0 12px;font-size:11px}
+    .rxbar{bottom:66px;gap:5px}
+    .rxbtn{width:32px;height:32px;font-size:15px}
     .feed{left:14px;bottom:70px;max-width:58vw}
     .feed .m{font-size:10.5px;padding:4px 8px}
   }
@@ -50,6 +59,18 @@ import * as THREE from 'three';
   const feed = document.createElement('div');
   feed.className = 'feed';
   document.body.appendChild(feed);
+
+  const REACTIONS = ['\u{1F525}', '\u{1F602}', '\u2764\uFE0F', '\u{1F44F}'];
+  const rxBar = document.createElement('div');
+  rxBar.className = 'rxbar';
+  for (const e of REACTIONS) {
+    const b = document.createElement('button');
+    b.className = 'rxbtn'; b.type = 'button'; b.textContent = e;
+    b.setAttribute('aria-label', 'react ' + e);
+    b.addEventListener('click', () => react(e));
+    rxBar.appendChild(b);
+  }
+  document.body.appendChild(rxBar);
 
   const input = ui.querySelector('#chatInput');
   const sendBtn = ui.querySelector('#chatSend');
@@ -266,6 +287,39 @@ import * as THREE from 'three';
     }, 7000);
   }
 
+  /* ---------- reactions floating above avatars ---------- */
+  const rxCache = new Map();
+  const rxLive = [];
+  function rxTexture(emoji) {
+    if (rxCache.has(emoji)) return rxCache.get(emoji);
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif';
+    g.fillText(emoji, 64, 68);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    rxCache.set(emoji, tex);
+    return tex;
+  }
+  function popReaction(host, emoji) {
+    if (!host) return;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: rxTexture(emoji), transparent: true, depthWrite: false }));
+    sp.scale.set(1.0, 1.0, 1);
+    sp.position.set((Math.random() - 0.5) * 0.5, 2.6, 0);
+    host.add(sp);
+    rxLive.push({ sp, host, born: performance.now(), drift: (Math.random() - 0.5) * 0.5 });
+  }
+  let lastReact = 0;
+  function react(emoji) {
+    const now = Date.now();
+    if (now - lastReact < 400) return;
+    lastReact = now;
+    if (window.FundayRelay) FundayRelay.sendEvent({ type: 'react', name: myName(), emoji });
+    if (plaza) popReaction(plaza.player, emoji);
+  }
+
   /* ---------- sync ---------- */
   let plaza = null;
   let state = null;
@@ -293,7 +347,14 @@ import * as THREE from 'three';
     const seen = new Set();
     for (const p of s.players || []) {
       if (p.id === pid) continue;
+      const fresh = !seen.has(p.id) && !known.has(p.id);
       seen.add(p.id);
+      if (fresh) {
+        known.add(p.id);
+        if (performance.now() - joinedAt > 7000) {
+          announce('\u0648\u0635\u0644 ' + (p.name || 'PLAYER'), 'ON THE FLOOR', '#ff2fd0', true);
+        }
+      }
       const a = ensureRemote(p);
       a.group.position.set(p.x, 0, p.z);
       a.group.rotation.y = p.ry || 0;
@@ -306,10 +367,34 @@ import * as THREE from 'three';
 
   let lastSeenTs = 0;
   let initializedChat = false;
+  const known = new Set();
+  const joinedAt = performance.now();
 
   function connect() {
     if (!window.FundayRelay) { setTimeout(connect, 150); return; }
     FundayRelay.on('state', apply);
+    FundayRelay.on('event', onEvent);
+  }
+
+  function announce(text, sub, color, big) {
+    window.__stageMsg = { text, sub: sub || '', color: color || '#ff2fd0', big: !!big, until: performance.now() + 5200 };
+    if (window.__flash) window.__flash(0.5);
+    pushFeed('FUN DAY', text + (sub ? ' · ' + sub : ''));
+  }
+
+  function onEvent(d) {
+    if (!d || !d.type) return;
+    if (d.type === 'react') {
+      if (d.id === pid) return;                 // we already drew ours
+      const a = remote.get(d.id);
+      if (a) popReaction(a.group, d.emoji);
+      return;
+    }
+    if (d.type === 'join') {
+      if (d.id === pid) return;
+      announce('\u0648\u0635\u0644 ' + (d.name || 'PLAYER'), 'ON THE FLOOR', '#ff2fd0', true);
+      return;
+    }
   }
 
   let lastPos = 0;
@@ -365,7 +450,7 @@ import * as THREE from 'three';
     }
   }, 120);
 
-  window.__chat = { remote, get count() { return remote.size; }, pid };
+  window.__chat = { remote, rx: rxLive, get count() { return remote.size; }, pid };
 
   function tick() {
     const t = performance.now();
@@ -374,6 +459,19 @@ import * as THREE from 'three';
       ownBubble.material.map.dispose();
       ownBubble.material.dispose();
       ownBubble = null;
+    }
+    for (let i = rxLive.length - 1; i >= 0; i--) {
+      const r = rxLive[i];
+      const age = (t - r.born) / 1000;
+      r.sp.position.y = 2.6 + age * 0.75;
+      r.sp.position.x += r.drift * 0.006;
+      const fade = age < 1.6 ? 1 : Math.max(0, 1 - (age - 1.6) / 1.1);
+      r.sp.material.opacity = fade;
+      if (age > 2.8) {
+        r.host.remove(r.sp);
+        r.sp.material.dispose();
+        rxLive.splice(i, 1);
+      }
     }
     for (const a of remote.values()) {
       if (a.bubble && t > a.bubbleUntil) {

@@ -117,6 +117,8 @@ window.FundayRelay = (function () {
         chatLog.push({ id: d.mid || String(Math.random()).slice(2), pid: d.id, name: d.name, text: d.text, ts: Number(d.ts) || Date.now() });
         if (chatLog.length > 200) chatLog.splice(0, chatLog.length - 200);
         emit('chat', d);
+      } else if (leaf === 'evt' && d.type) {
+        emit('event', d);
       } else if (leaf === 'music' && d.playlist) {
         if (!lastMusic || (d.rev || 0) >= (lastMusic.rev || 0)) {
           lastMusic = d;
@@ -160,6 +162,15 @@ window.FundayRelay = (function () {
     } else if (client && client.connected) {
       client.publish(BASE + '/presence', JSON.stringify(Object.assign({ t: 'p' }, p)), { qos: 0 });
     }
+  }
+
+  function sendEvent(o) {
+    const ev = Object.assign({ t: 'e', id: o.id || myId, ts: Date.now() }, o);
+    if (mode === 'server') {
+      return fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ev) }).catch(() => {});
+    }
+    if (client && client.connected) client.publish(BASE + '/evt', JSON.stringify(ev), { qos: 0 });
+    return Promise.resolve(ev);
   }
 
   function sendChat(p) {
@@ -240,5 +251,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, sendPresence, sendChat, sendEvent, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

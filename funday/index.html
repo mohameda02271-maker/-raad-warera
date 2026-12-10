@@ -962,6 +962,98 @@ function hidePart(mesh, i) {
   placeInto(_mLeaf, mesh, i, 0, 0, 0, 0, 0, 0, 0, 0, 0, _rootM);
 }
 
+// ---------------------------------------------------------------- crowd chatter
+const CHATTER_LINES = [
+  '\u0627\u0644\u062f\u064a\u0633\u0643 \u062c\u0627\u0645\u062f \u0627\u0644\u0644\u064a\u0644\u0629 \u{1F525}',
+  '\u0645\u064a\u0646 \u062f\u0647 \u0627\u0644\u0644\u064a \u0628\u064a\u0631\u0642\u0635 \u0643\u062f\u0647 \u{1F602}',
+  '\u0627\u0644\u0623\u063a\u0646\u064a\u0629 \u062f\u064a \u062c\u0627\u0645\u062f\u0629 \u0623\u0648\u064a',
+  '\u0623\u0646\u0627 \u0645\u0634 \u0645\u0627\u0634\u064a \u063a\u064a\u0631 \u0622\u062e\u0631 \u0623\u063a\u0646\u064a\u0629',
+  '\u0627\u0644\u0631\u0627\u062c\u0644 \u062f\u0647 \u0628\u064a\u0639\u0645\u0644 \u0634\u0648 \u{1F602}',
+  '\u0627\u0644\u0635\u0648\u062a \u0639\u0627\u0644\u064a \u0648\u062c\u0627\u0645\u062f',
+  '\u062d\u062f \u064a\u062c\u064a\u0628 \u0645\u064a\u0627\u0647\u060c \u0623\u0646\u0627 \u062e\u0644\u0635\u062a',
+  '\u0627\u0644\u0634\u0644\u0629 \u0643\u0644\u0647\u0627 \u0647\u0646\u0627 \u{1F525}',
+  '\u0623\u0646\u0627 \u0644\u0633\u0647 \u0645\u0631\u0642\u0635\u062a\u0634 \u0643\u0641\u0627\u064a\u0629',
+  '\u0627\u0644\u0644\u064a\u0644\u0629 \u062f\u064a \u0647\u062a\u0641\u0636\u0644 \u0641\u064a \u062f\u0645\u0627\u063a\u064a',
+  '\u0645\u064a\u0646 \u0637\u0644\u0628 \u0627\u0644\u0623\u063a\u0646\u064a\u0629 \u062f\u064a\u061f \u062a\u062d\u0641\u0629',
+  '\u0627\u0644\u062c\u0648 \u0646\u0627\u0631 \u{1F525}',
+  '\u0627\u0633\u062a\u0646\u0648\u0627 \u0627\u0644\u0623\u063a\u0646\u064a\u0629 \u0627\u0644\u062c\u0627\u064a\u0629',
+  '\u0627\u0644\u062d\u0641\u0644\u0629 \u062f\u064a \u0637\u0631\u0634 \u0627\u0644\u0637\u0631\u0634 \u{1F525}',
+  '\u0627\u0644\u062f\u064a\u0633\u0643 \u062c\u0627\u064a \u064a\u0642\u062a\u0644\u0646\u0627 \u{1F602}'
+];
+const chatterPool = [];
+{
+  const N = IS_TOUCH ? 2 : 3;
+  for (let i = 0; i < N; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, opacity: 0 }));
+    sp.scale.set(2.9, 0.9, 1);
+    sp.visible = false;
+    scene.add(sp);
+    chatterPool.push({ sp, born: 0, until: 0, free: true });
+  }
+}
+const chatterTex = new Map();
+function chatterTexture(text) {
+  let t = chatterTex.get(text);
+  if (t) return t;
+  const W = 512, H = 160;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const r = 34;
+  g.beginPath();
+  g.moveTo(r, 8); g.arcTo(W - 8, 8, W - 8, H - 34, r); g.arcTo(W - 8, H - 34, 8, H - 34, r);
+  g.arcTo(8, H - 34, 8, 8, r); g.arcTo(8, 8, W - 8, 8, r); g.closePath();
+  g.fillStyle = 'rgba(12,6,26,0.86)';
+  g.fill();
+  g.lineWidth = 3; g.strokeStyle = 'rgba(139,92,255,0.75)'; g.stroke();
+  g.beginPath();
+  g.moveTo(W / 2 - 14, H - 32); g.lineTo(W / 2, H - 6); g.lineTo(W / 2 + 14, H - 32);
+  g.fillStyle = 'rgba(12,6,26,0.86)'; g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  let size = 34;
+  g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+  while (g.measureText(text).width > W - 44 && size > 18) { size -= 2; g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace'; }
+  g.fillStyle = '#f1e9ff';
+  g.fillText(text, W / 2, (H - 34) / 2 + 4);
+  t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  chatterTex.set(text, t);
+  return t;
+}
+window.__chatter = chatterPool;
+let nextChatter = performance.now() + 3000;
+function updateChatter() {
+  const now = performance.now();
+  for (const c of chatterPool) {
+    if (c.free) continue;
+    const age = now - c.born, left = c.until - now;
+    if (left <= 0) { c.free = true; c.sp.visible = false; continue; }
+    c.sp.material.opacity = Math.min(1, age / 260) * Math.min(1, left / 520);
+  }
+  if (now < nextChatter) return;
+  nextChatter = now + 2800 + Math.random() * 3600;
+  let slot = null;
+  for (const c of chatterPool) if (c.free) { slot = c; break; }
+  if (!slot) return;
+  let who = null;
+  for (let k = 0; k < 10; k++) {
+    const a = crowd[(Math.random() * crowd.length) | 0];
+    const d = Math.hypot(a.x - player.position.x, a.z - player.position.z);
+    if (d > 4.2 && d < 24) { who = a; break; }
+  }
+  if (!who) return;
+  const line = CHATTER_LINES[(Math.random() * CHATTER_LINES.length) | 0];
+  slot.sp.material.map = chatterTexture(line);
+  slot.sp.material.needsUpdate = true;
+  slot.sp.position.set(who.x, 1.95 * who.scale + 0.6, who.z);
+  slot.sp.material.opacity = 0;
+  slot.sp.visible = true;
+  slot.born = now;
+  slot.until = now + 3600 + Math.random() * 1500;
+  slot.free = false;
+}
+
 let crowdFrame = 0;
 function updateCrowd(beat, time) {
   crowdFrame++;
@@ -1396,6 +1488,37 @@ function drawScreen(beat, time) {
     g.restore();
   }
 
+  // stage announcement (entrance / spotlight / star of the night)
+  const sm = window.__stageMsg;
+  if (sm && performance.now() < sm.until && sm.text) {
+    const life = (sm.until - performance.now()) / 1000;
+    const a = Math.min(1, life * 1.6) * (sm.alpha === undefined ? 1 : sm.alpha);
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(6,3,14,' + (0.55 * a).toFixed(3) + ')';
+    g.fillRect(0, H * 0.26, W, H * 0.34);
+    let size = sm.big ? 132 : 96;
+    g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    while (g.measureText(sm.text || '').width > W - 80 && size > 34) {
+      size -= 6;
+      g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    }
+    g.shadowColor = sm.color || '#ff2fd0';
+    g.shadowBlur = 46 * a;
+    g.lineWidth = 8 * a;
+    g.strokeStyle = 'rgba(255,255,255,' + (0.55 * a).toFixed(3) + ')';
+    g.strokeText(sm.text || '', W / 2, H * 0.42);
+    g.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+    g.fillText(sm.text || '', W / 2, H * 0.42);
+    if (sm.sub) {
+      g.shadowBlur = 20 * a;
+      g.font = 'bold 40px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+      g.fillStyle = 'rgba(255,255,255,' + (0.85 * a).toFixed(3) + ')';
+      g.fillText(sm.sub, W / 2, H * 0.42 + 82);
+    }
+    g.restore();
+  }
+
   // scrolling party ticker
   g.save();
   g.fillStyle = 'rgba(6,3,14,0.78)';
@@ -1816,6 +1939,8 @@ const floorLights = [];
 const strobe = new THREE.PointLight(0xffffff, 0, 80, 0);
 strobe.position.set(0, 9.5, -9);
 scene.add(strobe);
+let flashBoost = 0, flashBoostT = 0;
+window.__flash = function (amount) { flashBoost = Math.min(1, Number(amount) || 0.45); flashBoostT = performance.now(); };
 const flashEl = document.createElement('div');
 flashEl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3;mix-blend-mode:screen';
 document.body.appendChild(flashEl);
@@ -1834,6 +1959,36 @@ const rings = [];
     rings.push({ m, off: i * 2.5 });
   }
 }
+
+// ---------------------------------------------------------------- sweeping white concert beams
+const beams = [];
+{
+  const N = IS_TOUCH ? 2 : 3;
+  const beamGeo = new THREE.ConeGeometry(1, 1, 20, 1, true);
+  beamGeo.translate(0, -0.5, 0);
+  beamGeo.rotateX(-Math.PI / 2); // apex at origin, base at +z, radius 1
+  for (let i = 0; i < N; i++) {
+    const light = new THREE.SpotLight(0xffffff, 3.0, 95, 0.23, 0.22, 0);
+    light.position.set(i === 2 ? 0 : (i % 2 ? 8.5 : -8.5), 12.4, -8.2);
+    scene.add(light);
+    const tgt = new THREE.Object3D();
+    tgt.position.set(0, 0.1, 8);
+    scene.add(tgt);
+    light.target = tgt;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uOpacity: { value: 0.14 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform float uOpacity; varying vec2 vUv;
+        void main(){ float a = mix(0.20, 1.0, pow(vUv.y, 1.7)) * uOpacity; gl_FragColor = vec4(1.0, 1.0, 1.0, a); }`
+    });
+    const cone = new THREE.Mesh(beamGeo, mat);
+    cone.frustumCulled = false;
+    scene.add(cone);
+    beams.push({ light, tgt, cone, mat, dir: i % 2 ? -1 : 1, phase: i * 2.1, speed: i === 2 ? 0.3 : 0.44, ang: 0.23 });
+  }
+}
+window.__beams = beams;
 
 function updateShow(beat, kick, t, dt) {
   // singer moves with the beat
@@ -1872,11 +2027,30 @@ function updateShow(beat, kick, t, dt) {
     F.m.scale.setScalar(0.9 + p * 0.25 + kick * 0.15);
   }
 
+  // sweeping white beams: hard white pop on every beat, sweeping over the crowd
+  const bf = beat % 1;
+  const bpop = bf < 0.09 ? (1 - bf / 0.09) : 0;
+  for (const B of beams) {
+    const sp = t * B.speed + B.phase;
+    B.tgt.position.set(Math.sin(sp) * 15.5 * B.dir, 0.12, 7.5 + Math.cos(sp * 0.62) * 11.5);
+    B.light.intensity = 2.6 + kick * 1.5 + bpop * 15;
+    const lp = B.light.position, tp = B.tgt.position;
+    const dx = tp.x - lp.x, dy = tp.y - lp.y, dz = tp.z - lp.z;
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    const rad = Math.tan(B.ang) * len;
+    B.cone.position.copy(lp);
+    B.cone.lookAt(tp);
+    B.cone.scale.set(rad, rad, len);
+    B.mat.uniforms.uOpacity.value = 0.12 + bpop * 0.26 + kick * 0.05;
+  }
+
   // strobe on every 4th beat
   const ph = beat % 4;
   const strobeAmt = ph < 0.12 ? (1 - ph / 0.12) : 0;
   strobe.intensity = strobeAmt * 7;
-  flashEl.style.opacity = (IS_TOUCH ? strobeAmt * 0.05 : strobeAmt * 0.11).toFixed(3);
+  const fb = flashBoost > 0 ? Math.max(0, 1 - (performance.now() - flashBoostT) / 380) * flashBoost : 0;
+  const flashAmt = Math.max(strobeAmt * (IS_TOUCH ? 0.05 : 0.11), fb * (IS_TOUCH ? 0.22 : 0.34));
+  flashEl.style.opacity = flashAmt.toFixed(3);
 
   // expanding rings on the bar
   const bar = Math.floor(beat / 8);
@@ -1885,6 +2059,62 @@ function updateShow(beat, kick, t, dt) {
     const p = Math.max(0, bp - R.off * 0.05);
     R.m.scale.setScalar(1 + p * 26);
     R.m.material.opacity = Math.max(0, 0.5 * (1 - p) * (1 - p)) * (bar % 2 ? 0.8 : 1);
+  }
+}
+
+// ---------------------------------------------------------------- photo capture
+function captureShot() {
+  const src = renderer.domElement;
+  const W = src.width, H = src.height;
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const g = out.getContext('2d');
+  g.drawImage(src, 0, 0, W, H);
+  const sc = W / 1200, pad = 40 * sc;
+  const top = g.createLinearGradient(0, 0, 0, H * 0.34);
+  top.addColorStop(0, 'rgba(6,3,14,0.8)');
+  top.addColorStop(1, 'rgba(6,3,14,0)');
+  g.fillStyle = top; g.fillRect(0, 0, W, H * 0.34);
+  g.textBaseline = 'top'; g.textAlign = 'left'; g.direction = 'ltr';
+  g.save();
+  g.shadowColor = 'rgba(255,47,208,0.9)'; g.shadowBlur = 30 * sc;
+  g.fillStyle = '#fff';
+  g.font = '700 ' + Math.round(62 * sc) + 'px "IBM Plex Mono", monospace';
+  g.fillText('FUN DAY', pad, pad);
+  g.restore();
+  g.fillStyle = '#ff2fd0';
+  g.fillRect(pad + 3 * sc, pad + 74 * sc, 190 * sc, 6 * sc);
+  const d = new Date();
+  const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  g.fillStyle = 'rgba(255,255,255,0.94)';
+  g.font = '700 ' + Math.round(26 * sc) + 'px "IBM Plex Mono", monospace';
+  g.fillText(dateStr + '  \u00b7  CAIRO', pad + 2 * sc, pad + 92 * sc);
+  const bot = g.createLinearGradient(0, H * 0.76, 0, H);
+  bot.addColorStop(0, 'rgba(6,3,14,0)');
+  bot.addColorStop(1, 'rgba(6,3,14,0.85)');
+  g.fillStyle = bot; g.fillRect(0, H * 0.76, W, H * 0.24);
+  g.direction = 'rtl'; g.textAlign = 'right';
+  g.save();
+  g.shadowColor = 'rgba(255,47,208,0.8)'; g.shadowBlur = 22 * sc;
+  g.fillStyle = '#fff';
+  g.font = '700 ' + Math.round(40 * sc) + 'px "IBM Plex Sans Arabic", sans-serif';
+  g.fillText('\u0632\u064a \u0627\u0644\u062d\u0641\u0644\u0629 \u062f\u064a \u0637\u0631\u0634 \u0627\u0644\u0637\u0631\u0634 \u{1F525}', W - pad, H - pad - 46 * sc);
+  g.restore();
+  g.fillStyle = 'rgba(255,255,255,0.78)';
+  g.font = '500 ' + Math.round(24 * sc) + 'px "IBM Plex Sans Arabic", sans-serif';
+  g.fillText('\u0643\u0644 \u062e\u0645\u064a\u0633 \u00b7 \u0627\u0644\u0642\u0627\u0647\u0631\u0629', W - pad, H - pad - 4 * sc);
+  g.direction = 'ltr'; g.textAlign = 'left';
+  const name = 'funday-' + d.toISOString().slice(0, 10) + '.png';
+  const url = out.toDataURL('image/png');
+  window.__shotInfo = { name, w: W, h: H, bytes: url.length, url };
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  const tip = document.getElementById('shotTip');
+  if (tip) {
+    tip.classList.add('on');
+    clearTimeout(window.__shotTipT);
+    window.__shotTipT = setTimeout(() => tip.classList.remove('on'), 2400);
   }
 }
 
@@ -1970,6 +2200,9 @@ function animate() {
     cf.confetti.geometry.attributes.position.needsUpdate = true;
   }
 
+  // crowd chatter bubbles (cheap, pooled sprites)
+  updateChatter();
+
   // screen redraw at ~15 fps
   if (t - lastScreenDraw > 1 / 15) { drawScreen(beat, t); lastScreenDraw = t; }
 
@@ -1980,6 +2213,10 @@ function animate() {
   }
 
   composer.render();
+  if (window.__shotPending) {
+    window.__shotPending = false;
+    try { captureShot(); } catch (e) { window.__shotError = String((e && e.message) || e); }
+  }
   window.__stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
   window.__frames = (window.__frames || 0) + 1;
   requestAnimationFrame(animate);
@@ -2051,9 +2288,18 @@ window.__world = {
     box-shadow:0 0 18px rgba(139,92,255,.25);pointer-events:auto}
   .fsbtn:active{transform:scale(.94)}
   .fsbtn.hide{display:none}
+  .cambtn{right:116px}
+  .shottip{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(8px);z-index:16;
+    padding:9px 16px;border-radius:12px;background:rgba(12,6,26,.9);border:1px solid rgba(139,92,255,.5);
+    color:#efe8ff;font-family:'IBM Plex Sans Arabic','IBM Plex Mono',sans-serif;font-size:13px;font-weight:700;
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+  .shottip.on{opacity:1;transform:translateX(-50%)}
   .fsbtn span{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.06em;color:#dcd0ff}
   body.touch .fsbtn{top:10px;right:46px;width:30px;height:30px;border-radius:9px}
-  @media (max-width:760px){ .fsbtn{top:10px;right:46px;width:30px;height:30px;font-size:13px;border-radius:9px} }
+  body.touch .cambtn{right:80px}
+  body.touch .shottip{bottom:auto;top:56px;font-size:11.5px;padding:6px 12px}
+  @media (max-width:760px){ .fsbtn{top:10px;right:46px;width:30px;height:30px;font-size:13px;border-radius:9px}
+    .cambtn{right:80px} }
   /* keep the HUD clear of notches and home indicators */
   .brand{top:calc(22px + env(safe-area-inset-top));left:calc(26px + env(safe-area-inset-left))}
   .hints{left:calc(26px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom))}
@@ -2064,6 +2310,8 @@ window.__world = {
   }
 </style>
 <button class="fsbtn" id="fsBtn" title="fullscreen" aria-label="fullscreen"><span>FS</span></button>
+<button class="fsbtn cambtn" id="camBtn" title="photo" aria-label="photo"><span>\u{1F4F8}</span></button>
+<div class="shottip" id="shotTip">\u{1F4F8} \u0627\u062a\u062d\u0641\u0638\u062a \u0627\u0644\u0635\u0648\u0631\u0629</div>
 <script>
 (function(){
   var b=document.getElementById('fsBtn');
@@ -2085,6 +2333,11 @@ window.__world = {
     setTimeout(sync,400);
   };
   sync();
+})();
+(function(){
+  var c = document.getElementById('camBtn');
+  if (!c) return;
+  c.addEventListener('click', function(){ window.__shotPending = true; });
 })();
 </script>
 
