@@ -29,12 +29,14 @@
     font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:.08em;color:#fff;
     box-shadow:0 0 40px rgba(255,47,208,.45)}
   @media (max-width:760px){
-    .np{top:auto;bottom:14px;right:14px;left:14px;max-width:none;padding:8px 12px;gap:9px}
-    .np .tt{font-size:11.5px}
-    .np .ss{font-size:9px;letter-spacing:.1em}
-    .np .eq{height:18px;width:22px}
-    .np button{width:28px;height:28px}
+    .np{top:12px;right:10px;left:auto;bottom:auto;max-width:58vw;padding:6px 9px;gap:7px;border-radius:10px}
+    .np .tt{font-size:10.5px;max-width:34vw}
+    .np .ss{display:none}
+    .np .eq{height:14px;width:16px}
+    .np .eq i{width:3px}
+    .np button{width:24px;height:24px;font-size:11px}
   }
+  body.touch .np .ss{display:none}
   `;
   const style = document.createElement('style');
   style.textContent = CSS;

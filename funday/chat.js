@@ -5,6 +5,13 @@ import * as THREE from 'three';
   const CSS = `
   .ch{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;display:flex;gap:8px;
     width:min(520px,72vw);pointer-events:auto}
+  .chbtn{position:fixed;left:14px;bottom:16px;z-index:13;width:46px;height:46px;border-radius:50%;
+    display:none;place-items:center;font-size:19px;cursor:pointer;pointer-events:auto;
+    background:linear-gradient(160deg,rgba(255,47,208,.9),rgba(139,92,255,.9));color:#0a0416;
+    box-shadow:0 0 20px rgba(255,47,208,.5);border:none}
+  body.touch .chbtn{display:grid}
+  body.touch .ch{display:none}
+  body.touch .ch.open{display:flex;bottom:16px;width:calc(100% - 28px)}
   .ch input{flex:1;min-width:0;padding:11px 14px;border-radius:12px;font-size:14px;
     border:1px solid rgba(139,92,255,.45);background:rgba(10,5,22,.78);color:#fff;outline:none;
     backdrop-filter:blur(9px);font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;
@@ -24,10 +31,11 @@ import * as THREE from 'three';
   .feed .m.on{opacity:1;transform:none}
   .feed .m b{color:var(--cyan);font-weight:700}
   @media (max-width:760px){
-    .ch{width:calc(100% - 28px);bottom:104px}
-    .ch input{padding:9px 12px;font-size:13px}
-    .feed{left:14px;bottom:150px;max-width:64vw}
-    .feed .m{font-size:11px;padding:5px 9px}
+    .ch{width:calc(100% - 28px);bottom:16px}
+    .ch input{padding:8px 12px;font-size:12.5px}
+    .ch button{padding:0 12px;font-size:11px}
+    .feed{left:14px;bottom:70px;max-width:58vw}
+    .feed .m{font-size:10.5px;padding:4px 8px}
   }
   `;
   const st = document.createElement('style');
@@ -45,6 +53,22 @@ import * as THREE from 'three';
 
   const input = ui.querySelector('#chatInput');
   const sendBtn = ui.querySelector('#chatSend');
+  const chatBtn = document.createElement('button');
+  chatBtn.className = 'chbtn';
+  chatBtn.type = 'button';
+  chatBtn.title = 'chat';
+  chatBtn.textContent = '\u{1F4AC}';
+  document.body.appendChild(chatBtn);
+  chatBtn.addEventListener('click', () => {
+    ui.classList.add('open');
+    chatBtn.style.display = 'none';
+    setTimeout(() => input.focus(), 50);
+  });
+  input.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!input.value.trim()) { ui.classList.remove('open'); chatBtn.style.display = ''; }
+    }, 200);
+  });
 
   const pid = (() => {
     let v = '';
@@ -306,6 +330,11 @@ import * as THREE from 'three';
     const text = input.value.trim();
     if (!text) return;
     input.value = '';
+    if (document.body.classList.contains('touch')) {
+      ui.classList.remove('open');
+      chatBtn.style.display = '';
+      input.blur();
+    }
     const now = Date.now();
     if (now - lastSend < 900) { pushFeed('FUN DAY', 'بالراحة شوية · slow down'); return; }
     lastSend = now;

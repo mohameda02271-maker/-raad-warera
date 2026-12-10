@@ -144,7 +144,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const CODE_HASH = '09c39198187139aee24a82979ddef10d8edbe02a5ed1ed233e303379c45a1ea4';
-  let code = sessionStorage.getItem('fundayDj') || '';
+  let code = localStorage.getItem('fundayDj') || '';
   let state = null, dragging = false, toastTimer = null;
 
   function toast(m) {
@@ -162,7 +162,7 @@
   }
   async function login(c) {
     if (await sha(c) !== CODE_HASH) throw new Error('wrong code');
-    code = c; sessionStorage.setItem('fundayDj', c);
+    code = c; localStorage.setItem('fundayDj', c);
     $('gate').classList.add('hidden');
     $('panel').classList.remove('hidden');
     render();
