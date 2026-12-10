@@ -180,13 +180,15 @@
   });
 
   muteBtn.addEventListener('click', () => {
-    if (audio.paused) { wantPlay = true; audio.play().then(hideSound).catch(() => {}); return; }
+    if (audio.paused) { wantPlay = true; initGraph(); if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); audio.play().then(hideSound).catch(() => {}); return; }
     audio.muted = !audio.muted;
     muteBtn.innerHTML = audio.muted ? '&#128263;' : '&#128266;';
   });
 
   const unlock = () => {
     wantPlay = true;
+    initGraph();
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
     if (window.__fundayFullscreen) { try { window.__fundayFullscreen(); } catch (_) {} }
     if (cur && !cur.paused) audio.play().then(hideSound).catch(() => {});
     document.removeEventListener('pointerdown', unlock);
@@ -231,6 +233,151 @@
     }
   }
 
+
+  /* ---------------- spatial audio + ambience ---------------- */
+  const STAGE = { x: 0, z: -16.5 };
+  let actx = null, srcNode = null, musicGain = null, musicFilter = null, wetGain = null, conv = null;
+  let ambGain = null, ambFilter = null, cheerGain = null;
+  let graphReady = false;
+  window.__audioSpatial = { ready: false, distance: 0, gain: 1, cutoff: 18000, wet: 0.1, ambience: 0 };
+
+  function makeImpulse(seconds, decay) {
+    const rate = actx.sampleRate;
+    const len = Math.floor(rate * seconds);
+    const buf = actx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      }
+    }
+    return buf;
+  }
+
+  function noiseBuffer(seconds) {
+    const rate = actx.sampleRate;
+    const len = Math.floor(rate * seconds);
+    const buf = actx.createBuffer(1, len, rate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.02 * w) / 1.02;
+      d[i] = last * 3.2;
+    }
+    return buf;
+  }
+
+  function initGraph() {
+    if (graphReady) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      actx = new AC();
+      srcNode = actx.createMediaElementSource(audio);
+      musicFilter = actx.createBiquadFilter();
+      musicFilter.type = 'lowpass';
+      musicFilter.frequency.value = 18000;
+      musicFilter.Q.value = 0.4;
+      musicGain = actx.createGain();
+      musicGain.gain.value = 0.9;
+
+      conv = actx.createConvolver();
+      conv.buffer = makeImpulse(1.9, 2.6);
+      wetGain = actx.createGain();
+      wetGain.gain.value = 0.12;
+
+      srcNode.connect(musicFilter);
+      musicFilter.connect(musicGain);
+      musicGain.connect(actx.destination);
+      musicFilter.connect(conv);
+      conv.connect(wetGain);
+      wetGain.connect(actx.destination);
+
+      // ---- ambience: crowd murmur + occasional cheers
+      const murmur = actx.createBufferSource();
+      murmur.buffer = noiseBuffer(4);
+      murmur.loop = true;
+      ambFilter = actx.createBiquadFilter();
+      ambFilter.type = 'bandpass';
+      ambFilter.frequency.value = 480;
+      ambFilter.Q.value = 0.8;
+      ambGain = actx.createGain();
+      ambGain.gain.value = 0.0;
+      murmur.connect(ambFilter);
+      ambFilter.connect(ambGain);
+      ambGain.connect(actx.destination);
+      murmur.start();
+
+      // slow swell on the murmur so it breathes
+      const lfo = actx.createOscillator();
+      lfo.frequency.value = 0.07;
+      const lfoGain = actx.createGain();
+      lfoGain.gain.value = 0.012;
+      lfo.connect(lfoGain);
+      lfoGain.connect(ambGain.gain);
+      lfo.start();
+
+      cheerGain = actx.createGain();
+      cheerGain.gain.value = 0;
+      const cheerSrc = actx.createBufferSource();
+      cheerSrc.buffer = noiseBuffer(3);
+      cheerSrc.loop = true;
+      const cheerFilter = actx.createBiquadFilter();
+      cheerFilter.type = 'bandpass';
+      cheerFilter.frequency.value = 1100;
+      cheerFilter.Q.value = 1.1;
+      cheerSrc.connect(cheerFilter);
+      cheerFilter.connect(cheerGain);
+      cheerGain.connect(actx.destination);
+      cheerSrc.start();
+
+      graphReady = true;
+      window.__audioSpatial.ready = true;
+      scheduleCheer();
+      updateSpatial(true);
+    } catch (_) { /* fall back to the plain element */ }
+  }
+
+  function scheduleCheer() {
+    const wait = 7000 + Math.random() * 12000;
+    setTimeout(() => {
+      if (!graphReady || !actx) return;
+      const now = actx.currentTime;
+      const peak = 0.05 + Math.random() * 0.07;
+      cheerGain.gain.cancelScheduledValues(now);
+      cheerGain.gain.setValueAtTime(0.0001, now);
+      cheerGain.gain.exponentialRampToValueAtTime(peak, now + 0.5);
+      cheerGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2 + Math.random() * 1.4);
+      scheduleCheer();
+    }, wait);
+  }
+
+  function stageDistance() {
+    const pl = window.__plaza && window.__plaza.player;
+    if (!pl) return 22;
+    const dx = pl.position.x - STAGE.x;
+    const dz = pl.position.z - STAGE.z;
+    return Math.sqrt(dx * dx + dz * dz);
+  }
+
+  function updateSpatial(force) {
+    if (!graphReady || !actx) return;
+    const d = stageDistance();
+    // never silent: floor at 0.26 of full level
+    const gain = Math.max(0.26, Math.min(1, 1.06 - d * 0.017));
+    const cutoff = Math.max(900, Math.min(18000, 18000 * Math.exp(-d / 20)));
+    const wet = Math.min(0.42, 0.1 + d * 0.006);
+    const amb = Math.min(0.085, 0.02 + d * 0.0016);
+    const now = actx.currentTime;
+    const k = force ? 0.02 : 0.35;
+    musicGain.gain.setTargetAtTime(gain, now, k);
+    musicFilter.frequency.setTargetAtTime(cutoff, now, k);
+    wetGain.gain.setTargetAtTime(wet, now, k);
+    ambGain.gain.setTargetAtTime(amb, now, k);
+    window.__audioSpatial = { ready: true, distance: +d.toFixed(1), gain: +gain.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: +amb.toFixed(4) };
+  }
+
   function hook() {
     if (!window.FundayRelay) { setTimeout(hook, 150); return; }
     FundayRelay.on('state', s => {
@@ -242,4 +389,5 @@
   }
   hook();
   setInterval(render, 500);
+  setInterval(updateSpatial, 700);
 })();
