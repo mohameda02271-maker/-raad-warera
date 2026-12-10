@@ -159,6 +159,7 @@
     } else {
       if (Math.abs(audio.currentTime - want) > 0.4) { try { audio.currentTime = want; } catch (_) {} }
       if (audio.paused && wantPlay) audio.play().then(hideSound).catch(askSound);
+      if (audio.paused && !wantPlay) askSound();
     }
     render();
   }
@@ -177,6 +178,7 @@
   });
 
   muteBtn.addEventListener('click', () => {
+    if (audio.paused) { wantPlay = true; audio.play().then(hideSound).catch(() => {}); return; }
     audio.muted = !audio.muted;
     muteBtn.innerHTML = audio.muted ? '&#128263;' : '&#128266;';
   });
