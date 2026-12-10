@@ -362,7 +362,13 @@
         else audio.addEventListener('canplaythrough', () => { if (wantPlay && !cur.paused) audio.play().then(hideSound).catch(askSound); }, { once: true });
       }
       if (audio.paused && !wantPlay) askSound();
-      correctDrift(want);
+      // the DJ's own player is the source of truth: correcting it against its own
+      // published clock just makes it seek against itself, which sounds like stutter
+      if (window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj()) {
+        if (audio.playbackRate !== 1) audio.playbackRate = 1;
+      } else {
+        correctDrift(want);
+      }
     }
     render();
   }
