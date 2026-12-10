@@ -285,7 +285,7 @@
     <button id="enterBtn">ادخل الحفلة</button>
     <div class="entry-sub">شات مكتوب · مزيكا لايف · رقص · ميني جيمز</div>
     <button id="entryMute" type="button" aria-label="sound">🔊 الصوت شغال</button>
-    <div class="entry-note">كل خميس 8 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
+    <div class="entry-note">كل خميس 9:30 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
     <div class="entry-credit">تصميم وهندسة GREAT-AYYUBI</div>
   </div>
 </div>
@@ -325,9 +325,9 @@ const BEAT = 60 / BPM;
 // ---------------- the weekly event (change these two lines for another night)
 const EVENT = {
   name: 'FUN DAY',
-  tagline: 'EVERY THURSDAY · 8PM EET',
+  tagline: 'EVERY THURSDAY · 9:30PM EET',
   weekday: 4,                 // Thursday
-  hour: 20,                   // 8pm Cairo
+  hour: 21, minute: 30,       // 9:30pm Cairo
   timezone: 'Africa/Cairo'
 };
 
@@ -765,7 +765,7 @@ stage.add(deckLightR);
   g.shadowBlur = 0;
   g.font = 'bold 40px "IBM Plex Mono", monospace';
   g.fillStyle = '#22e6ff';
-  g.fillText('EVERY THURSDAY · 8PM', 512, 206);
+  g.fillText('EVERY THURSDAY · 9:30PM', 512, 206);
   const banner = new THREE.Mesh(
     new THREE.PlaneGeometry(20, 5),
     new THREE.MeshBasicMaterial({ map: texFrom(c) })
@@ -1984,7 +1984,7 @@ function drawScreen(beat, time) {
 
   // countdown to 8pm, then LIVE
   const nowD = new Date();
-  const eight = new Date(nowD); eight.setHours(20, 0, 0, 0);
+  const eight = new Date(nowD); eight.setHours(21, 30, 0, 0);
   const msTo = eight - nowD;
   if (msTo > 0) {
     const hh = Math.floor(msTo / 3600000);
@@ -3426,10 +3426,10 @@ starsTick();
   if (day === 4) return;                   // party day: full show, nothing to do
   document.body.classList.add('preparty');
   const daysAhead = (4 - day + 7) % 7 || 7;
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead, 20, 0, 0);
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead, 21, 30, 0);
   const bar = document.createElement('div');
   bar.className = 'preparty-bar';
-  bar.innerHTML = '<b>الحفلة الجاية يوم الخميس ٨ مساءً</b><span id="ppCd">—</span>';
+  bar.innerHTML = '<b>الحفلة الجاية يوم الخميس ٩:٣٠ مساءً</b><span id="ppCd">—</span>';
   document.body.appendChild(bar);
   const cd = bar.querySelector('#ppCd');
   setInterval(() => {
