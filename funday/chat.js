@@ -528,6 +528,7 @@ import * as THREE from 'three';
       if (d.id === pid) return;                 // we already drew ours
       const a = remote.get(d.id);
       if (a) popReaction(a.group, d.emoji);
+      if (window.__peopleSound) window.__peopleSound('react');
       return;
     }
     if (d.type === 'show') {
@@ -559,6 +560,8 @@ import * as THREE from 'three';
         } catch (_) {}
       }
       if (a) { a.last = Date.now(); floatEmoji(a.group, d.kind); animateBody(a.group, d.kind); }
+      // another player's sound rides the people bus: audible anywhere on the floor
+      if (window.__peopleSound) window.__peopleSound(d.kind);
       if (window.__bumpHype) window.__bumpHype(4);
       return;
     }

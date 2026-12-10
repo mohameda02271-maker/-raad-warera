@@ -369,7 +369,7 @@
   /* ---------------- spatial audio + ambience ---------------- */
   const STAGE = { x: 0, z: -16.5 };
   let actx = null, srcNode = null, musicGain = null, musicFilter = null, wetGain = null, conv = null;
-  let ambGain = null, ambFilter = null, cheerGain = null;
+  let ambGain = null, ambFilter = null, cheerGain = null, peopleGain = null;
   let graphReady = false;
   window.__audioSpatial = { ready: false, distance: 0, gain: 1, cutoff: 18000, wet: 0.1, ambience: 0 };
 
@@ -427,36 +427,36 @@
     if (graphReady) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    // phones: keep plain element playback. Spatial colouring is a nice-to-have;
-    // silence on the user's phone is not.
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
-      elementMode = true;
-      graphReady = true;
-      audio.volume = 1;
-      audio.muted = localStorage.getItem('fundayMuted') === '1';
-      return;
-    }
+    // phones: the music element stays plain (a MediaElementSource can silence iOS),
+    // but the people/crowd layer is still built so the mix works away from the stage.
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     try {
       actx = new AC();
-      srcNode = actx.createMediaElementSource(audio);
-      musicFilter = actx.createBiquadFilter();
-      musicFilter.type = 'lowpass';
-      musicFilter.frequency.value = 18000;
-      musicFilter.Q.value = 0.4;
-      musicGain = actx.createGain();
-      musicGain.gain.value = 0.9;
+      if (coarse) {
+        elementMode = true;
+        audio.volume = 1;
+        audio.muted = localStorage.getItem('fundayMuted') === '1';
+      } else {
+        srcNode = actx.createMediaElementSource(audio);
+        musicFilter = actx.createBiquadFilter();
+        musicFilter.type = 'lowpass';
+        musicFilter.frequency.value = 18000;
+        musicFilter.Q.value = 0.4;
+        musicGain = actx.createGain();
+        musicGain.gain.value = 0.9;
 
-      conv = actx.createConvolver();
-      conv.buffer = makeImpulse(1.9, 2.6);
-      wetGain = actx.createGain();
-      wetGain.gain.value = 0.12;
+        conv = actx.createConvolver();
+        conv.buffer = makeImpulse(1.9, 2.6);
+        wetGain = actx.createGain();
+        wetGain.gain.value = 0.12;
 
-      srcNode.connect(musicFilter);
-      musicFilter.connect(musicGain);
-      musicGain.connect(actx.destination);
-      musicFilter.connect(conv);
-      conv.connect(wetGain);
-      wetGain.connect(actx.destination);
+        srcNode.connect(musicFilter);
+        musicFilter.connect(musicGain);
+        musicGain.connect(actx.destination);
+        musicFilter.connect(conv);
+        conv.connect(wetGain);
+        wetGain.connect(actx.destination);
+      }
 
       // ---- ambience: crowd murmur + occasional cheers
       const murmur = actx.createBufferSource();
@@ -496,11 +496,20 @@
       cheerGain.connect(actx.destination);
       cheerSrc.start();
 
+      // people bus: everything another player makes goes through this one gain,
+      // which runs the inverse of the music curve
+      peopleGain = actx.createGain();
+      peopleGain.gain.value = 0.3;
+      peopleGain.connect(actx.destination);
+
       graphReady = true;
       window.__audioSpatial.ready = true;
       scheduleCheer();
       updateSpatial(true);
-    } catch (_) { /* fall back to the plain element */ }
+    } catch (_) {
+      // no graph: at least keep the music element audible
+      if (coarse) { elementMode = true; graphReady = true; audio.volume = 1; }
+    }
   }
 
   function scheduleCheer() {
@@ -528,25 +537,53 @@
   function updateSpatial(force) {
     if (!graphReady) return;
     const d = stageDistance();
-    // never silent: floor at 0.26 of full level
+    // music: full at the stage, floor of 0.26 so it is never silent
     const gain = Math.max(0.26, Math.min(1, 1.06 - d * 0.017));
     const cutoff = Math.max(900, Math.min(18000, 18000 * Math.exp(-d / 20)));
     const wet = Math.min(0.42, 0.1 + d * 0.006);
-    const amb = Math.min(0.085, 0.02 + d * 0.0016);
-    if (elementMode) {
-      audio.volume = Math.min(1, gain * 1.05);
-      window.__audioSpatial = { ready: true, mode: 'element', distance: +d.toFixed(1), gain: +gain.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: 0 };
+    // people: the inverse curve - quiet by the stage, full out on the floor
+    const people = Math.max(0.3, Math.min(1, 0.3 + d * 0.018));
+    const amb = Math.min(0.12, 0.04 + d * 0.002);
+    if (elementMode) audio.volume = Math.min(1, gain * 1.05);
+    if (!actx) {
+      window.__audioSpatial = { ready: true, mode: elementMode ? 'element' : 'none', distance: +d.toFixed(1), gain: +gain.toFixed(3), music: +gain.toFixed(3), people: +people.toFixed(3) };
       return;
     }
-    if (!actx) return;
     const now = actx.currentTime;
     const k = force ? 0.02 : 0.35;
-    musicGain.gain.setTargetAtTime(gain, now, k);
-    musicFilter.frequency.setTargetAtTime(cutoff, now, k);
-    wetGain.gain.setTargetAtTime(wet, now, k);
-    ambGain.gain.setTargetAtTime(amb, now, k);
-    window.__audioSpatial = { ready: true, distance: +d.toFixed(1), gain: +gain.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: +amb.toFixed(4) };
+    if (!elementMode && musicGain) {
+      musicGain.gain.setTargetAtTime(gain, now, k);
+      musicFilter.frequency.setTargetAtTime(cutoff, now, k);
+      wetGain.gain.setTargetAtTime(wet, now, k);
+    }
+    if (ambGain) ambGain.gain.setTargetAtTime(amb * people, now, k);
+    if (peopleGain) peopleGain.gain.setTargetAtTime(people, now, k);
+    window.__audioSpatial = { ready: true, mode: elementMode ? 'element' : 'graph', distance: +d.toFixed(1), gain: +gain.toFixed(3), music: +gain.toFixed(3), people: +people.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: +(amb * people).toFixed(4) };
   }
+
+  // a short two-tone blip for anything another player does; it rides the people bus,
+  // so it is full level away from the stage and quiet next to the speakers
+  function playPeopleSound(kind) {
+    if (!actx || !peopleGain) return 0;
+    try {
+      const t = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle';
+      const f0 = kind === 'heart' ? 640 : kind === 'wave' ? 470 : 540;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.45, t + 0.12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.45, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g);
+      g.connect(peopleGain);
+      o.start(t);
+      o.stop(t + 0.26);
+      window.__lastPeopleSound = { at: Date.now(), kind: kind || 'blip', bus: +peopleGain.gain.value.toFixed(3) };
+      return peopleGain.gain.value;
+    } catch (_) { return 0; }
+  }
+  window.__peopleSound = playPeopleSound;
 
   // ---------------------------------------------------------------- playlist panel
   const plBtn = bar.querySelector('.plist');
