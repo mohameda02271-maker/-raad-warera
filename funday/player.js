@@ -306,8 +306,15 @@
     });
   }
 
+  let wasPaused = true, partyFired = false;
   function apply(s, fromEvent) {
     cur = s;
+    // the moment the room goes from paused to playing, everyone fires the same burst
+    if (wasPaused && s && s.current && !s.paused && !partyFired) {
+      partyFired = true;
+      try { if (window.__fireworks) window.__fireworks(); } catch (_) {}
+    }
+    wasPaused = !s || !s.current ? true : !!s.paused;
     window.__fundayPlayer.state = s;
     const t = s.current;
     if (!t) {
