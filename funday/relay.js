@@ -336,8 +336,10 @@ window.FundayRelay = (function () {
         body: JSON.stringify(cmd)
       }).then(r => r.json());
     }
-    // relay: derive the next doc from the last retained one
-    const m = lastMusic || { paused: true, positionMs: 0, playlist: [], trackId: null, rev: 0 };
+    // relay: derive the next doc from the last retained one.
+    // Never invent an empty doc: publishing one would wipe the room's playlist.
+    if (!lastMusic) return Promise.resolve({ error: 'music not loaded yet' });
+    const m = lastMusic;
     const pl = (m.playlist || []).slice();
     const pos = musicPosition(m);
     const doc = { playlist: pl, trackId: m.trackId, paused: m.paused, positionMs: pos, rev: m.rev || 0 };
