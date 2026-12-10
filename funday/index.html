@@ -1123,6 +1123,111 @@ function buildGuard() {
 }
 
 window.__guards = guards;
+
+// ---------------------------------------------------------------- NPC antics
+const ANTIC_KINDS = ['slip', 'bump', 'circle', 'fall'];
+let antic = null;
+let nextAnticAt = performance.now() + 7000;
+const anticLines = {
+  slip: ['أنا تمام… تمام 😅', 'محدش شاف حاجة'],
+  fall: ['حد يشيلني 😂', 'الأرض دي بتتحرك'],
+  bumpA: ['خبط فيا يا عم!', 'بص قدامك يا نجم'],
+  bumpB: ['انت اللي جاي عليا 😤', 'معلش يا صاحبي'],
+  circle: ['شوفوا ده بيرقص ازاي 🔥', 'الراجل ده محترف']
+};
+const pickLine = (arr) => arr[(Math.random() * arr.length) | 0];
+
+function crowdNear(px, pz, minD, maxD) {
+  for (let k = 0; k < 14; k++) {
+    const a = crowd[(Math.random() * crowd.length) | 0];
+    const d = Math.hypot(a.x - px, a.z - pz);
+    if (d > minD && d < maxD) return a;
+  }
+  return null;
+}
+
+function bubbleAt(a, text, ms) {
+  if (!a) return;
+  let slot = null;
+  for (const c of chatterPool) if (c.free) { slot = c; break; }
+  if (!slot) return;
+  slot.sp.material.map = chatterTexture(text);
+  slot.sp.material.needsUpdate = true;
+  slot.sp.position.set(a.x + (a.ax || 0), 1.95 * a.scale + 0.6, a.z + (a.az || 0));
+  slot.sp.material.opacity = 0;
+  slot.sp.visible = true;
+  slot.born = performance.now();
+  slot.until = performance.now() + (ms || 4000);
+  slot.free = false;
+}
+
+function startAntic() {
+  const kind = pickLine(ANTIC_KINDS);
+  const p = player.position;
+  const a = crowdNear(p.x, p.z, 4.5, 22);
+  if (!a) return;
+  if (kind === 'bump') {
+    const b = crowdNear(a.x, a.z, 1.4, 4.5);
+    if (!b) return;
+    a.face = Math.atan2(b.x - a.x, b.z - a.z);
+    b.face = Math.atan2(a.x - b.x, a.z - b.z);
+    antic = { kind, t0: performance.now(), dur: 5400, actors: [a, b], center: null };
+    setTimeout(() => bubbleAt(a, pickLine(anticLines.bumpA), 3600), 600);
+    setTimeout(() => bubbleAt(b, pickLine(anticLines.bumpB), 3600), 1500);
+  } else if (kind === 'circle') {
+    const ring = [];
+    for (let i = 0; i < 6; i++) {
+      const r = crowdNear(a.x, a.z, 1.4, 6.5);
+      if (r && ring.indexOf(r) === -1) ring.push(r);
+    }
+    if (ring.length < 3) return;
+    antic = { kind, t0: performance.now(), dur: 6200, actors: ring, center: a };
+    setTimeout(() => bubbleAt(a, pickLine(anticLines.circle), 3800), 800);
+  } else {
+    antic = { kind, t0: performance.now(), dur: 4800, actors: [a], center: null };
+    setTimeout(() => bubbleAt(a, pickLine(anticLines[kind]), 3600), 700);
+  }
+}
+
+window.__startAntic = startAntic;
+window.__anticState = () => antic && { kind: antic.kind, actors: antic.actors.length };
+function updateAntics(now) {
+  if (!antic) {
+    if (now > nextAnticAt) {
+      startAntic();
+      nextAnticAt = now + 13000 + Math.random() * 9000;
+    }
+    return;
+  }
+  const p = Math.min(1, (now - antic.t0) / antic.dur);
+  const ease = Math.sin(Math.PI * p);
+  if (antic.kind === 'slip' || antic.kind === 'fall') {
+    const a = antic.actors[0];
+    a.fall = (antic.kind === 'fall' ? 1 : 0.85) * ease;
+    a.armUp = 0.7 * ease;
+  } else if (antic.kind === 'bump') {
+    const a = antic.actors[0], b = antic.actors[1];
+    const push = ease * 0.5;
+    const ang = Math.atan2(b.x - a.x, b.z - a.z);
+    a.ax = Math.sin(ang) * push; a.az = Math.cos(ang) * push;
+    b.ax = -Math.sin(ang) * push; b.az = -Math.cos(ang) * push;
+    a.armUp = ease; b.armUp = ease;
+  } else if (antic.kind === 'circle') {
+    const c = antic.center;
+    antic.actors.forEach((m, i) => {
+      const ang = (i / antic.actors.length) * Math.PI * 2;
+      const r = 1.9;
+      m.ax = (c.x + Math.sin(ang) * r - m.x) * ease;
+      m.az = (c.z + Math.cos(ang) * r - m.z) * ease;
+      m.face = Math.atan2(c.x - m.x, c.z - m.z);
+      m.armUp = ease;
+    });
+  }
+  if (p >= 1) {
+    for (const m of antic.actors) { m.ax = 0; m.az = 0; m.fall = 0; m.armUp = 0; m.face = null; }
+    antic = null;
+  }
+}
 let crowdFrame = 0;
 function updateCrowd(beat, time) {
   crowdFrame++;
@@ -1135,9 +1240,10 @@ function updateCrowd(beat, time) {
     const sway = Math.sin(b * Math.PI * 0.5);
 
     // root: position + facing
-    _e.set(0, a.rotY + sway * 0.12, 0);
+    const fall = a.fall || 0;
+    _e.set(-fall * 1.15, (a.face !== null && a.face !== undefined) ? a.face : a.rotY + sway * 0.12, 0);
     _q.setFromEuler(_e);
-    _rootM.compose(_p.set(a.x, bob * a.scale, a.z), _q, _s.set(a.scale, a.scale, a.scale));
+    _rootM.compose(_p.set(a.x + (a.ax || 0), bob * a.scale - fall * 0.2, a.z + (a.az || 0)), _q, _s.set(a.scale, a.scale, a.scale));
 
     // torso
     const tRx = Math.sin(b * Math.PI * 2) * 0.05 + a.tilt;
@@ -1213,6 +1319,13 @@ function updateCrowd(beat, time) {
       raX = -Math.cos(b * Math.PI * 2) * 0.2;
     }
 
+    const up = a.armUp || 0;
+    if (up > 0) {
+      laZ = laZ * (1 - up) + 2.3 * up;
+      raZ = raZ * (1 - up) - 2.3 * up;
+      laX = laX * (1 - up);
+      raX = raX * (1 - up);
+    }
     _e.set(laX, 0, laZ);
     _q.setFromEuler(_e);
     _off.set(0, -(a.armLen * 0.5 + 0.01), 0).applyQuaternion(_q);
@@ -2277,6 +2390,7 @@ function animate() {
 
   // crowd chatter bubbles (cheap, pooled sprites)
   updateChatter();
+  updateAntics(performance.now());
 
   // screen redraw at ~15 fps
   if (t - lastScreenDraw > 1 / 15) { drawScreen(beat, t); lastScreenDraw = t; }
