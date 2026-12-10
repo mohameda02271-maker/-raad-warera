@@ -22,14 +22,21 @@ import * as THREE from 'three';
     font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:12px;letter-spacing:.1em;color:#0a0416;
     background:linear-gradient(160deg,var(--pink),var(--violet));box-shadow:0 0 20px rgba(255,47,208,.5)}
   .ch button:active{transform:scale(.96)}
-  .feed{position:fixed;left:26px;bottom:74px;z-index:11;display:flex;flex-direction:column;gap:6px;
-    max-width:min(340px,42vw);pointer-events:none}
-  .feed .m{font-size:12.5px;line-height:1.35;padding:7px 11px;border-radius:10px;
-    background:#ffffff;border:1px solid rgba(20,10,40,.18);color:#120a1f;font-weight:600;
-    box-shadow:0 4px 16px rgba(0,0,0,.35);opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;
-    word-break:break-word}
+  .feed{position:fixed;left:22px;bottom:76px;z-index:11;display:flex;flex-direction:column;gap:5px;
+    max-width:min(360px,46vw);pointer-events:none;padding:9px 12px;border-radius:16px;
+    background:linear-gradient(160deg,rgba(18,10,36,.86),rgba(10,5,22,.74));
+    border:1px solid rgba(139,92,255,.38);backdrop-filter:blur(12px);
+    box-shadow:0 10px 34px rgba(0,0,0,.5),0 0 22px rgba(139,92,255,.14)}
+  .feed:empty{display:none}
+  .feed .m{font-size:12.5px;line-height:1.45;padding:2px 0;color:#f3ecff;font-weight:600;
+    font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;unicode-bidi:plaintext;
+    opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;word-break:break-word}
   .feed .m.on{opacity:1;transform:none}
-  .feed .m b{color:#6b3bd6;font-weight:800}
+  .feed .m b{color:#ff5fd9;font-weight:800;margin-inline-end:6px}
+  .feed .m.own b{color:#22e6ff}
+  .feed .m.own{background:linear-gradient(90deg,rgba(34,230,255,.13),rgba(34,230,255,0));
+    border-inline-start:2px solid rgba(34,230,255,.7);padding-inline-start:9px;border-radius:0 9px 9px 0}
+  .feed .m.sys b{color:#ffd23f}
   .emobtn{position:fixed;left:70px;bottom:16px;z-index:13;width:38px;height:38px;border-radius:50%;
     display:grid;place-items:center;font-size:16px;cursor:pointer;pointer-events:auto;border:1px solid rgba(139,92,255,.45);
     background:rgba(16,9,32,.72);color:#ffe9fb;box-shadow:0 0 12px rgba(139,92,255,.25);backdrop-filter:blur(9px)}
@@ -82,8 +89,8 @@ import * as THREE from 'three';
     .ch button{padding:0 12px;font-size:11px}
     .rxbar{bottom:66px;gap:5px}
     .rxbtn{width:32px;height:32px;font-size:15px}
-    .feed{left:14px;bottom:70px;max-width:58vw}
-    .feed .m{font-size:10.5px;padding:4px 8px}
+    .feed{left:12px;bottom:72px;max-width:56vw;padding:7px 9px;border-radius:13px}
+    .feed .m{font-size:10.5px;padding:1px 0}
   }
   `;
   const st = document.createElement('style');
@@ -327,9 +334,9 @@ import * as THREE from 'three';
     }
   }
 
-  function pushFeed(name, text) {
+  function pushFeed(name, text, kind) {
     const el = document.createElement('div');
-    el.className = 'm';
+    el.className = 'm' + (kind === 'own' ? ' own' : kind === 'sys' ? ' sys' : '');
     const b = document.createElement('b');
     b.textContent = name;
     el.appendChild(b);
@@ -519,7 +526,7 @@ import * as THREE from 'three';
   function announce(text, sub, color, big) {
     window.__stageMsg = { text, sub: sub || '', color: color || '#ff2fd0', big: !!big, until: performance.now() + 5200 };
     if (window.__flash) window.__flash(0.5);
-    pushFeed('FUN DAY', text + (sub ? ' · ' + sub : ''));
+    pushFeed('FUN DAY', text + (sub ? ' · ' + sub : ''), 'sys');
   }
 
   function onEvent(d) {
@@ -617,7 +624,7 @@ import * as THREE from 'three';
     if (now - lastSend < 900) { pushFeed('FUN DAY', 'بالراحة شوية · slow down'); return; }
     lastSend = now;
     // the sender sees their own message at once; the room can lag, the sender cannot
-    pushFeed(myName(), text);
+    pushFeed(myName(), text, 'own');
     try { if (plaza) showBubble(null, text, myName(), true); } catch (_) {}
     input.value = '';
     if (document.body.classList.contains('touch')) {
@@ -775,7 +782,7 @@ import * as THREE from 'three';
     if (now - lastQuick < 1200) return;
     lastQuick = now;
     showBubble(null, text, myName(), true);
-    pushFeed(myName(), text);
+    pushFeed(myName(), text, 'own');
     if (window.FundayRelay) FundayRelay.sendChat({ id: pid, name: myName(), text }).catch(() => {});
   }
 
