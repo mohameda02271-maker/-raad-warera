@@ -341,8 +341,13 @@
         try { audio.currentTime = Math.max(0, want / 1000); lastSeekAt = performance.now(); } catch (_) {}
         if (!s.paused && wantPlay) audio.play().then(hideSound).catch(askSound);
       };
-      if (audio.readyState >= 1) seekAndPlay();
-      else audio.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+      // wait until the browser says it can play through before starting:
+      // never start a phone from a half-buffered file
+      if (audio.readyState >= 3) seekAndPlay();
+      else {
+        audio.addEventListener('canplaythrough', seekAndPlay, { once: true });
+        audio.addEventListener('loadeddata', () => { if (audio.readyState >= 3) seekAndPlay(); }, { once: true });
+      }
       render();
       return;
     }
@@ -352,7 +357,10 @@
       if (!audio.paused) audio.pause();
       if (Math.abs(audio.currentTime - want) > 1.5) { hardSeek(want); }
     } else {
-      if (audio.paused && wantPlay) audio.play().then(hideSound).catch(askSound);
+      if (audio.paused && wantPlay) {
+        if (audio.readyState >= 3) audio.play().then(hideSound).catch(askSound);
+        else audio.addEventListener('canplaythrough', () => { if (wantPlay && !cur.paused) audio.play().then(hideSound).catch(askSound); }, { once: true });
+      }
       if (audio.paused && !wantPlay) askSound();
       correctDrift(want);
     }
@@ -506,6 +514,17 @@
     // phones: the music element stays plain (a MediaElementSource can silence iOS),
     // but the people/crowd layer is still built so the mix works away from the stage.
     const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    // lowest preset: play the element on its own, no graph attached at all
+    const storedQ = localStorage.getItem('fundayQuality');
+    const lowest = storedQ === 'low' || (!storedQ && (coarse || Math.min(window.innerWidth, window.innerHeight) < 720));
+    if (lowest) {
+      elementMode = true;
+      graphReady = true;
+      audio.volume = 1;
+      audio.muted = localStorage.getItem('fundayMuted') === '1';
+      window.__audioSpatial = { ready: true, mode: 'element-only', distance: 0, gain: 1, people: 0 };
+      return;
+    }
     try {
       actx = new AC();
       if (coarse) {
