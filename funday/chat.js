@@ -35,7 +35,8 @@ import * as THREE from 'three';
     background:rgba(10,5,22,.72);backdrop-filter:blur(8px);cursor:pointer;padding:0;
     display:grid;place-items:center;font-size:18px;line-height:1;box-shadow:0 0 14px rgba(139,92,255,.22)}
   .rxbtn:active{transform:scale(.92)}
-  body.touch .rxbar{left:auto;transform:none;right:12px;bottom:18px;gap:5px}
+  body.touch .rxbar{left:calc(12px + env(safe-area-inset-left));right:auto;bottom:74px;transform:none;
+    flex-direction:column;gap:6px}
   body.touch .rxbtn{width:34px;height:34px;font-size:16px}
   @media (max-width:760px){
     .ch{width:calc(100% - 28px);bottom:16px}

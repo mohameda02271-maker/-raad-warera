@@ -798,28 +798,35 @@ function selfGlow(shader) {
 matCloth.onBeforeCompile = selfGlow;
 matSkin.onBeforeCompile = selfGlow;
 
+// rounded silhouette: capsules and spheres instead of cubes
+const CAP_TORSO = new THREE.CapsuleGeometry(0.36, 0.3, 4, 12);
+const CAP_LIMB = new THREE.CapsuleGeometry(0.36, 0.28, 3, 10);
+const SPH_HEAD = new THREE.SphereGeometry(0.5, 14, 12);
+const SPH_HAND = new THREE.SphereGeometry(0.5, 8, 6);
+const CYL_SKIRT = new THREE.CylinderGeometry(0.4, 0.62, 1, 12, 1, true);
+
 const parts = {
-  torso: instMesh(BOX, matCloth),
-  head: instMesh(BOX, matSkin),
-  hair: instMesh(BOX, matCloth),
-  hair2: instMesh(BOX, matCloth),
-  hood: instMesh(BOX, matCloth),
-  cap: instMesh(BOX, matCloth),
+  torso: instMesh(CAP_TORSO, matCloth),
+  head: instMesh(SPH_HEAD, matSkin),
+  hair: instMesh(SPH_HEAD, matCloth),
+  hair2: instMesh(SPH_HEAD, matCloth),
+  hood: instMesh(SPH_HEAD, matCloth),
+  cap: instMesh(SPH_HEAD, matCloth),
   brim: instMesh(BOX, matCloth),
   eyeL: instMesh(BOX, matDark),
   eyeR: instMesh(BOX, matDark),
   mouth: instMesh(BOX, matDark),
-  armL: instMesh(BOX, matCloth),
-  armR: instMesh(BOX, matCloth),
-  handL: instMesh(BOX, matSkin),
-  handR: instMesh(BOX, matSkin),
-  legL: instMesh(BOX, matCloth),
-  legR: instMesh(BOX, matCloth),
-  shoeL: instMesh(BOX, matCloth),
-  shoeR: instMesh(BOX, matCloth),
+  armL: instMesh(CAP_LIMB, matCloth),
+  armR: instMesh(CAP_LIMB, matCloth),
+  handL: instMesh(SPH_HAND, matSkin),
+  handR: instMesh(SPH_HAND, matSkin),
+  legL: instMesh(CAP_LIMB, matCloth),
+  legR: instMesh(CAP_LIMB, matCloth),
+  shoeL: instMesh(SPH_HAND, matCloth),
+  shoeR: instMesh(SPH_HAND, matCloth),
   pack: instMesh(BOX, matCloth),
   trim: instMesh(BOX, matNeon),
-  skirt: instMesh(BOX, matCloth)
+  skirt: instMesh(CYL_SKIRT, matCloth)
 };
 const partKeys = Object.keys(parts);
 for (const k of partKeys) scene.add(parts[k]);
@@ -2310,8 +2317,8 @@ window.__world = {
   }
 </style>
 <button class="fsbtn" id="fsBtn" title="fullscreen" aria-label="fullscreen"><span>FS</span></button>
-<button class="fsbtn cambtn" id="camBtn" title="photo" aria-label="photo"><span>\u{1F4F8}</span></button>
-<div class="shottip" id="shotTip">\u{1F4F8} \u0627\u062a\u062d\u0641\u0638\u062a \u0627\u0644\u0635\u0648\u0631\u0629</div>
+<button class="fsbtn cambtn" id="camBtn" title="photo" aria-label="photo"><span>📸</span></button>
+<div class="shottip" id="shotTip">📸 اتحفظت الصورة</div>
 <script>
 (function(){
   var b=document.getElementById('fsBtn');

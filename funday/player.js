@@ -268,10 +268,20 @@
     return buf;
   }
 
+  let elementMode = false;
+
   function initGraph() {
     if (graphReady) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // phones: keep plain element playback. Spatial colouring is a nice-to-have;
+    // silence on the user's phone is not.
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      elementMode = true;
+      graphReady = true;
+      audio.volume = 1;
+      return;
+    }
     try {
       actx = new AC();
       srcNode = actx.createMediaElementSource(audio);
@@ -362,13 +372,19 @@
   }
 
   function updateSpatial(force) {
-    if (!graphReady || !actx) return;
+    if (!graphReady) return;
     const d = stageDistance();
     // never silent: floor at 0.26 of full level
     const gain = Math.max(0.26, Math.min(1, 1.06 - d * 0.017));
     const cutoff = Math.max(900, Math.min(18000, 18000 * Math.exp(-d / 20)));
     const wet = Math.min(0.42, 0.1 + d * 0.006);
     const amb = Math.min(0.085, 0.02 + d * 0.0016);
+    if (elementMode) {
+      audio.volume = Math.min(1, gain * 1.05);
+      window.__audioSpatial = { ready: true, mode: 'element', distance: +d.toFixed(1), gain: +gain.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: 0 };
+      return;
+    }
+    if (!actx) return;
     const now = actx.currentTime;
     const k = force ? 0.02 : 0.35;
     musicGain.gain.setTargetAtTime(gain, now, k);
