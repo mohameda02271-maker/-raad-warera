@@ -30,6 +30,22 @@ import * as THREE from 'three';
     word-break:break-word}
   .feed .m.on{opacity:1;transform:none}
   .feed .m b{color:#6b3bd6;font-weight:800}
+  .emobtn{position:fixed;left:70px;bottom:16px;z-index:13;width:46px;height:46px;border-radius:50%;
+    display:grid;place-items:center;font-size:20px;cursor:pointer;pointer-events:auto;border:1px solid rgba(139,92,255,.5);
+    background:rgba(16,9,32,.8);color:#ffe9fb;box-shadow:0 0 18px rgba(139,92,255,.35);backdrop-filter:blur(9px)}
+  body.touch .emobtn{bottom:74px;left:14px}
+  .emopanel{position:fixed;left:14px;bottom:126px;z-index:14;display:none;flex-direction:column;gap:8px;
+    padding:10px;border-radius:16px;background:rgba(10,5,22,.92);border:1px solid rgba(139,92,255,.45);
+    backdrop-filter:blur(12px);box-shadow:0 8px 40px rgba(0,0,0,.5);pointer-events:auto;max-width:min(320px,80vw)}
+  .emopanel.on{display:flex}
+  .emorow{display:flex;gap:6px;flex-wrap:wrap}
+  .emo{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:21px;cursor:pointer;
+    border:1px solid rgba(139,92,255,.35);background:rgba(255,255,255,.06);pointer-events:auto}
+  .emo:active{transform:scale(.93);background:rgba(255,47,208,.28)}
+  .qph{font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700;color:#120a1f;
+    background:#fff;border:1px solid rgba(20,10,40,.2);border-radius:11px;padding:9px 11px;cursor:pointer;
+    text-align:right;direction:rtl;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .qph:active{transform:scale(.97);background:#f3ecff}
   .votebar{position:fixed;left:50%;transform:translateX(-50%);bottom:126px;z-index:11;display:flex;gap:8px;
     max-width:min(760px,86vw);overflow-x:auto;overflow-y:hidden;pointer-events:auto;padding:2px 2px 6px;
     scrollbar-width:none}
@@ -482,6 +498,12 @@ import * as THREE from 'three';
       if (a) popReaction(a.group, d.emoji);
       return;
     }
+    if (d.type === 'emote') {
+      if (d.id === pid) return;
+      const a = remote.get(d.id);
+      if (a) { floatEmoji(a.group, d.emoji); animateBody(a.group, d.kind); }
+      return;
+    }
     if (d.type === 'gphoto') {
       if (window.__groupPhoto) window.__groupPhoto();
       return;
@@ -563,10 +585,96 @@ import * as THREE from 'three';
     }
   }, 120);
 
-  window.__chat = { remote, rx: rxLive, get count() { return remote.size; }, pid };
+  /* ---------- emotes + quick chat ---------- */
+  const EMOTES = [
+    { k: 'dance', e: '💃' }, { k: 'clap', e: '👏' }, { k: 'wave', e: '👋' }, { k: 'heart', e: '❤️' }, { k: 'fire', e: '🔥' }
+  ];
+  const PHRASES = ['أهلاً يا شباب', 'الأغنية دي جامدة 🔥', 'تعالوا عند الاستيج'];
+
+  const emoBtn = document.createElement('div');
+  emoBtn.className = 'emobtn';
+  emoBtn.textContent = '😀';
+  document.body.appendChild(emoBtn);
+
+  const emoPanel = document.createElement('div');
+  emoPanel.className = 'emopanel';
+  const emoRow = document.createElement('div');
+  emoRow.className = 'emorow';
+  for (const em of EMOTES) {
+    const b = document.createElement('div');
+    b.className = 'emo';
+    b.textContent = em.e;
+    b.title = em.k;
+    b.addEventListener('click', () => { doEmote(em.k, em.e); emoPanel.classList.remove('on'); });
+    emoRow.appendChild(b);
+  }
+  const phraseRow = document.createElement('div');
+  phraseRow.className = 'emorow';
+  for (const ph of PHRASES) {
+    const b = document.createElement('div');
+    b.className = 'qph';
+    b.textContent = ph;
+    b.addEventListener('click', () => { quickSay(ph); emoPanel.classList.remove('on'); });
+    phraseRow.appendChild(b);
+  }
+  emoPanel.appendChild(emoRow);
+  emoPanel.appendChild(phraseRow);
+  document.body.appendChild(emoPanel);
+  emoBtn.addEventListener('click', () => emoPanel.classList.toggle('on'));
+
+  // a big emoji that floats up and fades, bigger than a reaction
+  function floatEmoji(host, emoji) {
+    if (!host) return;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: rxTexture(emoji), transparent: true, depthWrite: false }));
+    sp.scale.set(2.0, 2.0, 1);
+    sp.position.set(0, 2.7, 0);
+    host.add(sp);
+    rxLive.push({ sp, host, born: performance.now(), drift: (Math.random() - 0.5) * 0.3, big: true });
+  }
+
+  // short body animation on an avatar group
+  const anims = [];
+  function animateBody(group, kind) {
+    if (!group) return;
+    anims.push({ group, kind, born: performance.now(), base: group.position.y });
+  }
+  function tickAnims(now) {
+    for (let i = anims.length - 1; i >= 0; i--) {
+      const a = anims[i];
+      const t = (now - a.born) / 1200;
+      if (t >= 1) { a.group.position.y = a.base; a.group.rotation.z = 0; anims.splice(i, 1); continue; }
+      const w = Math.sin(t * Math.PI * (a.kind === 'dance' ? 6 : 4));
+      if (a.kind === 'dance') { a.group.position.y = a.base + Math.abs(w) * 0.18; a.group.rotation.z = w * 0.14; }
+      else if (a.kind === 'clap') { a.group.position.y = a.base + Math.abs(w) * 0.06; a.group.rotation.z = 0; }
+      else if (a.kind === 'wave') { a.group.rotation.z = w * 0.22; a.group.position.y = a.base; }
+      else { a.group.position.y = a.base + Math.max(0, w) * 0.26; }
+    }
+  }
+
+  let lastEmote = 0;
+  function doEmote(kind, emoji) {
+    const now = Date.now();
+    if (now - lastEmote < 500) return;
+    lastEmote = now;
+    if (window.FundayRelay) FundayRelay.sendEvent({ type: 'emote', id: pid, name: myName(), kind, emoji });
+    if (plaza) { floatEmoji(plaza.player, emoji); animateBody(plaza.player, kind); }
+  }
+
+  let lastQuick = 0;
+  function quickSay(text) {
+    const now = Date.now();
+    if (now - lastQuick < 1200) return;
+    lastQuick = now;
+    showBubble(null, text, myName(), true);
+    pushFeed(myName(), text);
+    if (window.FundayRelay) FundayRelay.sendChat({ id: pid, name: myName(), text }).catch(() => {});
+  }
+
+  window.__chat = { remote, rx: rxLive, get count() { return remote.size; }, pid, doEmote, quickSay };
 
   function tick() {
     const t = performance.now();
+    try { tickAnims(t); } catch (_) {}
     if (ownBubble && t > ownBubbleUntil) {
       plaza.player.remove(ownBubble);
       ownBubble.material.map.dispose();
