@@ -1696,6 +1696,9 @@ setTimeout(() => {
   window.__ready = true;
 }, 350);
 
+// exposed for the chat / player overlays
+window.__plaza = { THREE, scene, player };
+
 // debug helpers for automated screenshots
 window.__world = {
   setCam(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; },
@@ -1703,5 +1706,9 @@ window.__world = {
   info() { return { ...(window.__stats || {}), frames: window.__frames }; }
 };
 </script>
+<script src="./vendor/mqtt.min.js"></script>
+<script src="./relay.js"></script>
+<script src="./player.js" defer></script>
+<script type="module" src="./chat.js"></script>
 </body>
 </html>

@@ -1,0 +1,238 @@
+/* FUNDAY transport.
+   Uses the plaza server (/api/*) when one is serving the page.
+   Falls back to a public MQTT relay (HiveMQ, no account) on static hosting.
+   Emits one normalized state object either way:
+   { serverNow, paused, positionMs, current, playlist, chat[], players[] } */
+window.FundayRelay = (function () {
+  const listeners = {};
+  const params = new URLSearchParams(location.search);
+  const ROOM = (params.get('room') || 'plaza-01').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  const BASE = 'funday/v2/' + ROOM;
+  const RELAY_URL = 'wss://broker.hivemq.com:8884/mqtt';
+
+  let mode = 'probe';
+  let client = null;
+  let offset = 0;              // relay clock - local clock
+  let lastMusic = null;
+  let chatLog = [];
+  const players = new Map();
+  let myId = '';
+
+  function on(kind, fn) { (listeners[kind] = listeners[kind] || []).push(fn); return fn; }
+  function emit(kind, v) { (listeners[kind] || []).forEach(f => { try { f(v); } catch (_) {} }); }
+
+  function setOffset(relayNow) {
+    const d = Number(relayNow) - Date.now();
+    if (isFinite(d) && Math.abs(d) < 86400000) offset = d;
+  }
+
+  function activePlayers() {
+    const now = Date.now();
+    const out = [];
+    for (const p of players.values()) if (now - p.ts < 20000) out.push(p);
+    return out;
+  }
+
+  function musicPosition(m) {
+    if (!m) return 0;
+    if (m.paused) return Math.max(0, Number(m.positionMs) || 0);
+    return Math.max(0, (Number(m.positionMs) || 0) + (Date.now() + offset) - (Number(m.at) || Date.now()));
+  }
+
+  function snapshot() {
+    const m = lastMusic;
+    const pl = (m && m.playlist) || [];
+    const cur = m && m.trackId ? pl.find(t => t.id === m.trackId) || null : null;
+    return {
+      serverNow: Date.now() + offset,
+      rev: (m && m.rev) || 0,
+      paused: m ? !!m.paused : true,
+      positionMs: musicPosition(m),
+      current: cur,
+      playlist: pl,
+      chat: chatLog.slice(-12),
+      players: activePlayers(),
+      mode: mode
+    };
+  }
+
+  function pushState() { emit('state', snapshot()); }
+
+  /* ---------------- server mode ---------------- */
+  function startServer() {
+    fetchState();
+    setInterval(fetchState, 4000);
+    try {
+      const es = new EventSource('/api/events');
+      es.onmessage = ev => {
+        try {
+          const s = JSON.parse(ev.data);
+          offset = s.serverNow - Date.now();
+          emit('state', s);
+        } catch (_) {}
+      };
+    } catch (_) {}
+    pushState();
+  }
+  async function fetchState() {
+    try {
+      const r = await fetch('/api/state', { cache: 'no-store' });
+      if (!r.ok) return;
+      const s = await r.json();
+      offset = s.serverNow - Date.now();
+      emit('state', s);
+    } catch (_) {}
+  }
+
+  /* ---------------- relay mode ---------------- */
+  function startRelay() {
+    if (typeof mqtt === 'undefined') { console.warn('mqtt client missing'); return; }
+    client = mqtt.connect(RELAY_URL, {
+      clientId: 'fd_' + Math.random().toString(16).slice(2, 10),
+      keepalive: 30,
+      reconnectPeriod: 2500,
+      connectTimeout: 8000,
+      clean: true
+    });
+    client.on('connect', () => {
+      emit('status', { connected: true, mode: 'relay' });
+      client.subscribe(BASE + '/#', { qos: 0 });
+      client.publish(BASE + '/hello', JSON.stringify({ t: 'hello', id: myId }), { qos: 0 });
+    });
+    client.on('close', () => emit('status', { connected: false, mode: 'relay' }));
+    client.on('error', () => {});
+    client.on('message', (topic, payload) => {
+      let d;
+      try { d = JSON.parse(payload.toString()); } catch (_) { return; }
+      const leaf = topic.split('/').pop();
+      if (leaf === 'presence' && d.id) {
+        players.set(d.id, { id: d.id, name: d.name, x: d.x, z: d.z, ry: d.ry, ts: Date.now() });
+      } else if (leaf === 'chat' && d.text) {
+        chatLog.push({ id: d.mid || String(Math.random()).slice(2), pid: d.id, name: d.name, text: d.text, ts: Number(d.ts) || Date.now() });
+        if (chatLog.length > 200) chatLog.splice(0, chatLog.length - 200);
+        emit('chat', d);
+      } else if (leaf === 'music' && d.playlist) {
+        if (!lastMusic || (d.rev || 0) >= (lastMusic.rev || 0)) {
+          lastMusic = d;
+          setOffset(d.at);
+        }
+      } else if (leaf === 'timeq') {
+        // a client asked for the relay clock
+        if (d.to && d.to !== myId && d.from) {
+          client.publish(BASE + '/timer', JSON.stringify({ t: 'timer', to: d.from, t0: d.t0, t1: Date.now() }), { qos: 0 });
+        }
+      } else if (leaf === 'timer' && d.to === myId) {
+        const rtt = Date.now() - d.t0;
+        setOffset(Number(d.t1) + rtt / 2);
+      }
+      pushState();
+    });
+    setInterval(pushState, 2000);
+    setInterval(() => {
+      if (client && client.connected && myId) {
+        client.publish(BASE + '/timeq', JSON.stringify({ t: 'timeq', from: myId, to: '*', t0: Date.now() }), { qos: 0 });
+      }
+    }, 25000);
+    pushState();
+  }
+
+  /* ---------------- public API ---------------- */
+  const ready = fetch('/api/state', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => {
+      if (j && j.serverNow) { mode = 'server'; startServer(); }
+      else { mode = 'relay'; startRelay(); }
+      emit('ready', mode);
+      return mode;
+    })
+    .catch(() => { mode = 'relay'; startRelay(); emit('ready', mode); return mode; });
+
+  function sendPresence(p) {
+    myId = p.id;
+    if (mode === 'server') {
+      fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).catch(() => {});
+    } else if (client && client.connected) {
+      client.publish(BASE + '/presence', JSON.stringify(Object.assign({ t: 'p' }, p)), { qos: 0 });
+    }
+  }
+
+  function sendChat(p) {
+    myId = p.id;
+    if (mode === 'server') {
+      return fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+        .then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, status: r.status, body: j })));
+    }
+    const msg = { t: 'c', mid: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), id: p.id, name: p.name, text: p.text, ts: Date.now() };
+    if (client && client.connected) client.publish(BASE + '/chat', JSON.stringify(msg), { qos: 0 });
+    return Promise.resolve({ ok: true, status: 200, body: msg });
+  }
+
+  // admin publishes the whole music document; clients read it retained
+  function publishMusic(doc) {
+    const payload = Object.assign({}, doc, { at: Date.now(), rev: (doc.rev || 0) + 1, t: 'm' });
+    lastMusic = payload;
+    offset = 0;
+    if (mode === 'server') {
+      return fetch('/api/admin/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-code': doc.code || '' },
+        body: JSON.stringify(doc.cmd || {})
+      }).then(r => r.json());
+    }
+    if (client && client.connected) {
+      client.publish(BASE + '/music', JSON.stringify(payload), { qos: 0, retain: true });
+    }
+    pushState();
+    return Promise.resolve(snapshot());
+  }
+
+  function adminCommand(cmd, code) {
+    if (mode === 'server') {
+      return fetch('/api/admin/command', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-code': code },
+        body: JSON.stringify(cmd)
+      }).then(r => r.json());
+    }
+    // relay: derive the next doc from the last retained one
+    const m = lastMusic || { paused: true, positionMs: 0, playlist: [], trackId: null, rev: 0 };
+    const pl = (m.playlist || []).slice();
+    const pos = musicPosition(m);
+    const doc = { playlist: pl, trackId: m.trackId, paused: m.paused, positionMs: pos, rev: m.rev || 0 };
+    const a = cmd.action;
+    if (a === 'play') {
+      const t = pl.find(x => x.id === cmd.id);
+      if (!t) return Promise.resolve({ error: 'no such track' });
+      doc.trackId = t.id; doc.paused = false; doc.positionMs = 0;
+    } else if (a === 'pause') {
+      doc.paused = true; doc.positionMs = pos;
+    } else if (a === 'resume') {
+      if (doc.trackId) { doc.paused = false; doc.positionMs = pos; }
+      else if (pl.length) { doc.trackId = pl[0].id; doc.paused = false; doc.positionMs = 0; }
+    } else if (a === 'next' || a === 'prev') {
+      const i = pl.findIndex(x => x.id === doc.trackId);
+      const j = i === -1 ? 0 : (i + (a === 'next' ? 1 : -1) + pl.length) % pl.length;
+      if (pl[j]) { doc.trackId = pl[j].id; doc.paused = false; doc.positionMs = 0; }
+    } else if (a === 'seek') {
+      doc.positionMs = Math.max(0, Number(cmd.positionMs) || 0);
+    } else if (a === 'move') {
+      const i = pl.findIndex(x => x.id === cmd.id);
+      if (i > -1) {
+        const [it] = pl.splice(i, 1);
+        pl.splice(Math.max(0, Math.min(pl.length, Number(cmd.index) || 0)), 0, it);
+      }
+    } else if (a === 'remove') {
+      const i = pl.findIndex(x => x.id === cmd.id);
+      if (i > -1) pl.splice(i, 1);
+      if (doc.trackId === cmd.id) { doc.trackId = pl[0] ? pl[0].id : null; doc.paused = !pl.length; doc.positionMs = 0; }
+    }
+    doc.playlist = pl;
+    return publishMusic(doc);
+  }
+
+  function state() { return snapshot(); }
+  function getMode() { return mode; }
+  function getRoom() { return ROOM; }
+  function getClient() { return client; }
+
+  return { on, ready, sendPresence, sendChat, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+})();

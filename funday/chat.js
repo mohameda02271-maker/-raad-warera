@@ -1,0 +1,359 @@
+/* FUN DAY - live chat + presence. Speech bubbles above avatars, same SSE channel as the music. */
+import * as THREE from 'three';
+
+(() => {
+  const CSS = `
+  .ch{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;display:flex;gap:8px;
+    width:min(520px,72vw);pointer-events:auto}
+  .ch input{flex:1;min-width:0;padding:11px 14px;border-radius:12px;font-size:14px;
+    border:1px solid rgba(139,92,255,.45);background:rgba(10,5,22,.78);color:#fff;outline:none;
+    backdrop-filter:blur(9px);font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;
+    box-shadow:0 0 18px rgba(139,92,255,.16) inset}
+  .ch input::placeholder{color:#8b7cc0}
+  .ch input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,230,255,.14)}
+  .ch button{pointer-events:auto;padding:0 16px;border-radius:12px;border:none;cursor:pointer;
+    font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:12px;letter-spacing:.1em;color:#0a0416;
+    background:linear-gradient(160deg,var(--pink),var(--violet));box-shadow:0 0 20px rgba(255,47,208,.5)}
+  .ch button:active{transform:scale(.96)}
+  .feed{position:fixed;left:26px;bottom:74px;z-index:11;display:flex;flex-direction:column;gap:6px;
+    max-width:min(340px,42vw);pointer-events:none}
+  .feed .m{font-size:12.5px;line-height:1.35;padding:7px 11px;border-radius:10px;
+    background:rgba(12,6,26,.72);border:1px solid rgba(139,92,255,.35);color:#efe8ff;
+    backdrop-filter:blur(7px);opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;
+    word-break:break-word}
+  .feed .m.on{opacity:1;transform:none}
+  .feed .m b{color:var(--cyan);font-weight:700}
+  @media (max-width:760px){
+    .ch{width:calc(100% - 28px);bottom:104px}
+    .ch input{padding:9px 12px;font-size:13px}
+    .feed{left:14px;bottom:150px;max-width:64vw}
+    .feed .m{font-size:11px;padding:5px 9px}
+  }
+  `;
+  const st = document.createElement('style');
+  st.textContent = CSS;
+  document.head.appendChild(st);
+
+  const ui = document.createElement('div');
+  ui.className = 'ch';
+  ui.innerHTML = `<input id="chatInput" maxlength="120" placeholder="اكتب حاجة للروم · say something" autocomplete="off" />
+    <button id="chatSend">SEND</button>`;
+  document.body.appendChild(ui);
+  const feed = document.createElement('div');
+  feed.className = 'feed';
+  document.body.appendChild(feed);
+
+  const input = ui.querySelector('#chatInput');
+  const sendBtn = ui.querySelector('#chatSend');
+
+  const pid = (() => {
+    let v = '';
+    try { v = localStorage.getItem('fundayPid') || ''; } catch (_) {}
+    if (!v) {
+      v = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      try { localStorage.setItem('fundayPid', v); } catch (_) {}
+    }
+    return v;
+  })();
+
+  function myName() {
+    let n = '';
+    try { n = localStorage.getItem('nightPlazaName') || ''; } catch (_) {}
+    if (!n) {
+      try { n = (new URLSearchParams(location.search).get('name') || '').trim(); } catch (_) {}
+    }
+    return (n || 'PLAYER').slice(0, 16);
+  }
+
+  /* ---------- bubble sprites ---------- */
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  function makeBubble(text, name) {
+    const W = 640, H = 300;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const body = String(text || '').slice(0, 120);
+    // wrap
+    g.font = 'bold 40px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    const words = body.split(' ');
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const t = line ? line + ' ' + w : w;
+      if (g.measureText(t).width > 520 && line) { lines.push(line); line = w; }
+      else line = t;
+    }
+    if (line) lines.push(line);
+    const shown = lines.slice(0, 3);
+    const lh = 48;
+    const boxH = Math.max(84, shown.length * lh + 44);
+    const boxW = Math.min(560, Math.max(200, Math.max(...shown.map(l => g.measureText(l).width)) + 60));
+    const x = (W - boxW) / 2, y = 20;
+
+    g.shadowColor = 'rgba(255,47,208,.55)';
+    g.shadowBlur = 26;
+    g.fillStyle = 'rgba(14,7,30,.92)';
+    roundRect(g, x, y, boxW, boxH, 26);
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(34,230,255,.75)';
+    g.lineWidth = 3;
+    roundRect(g, x, y, boxW, boxH, 26);
+    g.stroke();
+    // tail
+    g.beginPath();
+    g.moveTo(W / 2 - 16, y + boxH - 2);
+    g.lineTo(W / 2, y + boxH + 24);
+    g.lineTo(W / 2 + 16, y + boxH - 2);
+    g.closePath();
+    g.fillStyle = 'rgba(14,7,30,.92)';
+    g.fill();
+
+    g.fillStyle = '#9cf3ff';
+    g.font = 'bold 24px "IBM Plex Mono",monospace';
+    g.fillText(String(name || '').slice(0, 16), W / 2, y + 30);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 40px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    shown.forEach((l, i) => g.fillText(l, W / 2, y + 74 + i * lh));
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(3.2, 1.5, 1);
+    sp.position.y = 3.35;
+    sp.renderOrder = 10;
+    return sp;
+  }
+
+  /* ---------- remote avatars ---------- */
+  const remote = new Map();
+
+  function makeAvatar(name, colorHex) {
+    const g = new THREE.Group();
+    const col = new THREE.Color(colorHex);
+    const jacket = new THREE.MeshStandardMaterial({ color: 0xe7edff, roughness: 0.45, metalness: 0.2, emissive: col.clone().multiplyScalar(0.35), emissiveIntensity: 1 });
+    const neon = new THREE.MeshBasicMaterial({ color: col });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x101426 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe6b389, roughness: 0.8 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.34), jacket);
+    torso.position.y = 1.0; g.add(torso);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.06, 0.36), neon);
+    belt.position.y = 1.32; g.add(belt);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.42), skin);
+    head.position.y = 1.62; g.add(head);
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.46), dark);
+    hair.position.y = 1.84; g.add(hair);
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.22), dark);
+      leg.position.set(0.15 * s, 0.34, 0); g.add(leg);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.18), jacket);
+      arm.position.set(0.4 * s, 1.0, 0); g.add(arm);
+    }
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.78, 32),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    g.add(ring);
+
+    // name tag
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 128;
+    const g2 = cv.getContext('2d');
+    g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.shadowColor = '#' + col.getHexString(); g2.shadowBlur = 16;
+    g2.fillStyle = '#e8f6ff';
+    let size = 60;
+    g2.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    while (g2.measureText(name).width > 460 && size > 24) { size -= 4; g2.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace'; }
+    g2.fillText(name, 256, 66);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    tag.scale.set(2.0, 0.5, 1);
+    tag.position.y = 2.25;
+    g.add(tag);
+    return g;
+  }
+
+  const COLORS = ['#22e6ff', '#ff2fd0', '#8b5cff', '#ffd23f', '#3dffa2', '#ff7a3d', '#7ad7ff'];
+
+  function ensureRemote(p) {
+    let a = remote.get(p.id);
+    if (!a) {
+      let h = 0;
+      for (let i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) % 9973;
+      a = { group: makeAvatar(p.name || 'PLAYER', COLORS[h % COLORS.length]), bubble: null, bubbleUntil: 0, last: 0 };
+      plaza.scene.add(a.group);
+      remote.set(p.id, a);
+    }
+    return a;
+  }
+
+  /* ---------- own bubble ---------- */
+  let ownBubble = null;
+  let ownBubbleUntil = 0;
+
+  function showBubble(target, text, name, isOwn) {
+    const sp = makeBubble(text, name);
+    if (isOwn) {
+      if (ownBubble) { plaza.player.remove(ownBubble); ownBubble.material.map.dispose(); ownBubble.material.dispose(); }
+      ownBubble = sp;
+      plaza.player.add(sp);
+      ownBubbleUntil = performance.now() + 7000;
+    } else {
+      const a = target;
+      if (a.bubble) { a.group.remove(a.bubble); a.bubble.material.map.dispose(); a.bubble.material.dispose(); }
+      a.bubble = sp;
+      a.group.add(sp);
+      a.bubbleUntil = performance.now() + 7000;
+    }
+  }
+
+  function pushFeed(name, text) {
+    const el = document.createElement('div');
+    el.className = 'm';
+    const b = document.createElement('b');
+    b.textContent = name;
+    el.appendChild(b);
+    el.appendChild(document.createTextNode(' ' + text));
+    feed.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    while (feed.children.length > 4) feed.removeChild(feed.firstChild);
+    setTimeout(() => {
+      el.classList.remove('on');
+      setTimeout(() => el.remove(), 400);
+    }, 7000);
+  }
+
+  /* ---------- sync ---------- */
+  let plaza = null;
+  let state = null;
+
+  function apply(s) {
+    state = s;
+    const msgs = s.chat || [];
+    if (!initializedChat) {
+      initializedChat = true;
+      lastSeenTs = msgs.length ? msgs[msgs.length - 1].ts : 0;
+    } else {
+      const fresh = msgs.filter(m => m.ts > lastSeenTs);
+      for (const m of fresh) {
+        lastSeenTs = Math.max(lastSeenTs, m.ts);
+        if (m.pid === pid) {
+          showBubble(null, m.text, m.name || 'PLAYER', true);
+        } else {
+          pushFeed(m.name || 'PLAYER', m.text);
+          const target = remote.get(m.pid);
+          if (target) showBubble(target, m.text, m.name || 'PLAYER', false);
+        }
+      }
+    }
+    // players
+    const seen = new Set();
+    for (const p of s.players || []) {
+      if (p.id === pid) continue;
+      seen.add(p.id);
+      const a = ensureRemote(p);
+      a.group.position.set(p.x, 0, p.z);
+      a.group.rotation.y = p.ry || 0;
+      a.last = Date.now();
+    }
+    for (const [id, a] of remote) {
+      if (!seen.has(id)) { plaza.scene.remove(a.group); remote.delete(id); }
+    }
+  }
+
+  let lastSeenTs = 0;
+  let initializedChat = false;
+
+  function connect() {
+    if (!window.FundayRelay) { setTimeout(connect, 150); return; }
+    FundayRelay.on('state', apply);
+  }
+
+  let lastPos = 0;
+  function presence() {
+    if (!plaza) return;
+    const p = plaza.player;
+    const now = Date.now();
+    if (now - lastPos < 2200) return;
+    lastPos = now;
+    if (window.FundayRelay) {
+      FundayRelay.sendPresence({ id: pid, name: myName(), x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
+    }
+  }
+
+  let lastSend = 0;
+
+  function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    const now = Date.now();
+    if (now - lastSend < 900) { pushFeed('FUN DAY', 'بالراحة شوية · slow down'); return; }
+    lastSend = now;
+    if (window.FundayRelay) {
+      FundayRelay.sendChat({ id: pid, name: myName(), text }).then(r => {
+        if (r && r.ok === false && r.status === 429) pushFeed('FUN DAY', 'بالراحة شوية · slow down');
+      }).catch(() => {});
+    }
+  }
+
+  sendBtn.addEventListener('click', send);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); send(); }
+    e.stopPropagation();
+  });
+  input.addEventListener('keyup', e => e.stopPropagation());
+  input.addEventListener('keypress', e => e.stopPropagation());
+
+  // wait for the 3D scene, then animate bubbles
+  const wait = setInterval(() => {
+    if (window.__plaza) {
+      plaza = window.__plaza;
+      clearInterval(wait);
+      connect();
+      setInterval(presence, 2000);
+      presence();
+      tick();
+    }
+  }, 120);
+
+  window.__chat = { remote, get count() { return remote.size; }, pid };
+
+  function tick() {
+    const t = performance.now();
+    if (ownBubble && t > ownBubbleUntil) {
+      plaza.player.remove(ownBubble);
+      ownBubble.material.map.dispose();
+      ownBubble.material.dispose();
+      ownBubble = null;
+    }
+    for (const a of remote.values()) {
+      if (a.bubble && t > a.bubbleUntil) {
+        a.group.remove(a.bubble);
+        a.bubble.material.map.dispose();
+        a.bubble.material.dispose();
+        a.bubble = null;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+})();
