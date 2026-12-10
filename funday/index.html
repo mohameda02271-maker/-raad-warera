@@ -144,7 +144,7 @@
     text-shadow:0 0 20px rgba(255,47,208,.7)}
   .entry p{margin:8px 0 18px;font-size:14px;color:#c9b8ff}
   .crews{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
-  .crew{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:11px;cursor:pointer;
+  .crew{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:11px;cursor:pointer;direction:ltr;
     border:1px solid rgba(139,92,255,.4);background:rgba(12,6,26,.7);color:#e9e2ff;
     font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700}
   .crew i{width:10px;height:10px;border-radius:50%;display:block}
@@ -194,6 +194,16 @@
     .entry-note{margin-top:5px;font-size:10px;line-height:1.35}
     .entry button{margin-top:7px;padding:9px;font-size:14px}
   }
+  .preparty-bar{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:12;display:flex;align-items:center;gap:10px;
+    padding:7px 14px;border-radius:12px;background:rgba(16,10,34,.82);border:1px solid rgba(255,210,63,.4);color:#ffe9b8;
+    font:700 12px "IBM Plex Sans Arabic",sans-serif;direction:rtl;backdrop-filter:blur(9px)}
+  .preparty-bar b{color:#ffd23f;font-weight:800}
+  .preparty-bar span{font-family:"IBM Plex Mono",monospace;color:#fff}
+  .lava-banner{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:12;display:none;align-items:center;gap:8px;
+    padding:6px 12px;border-radius:11px;background:rgba(60,6,6,.85);border:1px solid rgba(255,70,40,.7);color:#ffd9c9;
+    font:800 12px "IBM Plex Mono",monospace;letter-spacing:.1em;box-shadow:0 0 24px rgba(255,60,20,.5)}
+  .lava-banner b{color:#fff}
+  body.lava .vignette{box-shadow:inset 0 0 220px rgba(255,40,10,.5)}
   .hype{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:11;display:flex;align-items:center;gap:8px;
     padding:5px 10px;border-radius:11px;background:rgba(10,5,22,.62);border:1px solid rgba(139,92,255,.35);backdrop-filter:blur(8px)}
   .hype .hlbl{font:800 9.5px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#c9b8ff}
@@ -1648,6 +1658,23 @@ nameSprite.scale.set(2.1, 0.525, 1);
 nameSprite.position.y = 2.32;
 player.add(nameSprite);
 
+function vipOn() {
+  try {
+    const v = JSON.parse(localStorage.getItem('fundayVip') || 'null');
+    return !!(v && v.n >= 1);
+  } catch (_) { return false; }
+}
+function markVip() {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    let v = JSON.parse(localStorage.getItem('fundayVip') || 'null');
+    if (!v) v = { n: 0, first: today, last: '' };
+    if (v.last !== today) { v.n += 1; v.last = today; }
+    localStorage.setItem('fundayVip', JSON.stringify(v));
+  } catch (_) {}
+}
+window.__vipOn = vipOn;
+
 function drawNameTag(text) {
   const g = nameCtx, label = (text || 'PLAYER').trim() || 'PLAYER';
   g.clearRect(0, 0, 512, 128);
@@ -1663,6 +1690,15 @@ function drawNameTag(text) {
     g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
   }
   g.fillText(label, 256, 66);
+  if (vipOn()) {
+    g.font = 'bold 34px "IBM Plex Mono",monospace';
+    g.fillStyle = '#ffd23f';
+    g.shadowColor = '#ffd23f'; g.shadowBlur = 12;
+    g.textAlign = 'left';
+    g.fillText('VIP', 12, 22);
+    g.textAlign = 'center';
+    g.shadowColor = '#000';
+  }
   nameTex.needsUpdate = true;
 }
 drawNameTag('PLAYER');
@@ -2185,13 +2221,16 @@ addEventListener('resize', onResize);
 // ---------------------------------------------------------------- name entry
 const entryEl = document.getElementById('entry');
 // military-unit crews: the player picks a colour group on the way in
+// the real Egypt MU names, in the order the user gave them (no ranking implied)
 const CREWS = [
-  { id: 'fahd', name: 'الفهد', col: '#ff2fd0' },
-  { id: 'soqour', name: 'الصقور', col: '#22e6ff' },
-  { id: 'zeab', name: 'الذئاب', col: '#8b5cff' },
-  { id: 'forsan', name: 'الفرسان', col: '#ffd23f' },
-  { id: 'nosour', name: 'النسور', col: '#3dffa2' },
-  { id: 'tananin', name: 'التنانين', col: '#ff7a3d' }
+  { id: 'kemet-core', name: 'Kemet-Core', col: '#ff2fd0', mu: '69f562f5747ceee9f38d631d' },
+  { id: 'egy-eagle-eye', name: 'Egy Eagle Eye', col: '#22e6ff' },
+  { id: 'horus', name: 'Horus', col: '#8b5cff' },
+  { id: 'black-knights', name: 'Black Knights', col: '#ffd23f' },
+  { id: 'sheikhdom', name: 'Sheikhdom', col: '#3dffa2' },
+  { id: 'apex-forces', name: 'Apex Forces (AFE)', col: '#ff7a3d' },
+  { id: 'egy-sharks', name: 'EGY Sharks', col: '#7ad7ff' },
+  { id: 'kemet-decision-force', name: 'Kemet Decision Force', col: '#ff5c8a' }
 ];
 function myCrew() {
   let v = '';
@@ -2275,6 +2314,7 @@ function enterPlaza(raw, save) {
   const name = (raw || '').trim().replace(/\s+/g, ' ').slice(0, 16);
   const finalName = name || 'PLAYER';
   if (save !== false) { try { localStorage.setItem('nightPlazaName', finalName); } catch (_) {} }
+  markVip();
   drawNameTag(finalName);
   entered = true;
   entryEl.classList.add('gone');
@@ -2880,6 +2920,167 @@ function floorTick() {
   requestAnimationFrame(floorTick);
 }
 floorTick();
+
+// ---------------------------------------------------------------- floor is lava
+const lavaGroup = new THREE.Group();
+lavaGroup.visible = false;
+scene.add(lavaGroup);
+const lavaPads = [];
+{
+  const padMat = new THREE.MeshStandardMaterial({ color: 0xff3b2f, emissive: 0xff2a12, emissiveIntensity: 1.4, roughness: 0.4 });
+  const spots = [[-9, 4], [-3, 8], [4, 5], [9, 10], [-6, 14], [2, 16], [8, 18], [-11, 20], [0, 22], [6, 24]];
+  for (const [x, z] of spots) {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.9, 20), padMat);
+    pad.position.set(x, 0.45, z);
+    pad.userData = { r: 1.6, x, z };
+    lavaGroup.add(pad);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.06, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(x, 0.95, z);
+    lavaGroup.add(ring);
+    lavaPads.push(pad);
+  }
+}
+let lavaUntil = 0, lavaBurnT = 0;
+const lavaBanner = document.createElement('div');
+lavaBanner.className = 'lava-banner';
+lavaBanner.innerHTML = '<b>FLOOR IS LAVA</b><span id="lavaSec">30</span>';
+document.body.appendChild(lavaBanner);
+function setLava(on, seconds) {
+  if (on) {
+    lavaUntil = performance.now() + (seconds || 30) * 1000;
+    lavaGroup.visible = true;
+    floorMat.color.set(0x5c1a16);
+    document.body.classList.add('lava');
+  } else {
+    lavaUntil = 0;
+    lavaGroup.visible = false;
+    floorMat.color.set(0x6f6790);
+    document.body.classList.remove('lava');
+  }
+  lavaBanner.style.display = on ? 'flex' : 'none';
+  if (window.FundayRelay && window.__lavaBroadcast) window.FundayRelay.sendEvent({ type: 'lava', on: !!on, seconds: seconds || 30 });
+}
+window.__setLava = setLava;
+window.__lavaBroadcast = true;
+function onPad(x, z) {
+  for (const p2 of lavaPads) if (Math.hypot(p2.userData.x - x, p2.userData.z - z) < p2.userData.r) return true;
+  return false;
+}
+function lavaTick() {
+  if (lavaUntil) {
+    const left = Math.max(0, (lavaUntil - performance.now()) / 1000);
+    const el = document.getElementById('lavaSec');
+    if (el) el.textContent = left.toFixed(0);
+    if (left <= 0) setLava(false);
+    const p = player.position;
+    if (p.y < 0.35 && !onPad(p.x, p.z)) {
+      lavaBurnT += 0.016;
+      if (lavaBurnT > 1.1) {
+        lavaBurnT = 0;
+        if (window.__flash) window.__flash(0.5);
+        if (window.__chat && window.__chat.quickSay) window.__chat.quickSay('احترقت 🔥');
+        player.position.y = 0.9;
+        player.position.x = lavaPads[(Math.random() * lavaPads.length) | 0].userData.x;
+        player.position.z = lavaPads[(Math.random() * lavaPads.length) | 0].userData.z;
+      }
+    } else lavaBurnT = 0;
+    for (const pad of lavaPads) pad.material.emissiveIntensity = 1.1 + Math.sin(performance.now() / 220 + pad.position.x) * 0.5;
+  }
+  requestAnimationFrame(lavaTick);
+}
+lavaTick();
+
+// ---------------------------------------------------------------- star collection
+const starTokens = [];
+let starRoundUntil = 0, starsCollected = 0;
+function starTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const g = cv.getContext('2d');
+  g.translate(64, 64);
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 18 : 46;
+    g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.closePath();
+  g.shadowColor = '#ffe27a'; g.shadowBlur = 18;
+  g.fillStyle = '#ffd23f'; g.fill();
+  g.strokeStyle = '#fff7cc'; g.lineWidth = 3; g.stroke();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const STAR_TEX = starTexture();
+function startStars(seconds) {
+  starRoundUntil = performance.now() + (seconds || 120) * 1000;
+  starsCollected = 0;
+  for (const s2 of starTokens) scene.remove(s2);
+  starTokens.length = 0;
+  for (let i = 0; i < 14; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: STAR_TEX, transparent: true, depthWrite: false }));
+    sp.scale.set(1.5, 1.5, 1);
+    sp.position.set(rr(-16, 16), 1.2, rr(2, 26));
+    sp.userData = { ph: rnd() * 6.28 };
+    scene.add(sp);
+    starTokens.push(sp);
+  }
+}
+window.__startStars = startStars;
+function starsTick() {
+  const now = performance.now();
+  if (starRoundUntil && now > starRoundUntil) {
+    starRoundUntil = 0;
+    for (const s2 of starTokens) scene.remove(s2);
+    starTokens.length = 0;
+  }
+  if (!starRoundUntil) { requestAnimationFrame(starsTick); return; }
+  for (let i = starTokens.length - 1; i >= 0; i--) {
+    const s2 = starTokens[i];
+    s2.position.y = 1.15 + Math.sin(now / 520 + s2.userData.ph) * 0.18;
+    s2.material.rotation += 0.02;
+    if (Math.hypot(s2.position.x - player.position.x, s2.position.z - player.position.z) < 1.15) {
+      scene.remove(s2);
+      starTokens.splice(i, 1);
+      starsCollected++;
+      const nm = (window.__chat && window.__chat.pid) ? (window.__chat.pid) : 'me';
+      const label = localStorage.getItem('nightPlazaName') || 'PLAYER';
+      if (window.__starTally) window.__starTally(nm, label);
+      if (window.FundayRelay) FundayRelay.sendEvent({ type: 'star', id: nm, name: label });
+    }
+  }
+  requestAnimationFrame(starsTick);
+}
+starsTick();
+
+// ---------------------------------------------------------------- pre-party mode (any day that is not Thursday)
+(function preparty() {
+  const now = new Date();
+  const day = now.getDay();               // 0 Sun ... 4 Thu
+  if (day === 4) return;                   // party day: full show, nothing to do
+  document.body.classList.add('preparty');
+  const daysAhead = (4 - day + 7) % 7 || 7;
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead, 20, 0, 0);
+  const bar = document.createElement('div');
+  bar.className = 'preparty-bar';
+  bar.innerHTML = '<b>الحفلة الجاية يوم الخميس ٨ مساءً</b><span id="ppCd">—</span>';
+  document.body.appendChild(bar);
+  const cd = bar.querySelector('#ppCd');
+  setInterval(() => {
+    const ms = next - new Date();
+    if (ms <= 0) { cd.textContent = 'الليلة!'; return; }
+    const d = Math.floor(ms / 86400000), h = Math.floor(ms % 86400000 / 3600000), m = Math.floor(ms % 3600000 / 60000);
+    cd.textContent = d + ' يوم · ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  }, 1000);
+  // calm dusk lighting: dim the show, keep the plaza walkable
+  try {
+    renderer.toneMappingExposure = 0.62;
+    scene.fog = new THREE.FogExp2(0x2a1c46, 0.012);
+    for (const B of (window.__beams || [])) if (B.light) B.light.intensity *= 0.4;
+  } catch (_) {}
+})();
 
 window.__plaza = { THREE, scene, player, get cam() { return camera; } };
 

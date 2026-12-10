@@ -46,6 +46,15 @@ import * as THREE from 'three';
     background:#fff;border:1px solid rgba(20,10,40,.2);border-radius:11px;padding:9px 11px;cursor:pointer;
     text-align:right;direction:rtl;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.35)}
   .qph:active{transform:scale(.97);background:#f3ecff}
+  .starb{position:fixed;right:14px;top:64px;z-index:12;display:none;flex-direction:column;gap:3px;padding:8px 10px;
+    border-radius:12px;background:rgba(10,5,22,.8);border:1px solid rgba(255,210,63,.4);backdrop-filter:blur(9px);
+    min-width:126px;pointer-events:none}
+  .starb.on{display:flex}
+  .starb .sbt{font:800 10px "IBM Plex Sans Arabic",sans-serif;color:#ffd23f;margin-bottom:2px;direction:rtl}
+  .starb .sbr{display:flex;align-items:center;gap:6px;font:700 11px "IBM Plex Sans Arabic",sans-serif;color:#efe8ff;direction:rtl}
+  .starb .sbr span{color:#9b8bc4;font-size:9.5px;width:8px}
+  .starb .sbr b{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .starb .sbr i{color:#ffd23f;font-style:normal}
   .votebar{position:fixed;left:50%;transform:translateX(-50%);bottom:74px;z-index:11;display:none;gap:6px;
     max-width:min(620px,74vw);overflow-x:auto;overflow-y:hidden;pointer-events:auto;padding:2px;
     scrollbar-width:none}
@@ -206,7 +215,7 @@ import * as THREE from 'three';
   /* ---------- remote avatars ---------- */
   const remote = new Map();
 
-  function makeAvatar(name, colorHex, look) {
+  function makeAvatar(name, colorHex, look, vip) {
     const g = new THREE.Group();
     const col = new THREE.Color(colorHex);
     const lk = look || {};
@@ -265,6 +274,15 @@ import * as THREE from 'three';
     g2.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
     while (g2.measureText(name).width > 460 && size > 24) { size -= 4; g2.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace'; }
     g2.fillText(name, 256, 66);
+    if (vip) {
+      g2.font = 'bold 34px "IBM Plex Mono",monospace';
+      g2.fillStyle = '#ffd23f';
+      g2.shadowColor = '#ffd23f'; g2.shadowBlur = 12;
+      g2.textAlign = 'left';
+      g2.fillText('VIP', 12, 22);
+      g2.textAlign = 'center';
+      g2.shadowColor = '#' + col.getHexString();
+    }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
@@ -282,7 +300,7 @@ import * as THREE from 'three';
       let h = 0;
       for (let i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) % 9973;
       const crewCol = p.mu && window.__crewColour ? window.__crewColour(p.mu) : null;
-      a = { group: makeAvatar(p.name || 'PLAYER', crewCol || COLORS[h % COLORS.length], p.lk), bubble: null, bubbleUntil: 0, last: 0, mu: p.mu || null };
+      a = { group: makeAvatar(p.name || 'PLAYER', crewCol || COLORS[h % COLORS.length], p.lk, p.vip), bubble: null, bubbleUntil: 0, last: 0, mu: p.mu || null };
       plaza.scene.add(a.group);
       remote.set(p.id, a);
     }
@@ -511,6 +529,19 @@ import * as THREE from 'three';
       if (a) popReaction(a.group, d.emoji);
       return;
     }
+    if (d.type === 'stars') {
+      if (window.__startStars) window.__startStars(d.seconds || 120);
+      return;
+    }
+    if (d.type === 'star') {
+      if (d.id && d.id !== pid) starTally(d.id, d.name);
+      return;
+    }
+    if (d.type === 'lava') {
+      if (window.__setLava) window.__lavaBroadcast = false, window.__setLava(d.on, d.seconds);
+      window.__lavaBroadcast = true;
+      return;
+    }
     if (d.type === 'emote') {
       if (d.id === pid) return;
       const a = remote.get(d.id);
@@ -553,7 +584,7 @@ import * as THREE from 'three';
     lastPos = now;
     if (window.FundayRelay) {
       const crew = window.__myCrew ? window.__myCrew() : null;
-      FundayRelay.sendPresence({ id: pid, name: myName(), mu: crew ? crew.id : '', lk: window.__look || null, x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
+      FundayRelay.sendPresence({ id: pid, name: myName(), mu: crew ? crew.id : '', lk: window.__look || null, vip: window.__vipOn ? window.__vipOn() : false, x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
     }
   }
 
@@ -726,7 +757,30 @@ import * as THREE from 'three';
     if (window.FundayRelay) FundayRelay.sendChat({ id: pid, name: myName(), text }).catch(() => {});
   }
 
-  window.__chat = { remote, rx: rxLive, get count() { return remote.size; }, pid, doEmote, quickSay };
+  /* ---------- star leaderboard ---------- */
+  const tally = new Map();
+  const board = document.createElement('div');
+  board.className = 'starb';
+  document.body.appendChild(board);
+  let boardUntil = 0;
+  function renderBoard() {
+    const rows = [...tally.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+    if (!rows.length) { board.classList.remove('on'); return; }
+    board.innerHTML = '<div class="sbt">⭐ نجوم الحفلة</div>' + rows.map(([, v], i) =>
+      '<div class="sbr"><span>' + (i + 1) + '</span><b>' + String(v.name).slice(0, 14) + '</b><i>' + v.n + '</i></div>').join('');
+    board.classList.add('on');
+  }
+  function starTally(id, name) {
+    const e = tally.get(id) || { name: name || 'PLAYER', n: 0 };
+    e.n++; e.name = name || e.name;
+    tally.set(id, e);
+    renderBoard();
+    clearTimeout(boardUntil);
+    boardUntil = setTimeout(() => board.classList.remove('on'), 9000);
+  }
+  window.__starTally = starTally;
+
+  window.__chat = { remote, rx: rxLive, get count() { return remote.size; }, pid, doEmote, quickSay, starTally };
 
   function tick() {
     const t = performance.now();

@@ -119,6 +119,8 @@
       <div class="row" style="margin-top:10px">
         <button class="primary" id="gphotoBtn" style="flex:1">صورة الحفلة 📸</button>
         <button class="primary" id="voteOpenBtn" style="flex:1">افتح تصويت ٣ دقايق</button>
+        <button class="primary" id="lavaBtn" style="flex:1">Floor is Lava ٣٠ث</button>
+        <button class="primary" id="starsBtn" style="flex:1">نجوم دقيقتين</button>
       </div>
       <div class="row" style="margin-top:10px">
         <input type="text" id="banName" placeholder="اسم تمنعه" style="flex:1;min-width:140px" />
@@ -432,6 +434,17 @@
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
   $('plazaLink').textContent = here;
   $('adminLink').textContent = here + 'admin.html';
+
+  const lavaB = $('lavaBtn');
+  if (lavaB) lavaB.addEventListener('click', () => {
+    FundayRelay.sendEvent({ type: 'lava', on: true, seconds: 30 });
+    toast('الحمم بدأت · ٣٠ ثانية');
+  });
+  const starsB = $('starsBtn');
+  if (starsB) starsB.addEventListener('click', () => {
+    FundayRelay.sendEvent({ type: 'stars', seconds: 120 });
+    toast('النجوم ظهرت · دقيقتين');
+  });
 
   const voBtn = $('voteOpenBtn');
   if (voBtn) voBtn.addEventListener('click', () => {
