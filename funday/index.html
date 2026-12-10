@@ -357,8 +357,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;          // turned on after the first frame
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const DEFERRED = [];                          // heavy builds that run after the plaza is on screen
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x0f071d, 0.0042);
@@ -624,7 +625,7 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 // a cheap environment so the wet floor has something to reflect
-(function buildEnv() {
+DEFERRED.push(function buildEnv() {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
   const g = cv.getContext('2d');
@@ -652,7 +653,7 @@ scene.add(floor);
   floorMat.needsUpdate = true;
   scene.environment = env;
   pmrem.dispose();
-})();
+});
 
 // plaza light pool in front of the stage
 {
@@ -2967,7 +2968,7 @@ setTimeout(() => {
 
 // exposed for the chat / player overlays
 // ---------------------------------------------------------------- stage dressing: truss, rigging, hanging lights, wedges
-(function dressStage() {
+DEFERRED.push(function dressStage() {
   const metal = new THREE.MeshStandardMaterial({ color: 0x2a2f3d, roughness: 0.45, metalness: 0.85 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x14161f, roughness: 0.7, metalness: 0.4 });
   const trussGeo = new THREE.BoxGeometry(1, 0.16, 0.16);
@@ -3048,11 +3049,11 @@ setTimeout(() => {
     }
   }
   stage.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-})();
+});
 
 // ---------------------------------------------------------------- atmosphere: embers, haze, shafts, sky
 const extras = { embers: null, haze: [], stars: null, shafts: [] };
-(function buildAtmosphere() {
+DEFERRED.push(function buildAtmosphere() {
   const high = qualKey() === 'high';
 
   // embers drifting up
@@ -3132,8 +3133,7 @@ const extras = { embers: null, haze: [], stars: null, shafts: [] };
   scene.add(skyline);
   extras.skyline = skyline;
   window.__extras = extras;
-  setTimeout(() => { try { applyQuality(); } catch (_) {} }, 0);
-})();
+});
 
 (function atmosTick() {
   const t = performance.now() / 1000;
@@ -3155,7 +3155,7 @@ const extras = { embers: null, haze: [], stars: null, shafts: [] };
 // ---------------------------------------------------------------- interactive dance floor + hype meter
 const TILE_N = 12, TILE_S = 2.6, TILE_X0 = -TILE_N * TILE_S / 2, TILE_Z0 = 2.0;
 const tiles = [];
-{
+DEFERRED.push(function buildTiles() {
   const geo = new THREE.PlaneGeometry(TILE_S * 0.92, TILE_S * 0.92);
   geo.rotateX(-Math.PI / 2);
   for (let ix = 0; ix < TILE_N; ix++) {
@@ -3169,7 +3169,7 @@ const tiles = [];
       tiles.push(m);
     }
   }
-}
+});
 function tileAt(x, z) {
   const ix = Math.floor((x - TILE_X0) / TILE_S), iz = Math.floor((z - TILE_Z0) / TILE_S);
   if (ix < 0 || iz < 0 || ix >= TILE_N || iz >= TILE_N) return null;
@@ -3453,14 +3453,16 @@ function makePoster(src, x, y, z, w, ry) {
   return entry;
 }
 // beside the stage, all facing the dance floor
-makePoster('img/guilty-carrot.jpg', -24, 11.5, -15.5, 19, 0.62);
-makePoster('img/john-wick.jpg', 25.5, 12.0, -13.5, 12.5, -0.62);
-makePoster('img/warrior.jpg', -27.5, 10.5, -1.5, 14, 0.95);
+DEFERRED.push(function buildPosters() {
+  makePoster('img/guilty-carrot.jpg', -24, 11.5, -15.5, 19, 0.62);
+  makePoster('img/john-wick.jpg', 25.5, 12.0, -13.5, 12.5, -0.62);
+  makePoster('img/warrior.jpg', -27.5, 10.5, -1.5, 14, 0.95);
+});
 window.__posters = posters;
 
 // ---------------------------------------------------------------- victory decoration: flags, lanterns, light strings
 const victory = { flags: [], strings: [], lanterns: [] };
-(function buildVictory() {
+DEFERRED.push(function buildVictory() {
   // --- Egyptian flag texture: red / white / black with the gold eagle
   function flagTexture() {
     const cv = document.createElement('canvas');
@@ -3593,7 +3595,7 @@ const victory = { flags: [], strings: [], lanterns: [] };
     victory.lanterns.push(sp);
   }
   window.__victory = victory;
-})();
+});
 
 // gentle motion for the decorations
 (function victoryTick() {
