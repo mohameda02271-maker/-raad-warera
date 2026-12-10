@@ -2996,7 +2996,7 @@ const HALL = (function () {
   // warm wash on both side walls, so the edges never read as a black hole
   for (const side of [-1, 1]) {
     const wash = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, ROOM_H), new THREE.MeshBasicMaterial({
-      map: glowTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false
+      map: glowTex, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false
     }));
     wash.position.set(side * (ROOM_W / 2 - 0.18), ROOM_H * 0.45, HZ + ROOM_D / 2);
     wash.rotation.y = side * Math.PI / 2;
@@ -3031,7 +3031,7 @@ const HALL = (function () {
     strip.position.set(0, y + 0.016, z - 0.2);
     g.add(strip);
     // the aisle runs the length of the steps: a warm runner down the middle
-    const run = new THREE.Mesh(new THREE.PlaneGeometry(2.4, ROW_GAP), new THREE.MeshBasicMaterial({ color: 0x6b4a34 }));
+    const run = new THREE.Mesh(new THREE.PlaneGeometry(2.4, ROW_GAP), new THREE.MeshBasicMaterial({ color: 0xa87b4e }));
     run.rotation.x = -Math.PI / 2;
     run.position.set(0, y + 0.018, z - 0.55);
     g.add(run);
@@ -3051,9 +3051,12 @@ const HALL = (function () {
   backs.instanceMatrix.needsUpdate = true; backs.instanceColor.needsUpdate = true;
   g.add(seats); g.add(backs);
 
+  // a warm glow running the length of the aisle, under the steps' light
+  addGlow(6.0, ROOM_D - 4, 0, 0.05, HZ + ROOM_D / 2 - 1, -Math.PI / 2, 0, 0.42);
+
   // side runners
   for (const side of [-1, 1]) {
-    const runner = new THREE.Mesh(new THREE.PlaneGeometry(1.5, ROOM_D - 7), new THREE.MeshBasicMaterial({ color: 0x6b4a34 }));
+    const runner = new THREE.Mesh(new THREE.PlaneGeometry(1.5, ROOM_D - 7), new THREE.MeshBasicMaterial({ color: 0x8a6440 }));
     runner.rotation.x = -Math.PI / 2;
     runner.position.set(side * (ROOM_W / 2 - 1.1), 0.02, HZ + ROOM_D / 2 - 1);
     g.add(runner);
