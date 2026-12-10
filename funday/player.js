@@ -190,6 +190,9 @@
   audio.muted = localStorage.getItem('fundayMuted') === '1';
   window.__fundayPlayer = { audio, state: null };
 
+  // YouTube tracks are switched off for tonight: the code stays, the iframe never gets built
+  const YT_ENABLED = false;
+
   /* ---------------- YouTube tracks ----------------
      A DJ-added YouTube track plays in its own iframe. It never touches the audio
      element or the sync maths for local tracks: while a YouTube track is current
@@ -203,6 +206,7 @@
     try { ytFrame && ytFrame.contentWindow && ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*'); } catch (_) {}
   }
   function ytShow(vid) {
+    if (!YT_ENABLED) return;
     const origin = encodeURIComponent(location.origin);
     ytWrap.innerHTML = '';
     ytFrame = document.createElement('iframe');
@@ -254,6 +258,7 @@
     ytFrame = null; ytId = null; ytPausedSent = null;
   }
   function ytApply(vid, posMs, paused) {
+    if (!YT_ENABLED) { if (ytId) ytHide(); return; }
     if (ytId !== vid) ytShow(vid);
     // let the player boot before commanding it
     const go = () => {
@@ -778,7 +783,7 @@
   function paintLock() {
     if (!plFoot) return;
     plFoot.classList.toggle('open', djOpen);
-    panel.classList.toggle('dj', djOpen);
+    panel.classList.toggle('dj', djOpen && YT_ENABLED);
     plFoot.classList.remove('warn');
     plLk2.innerHTML = djOpen ? OPEN_SVG : LOCK_SVG;
     plFt.textContent = djOpen ? 'الدي جي مفتوح · اضغط أي أغنية' : 'الدي جي بس يغيّر الأغاني';
@@ -845,7 +850,7 @@
     setTimeout(() => { if (ytMsg.textContent === text) ytMsg.textContent = ''; }, 2600);
   }
   async function addYtTrack() {
-    if (!djOpen) return;
+    if (!djOpen || !YT_ENABLED) return;
     const vid = parseYtId(ytUrl.value);
     if (!vid) { ytSay('لينك مش مفهوم'); return; }
     let title = 'YouTube';
@@ -870,7 +875,8 @@
   }
 
   function trackList() {
-    return (cur && cur.playlist) ? cur.playlist : [];
+    const all = (cur && cur.playlist) ? cur.playlist : [];
+    return YT_ENABLED ? all : all.filter(t => !t.yt);
   }
   function paintPanel() {
     if (!panel.classList.contains('on')) return;

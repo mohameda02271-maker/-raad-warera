@@ -8,6 +8,7 @@ window.FundayRelay = (function () {
   const params = new URLSearchParams(location.search);
   const ROOM = (params.get('room') || 'plaza-01').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
   const BASE = 'funday/v2/' + ROOM;
+  const YT_ENABLED = false;   // YouTube tracks off for tonight; the code stays behind this flag
   const RELAY_URL = 'wss://broker.hivemq.com:8884/mqtt';
 
   let mode = 'probe';
@@ -366,6 +367,7 @@ window.FundayRelay = (function () {
         pl.splice(Math.max(0, Math.min(pl.length, Number(cmd.index) || 0)), 0, it);
       }
     } else if (a === 'addyt') {
+      if (!YT_ENABLED) return Promise.resolve({ error: 'youtube disabled' });
       // a YouTube track lives beside the local files: same playlist, its own player
       const vid = String(cmd.videoId || '').replace(/[^A-Za-z0-9_-]/g, '');
       if (vid.length < 6) return Promise.resolve({ error: 'bad video id' });
