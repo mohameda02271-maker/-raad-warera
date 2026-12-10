@@ -2882,6 +2882,10 @@ const HALL = (function () {
   g.visible = false;
   scene.add(g);
 
+  const hallStyle = document.createElement('style');
+  hallStyle.textContent = 'body.hall-cinema .preparty-bar{display:none}';
+  document.head.appendChild(hallStyle);
+
   const matFloor = new THREE.MeshStandardMaterial({ color: 0x2e2024, roughness: 0.92, metalness: 0.05 });
   const matWall = new THREE.MeshStandardMaterial({ color: 0x4a3238, roughness: 0.95 });
   const matCeil = new THREE.MeshStandardMaterial({ color: 0x231820, roughness: 1 });
@@ -3123,6 +3127,8 @@ const HALL = (function () {
     if (next === hallMode) return hallMode;
     hallMode = next;
     g.visible = hallMode === 'cinema';
+    // party furniture has no place in the hall: the next-party banner, the hype bar
+    document.body.classList.toggle('hall-cinema', hallMode === 'cinema');
     if (hallMode === 'cinema') {
       BOUNDS.x = ROOM_W / 2 - 1.9;
       BOUNDS.zMin = HZ + 3.2;
