@@ -21,8 +21,6 @@
   .np .ss b{color:var(--cyan);font-weight:700}
   .np .bright{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;padding:0 8px}
   .np .blvl{font-family:"IBM Plex Sans Arabic",sans-serif;font-size:10px;font-weight:700;color:#ffe9b8;direction:rtl}
-  .np .qual{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;padding:0 8px}
-  .np .qlvl{font-family:"IBM Plex Sans Arabic",sans-serif;font-size:10px;font-weight:700;color:#9ff3ff;direction:rtl}
   .np button{pointer-events:auto;flex:0 0 auto;width:30px;height:30px;border-radius:9px;border:1px solid rgba(34,230,255,.45);
     background:rgba(34,230,255,.1);color:#9cf3ff;font-size:13px;line-height:1;cursor:pointer;
     display:grid;place-items:center}
@@ -64,7 +62,6 @@
       <div class="ss">LIVE SYNC · <b>OFFLINE</b></div>
     </div>
     <button type="button" class="mute" title="mute">&#128266;</button>
-    <button type="button" class="qual" title="quality"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9ff3ff" stroke-width="2" stroke-linecap="round"><path d="M4 16V9M9 16V5M14 16v-5M19 16V7"/></svg><span class="qlvl">عالي</span></button>
     <button type="button" class="bright" title="brightness"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffe9b8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg><span class="blvl">عادي</span></button>`;
   document.body.appendChild(bar);
 
@@ -74,22 +71,6 @@
   const muteBtn = bar.querySelector('.mute');
   const brightBtn = bar.querySelector('.bright');
   const blvl = bar.querySelector('.blvl');
-  const qualBtn = bar.querySelector('.qual');
-  const qlvl = bar.querySelector('.qlvl');
-  function paintQual() {
-    const k = (window.__getQuality && window.__getQuality()) || 'high';
-    if (qlvl) qlvl.textContent = k === 'high' ? 'عالي' : 'متوسط';
-  }
-  if (qualBtn) qualBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const cur = (window.__getQuality && window.__getQuality()) || 'high';
-    const next = cur === 'high' ? 'medium' : 'high';
-    localStorage.setItem('fundayQuality', next);
-    if (window.__setQuality) window.__setQuality(next);
-    paintQual();
-  });
-  paintQual();
-  setInterval(paintQual, 2500);
   const BKEYS = ['calm', 'normal', 'bright'];
   const BNAMES = { calm: 'هادي', normal: 'عادي', bright: 'منوّر' };
   function paintBright() {

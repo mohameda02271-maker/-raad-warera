@@ -357,8 +357,6 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x0f071d, 0.0042);
@@ -616,43 +614,11 @@ function floorTexture() {
   return tex;
 }
 const floorMat = new THREE.MeshStandardMaterial({
-  map: floorTexture(), color: 0x6f6790, roughness: 0.24, metalness: 0.62, envMapIntensity: 0.85
+  map: floorTexture(), color: 0x6f6790, roughness: 0.5, metalness: 0.25
 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), floorMat);
 floor.rotation.x = -Math.PI / 2;
-floor.receiveShadow = true;
 scene.add(floor);
-
-// a cheap environment so the wet floor has something to reflect
-(function buildEnv() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 256;
-  const g = cv.getContext('2d');
-  const sky = g.createLinearGradient(0, 0, 0, 256);
-  sky.addColorStop(0, '#1b0f36');
-  sky.addColorStop(0.45, '#3a1d5e');
-  sky.addColorStop(0.55, '#12081f');
-  sky.addColorStop(1, '#05030a');
-  g.fillStyle = sky; g.fillRect(0, 0, 512, 256);
-  // warm stage glow band and a few coloured light blobs to reflect
-  const blobs = [['#ff2fd0', 120, 150, 90], ['#22e6ff', 300, 140, 80], ['#ffb03b', 430, 160, 70]];
-  for (const [col, x, y, r] of blobs) {
-    const grd = g.createRadialGradient(x, y, 2, x, y, r);
-    grd.addColorStop(0, col);
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grd;
-    g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromEquirectangular(tex).texture;
-  floorMat.envMap = env;
-  floorMat.needsUpdate = true;
-  scene.environment = env;
-  pmrem.dispose();
-})();
 
 // plaza light pool in front of the stage
 {
@@ -703,7 +669,6 @@ stage.add(deck);
 const backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 11, 0.7), new THREE.MeshStandardMaterial({ color: 0x0d0a17, roughness: 0.8, metalness: 0.3 }));
 backWall.position.set(0, 6.8, -21.6);
 stage.add(backWall);
-stage.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
 // stage front neon lip
 const lip = new THREE.Mesh(new THREE.BoxGeometry(30, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: COL.pink }));
@@ -908,23 +873,6 @@ const ambLight = new THREE.AmbientLight(0x2b1d4d, 0.9);
 scene.add(ambLight);
 const hemiLight = new THREE.HemisphereLight(0x4d2f92, 0x07040e, 0.55);
 scene.add(hemiLight);
-
-// soft key light so props and performers cast real shadows on the floor
-const keyLight = new THREE.DirectionalLight(0xffe8f6, 0.9);
-keyLight.position.set(20, 34, 18);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -42;
-keyLight.shadow.camera.right = 42;
-keyLight.shadow.camera.top = 42;
-keyLight.shadow.camera.bottom = -42;
-keyLight.shadow.camera.near = 1;
-keyLight.shadow.camera.far = 110;
-keyLight.shadow.bias = -0.0015;
-keyLight.shadow.normalBias = 0.03;
-scene.add(keyLight);
-scene.add(keyLight.target);
-keyLight.target.position.set(0, 0, 4);
 
 const stageFill = new THREE.PointLight(0xff3ec8, 1.5, 90, 0);
 stageFill.position.set(0, 5, -11);
@@ -2322,36 +2270,17 @@ function applyLight() {
   renderer.toneMappingExposure = L.exp * prepartyDim;
   ambLight.intensity = L.amb * prepartyDim;
   hemiLight.intensity = L.hemi * prepartyDim;
-  bloom.strength = L.bloom * (qualKey() === 'high' ? 1 : 0.88);
+  bloom.strength = L.bloom;
   if (scene.fog) scene.fog.density = L.fog;
   const v = document.querySelector('.vignette');
   if (v) v.style.opacity = String(L.vig);
   document.body.dataset.bright = brightKey();
 }
-function qualKey() {
-  const k = localStorage.getItem('fundayQuality');
-  if (k === 'high' || k === 'medium') return k;
-  return IS_TOUCH ? 'medium' : 'high';
-}
-function applyQuality() {
-  const high = qualKey() === 'high';
-  renderer.shadowMap.enabled = high;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? MAX_DPR : 1));
-  if (keyLight) keyLight.castShadow = high;
-  if (floor) floor.receiveShadow = high;
-  try { stage.traverse((o) => { if (o.isMesh) o.castShadow = high; }); } catch (_) {}
-  document.body.dataset.quality = qualKey();
-  applyLight();
-}
-window.__setQuality = function (k) { localStorage.setItem('fundayQuality', k); applyQuality(); };
-window.__getQuality = qualKey;
-
 window.__setBright = function (k) { localStorage.setItem('fundayBright', k); applyLight(); };
 window.__getBright = brightKey;
 window.__setShow = function (v) { showLevel = Math.max(0, Math.min(1.6, Number(v) || 0)); };
 window.__getShow = function () { return showLevel; };
 applyLight();
-applyQuality();
 
 // edition label in the HUD
 {
