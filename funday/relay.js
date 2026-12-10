@@ -141,6 +141,8 @@ window.FundayRelay = (function () {
       const leaf = topic.split('/').pop();
       if (leaf === 'presence' && d.id) {
         players.set(d.id, { id: d.id, name: d.name, x: d.x, z: d.z, ry: d.ry, ts: Date.now() });
+      } else if (leaf === 'hype' && typeof d.v === 'number') {
+        emit('hype', d);
       } else if (leaf === 'chat' && d.text) {
         chatLog.push({ id: d.mid || String(Math.random()).slice(2), pid: d.id, name: d.name, text: d.text, ts: Number(d.ts) || Date.now() });
         if (chatLog.length > 200) chatLog.splice(0, chatLog.length - 200);
@@ -197,6 +199,11 @@ window.FundayRelay = (function () {
       return mode;
     })
     .catch(() => { mode = 'relay'; startRelay(); emit('ready', mode); return mode; });
+
+  function publishHype(v, reset) {
+    const payload = { t: 'h', v: Math.max(0, Math.min(100, Number(v) || 0)), reset: !!reset, at: Date.now(), pid: myId };
+    if (client && client.connected) client.publish(BASE + '/hype', JSON.stringify(payload), { qos: 0 });
+  }
 
   function sendPresence(p) {
     myId = p.id;
@@ -388,5 +395,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

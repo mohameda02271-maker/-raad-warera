@@ -3207,14 +3207,36 @@ hypeEl.className = 'hype';
 hypeEl.innerHTML = '<span class="hlbl">HYPE</span><span class="hbar"><i></i></span>';
 document.body.appendChild(hypeEl);
 const hypeFill = hypeEl.querySelector('.hbar i');
+let lastHypePub = 0;
+function pubHype(reset) {
+  const t = Date.now();
+  if (!reset && t - lastHypePub < 400) return;
+  lastHypePub = t;
+  try { if (window.FundayRelay && FundayRelay.publishHype) FundayRelay.publishHype(hype, reset); } catch (_) {}
+}
+// one shared meter: every client publishes its value and takes the highest it hears,
+// so everyone in the room reads the same number at the same time
+try {
+  if (window.FundayRelay) {
+    FundayRelay.on('hype', (d) => {
+      const v = Number(d && d.v) || 0;
+      if (d && d.reset) { hype = 0; return; }
+      if (v > hype) hype = Math.min(100, v);
+    });
+    setInterval(() => { if (hype > 0) pubHype(false); }, 4000);
+  }
+} catch (_) {}
 function bumpHype(n) {
   hype = Math.min(100, hype + n);
   if (hype >= 100 && !hypeLock) {
     hypeLock = true;
     hypeBurst();
     hype = 0;
+    pubHype(true);
     setTimeout(() => { hypeLock = false; }, 6000);
+    return;
   }
+  pubHype(false);
 }
 window.__bumpHype = bumpHype;
 
