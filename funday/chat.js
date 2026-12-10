@@ -514,7 +514,7 @@ import * as THREE from 'three';
     if (d.type === 'emote') {
       if (d.id === pid) return;
       const a = remote.get(d.id);
-      if (a) { floatEmoji(a.group, d.emoji); animateBody(a.group, d.kind); }
+      if (a) { floatEmoji(a.group, d.kind); animateBody(a.group, d.kind); }
       return;
     }
     if (d.type === 'gphoto') {
@@ -599,14 +599,25 @@ import * as THREE from 'three';
   }, 120);
 
   /* ---------- emotes + quick chat ---------- */
+  const ICON = {
+    dance: '<path d="M9 18V6l9-2v11"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="15.5" cy="15" r="2.6"/>',
+    clap: '<path d="M7 13.5 10.5 4M12 13 15 3.5M16.5 13.5 19 6"/><path d="M5.5 14.5c1.5 4 5 5.5 7 5.5s4-1 5-3"/>',
+    wave: '<path d="M8 12V6.5a1.6 1.6 0 0 1 3.2 0V11M11.2 11V5.5a1.6 1.6 0 0 1 3.2 0V11M14.4 11.2V7a1.6 1.6 0 0 1 3.2 0v7.5A6 6 0 0 1 12 20.5h-.6a5 5 0 0 1-4.4-2.6L5 14.4a1.7 1.7 0 0 1 2.9-1.7z"/>',
+    heart: '<path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9z"/>',
+    fire: '<path d="M12 3c3 4 5 5.5 5 9a5 5 0 0 1-10 0c0-2 1-3.2 2.4-4.6C10.8 6 12 4.6 12 3z"/><path d="M12 12c1.2 1.4 2 2.2 2 3.6a2 2 0 1 1-4 0c0-1.4.8-2.2 2-3.6z"/>'
+  };
   const EMOTES = [
-    { k: 'dance', e: '💃' }, { k: 'clap', e: '👏' }, { k: 'wave', e: '👋' }, { k: 'heart', e: '❤️' }, { k: 'fire', e: '🔥' }
+    { k: 'dance' }, { k: 'clap' }, { k: 'wave' }, { k: 'heart' }, { k: 'fire' }
   ];
-  const PHRASES = ['أهلاً يا شباب', 'الأغنية دي جامدة 🔥', 'تعالوا عند الاستيج'];
+  const PHRASES = [
+    { t: 'أهلاً يا شباب' },
+    { t: 'الأغنية دي جامدة', icon: 'fire' },
+    { t: 'تعالوا عند الاستيج' }
+  ];
 
   const emoBtn = document.createElement('div');
   emoBtn.className = 'emobtn';
-  emoBtn.textContent = '😀';
+  emoBtn.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#ffe9fb" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M8.4 14.2c.9 1.5 2.2 2.2 3.6 2.2s2.7-.7 3.6-2.2"/><path d="M9.2 9.6h.01M14.8 9.6h.01"/></svg>';
   document.body.appendChild(emoBtn);
 
   const emoPanel = document.createElement('div');
@@ -616,9 +627,9 @@ import * as THREE from 'three';
   for (const em of EMOTES) {
     const b = document.createElement('div');
     b.className = 'emo';
-    b.textContent = em.e;
     b.title = em.k;
-    b.addEventListener('click', () => { doEmote(em.k, em.e); emoPanel.classList.remove('on'); });
+    b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffd9f6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[em.k] + '</svg>';
+    b.addEventListener('click', () => { doEmote(em.k); emoPanel.classList.remove('on'); });
     emoRow.appendChild(b);
   }
   const phraseRow = document.createElement('div');
@@ -626,8 +637,17 @@ import * as THREE from 'three';
   for (const ph of PHRASES) {
     const b = document.createElement('div');
     b.className = 'qph';
-    b.textContent = ph;
-    b.addEventListener('click', () => { quickSay(ph); emoPanel.classList.remove('on'); });
+    b.textContent = ph.t;
+    if (ph.icon) {
+      const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      sv.setAttribute('width', '13'); sv.setAttribute('height', '13');
+      sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('fill', 'none');
+      sv.setAttribute('stroke', '#ff7a1f'); sv.setAttribute('stroke-width', '1.9');
+      sv.setAttribute('stroke-linejoin', 'round'); sv.style.marginRight = '5px';
+      sv.innerHTML = ICON[ph.icon];
+      b.prepend(sv);
+    }
+    b.addEventListener('click', () => { quickSay(ph.t); emoPanel.classList.remove('on'); });
     phraseRow.appendChild(b);
   }
   emoPanel.appendChild(emoRow);
@@ -635,10 +655,31 @@ import * as THREE from 'three';
   document.body.appendChild(emoPanel);
   emoBtn.addEventListener('click', () => emoPanel.classList.toggle('on'));
 
-  // a big emoji that floats up and fades, bigger than a reaction
-  function floatEmoji(host, emoji) {
+  // a big icon that floats up and fades, drawn with paths so no emoji font is needed
+  const floatTex = new Map();
+  function drawIcon(kind) {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const g = cv.getContext('2d');
+    const P = new Path2D(ICON[kind] || ICON.heart);
+    g.save();
+    g.translate(128, 128);
+    g.scale(9, 9);
+    g.translate(-12, -12);
+    g.lineWidth = 1.6; g.lineJoin = 'round'; g.lineCap = 'round';
+    const col = kind === 'heart' ? '#ff3d7f' : kind === 'fire' ? '#ff8a1f' : kind === 'clap' ? '#ffd23f' : kind === 'wave' ? '#3dffa2' : '#22e6ff';
+    g.shadowColor = col; g.shadowBlur = 10;
+    g.strokeStyle = col; g.stroke(P);
+    g.fillStyle = col + '55'; g.fill(P);
+    g.restore();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  function floatEmoji(host, kind) {
     if (!host) return;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: rxTexture(emoji), transparent: true, depthWrite: false }));
+    if (!floatTex.has(kind)) floatTex.set(kind, drawIcon(kind));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: floatTex.get(kind), transparent: true, depthWrite: false }));
     sp.scale.set(2.0, 2.0, 1);
     sp.position.set(0, 2.7, 0);
     host.add(sp);
@@ -665,12 +706,12 @@ import * as THREE from 'three';
   }
 
   let lastEmote = 0;
-  function doEmote(kind, emoji) {
+  function doEmote(kind) {
     const now = Date.now();
     if (now - lastEmote < 500) return;
     lastEmote = now;
-    if (window.FundayRelay) FundayRelay.sendEvent({ type: 'emote', id: pid, name: myName(), kind, emoji });
-    if (plaza) { floatEmoji(plaza.player, emoji); animateBody(plaza.player, kind); }
+    if (window.FundayRelay) FundayRelay.sendEvent({ type: 'emote', id: pid, name: myName(), kind });
+    if (plaza) { floatEmoji(plaza.player, kind); animateBody(plaza.player, kind); }
   }
 
   let lastQuick = 0;
