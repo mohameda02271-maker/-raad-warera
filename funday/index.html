@@ -164,7 +164,7 @@
   .lookrow{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap}
   .sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,.25)}
   .sw.on{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.7)}
-  .lktog{display:inline-flex;align-items:center;gap:5px;font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;padding:6px 11px;border-radius:10px;
+  .lktog{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;padding:6px 11px;border-radius:10px;
     border:1px solid rgba(139,92,255,.45);background:rgba(20,10,40,.7);color:#cfc0f2;cursor:pointer;direction:rtl}
   .lktog.on{background:linear-gradient(160deg,rgba(255,47,208,.85),rgba(139,92,255,.85));color:#0a0416;font-weight:800}
   .entry-sub{font-size:12px;letter-spacing:.02em;color:#b9a8e8;margin:-2px 0 6px;text-align:center;direction:rtl}
@@ -183,7 +183,7 @@
     .entry input{padding:8px 12px;font-size:14px}
     .crews{gap:5px;margin:0 0 6px}
     .crew{padding:4px 9px;font-size:11px}
-    .looks{flex-direction:row;gap:8px;margin:0 0 5px;flex-wrap:wrap}
+    .looks{flex-direction:row;gap:8px;margin:0 0 5px;flex-wrap:nowrap;justify-content:center}
     .lookrow{gap:6px}
     .sw{width:19px;height:19px}
     .lktog{font-size:10.5px;padding:4px 8px}
@@ -255,14 +255,14 @@
     <p>اكتب اسمك وادخل الحفلة</p>
     <input id="nameInput" maxlength="16" placeholder="اسمك هنا" autocomplete="off" spellcheck="false" />
     <div class="crews" id="crews"></div>
-    <button id="enterBtn">ادخل الحفلة</button>
     <div class="looks" id="looks">
       <div class="lookrow" id="lookCols"></div>
       <div class="lookrow">
-        <button class="lktog" id="lkGlasses" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#dcd0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="14" r="3.2"/><circle cx="17.5" cy="14" r="3.2"/><path d="M9.7 14h4.6M3.3 13 5 8.5h2.5M20.7 13 19 8.5h-2.5"/></svg> نضارة</button>
-        <button class="lktog" id="lkGlow" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#dcd0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg> جلو نيون</button>
+        <button class="lktog" id="lkGlasses" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dcd0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="14" r="3.2"/><circle cx="17.5" cy="14" r="3.2"/><path d="M9.7 14h4.6M3.3 13 5 8.5h2.5M20.7 13 19 8.5h-2.5"/></svg> نضارة</button>
+        <button class="lktog" id="lkGlow" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dcd0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg> جلو نيون</button>
       </div>
     </div>
+    <button id="enterBtn">ادخل الحفلة</button>
     <div class="entry-sub">شات مكتوب · مزيكا لايف · رقص · ميني جيمز</div>
     <button id="entryMute" type="button" aria-label="sound">🔊 الصوت شغال</button>
     <div class="entry-note">كل خميس 8 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
