@@ -25,11 +25,11 @@ import * as THREE from 'three';
   .feed{position:fixed;left:26px;bottom:74px;z-index:11;display:flex;flex-direction:column;gap:6px;
     max-width:min(340px,42vw);pointer-events:none}
   .feed .m{font-size:12.5px;line-height:1.35;padding:7px 11px;border-radius:10px;
-    background:rgba(12,6,26,.72);border:1px solid rgba(139,92,255,.35);color:#efe8ff;
-    backdrop-filter:blur(7px);opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;
+    background:#ffffff;border:1px solid rgba(20,10,40,.18);color:#120a1f;font-weight:600;
+    box-shadow:0 4px 16px rgba(0,0,0,.35);opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;
     word-break:break-word}
   .feed .m.on{opacity:1;transform:none}
-  .feed .m b{color:var(--cyan);font-weight:700}
+  .feed .m b{color:#6b3bd6;font-weight:800}
   .rxbar{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:12;display:flex;gap:7px;pointer-events:auto}
   .rxbtn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(139,92,255,.42);
     background:rgba(10,5,22,.72);backdrop-filter:blur(8px);cursor:pointer;padding:0;
@@ -148,13 +148,13 @@ import * as THREE from 'three';
     const boxW = Math.min(560, Math.max(200, Math.max(...shown.map(l => g.measureText(l).width)) + 60));
     const x = (W - boxW) / 2, y = 20;
 
-    g.shadowColor = 'rgba(255,47,208,.55)';
-    g.shadowBlur = 26;
-    g.fillStyle = 'rgba(14,7,30,.92)';
+    g.shadowColor = 'rgba(0,0,0,.5)';
+    g.shadowBlur = 22;
+    g.fillStyle = '#ffffff';
     roundRect(g, x, y, boxW, boxH, 26);
     g.fill();
     g.shadowBlur = 0;
-    g.strokeStyle = 'rgba(34,230,255,.75)';
+    g.strokeStyle = 'rgba(20,10,40,.22)';
     g.lineWidth = 3;
     roundRect(g, x, y, boxW, boxH, 26);
     g.stroke();
@@ -164,13 +164,13 @@ import * as THREE from 'three';
     g.lineTo(W / 2, y + boxH + 24);
     g.lineTo(W / 2 + 16, y + boxH - 2);
     g.closePath();
-    g.fillStyle = 'rgba(14,7,30,.92)';
+    g.fillStyle = '#ffffff';
     g.fill();
 
-    g.fillStyle = '#9cf3ff';
+    g.fillStyle = '#6b3bd6';
     g.font = 'bold 24px "IBM Plex Mono",monospace';
     g.fillText(String(name || '').slice(0, 16), W / 2, y + 30);
-    g.fillStyle = '#ffffff';
+    g.fillStyle = '#120a1f';
     g.font = 'bold 40px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
     shown.forEach((l, i) => g.fillText(l, W / 2, y + 74 + i * lh));
 
