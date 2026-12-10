@@ -6,7 +6,11 @@ mkdir -p "$DATA"
 chown -R mosquitto:mosquitto "$DATA" 2>/dev/null || true
 
 if [ -n "$MQTT_USER" ] && [ -n "$MQTT_PASS" ]; then
+  # the volume keeps the file across restarts; -c refuses an existing file, so clear it first
+  rm -f "$DATA/passwd"
   mosquitto_passwd -b -c "$DATA/passwd" "$MQTT_USER" "$MQTT_PASS"
+  # mosquitto drops to the mosquitto user, so the file has to belong to it
+  chown mosquitto:mosquitto "$DATA/passwd" 2>/dev/null || true
   chmod 600 "$DATA/passwd"
   echo "[funday-broker] auth on for user $MQTT_USER"
 else
