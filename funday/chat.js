@@ -591,13 +591,16 @@ import * as THREE from 'three';
     }
   }
 
-  let lastPos = 0;
+  let lastPos = 0, lastPX = 1e9, lastPZ = 1e9;
   function presence() {
     if (!plaza || kicked) return;
     const p = plaza.player;
     const now = Date.now();
-    if (now - lastPos < 2200) return;
-    lastPos = now;
+    // send on movement, not on a slow clock: everyone else should see you move, not teleport
+    const moved = Math.abs(p.position.x - lastPX) + Math.abs(p.position.z - lastPZ) > 0.3;
+    if (!moved && now - lastPos < 1600) return;
+    if (now - lastPos < 300) return;
+    lastPos = now; lastPX = p.position.x; lastPZ = p.position.z;
     if (window.FundayRelay) {
       const crew = window.__myCrew ? window.__myCrew() : null;
       FundayRelay.sendPresence({ id: pid, name: myName(), mu: crew ? crew.id : '', lk: window.__look || null, vip: window.__vipOn ? window.__vipOn() : false, x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
@@ -643,7 +646,7 @@ import * as THREE from 'three';
       plaza = window.__plaza;
       clearInterval(wait);
       connect();
-      setInterval(presence, 2000);
+      setInterval(presence, 400);
       presence();
       tick();
     }
