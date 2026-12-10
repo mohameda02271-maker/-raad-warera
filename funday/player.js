@@ -258,6 +258,8 @@
 
   function askSound() {
     if (soundBtn) return;
+    // a YouTube track has no audio element to unlock: never show the gate over it
+    if (cur && cur.current && cur.current.yt) return;
     // never cover the entry card: the tap on "ادخل الحفلة" is the gesture anyway
     const entryEl = document.getElementById('entry');
     if (entryEl && !entryEl.classList.contains('gone')) return;
@@ -324,6 +326,7 @@
         curTrackId = t.id;
       }
       ytApply(t.yt, targetMs(s), !!s.paused);
+      hideSound();
       render();
       return;
     }
