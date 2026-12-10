@@ -2936,14 +2936,6 @@ function animate() {
   composer.render();
   if (!window.__drawInfo) window.__drawInfo = {};
   window.__drawInfo = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, frames: window.__frames || 0 };
-  if (fpsEl) {
-    fpsN++;
-    const nowMs = performance.now();
-    if (nowMs - fpsT0 > 900) {
-      fpsEl.textContent = Math.round(fpsN * 1000 / (nowMs - fpsT0)) + ' FPS · ' + (window.__getQuality ? window.__getQuality() : '');
-      fpsN = 0; fpsT0 = nowMs;
-    }
-  }
   if (window.__shotPending) {
     window.__shotPending = false;
     try { captureShot(); } catch (e) { window.__shotError = String((e && e.message) || e); }
@@ -3609,16 +3601,6 @@ const victory = { flags: [], strings: [], lanterns: [] };
   }
   requestAnimationFrame(victoryTick);
 })();
-
-// optional on-screen frame rate (?fps=1) so a real phone can report its own number
-let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
-try {
-  if (new URLSearchParams(location.search).get('fps') === '1') {
-    fpsEl = document.createElement('div');
-    fpsEl.style.cssText = 'position:fixed;left:10px;bottom:96px;z-index:40;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.65);color:#7dffb0;font:700 11px monospace';
-    document.body.appendChild(fpsEl);
-  }
-} catch (_) {}
 
 window.__plaza = { THREE, scene, player, get cam() { return camera; }, get renderer() { return renderer; }, get bloom() { return bloom; } };
 
