@@ -92,9 +92,35 @@ window.FundayRelay = (function () {
     } catch (_) {}
   }
 
+  /* ---------------- default playlist ----------------
+     The ten tracks the party is built around, in order. Only the first has an audio
+     file so far; the rest show as "قريباً" in the playlist panel until their files land.
+     A fresh page seeds this doc only when the relay has no music document at all, so a
+     public broker dropping its retained message can never leave the plaza with no list. */
+  const DEFAULT_TRACKS = [
+    { id: 't1', title: 'هنا القاهرة', artist: 'عنبة', url: 'audio/hena-elqahira.mp3', duration: 190 },
+    { id: 't2', title: 'أنا مش ديلار يا حكومة', artist: 'إسلام كابونجا', url: 'audio/ana-mesh-dellar.mp3', duration: 277 },
+    { id: 't3', title: 'بعبع دايرتي', artist: 'مصطفى الجن وهادي الصغير', url: 'audio/bob3-dairty.mp3', duration: 201 },
+    { id: 't4', title: 'ستاموني', artist: 'شهاب ودي جي توتي', url: 'audio/satamoni.mp3', duration: 225 },
+    { id: 't5', title: 'نانو', artist: 'توليت مع ساينت ليفانت', url: 'audio/nano.mp3', duration: 261 },
+    { id: 't6', title: 'جرئية أوي', artist: 'توليت', url: 'audio/garee2a-awy.mp3', duration: 157 },
+    { id: 't7', title: 'الحظ', artist: 'ويجز', url: 'audio/el-hazz.mp3', duration: 164 },
+    { id: 't8', title: 'الشباب نباره علي الحصنه', artist: 'حمو المرشدي', url: 'audio/el-shabab-nara.mp3', duration: 146 },
+    { id: 't9', title: 'طب بحبك', artist: 'حمو المرشدي', url: 'audio/tab-bahebak.mp3', duration: 161 }
+  ];
+  function seedPlaylist() {
+    if (lastMusic) return;                      // a real document exists: never touch it
+    if (!client || !client.connected) { setTimeout(seedPlaylist, 2000); return; }
+    const doc = { playlist: DEFAULT_TRACKS, trackId: DEFAULT_TRACKS[0].id, paused: true, positionMs: 0, rev: 1, at: Date.now(), t: 'm' };
+    client.publish(BASE + '/music', JSON.stringify(doc), { qos: 0, retain: true });
+    lastMusic = doc;
+    pushState(true);
+  }
+
   /* ---------------- relay mode ---------------- */
   function startRelay() {
     if (typeof mqtt === 'undefined') { console.warn('mqtt client missing'); return; }
+    setTimeout(seedPlaylist, 3500);
     client = mqtt.connect(RELAY_URL, {
       clientId: 'fd_' + Math.random().toString(16).slice(2, 10),
       keepalive: 30,

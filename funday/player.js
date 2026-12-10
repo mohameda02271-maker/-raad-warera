@@ -50,6 +50,41 @@
     .np .blvl{font-size:9.5px}
   }
   body.touch .np .ss{display:none}
+  /* playlist panel */
+  .np .plist{order:-1}
+  .plist-panel{position:fixed;z-index:38;top:64px;right:10px;width:min(258px,64vw);
+    max-height:min(58vh,300px);display:none;flex-direction:column;overflow:hidden;
+    border-radius:12px;border:1px solid rgba(139,92,255,.5);
+    background:rgba(14,8,28,.94);backdrop-filter:blur(10px);
+    box-shadow:0 10px 34px rgba(0,0,0,.55),0 0 20px rgba(139,92,255,.16) inset;
+    font-family:"IBM Plex Sans Arabic",sans-serif;direction:rtl;color:#efe7ff}
+  .plist-panel.on{display:flex}
+  .plist-panel .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:7px 10px;border-bottom:1px solid rgba(139,92,255,.26);flex:0 0 auto}
+  .plist-panel .ph b{font-size:11.5px;font-weight:700;letter-spacing:.02em;color:#fff}
+  .plist-panel .ph span{font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.12em;color:#9d8ccf}
+  .plist-panel .pl{overflow-y:auto;overscroll-behavior:contain;padding:4px 0 6px;-webkit-overflow-scrolling:touch}
+  .plist-panel .row{display:flex;align-items:center;gap:8px;padding:5px 9px;cursor:pointer;
+    font-size:11.5px;line-height:1.25;border-bottom:1px solid rgba(255,255,255,.045)}
+  .plist-panel .row:last-child{border-bottom:0}
+  .plist-panel .row:active{background:rgba(255,47,208,.16)}
+  .plist-panel .row .n{flex:0 0 auto;width:16px;text-align:center;font-family:"IBM Plex Mono",monospace;
+    font-size:9.5px;color:#8d7cbf}
+  .plist-panel .row .nm{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plist-panel .row .ar{flex:0 0 auto;font-size:9.5px;color:#a294c9;max-width:34%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plist-panel .row .tag{flex:0 0 auto;font-size:8.5px;letter-spacing:.06em;padding:2px 5px;border-radius:5px;
+    font-family:"IBM Plex Mono",monospace;color:#7dffb0;background:rgba(125,255,176,.14);border:1px solid rgba(125,255,176,.4)}
+  .plist-panel .row.now{background:linear-gradient(90deg,rgba(255,47,208,.2),rgba(139,92,255,.12))}
+  .plist-panel .row.now .nm{color:#fff;font-weight:700;text-shadow:0 0 12px rgba(255,47,208,.5)}
+  .plist-panel .row.now .n{color:#ff8fe4}
+  .plist-panel .row.soon{opacity:.46}
+  .plist-panel .row.soon .tag{color:#c9b8ff;background:rgba(139,92,255,.16);border-color:rgba(139,92,255,.4)}
+  .plist-panel .empty{padding:12px 10px;font-size:11px;color:#a294c9;text-align:center}
+  body.touch .plist-panel{top:50px;right:8px;width:min(244px,62vw);max-height:min(54vh,250px)}
+  body.touch .plist-panel .row{font-size:11px;padding:5px 8px}
+  @media (max-width:760px){
+    .plist-panel{top:52px;right:8px;width:min(240px,62vw);max-height:min(54vh,240px)}
+  }
   `;
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -63,6 +98,7 @@
       <div class="tt">FUN DAY · الموسيقى</div>
       <div class="ss">LIVE SYNC · <b>OFFLINE</b></div>
     </div>
+    <button type="button" class="plist" title="playlist" aria-label="playlist"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9cf3ff" stroke-width="2" stroke-linecap="round"><path d="M4 7h11M4 12h11M4 17h7"/><circle cx="18.5" cy="16.5" r="2.6"/><path d="M21.1 16.5V9.4l-4.2 1.1"/></svg></button>
     <button type="button" class="mute" title="mute">&#128266;</button>
     <button type="button" class="qual" title="quality"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9ff3ff" stroke-width="2" stroke-linecap="round"><path d="M4 16V9M9 16V5M14 16v-5M19 16V7"/></svg><span class="qlvl">عالي</span></button>
     <button type="button" class="bright" title="brightness"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffe9b8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg><span class="blvl">عادي</span></button>`;
@@ -489,12 +525,70 @@
     window.__audioSpatial = { ready: true, distance: +d.toFixed(1), gain: +gain.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: +amb.toFixed(4) };
   }
 
+  // ---------------------------------------------------------------- playlist panel
+  const plBtn = bar.querySelector('.plist');
+  const panel = document.createElement('div');
+  panel.className = 'plist-panel';
+  panel.innerHTML = '<div class="ph"><b>قائمة الأغاني</b><span>PLAYLIST</span></div><div class="pl"></div>';
+  document.body.appendChild(panel);
+  const plBody = panel.querySelector('.pl');
+
+  function trackList() {
+    return (cur && cur.playlist) ? cur.playlist : [];
+  }
+  function paintPanel() {
+    if (!panel.classList.contains('on')) return;
+    const list = trackList();
+    const curId = cur && cur.current ? cur.current.id : null;
+    if (!list.length) {
+      plBody.innerHTML = '<div class="empty">القائمة لسه فاضية · DJ هيزود الأغاني</div>';
+      return;
+    }
+    const sig = list.map(t => t.id + ':' + (t.title || '') + ':' + (t.url ? 1 : 0)).join('|') + '#' + curId;
+    if (plBody.dataset.sig === sig) return;
+    plBody.dataset.sig = sig;
+    const html = list.map((t, i) => {
+      const now = t.id === curId;
+      const soon = !t.url;
+      return '<div class="row' + (now ? ' now' : '') + (soon ? ' soon' : '') + '" data-id="' + String(t.id).replace(/"/g, '') + '">' +
+        '<span class="n">' + (now ? '▶' : (i + 1)) + '</span>' +
+        '<span class="nm">' + (t.title || 'بدون اسم') + '</span>' +
+        (t.artist ? '<span class="ar">' + t.artist + '</span>' : '') +
+        (soon ? '<span class="tag">قريباً</span>' : '') +
+        '</div>';
+    }).join('');
+    plBody.innerHTML = html;
+  }
+  plBody.addEventListener('click', (e) => {
+    const row = e.target.closest('.row');
+    if (!row) return;
+    e.stopPropagation();
+    const id = row.dataset.id;
+    const t = trackList().find(x => String(x.id) === id);
+    if (!t || !t.url) return;
+    wantPlay = true;
+    tryPlay();
+    try {
+      if (window.FundayRelay && FundayRelay.adminCommand) FundayRelay.adminCommand({ action: 'play', id: t.id });
+    } catch (_) {}
+  });
+  function togglePanel(force) {
+    const on = typeof force === 'boolean' ? force : !panel.classList.contains('on');
+    panel.classList.toggle('on', on);
+    if (plBtn) plBtn.classList.toggle('act', on);
+    if (on) { plBody.dataset.sig = ''; paintPanel(); }
+  }
+  if (plBtn) plBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePanel(); });
+  setInterval(paintPanel, 900);
+  window.__playlistPanel = togglePanel;
+
   function hook() {
     if (!window.FundayRelay) { setTimeout(hook, 150); return; }
     FundayRelay.on('state', s => {
       if (!s || !s.serverNow) return;
       offset = s.serverNow - Date.now();
       apply(s);
+      paintPanel();
     });
     FundayRelay.ready.then(m => { window.__fundayMode = m; });
   }
