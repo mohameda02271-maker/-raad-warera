@@ -344,8 +344,24 @@
     });
   }
 
+  // YouTube is off for tonight. If the room's current track is a YouTube link, every
+  // client falls back to the local playlist on a clock derived from the same published
+  // doc: same elapsed time, same walk through the local durations, no publishing.
+  function ytFallback(s) {
+    if (!s || !s.current || !s.current.yt) return s;
+    const locals = (s.playlist || []).filter(x => !x.yt && x.url && x.duration > 0);
+    if (!locals.length) return s;
+    const total = locals.reduce((n, x) => n + x.duration * 1000, 0);
+    if (!(total > 0)) return s;
+    let at = Math.max(0, Number(s.positionMs) || 0) % total;
+    let i = 0;
+    while (i < locals.length - 1 && at >= locals[i].duration * 1000) { at -= locals[i].duration * 1000; i++; }
+    return Object.assign({}, s, { current: locals[i], positionMs: at, serverNow: now(), ytFallback: true });
+  }
+
   let wasPaused = true, partyFired = false;
   function apply(s, fromEvent) {
+    s = ytFallback(s);
     cur = s;
     // the moment the room goes from paused to playing, everyone fires the same burst
     if (s && s.current && !s.paused && !partyFired) {
