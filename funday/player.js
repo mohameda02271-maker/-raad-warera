@@ -96,6 +96,9 @@
 
   function askSound() {
     if (soundBtn) return;
+    // never cover the entry card: the tap on "ادخل الحفلة" is the gesture anyway
+    const entryEl = document.getElementById('entry');
+    if (entryEl && !entryEl.classList.contains('gone')) return;
     soundBtn = document.createElement('div');
     soundBtn.className = 'soundGate';
     ensureGateStyle();
