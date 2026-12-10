@@ -124,6 +124,9 @@ window.FundayRelay = (function () {
       } else if (leaf === 'vote' && d.items) {
         lastVotes = d;
         emit('votes', d);
+      } else if (leaf === 'bill' && d.imgs) {
+        lastBill = d;
+        emit('bill', d);
       } else if (leaf === 'star' && d.name) {
         emit('star', d);
       } else if (leaf === 'kick' && d.id) {
@@ -229,6 +232,22 @@ window.FundayRelay = (function () {
     emit('votes', doc);
     return doc;
   }
+
+  let lastBill = null;
+
+  // billboard images: a small list of data-URL images, retained so late joiners get them
+  function publishBillboard(imgs) {
+    const doc = { imgs: (imgs || []).slice(0, 3), at: Date.now() };
+    lastBill = doc;
+    if (mode === 'server') {
+      fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'bill' }, doc)) }).catch(() => {});
+    } else if (client && client.connected) {
+      client.publish(BASE + '/bill', JSON.stringify(doc), { qos: 0, retain: true });
+    }
+    emit('bill', doc);
+    return doc;
+  }
+  function getBillboard() { return lastBill; }
 
   function sendStar(name) {
     const msg = { t: 's', name: String(name || '').slice(0, 24), ts: Date.now() };
@@ -343,5 +362,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

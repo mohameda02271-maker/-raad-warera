@@ -123,6 +123,12 @@
         <button class="primary" id="starsBtn" style="flex:1">نجوم دقيقتين</button>
       </div>
       <div class="row" style="margin-top:10px">
+        <label class="primary" style="flex:1;text-align:center;cursor:pointer;padding:10px;border-radius:10px">
+          صور البيلبوردات <input type="file" id="billFiles" accept="image/*" multiple style="display:none" />
+        </label>
+        <button id="billClear" style="flex:0 0 auto">امسح الصور</button>
+      </div>
+      <div class="row" style="margin-top:10px">
         <input type="text" id="banName" placeholder="اسم تمنعه" style="flex:1;min-width:140px" />
         <button class="ghost" id="banBtn">منع الاسم</button>
       </div>
@@ -434,6 +440,30 @@
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
   $('plazaLink').textContent = here;
   $('adminLink').textContent = here + 'admin.html';
+
+  const billIn = $('billFiles');
+  if (billIn) billIn.addEventListener('change', async () => {
+    const files = [...billIn.files].slice(0, 3);
+    if (!files.length) return;
+    toast('بنجهز الصور…');
+    const out = [];
+    for (const f of files) {
+      const url = URL.createObjectURL(f);
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 256;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#05030c'; g.fillRect(0, 0, 512, 256);
+      const sc = Math.max(512 / im.width, 256 / im.height);
+      g.drawImage(im, (512 - im.width * sc) / 2, (256 - im.height * sc) / 2, im.width * sc, im.height * sc);
+      out.push(cv.toDataURL('image/jpeg', 0.72));
+      URL.revokeObjectURL(url);
+    }
+    FundayRelay.publishBillboard(out);
+    toast('الصور اتحطت على البيلبوردات');
+  });
+  const billClr = $('billClear');
+  if (billClr) billClr.addEventListener('click', () => { FundayRelay.publishBillboard([]); toast('رجعنا الكلام'); });
 
   const lavaB = $('lavaBtn');
   if (lavaB) lavaB.addEventListener('click', () => {

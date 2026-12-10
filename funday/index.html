@@ -538,13 +538,49 @@ makeBillboard(52, 34, -66, 26, -0.42, '#22e6ff', '#3b7bff');
 makeBillboard(6, 40, -120, 30, 0.02, '#ffb03b', '#ff2fd0');
 makeBillboard(-70, 26, 30, 24, 1.15, '#8b5cff', '#22e6ff');
 makeBillboard(72, 28, 18, 24, -1.2, '#ff2fd0', '#ffb03b');
+// billboard faces can show an uploaded image instead of the party lines
+let billImgs = [];
+function drawBillboardImage(bb, im) {
+  const g = bb.g;
+  g.fillStyle = '#05030c';
+  g.fillRect(0, 0, 512, 256);
+  const sc = Math.max(512 / im.width, 256 / im.height);
+  const w = im.width * sc, h = im.height * sc;
+  g.drawImage(im, (512 - w) / 2, (256 - h) / 2, w, h);
+  g.strokeStyle = bb.a; g.lineWidth = 6; g.strokeRect(3, 3, 506, 250);
+  bb.tex.needsUpdate = true;
+}
+function applyBills() {
+  billboards.forEach((bb, i) => {
+    if (billImgs.length) drawBillboardImage(bb, billImgs[i % billImgs.length]);
+    else drawBillboard(bb, BILL_LINES[i % BILL_LINES.length]);
+  });
+}
+function setBillImages(list) {
+  if (!list || !list.length) { billImgs = []; applyBills(); return; }
+  const loaded = new Array(list.length);
+  let n = 0;
+  list.forEach((src, idx) => {
+    const im = new Image();
+    im.onload = () => { loaded[idx] = im; if (++n === list.length) { billImgs = loaded.filter(Boolean); applyBills(); } };
+    im.onerror = () => { if (++n === list.length) { billImgs = loaded.filter(Boolean); applyBills(); } };
+    im.src = src;
+  });
+}
+window.__setBillImages = setBillImages;
 {
   let li = 0;
   for (const bb of billboards) drawBillboard(bb, BILL_LINES[li++ % BILL_LINES.length]);
   setInterval(() => {
+    if (billImgs.length) return;
     const bb = billboards[Math.floor(Math.random() * billboards.length)];
     drawBillboard(bb, BILL_LINES[li++ % BILL_LINES.length]);
   }, 6500);
+  if (window.FundayRelay && FundayRelay.on) {
+    FundayRelay.on('bill', d => setBillImages(d && d.imgs));
+    const cur = FundayRelay.getBillboard && FundayRelay.getBillboard();
+    if (cur && cur.imgs) setBillImages(cur.imgs);
+  }
 }
 
 // ---------------------------------------------------------------- ground
