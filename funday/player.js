@@ -310,7 +310,7 @@
   function apply(s, fromEvent) {
     cur = s;
     // the moment the room goes from paused to playing, everyone fires the same burst
-    if (wasPaused && s && s.current && !s.paused && !partyFired) {
+    if (s && s.current && !s.paused && !partyFired) {
       partyFired = true;
       try { if (window.__fireworks) window.__fireworks(); } catch (_) {}
     }
