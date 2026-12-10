@@ -80,6 +80,27 @@
   .plist-panel .row.soon{opacity:.46}
   .plist-panel .row.soon .tag{color:#c9b8ff;background:rgba(139,92,255,.16);border-color:rgba(139,92,255,.4)}
   .plist-panel .empty{padding:12px 10px;font-size:11px;color:#a294c9;text-align:center}
+  .plist-panel .row .lk{flex:0 0 auto;opacity:.55;display:inline-flex}
+  .plist-panel .row.locked{cursor:default}
+  .plist-panel .row.locked:active{background:rgba(139,92,255,.12)}
+  .plist-panel .foot{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 9px;
+    border-top:1px solid rgba(139,92,255,.26);font-size:10px;color:#b9a9e6;background:rgba(139,92,255,.08)}
+  .plist-panel .foot .lk2{display:inline-flex;flex:0 0 auto;opacity:.8}
+  .plist-panel .foot .ft{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plist-panel .foot.warn{background:rgba(255,47,208,.18);color:#ffd6f5}
+  .plist-panel .foot .ub{flex:0 0 auto;padding:3px 7px;border-radius:6px;cursor:pointer;
+    border:1px solid rgba(34,230,255,.45);background:rgba(34,230,255,.12);color:#9cf3ff;
+    font-family:"IBM Plex Sans Arabic",sans-serif;font-size:10px;font-weight:700}
+  .plist-panel .foot.open{background:rgba(125,255,176,.1);color:#c9ffdf}
+  .plist-panel .foot.open .ub{border-color:rgba(125,255,176,.45);background:rgba(125,255,176,.12);color:#a8ffcd}
+  .plist-panel .code{flex:0 0 auto;display:none;gap:6px;padding:7px 9px;border-top:1px solid rgba(139,92,255,.26)}
+  .plist-panel .code.on{display:flex}
+  .plist-panel .code input{flex:1 1 auto;min-width:0;padding:5px 7px;border-radius:7px;
+    border:1px solid rgba(139,92,255,.5);background:rgba(8,4,18,.9);color:#fff;
+    font-family:"IBM Plex Mono",monospace;font-size:11px;direction:ltr;text-align:center;outline:none}
+  .plist-panel .code button{flex:0 0 auto;padding:5px 10px;border-radius:7px;cursor:pointer;
+    border:1px solid rgba(34,230,255,.45);background:rgba(34,230,255,.14);color:#9cf3ff;
+    font-family:"IBM Plex Sans Arabic",sans-serif;font-size:11px;font-weight:700}
   body.touch .plist-panel{top:50px;right:8px;width:min(244px,62vw);max-height:min(54vh,250px)}
   body.touch .plist-panel .row{font-size:11px;padding:5px 8px}
   @media (max-width:760px){
@@ -529,9 +550,81 @@
   const plBtn = bar.querySelector('.plist');
   const panel = document.createElement('div');
   panel.className = 'plist-panel';
-  panel.innerHTML = '<div class="ph"><b>قائمة الأغاني</b><span>PLAYLIST</span></div><div class="pl"></div>';
+  panel.innerHTML = '<div class="ph"><b>قائمة الأغاني</b><span>PLAYLIST</span></div><div class="pl"></div>' +
+    '<div class="foot" id="plFoot"><span class="lk2"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9b8ff" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg></span><span class="ft">الدي جي بس يغيّر الأغاني</span><span class="ub">اكتب الكود</span></div>' +
+    '<div class="code" id="plCodeRow"><input id="plCode" type="password" placeholder="كود الدي جي" autocomplete="off"><button type="button" id="plGo">فتح</button></div>';
   document.body.appendChild(panel);
   const plBody = panel.querySelector('.pl');
+  const plFoot = panel.querySelector('#plFoot');
+  const plCodeRow = panel.querySelector('#plCodeRow');
+  const plCode = panel.querySelector('#plCode');
+  const plGo = panel.querySelector('#plGo');
+  const plFt = panel.querySelector('#plFoot .ft');
+  const plUb = panel.querySelector('#plFoot .ub');
+  const plLk2 = panel.querySelector('#plFoot .lk2');
+  const LOCK_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9b8ff" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg>';
+  const OPEN_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#a8ffcd" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 7.6-1.6"/></svg>';
+  const DJ_HASH = '09c39198187139aee24a82979ddef10d8edbe02a5ed1ed233e303379c45a1ea4';
+  let djOpen = false;
+
+  async function sha256(text) {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (_) { return ''; }
+  }
+  function paintLock() {
+    if (!plFoot) return;
+    plFoot.classList.toggle('open', djOpen);
+    plFoot.classList.remove('warn');
+    plLk2.innerHTML = djOpen ? OPEN_SVG : LOCK_SVG;
+    plFt.textContent = djOpen ? 'الدي جي مفتوح · اضغط أي أغنية' : 'الدي جي بس يغيّر الأغاني';
+    plUb.textContent = djOpen ? 'قفل' : 'اكتب الكود';
+    if (djOpen) plCodeRow.classList.remove('on');
+    plBody.dataset.sig = '';
+  }
+  (async function restoreDj() {
+    let saved = '';
+    try { saved = localStorage.getItem('fundayDj') || ''; } catch (_) {}
+    if (saved && (await sha256(saved)) === DJ_HASH) { djOpen = true; }
+    paintLock();
+    paintPanel();
+  })();
+  function unlockDj() {
+    const v = (plCode.value || '').trim();
+    if (!v) return;
+    sha256(v).then(h => {
+      if (h === DJ_HASH) {
+        djOpen = true;
+        try { localStorage.setItem('fundayDj', v); } catch (_) {}
+        plCode.value = '';
+        paintLock();
+        paintPanel();
+      } else {
+        plFoot.classList.add('warn');
+        plFt.textContent = 'كود غلط · جرّب تاني';
+        plCode.value = '';
+        setTimeout(() => { if (!djOpen) { plFoot.classList.remove('warn'); plFt.textContent = 'الدي جي بس يغيّر الأغاني'; } }, 2200);
+      }
+    });
+  }
+  if (plGo) plGo.addEventListener('click', (e) => { e.stopPropagation(); unlockDj(); });
+  if (plCode) {
+    plCode.addEventListener('click', e => e.stopPropagation());
+    plCode.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); unlockDj(); } });
+  }
+  if (plUb) plUb.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (djOpen) {
+      djOpen = false;
+      try { localStorage.removeItem('fundayDj'); } catch (_) {}
+      paintLock();
+      paintPanel();
+      return;
+    }
+    plCodeRow.classList.toggle('on');
+    if (plCodeRow.classList.contains('on')) setTimeout(() => { try { plCode.focus(); } catch (_) {} }, 60);
+  });
 
   function trackList() {
     return (cur && cur.playlist) ? cur.playlist : [];
@@ -544,17 +637,18 @@
       plBody.innerHTML = '<div class="empty">القائمة لسه فاضية · DJ هيزود الأغاني</div>';
       return;
     }
-    const sig = list.map(t => t.id + ':' + (t.title || '') + ':' + (t.url ? 1 : 0)).join('|') + '#' + curId;
+    const sig = list.map(t => t.id + ':' + (t.title || '') + ':' + (t.url ? 1 : 0)).join('|') + '#' + curId + (djOpen ? '@open' : '@lock');
     if (plBody.dataset.sig === sig) return;
     plBody.dataset.sig = sig;
     const html = list.map((t, i) => {
       const now = t.id === curId;
       const soon = !t.url;
-      return '<div class="row' + (now ? ' now' : '') + (soon ? ' soon' : '') + '" data-id="' + String(t.id).replace(/"/g, '') + '">' +
+      return '<div class="row' + (now ? ' now' : '') + (soon ? ' soon' : '') + (djOpen ? '' : ' locked') + '" data-id="' + String(t.id).replace(/"/g, '') + '">' +
         '<span class="n">' + (now ? '▶' : (i + 1)) + '</span>' +
         '<span class="nm">' + (t.title || 'بدون اسم') + '</span>' +
         (t.artist ? '<span class="ar">' + t.artist + '</span>' : '') +
         (soon ? '<span class="tag">قريباً</span>' : '') +
+        (djOpen ? '' : '<span class="lk">' + LOCK_SVG + '</span>') +
         '</div>';
     }).join('');
     plBody.innerHTML = html;
@@ -563,6 +657,15 @@
     const row = e.target.closest('.row');
     if (!row) return;
     e.stopPropagation();
+    if (!djOpen) {
+      // read-only for everyone else: say so plainly instead of a dead tap
+      plFoot.classList.add('warn');
+      plFt.textContent = 'مش من هنا · كود الدي جي يغيّر الأغنية';
+      plCodeRow.classList.add('on');
+      try { plCode.focus(); } catch (_) {}
+      setTimeout(() => { if (!djOpen) { plFoot.classList.remove('warn'); plFt.textContent = 'الدي جي بس يغيّر الأغاني'; } }, 2600);
+      return;
+    }
     const id = row.dataset.id;
     const t = trackList().find(x => String(x.id) === id);
     if (!t || !t.url) return;
