@@ -2872,8 +2872,8 @@ let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
 // Everything is flat shapes and emissive materials, three lights total.
 const HALL = (function () {
   const HZ = 520;
-  const ROOM_W = 23, ROOM_D = 33, ROOM_H = 13.6;
-  const SCREEN_W = 19.6, SCREEN_H = SCREEN_W * 9 / 16, SCREEN_Y = 1.7;
+  const ROOM_W = 25.4, ROOM_D = 33, ROOM_H = 15.2;
+  const SCREEN_W = 21.2, SCREEN_H = SCREEN_W * 9 / 16, SCREEN_Y = 1.4;
   const CURVE_R = 34;                                   // the arc the screen sits on
   const ROWS = 10, ROW0 = 8.2, ROW_GAP = 1.9, RAKE = 0.27;
   const SEAT_X = [-8.3, -7.05, -5.8, -4.55, -3.3, -2.05, 2.05, 3.3, 4.55, 5.8, 7.05, 8.3];
@@ -2956,14 +2956,16 @@ const HALL = (function () {
   const lip = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W + 3.0, 0.1), matWarm);
   lip.position.set(0, 1.0, HZ + 1.32);
   g.add(lip);
-  box(2.6, SCREEN_H + 3.0, 0.35, matCurtain, -(SCREEN_W / 2 + 1.55), SCREEN_Y + SCREEN_H / 2 - 0.4, HZ + 1.15);
-  box(2.6, SCREEN_H + 3.0, 0.35, matCurtain, (SCREEN_W / 2 + 1.55), SCREEN_Y + SCREEN_H / 2 - 0.4, HZ + 1.15);
-  box(SCREEN_W + 6.0, 1.5, 0.4, matCurtain, 0, SCREEN_Y + SCREEN_H + 0.95, HZ + 1.15);   // valance
+  const CURTAIN_W = 2.0, CURTAIN_X = ROOM_W / 2 - 1.0;
+  box(CURTAIN_W, SCREEN_H + 2.2, 0.35, matCurtain, -CURTAIN_X, SCREEN_Y + SCREEN_H / 2 - 0.3, HZ + 1.15);
+  box(CURTAIN_W, SCREEN_H + 2.2, 0.35, matCurtain, CURTAIN_X, SCREEN_Y + SCREEN_H / 2 - 0.3, HZ + 1.15);
+  box(ROOM_W - 0.8, 1.4, 0.4, matCurtain, 0, SCREEN_Y + SCREEN_H + 0.85, HZ + 1.15);   // valance
   // curtain folds, cheap: vertical strips of a slightly darker red
   const matFold = new THREE.MeshStandardMaterial({ color: 0x57101b, roughness: 0.9 });
-  for (let i = 0; i < 6; i++) {
-    box(0.22, SCREEN_H + 2.8, 0.42, matFold, -(SCREEN_W / 2 + 2.5) + i * 0.45, SCREEN_Y + SCREEN_H / 2 - 0.4, HZ + 1.2);
-    box(0.22, SCREEN_H + 2.8, 0.42, matFold, (SCREEN_W / 2 + 0.62) + i * 0.45, SCREEN_Y + SCREEN_H / 2 - 0.4, HZ + 1.2);
+  for (let i = 0; i < 4; i++) {
+    for (const side of [-1, 1]) {
+      box(0.2, SCREEN_H + 2.1, 0.42, matFold, side * (CURTAIN_X - 0.62 + i * 0.42), SCREEN_Y + SCREEN_H / 2 - 0.3, HZ + 1.2);
+    }
   }
 
   // ---- idle card on the screen when no film is running
@@ -3042,10 +3044,10 @@ const HALL = (function () {
     const tone = 0.44 + r * 0.038;                        // a warm ramp front to back
     col.setRGB(0.86 * tone, 0.28 * tone, 0.34 * tone);
     for (let c = 0; c < SEAT_X.length; c++) {
-      m4.makeTranslation(SEAT_X[c], y + 0.23, z);
+      m4.makeTranslation(SEAT_X[c] * 1.1, y + 0.23, z);
       seats.setMatrixAt(si, m4);
       seats.setColorAt(si, col);
-      m4.makeTranslation(SEAT_X[c], y + 0.72, z + 0.5);
+      m4.makeTranslation(SEAT_X[c] * 1.1, y + 0.72, z + 0.5);
       backs.setMatrixAt(si, m4);
       backs.setColorAt(si, col);
       si++;
