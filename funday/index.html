@@ -143,6 +143,12 @@
   .entry h2{margin:0;font-family:"IBM Plex Mono",monospace;font-size:22px;letter-spacing:.16em;
     text-shadow:0 0 20px rgba(255,47,208,.7)}
   .entry p{margin:8px 0 18px;font-size:14px;color:#c9b8ff}
+  .crews{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
+  .crew{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:11px;cursor:pointer;
+    border:1px solid rgba(139,92,255,.4);background:rgba(12,6,26,.7);color:#e9e2ff;
+    font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700}
+  .crew i{width:10px;height:10px;border-radius:50%;display:block}
+  .crew.on{border-color:#fff;box-shadow:0 0 16px rgba(255,255,255,.35)}
   .entry input{width:100%;padding:14px 16px;border-radius:12px;font-size:16px;
     font-family:"IBM Plex Sans Arabic","IBM Plex Mono",monospace;color:#fff;text-align:center;
     background:rgba(8,4,18,.85);border:1px solid rgba(34,230,255,.45);outline:none;
@@ -212,6 +218,7 @@
     <h2>FUN DAY</h2>
     <p>اكتب اسمك وادخل الحفلة</p>
     <input id="nameInput" maxlength="16" placeholder="اسمك هنا" autocomplete="off" spellcheck="false" />
+    <div class="crews" id="crews"></div>
     <button id="enterBtn">ادخل الحفلة</button>
     <div class="entry-note">كل خميس 8 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
   </div>
@@ -985,7 +992,7 @@ const chatterPool = [];
   const N = IS_TOUCH ? 2 : 3;
   for (let i = 0; i < N; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, opacity: 0 }));
-    sp.scale.set(2.9, 0.9, 1);
+    sp.scale.set(3.6, 1.2, 1);
     sp.visible = false;
     scene.add(sp);
     chatterPool.push({ sp, born: 0, until: 0, free: true });
@@ -995,27 +1002,30 @@ const chatterTex = new Map();
 function chatterTexture(text) {
   let t = chatterTex.get(text);
   if (t) return t;
-  const W = 512, H = 160;
+  const W = 720, H = 240;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   g.clearRect(0, 0, W, H);
-  const r = 34;
+  const r = 40;
+  g.shadowColor = 'rgba(0,0,0,.55)';
+  g.shadowBlur = 18;
   g.beginPath();
-  g.moveTo(r, 8); g.arcTo(W - 8, 8, W - 8, H - 34, r); g.arcTo(W - 8, H - 34, 8, H - 34, r);
-  g.arcTo(8, H - 34, 8, 8, r); g.arcTo(8, 8, W - 8, 8, r); g.closePath();
-  g.fillStyle = 'rgba(12,6,26,0.86)';
+  g.moveTo(r, 10); g.arcTo(W - 10, 10, W - 10, H - 48, r); g.arcTo(W - 10, H - 48, 10, H - 48, r);
+  g.arcTo(10, H - 48, 10, 10, r); g.arcTo(10, 10, W - 10, 10, r); g.closePath();
+  g.fillStyle = '#ffffff';
   g.fill();
-  g.lineWidth = 3; g.strokeStyle = 'rgba(139,92,255,0.75)'; g.stroke();
+  g.shadowBlur = 0;
+  g.lineWidth = 4; g.strokeStyle = 'rgba(20,10,40,0.22)'; g.stroke();
   g.beginPath();
-  g.moveTo(W / 2 - 14, H - 32); g.lineTo(W / 2, H - 6); g.lineTo(W / 2 + 14, H - 32);
-  g.fillStyle = 'rgba(12,6,26,0.86)'; g.fill();
+  g.moveTo(W / 2 - 20, H - 46); g.lineTo(W / 2, H - 8); g.lineTo(W / 2 + 20, H - 46);
+  g.fillStyle = '#ffffff'; g.fill();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-  let size = 34;
+  let size = 46;
   g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
-  while (g.measureText(text).width > W - 44 && size > 18) { size -= 2; g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace'; }
-  g.fillStyle = '#f1e9ff';
-  g.fillText(text, W / 2, (H - 34) / 2 + 4);
+  while (g.measureText(text).width > W - 70 && size > 26) { size -= 2; g.font = 'bold ' + size + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace'; }
+  g.fillStyle = '#120a1f';
+  g.fillText(text, W / 2, (H - 48) / 2 + 6);
   t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   chatterTex.set(text, t);
@@ -1046,11 +1056,16 @@ function updateChatter() {
   const line = CHATTER_LINES[(Math.random() * CHATTER_LINES.length) | 0];
   slot.sp.material.map = chatterTexture(line);
   slot.sp.material.needsUpdate = true;
-  slot.sp.position.set(who.x, 1.95 * who.scale + 0.6, who.z);
+  let lift = 1.95 * who.scale + 0.6;
+  for (const other of chatterPool) {
+    if (other === slot || other.free || !other.sp.visible) continue;
+    if (Math.hypot(other.sp.position.x - who.x, other.sp.position.z - who.z) < 3.2) lift = Math.max(lift, other.sp.position.y + 1.35);
+  }
+  slot.sp.position.set(who.x, lift, who.z);
   slot.sp.material.opacity = 0;
   slot.sp.visible = true;
   slot.born = now;
-  slot.until = now + 3600 + Math.random() * 1500;
+  slot.until = now + 4200 + Math.random() * 1600;
   slot.free = false;
 }
 
@@ -1203,7 +1218,12 @@ function bubbleAt(a, text, ms) {
   if (!slot) return;
   slot.sp.material.map = chatterTexture(text);
   slot.sp.material.needsUpdate = true;
-  slot.sp.position.set(a.x + (a.ax || 0), 1.95 * a.scale + 0.6, a.z + (a.az || 0));
+  let lift2 = 1.95 * a.scale + 0.6;
+  for (const other of chatterPool) {
+    if (other === slot || other.free || !other.sp.visible) continue;
+    if (Math.hypot(other.sp.position.x - a.x, other.sp.position.z - a.z) < 3.2) lift2 = Math.max(lift2, other.sp.position.y + 1.35);
+  }
+  slot.sp.position.set(a.x + (a.ax || 0), lift2, a.z + (a.az || 0));
   slot.sp.material.opacity = 0;
   slot.sp.visible = true;
   slot.born = performance.now();
@@ -1239,6 +1259,12 @@ function startAntic() {
   }
 }
 
+window.__say = function (text) {
+  const p = player.position;
+  const who = crowdNear(p.x, p.z, 3.5, 9) || crowd[0];
+  bubbleAt(who, text || 'الجو نار 🔥', 5200);
+  return { x: who.x, z: who.z };
+};
 window.__startAntic = startAntic;
 window.__anticState = () => antic && { kind: antic.kind, actors: antic.actors.length };
 function updateAntics(now) {
@@ -2060,6 +2086,38 @@ addEventListener('resize', onResize);
 
 // ---------------------------------------------------------------- name entry
 const entryEl = document.getElementById('entry');
+// military-unit crews: the player picks a colour group on the way in
+const CREWS = [
+  { id: 'fahd', name: 'الفهد', col: '#ff2fd0' },
+  { id: 'soqour', name: 'الصقور', col: '#22e6ff' },
+  { id: 'zeab', name: 'الذئاب', col: '#8b5cff' },
+  { id: 'forsan', name: 'الفرسان', col: '#ffd23f' },
+  { id: 'nosour', name: 'النسور', col: '#3dffa2' },
+  { id: 'tananin', name: 'التنانين', col: '#ff7a3d' }
+];
+function myCrew() {
+  let v = '';
+  try { v = localStorage.getItem('fundayCrew') || ''; } catch (_) {}
+  return CREWS.find(c => c.id === v) || null;
+}
+window.__myCrew = myCrew;
+(function buildCrews() {
+  const box = document.getElementById('crews');
+  if (!box) return;
+  const cur = myCrew();
+  for (const c of CREWS) {
+    const b = document.createElement('div');
+    b.className = 'crew' + (cur && cur.id === c.id ? ' on' : '');
+    b.innerHTML = '<i style="background:' + c.col + '"></i>' + c.name;
+    b.addEventListener('click', () => {
+      try { localStorage.setItem('fundayCrew', c.id); } catch (_) {}
+      box.querySelectorAll('.crew').forEach(n => n.classList.remove('on'));
+      b.classList.add('on');
+    });
+    box.appendChild(b);
+  }
+})();
+
 const nameInput = document.getElementById('nameInput');
 const enterBtn = document.getElementById('enterBtn');
 let entered = false;
@@ -2410,6 +2468,40 @@ function captureShot() {
     window.__shotTipT = setTimeout(() => tip.classList.remove('on'), 2400);
   }
 }
+
+// ---------------------------------------------------------------- group photo
+window.__groupPhoto = function () {
+  const pts = [];
+  for (const a of crowd) pts.push(new THREE.Vector3(a.x, 0, a.z));
+  if (player) pts.push(new THREE.Vector3(player.position.x, 0, player.position.z));
+  const chat = window.__chat;
+  if (chat && chat.remote) for (const r of chat.remote.values()) pts.push(new THREE.Vector3(r.group.position.x, 0, r.group.position.z));
+  if (!pts.length) return false;
+  const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x));
+  const minZ = Math.min(...pts.map(p => p.z)), maxZ = Math.max(...pts.map(p => p.z));
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const span = Math.max(maxX - minX, maxZ - minZ) + 6;
+  const dist = Math.max(16, span * 1.15);
+  const height = Math.max(8, span * 0.55);
+  // orbit for a couple of seconds, then shoot
+  const t0 = performance.now();
+  const orbit = () => {
+    const k = (performance.now() - t0) / 2200;
+    const ang = k * Math.PI * 0.55;
+    camYaw = ang;
+    camPitch = 0.5;
+    camDist = dist;
+    if (k < 1) { requestAnimationFrame(orbit); return; }
+    window.__shotPending = true;
+    if (window.__flash) window.__flash(0.35);
+    if (window.__stageMsg) window.__stageMsg = { text: 'صورة الحفلة 📸', sub: 'GROUP PHOTO', color: '#ff2fd0', big: true, until: performance.now() + 4200 };
+  };
+  // frame everyone: aim the rig at the middle of the crowd
+  window.__world.teleport(cx, cz);
+  camYaw = 0; camPitch = 0.5; camDist = dist;
+  orbit();
+  return { cx, cz, span, dist, height };
+};
 
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Clock();
