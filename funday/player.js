@@ -210,7 +210,7 @@
     ytFrame.setAttribute('allowfullscreen', '');
     ytFrame.setAttribute('title', 'YouTube track');
     // vq=tiny asks for 144p; the player is asked again through the API once it is ready
-    ytFrame.src = 'https://www.youtube.com/embed/' + vid + '?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&vq=tiny&origin=' + origin;
+    ytFrame.src = 'https://www.youtube.com/embed/' + vid + '?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&vq=tiny&origin=' + origin;
     ytWrap.appendChild(ytFrame);
     ytWrap.classList.add('on');
     ytId = vid;
