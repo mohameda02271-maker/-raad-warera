@@ -174,6 +174,7 @@
     border-radius:11px;padding:7px 12px;font-size:12px;font-family:inherit;cursor:pointer;margin:2px 0 8px;direction:rtl}
   #entryMute:active{transform:scale(.97)}
   .entry-note{margin-top:12px;font-size:11.5px;color:#8f7fbb;line-height:1.5}
+  .entry-credit{margin-top:5px;font-size:10.5px;letter-spacing:.04em;color:#6f6096;direction:rtl}
 
   @media (max-height:470px){
     .entry{padding:8px}
@@ -285,6 +286,7 @@
     <div class="entry-sub">شات مكتوب · مزيكا لايف · رقص · ميني جيمز</div>
     <button id="entryMute" type="button" aria-label="sound">🔊 الصوت شغال</button>
     <div class="entry-note">كل خميس 8 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
+    <div class="entry-credit">تصميم وهندسة GREAT-AYYUBI</div>
   </div>
 </div>
 
@@ -3114,37 +3116,42 @@ starsTick();
   } catch (_) {}
 })();
 
-// ---------------------------------------------------------------- portrait board beside the stage
-const portrait = { mesh: null, ready: false };
-(function makePortrait() {
-  const W = 19;                        // square image, square board: no stretching
-  const geo = new THREE.PlaneGeometry(W, W);
+// ---------------------------------------------------------------- poster boards: one image per board, correct aspect
+const posters = [];
+function makePoster(src, x, y, z, w, ry) {
+  const geo = new THREE.PlaneGeometry(1, 1);
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   const m = new THREE.Mesh(geo, mat);
-  m.position.set(-24, 11.5, -15.5);
-  m.rotation.y = 0.62;
+  m.position.set(x, y, z);
+  m.rotation.y = ry;
   scene.add(m);
-  // gold frame behind it
-  const frame = new THREE.Mesh(
-    new THREE.PlaneGeometry(W + 1.1, W + 1.1),
-    new THREE.MeshBasicMaterial({ color: 0xd4a017, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
-  );
-  frame.position.copy(m.position);
-  frame.position.z -= 0.06;
-  frame.rotation.y = m.rotation.y;
+  const frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xd4a017, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
+  frame.position.set(x, y, z);
+  frame.rotation.y = ry;
+  frame.translateZ(-0.08);
   scene.add(frame);
-  const tex = new THREE.TextureLoader().load('img/guilty-carrot.jpg', (t) => {
+  const entry = { mesh: m, frame, ready: false, src, w };
+  posters.push(entry);
+  new THREE.TextureLoader().load(src, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    mat.map = t;
-    mat.needsUpdate = true;
-    portrait.ready = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    const ar = t.image.width / t.image.height;      // keep the real aspect, never stretch
+    m.material.map = t;
+    m.material.needsUpdate = true;
+    m.scale.set(w, w / ar, 1);
+    frame.scale.set(w * 1.05, (w / ar) * 1.05, 1);
+    entry.ready = true;
   }, undefined, () => { m.visible = false; frame.visible = false; });
-  portrait.mesh = m;
-  portrait.frame = frame;
-  portrait.tex = tex;
-  window.__portrait = portrait;
-})();
+  return entry;
+}
+// beside the stage, all facing the dance floor
+makePoster('img/guilty-carrot.jpg', -24, 11.5, -15.5, 19, 0.62);
+makePoster('img/john-wick.jpg', 25.5, 12.0, -13.5, 12.5, -0.62);
+makePoster('img/warrior.jpg', -27.5, 10.5, -1.5, 14, 0.95);
+window.__posters = posters;
 
 // ---------------------------------------------------------------- victory decoration: flags, lanterns, light strings
 const victory = { flags: [], strings: [], lanterns: [] };
