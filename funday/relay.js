@@ -60,7 +60,7 @@ window.FundayRelay = (function () {
       positionMs: musicPosition(m),
       current: cur,
       playlist: pl,
-      hall: hallSnapshot(),
+      hall: (lastHall && lastHall.mode) || 'party',   // a plain string: every client switches on it
       cinema: cinemaSnapshot(),
       chat: chatLog.slice(-12),
       players: activePlayers(),
