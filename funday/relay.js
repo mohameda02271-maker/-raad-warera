@@ -15,6 +15,7 @@ window.FundayRelay = (function () {
   let client = null;
   let offset = 0;              // relay clock - local clock
   let lastMusic = null;
+  let lastVotes = null;
   let chatLog = [];
   const players = new Map();
   let myId = '';
@@ -120,6 +121,9 @@ window.FundayRelay = (function () {
         emit('chat', d);
       } else if (leaf === 'evt' && d.type) {
         emit('event', d);
+      } else if (leaf === 'vote' && d.items) {
+        lastVotes = d;
+        emit('votes', d);
       } else if (leaf === 'star' && d.name) {
         emit('star', d);
       } else if (leaf === 'kick' && d.id) {
@@ -182,6 +186,31 @@ window.FundayRelay = (function () {
     if (client && client.connected) client.publish(BASE + '/evt', JSON.stringify(ev), { qos: 0 });
     return Promise.resolve(ev);
   }
+
+  function castVote(trackId, meta, pid) {
+    const doc = lastVotes ? JSON.parse(JSON.stringify(lastVotes)) : { items: [], rev: 0 };
+    if (!doc.items) doc.items = [];
+    let it = doc.items.find(x => x.id === trackId);
+    if (!it) {
+      it = { id: trackId, title: (meta && meta.title) || trackId, artist: (meta && meta.artist) || '', votes: [] };
+      doc.items.push(it);
+    }
+    const i = it.votes.indexOf(pid);
+    if (i > -1) it.votes.splice(i, 1); else it.votes.push(pid);
+    doc.rev = (doc.rev || 0) + 1;
+    doc.t = 'v';
+    doc.at = Date.now();
+    lastVotes = doc;
+    if (mode === 'server') {
+      fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'vote' }, doc)) }).catch(() => {});
+    } else if (client && client.connected) {
+      client.publish(BASE + '/vote', JSON.stringify(doc), { qos: 0, retain: true });
+    }
+    emit('votes', doc);
+    return doc;
+  }
+
+  function getVotes() { return lastVotes; }
 
   function sendStar(name) {
     const msg = { t: 's', name: String(name || '').slice(0, 24), ts: Date.now() };
@@ -296,5 +325,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

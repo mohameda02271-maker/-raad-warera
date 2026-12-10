@@ -30,6 +30,19 @@ import * as THREE from 'three';
     word-break:break-word}
   .feed .m.on{opacity:1;transform:none}
   .feed .m b{color:#6b3bd6;font-weight:800}
+  .votebar{position:fixed;left:50%;transform:translateX(-50%);bottom:126px;z-index:11;display:flex;gap:8px;
+    max-width:min(760px,86vw);overflow-x:auto;overflow-y:hidden;pointer-events:auto;padding:2px 2px 6px;
+    scrollbar-width:none}
+  .votebar::-webkit-scrollbar{display:none}
+  .vcard{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:12px;cursor:pointer;
+    background:rgba(10,5,22,.78);border:1px solid rgba(139,92,255,.42);backdrop-filter:blur(9px);
+    color:#efe8ff;font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700;
+    white-space:nowrap;max-width:190px;box-shadow:0 0 14px rgba(139,92,255,.18)}
+  .vcard .vt{overflow:hidden;text-overflow:ellipsis;max-width:130px}
+  .vcard .vn{background:rgba(255,47,208,.22);border-radius:8px;padding:1px 7px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:#ffd6f6}
+  .vcard.on{border-color:rgba(255,47,208,.95);box-shadow:0 0 18px rgba(255,47,208,.45)}
+  .vcard:active{transform:scale(.97)}
+  body.touch .votebar{bottom:66px;max-width:calc(100% - 140px);left:96px;transform:none}
   .rxbar{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:12;display:flex;gap:7px;pointer-events:auto}
   .rxbtn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(139,92,255,.42);
     background:rgba(10,5,22,.72);backdrop-filter:blur(8px);cursor:pointer;padding:0;
@@ -306,6 +319,50 @@ import * as THREE from 'three';
     document.querySelectorAll('.ch,.chbtn,.rxbar,.feed,.djbtn,.fsbtn').forEach(n => { n.style.display = 'none'; });
   }
 
+  /* ---------- song voting ---------- */
+  const voteBar = document.createElement('div');
+  voteBar.className = 'votebar';
+  document.body.appendChild(voteBar);
+  let votesDoc = null;
+  let lastPlaylistSig = '';
+
+  function renderVotes() {
+    const st = state;
+    if (!st) return;
+    const cur = st.current ? st.current.id : null;
+    const items = (st.playlist || []).filter(t => t.id !== cur).slice(0, 12);
+    const sig = items.map(t => t.id + ':' + t.title).join('|') + '#' + (cur || '');
+    const tally = {};
+    if (votesDoc && votesDoc.items) for (const it of votesDoc.items) tally[it.id] = it.votes || [];
+    if (sig !== lastPlaylistSig) {
+      lastPlaylistSig = sig;
+      voteBar.innerHTML = '';
+      for (const t of items) {
+        const card = document.createElement('div');
+        card.className = 'vcard';
+        card.dataset.id = t.id;
+        const nm = document.createElement('span');
+        nm.className = 'vt';
+        nm.textContent = t.title || 'Track';
+        const ct = document.createElement('span');
+        ct.className = 'vn';
+        ct.textContent = '0';
+        card.appendChild(nm); card.appendChild(ct);
+        card.addEventListener('click', () => {
+          if (window.FundayRelay) FundayRelay.castVote(t.id, { title: t.title, artist: t.artist }, pid);
+        });
+        voteBar.appendChild(card);
+      }
+    }
+    for (const card of voteBar.children) {
+      const id = card.dataset.id;
+      const v = tally[id] || [];
+      card.querySelector('.vn').textContent = String(v.length);
+      card.classList.toggle('on', v.indexOf(pid) > -1);
+    }
+    voteBar.style.display = items.length ? 'flex' : 'none';
+  }
+
   /* ---------- reactions floating above avatars ---------- */
   const rxCache = new Map();
   const rxLive = [];
@@ -345,6 +402,7 @@ import * as THREE from 'three';
 
   function apply(s) {
     state = s;
+    try { renderVotes(); } catch (_) {}
     const msgs = s.chat || [];
     if (!initializedChat) {
       initializedChat = true;
@@ -395,6 +453,8 @@ import * as THREE from 'three';
     FundayRelay.on('state', apply);
     FundayRelay.on('event', onEvent);
     FundayRelay.on('star', st => { if (st && st.name) window.__star = { name: st.name, week: st.ts }; });
+    FundayRelay.on('votes', v => { votesDoc = v; renderVotes(); });
+    votesDoc = FundayRelay.getVotes ? FundayRelay.getVotes() : null;
     FundayRelay.on('mod', m => {
       if (m && m.bans && FundayRelay.isBanned(myName())) {
         kicked = true;

@@ -180,10 +180,26 @@
   }
 
 
+  // the crowd's vote decides what plays next; fall back to the playlist order
+  function voteWinner() {
+    try {
+      const v = window.FundayRelay && FundayRelay.getVotes && FundayRelay.getVotes();
+      const pl = (cur && cur.playlist) || [];
+      if (!v || !v.items || !v.items.length) return null;
+      const ranked = v.items.slice().sort((a, b) => (b.votes || []).length - (a.votes || []).length);
+      const top = ranked[0];
+      if (!top || !top.votes || !top.votes.length) return null;
+      return pl.some(t => t.id === top.id) ? top.id : null;
+    } catch (_) { return null; }
+  }
+  window.__voteWinner = voteWinner;
+
   audio.addEventListener('ended', () => {
     if (!cur || !cur.current) return;
     if (window.__fundayMode === 'relay' && window.FundayRelay) {
-      FundayRelay.adminCommand({ action: 'next' }, '');
+      const w = voteWinner();
+      if (w) FundayRelay.adminCommand({ action: 'play', id: w }, '');
+      else FundayRelay.adminCommand({ action: 'next' }, '');
       return;
     }
     fetch('/api/ended', {
