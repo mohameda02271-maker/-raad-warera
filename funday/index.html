@@ -1054,6 +1054,75 @@ function updateChatter() {
   slot.free = false;
 }
 
+// ---------------------------------------------------------------- security guards
+const guardSuit = new THREE.MeshStandardMaterial({ color: 0x14151c, roughness: 0.45, metalness: 0.4, emissive: 0x0a0a10, emissiveIntensity: 1 });
+const guardShirt = new THREE.MeshStandardMaterial({ color: 0xe8eaf2, roughness: 0.7 });
+const guardSkin = new THREE.MeshStandardMaterial({ color: 0xb07a52, roughness: 0.8 });
+const guardGlass = new THREE.MeshBasicMaterial({ color: 0x05060a });
+const guardHair = new THREE.MeshStandardMaterial({ color: 0x0a0a10, roughness: 0.9 });
+const guardShoe = new THREE.MeshStandardMaterial({ color: 0x05050a, roughness: 0.4 });
+const guards = [];
+
+function guardTag() {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(8,8,12,0.92)'; g.fillRect(0, 0, 256, 64);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(3, 3, 250, 58);
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 30px "IBM Plex Mono",monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('SECURITY', 128, 34);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(1.45, 0.36, 1);
+  return sp;
+}
+
+function buildGuard() {
+  const g = new THREE.Group();
+  const bx = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(BOX, mat);
+    m.scale.set(w, h, d); m.position.set(x, y, z);
+    g.add(m); return m;
+  };
+  bx(0.21, 0.86, 0.23, -0.14, 0.43, 0, guardSuit);
+  bx(0.21, 0.86, 0.23, 0.14, 0.43, 0, guardSuit);
+  bx(0.25, 0.12, 0.34, -0.14, 0.06, 0.04, guardShoe);
+  bx(0.25, 0.12, 0.34, 0.14, 0.06, 0.04, guardShoe);
+  bx(0.55, 0.74, 0.31, 0, 1.23, 0, guardSuit);
+  bx(0.19, 0.38, 0.03, 0, 1.31, 0.165, guardShirt);
+  bx(0.07, 0.32, 0.02, 0, 1.29, 0.182, guardGlass);
+  const aL = bx(0.46, 0.15, 0.17, -0.06, 1.33, 0.2, guardSuit);
+  aL.rotation.set(0, 0.12, 0.18);
+  const aR = bx(0.46, 0.15, 0.17, 0.06, 1.33, 0.245, guardSuit);
+  aR.rotation.set(0, -0.12, -0.18);
+  const head = new THREE.Group();
+  head.position.set(0, 1.71, 0);
+  g.add(head);
+  const hm = new THREE.Mesh(BOX, guardSkin); hm.scale.set(0.33, 0.35, 0.32); head.add(hm);
+  const gl = new THREE.Mesh(BOX, guardGlass); gl.scale.set(0.31, 0.075, 0.03); gl.position.set(0, 0.04, 0.165); head.add(gl);
+  const ear = new THREE.Mesh(BOX, guardGlass); ear.scale.set(0.05, 0.1, 0.05); ear.position.set(0.175, 0.0, 0.01); head.add(ear);
+  const hr = new THREE.Mesh(BOX, guardHair); hr.scale.set(0.35, 0.11, 0.34); hr.position.set(0, 0.17, -0.01); head.add(hr);
+  const tag = guardTag();
+  tag.position.set(0, 2.2, 0);
+  g.add(tag);
+  return { g, head };
+}
+
+{
+  const spots = [[-7.6, -7.4, 0.2], [7.6, -7.4, -0.2], [-17.5, 3.0, 1.3], [17.5, 3.0, -1.3], [-24.5, 14.5, 2.0], [24.5, 14.5, -2.0]];
+  for (const [x, z, ry] of spots) {
+    const { g, head } = buildGuard();
+    g.position.set(x, 0, z);
+    g.rotation.y = Math.PI + ry;
+    scene.add(g);
+    guards.push({ g, head, base: Math.PI + ry, phase: Math.random() * Math.PI * 2 });
+  }
+}
+
+window.__guards = guards;
 let crowdFrame = 0;
 function updateCrowd(beat, time) {
   crowdFrame++;
@@ -2012,6 +2081,12 @@ function updateShow(beat, kick, t, dt) {
   djArmL.rotation.x = -0.5 + Math.sin(beat * Math.PI * 2) * 0.25;
   djArmR.rotation.x = -0.5 + Math.cos(beat * Math.PI * 2) * 0.25;
   djHead.rotation.y = Math.sin(beat * Math.PI * 0.25) * 0.2;
+
+  // guards stand still and slowly scan the floor
+  for (const gd of guards) {
+    gd.g.rotation.y = gd.base + Math.sin(t * 0.26 + gd.phase) * 0.4;
+    gd.head.rotation.y = Math.sin(t * 0.33 + gd.phase * 1.7) * 0.24;
+  }
 
   // lasers sweep the crowd
   for (const L of lasers) {
