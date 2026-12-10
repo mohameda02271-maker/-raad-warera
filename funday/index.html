@@ -3114,6 +3114,38 @@ starsTick();
   } catch (_) {}
 })();
 
+// ---------------------------------------------------------------- portrait board beside the stage
+const portrait = { mesh: null, ready: false };
+(function makePortrait() {
+  const W = 19;                        // square image, square board: no stretching
+  const geo = new THREE.PlaneGeometry(W, W);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(-24, 11.5, -15.5);
+  m.rotation.y = 0.62;
+  scene.add(m);
+  // gold frame behind it
+  const frame = new THREE.Mesh(
+    new THREE.PlaneGeometry(W + 1.1, W + 1.1),
+    new THREE.MeshBasicMaterial({ color: 0xd4a017, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+  );
+  frame.position.copy(m.position);
+  frame.position.z -= 0.06;
+  frame.rotation.y = m.rotation.y;
+  scene.add(frame);
+  const tex = new THREE.TextureLoader().load('img/guilty-carrot.jpg', (t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    mat.map = t;
+    mat.needsUpdate = true;
+    portrait.ready = true;
+  }, undefined, () => { m.visible = false; frame.visible = false; });
+  portrait.mesh = m;
+  portrait.frame = frame;
+  portrait.tex = tex;
+  window.__portrait = portrait;
+})();
+
 // ---------------------------------------------------------------- victory decoration: flags, lanterns, light strings
 const victory = { flags: [], strings: [], lanterns: [] };
 (function buildVictory() {
