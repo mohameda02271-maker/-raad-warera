@@ -212,6 +212,24 @@ window.FundayRelay = (function () {
 
   function getVotes() { return lastVotes; }
 
+  // open or close a voting round (admin); retained so late joiners see the same state
+  function setVoteOpen(open, minutes) {
+    const doc = lastVotes ? JSON.parse(JSON.stringify(lastVotes)) : { items: [], rev: 0 };
+    doc.open = !!open;
+    doc.ends = open ? Date.now() + Math.max(1, minutes || 3) * 60000 : 0;
+    doc.rev = (doc.rev || 0) + 1;
+    doc.t = 'v';
+    doc.at = Date.now();
+    lastVotes = doc;
+    if (mode === 'server') {
+      fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'vote' }, doc)) }).catch(() => {});
+    } else if (client && client.connected) {
+      client.publish(BASE + '/vote', JSON.stringify(doc), { qos: 0, retain: true });
+    }
+    emit('votes', doc);
+    return doc;
+  }
+
   function sendStar(name) {
     const msg = { t: 's', name: String(name || '').slice(0, 24), ts: Date.now() };
     if (mode === 'server') {
@@ -325,5 +343,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

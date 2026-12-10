@@ -118,6 +118,7 @@
       <div id="roomList"></div>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="gphotoBtn" style="flex:1">صورة الحفلة 📸</button>
+        <button class="primary" id="voteOpenBtn" style="flex:1">افتح تصويت ٣ دقايق</button>
       </div>
       <div class="row" style="margin-top:10px">
         <input type="text" id="banName" placeholder="اسم تمنعه" style="flex:1;min-width:140px" />
@@ -431,6 +432,12 @@
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
   $('plazaLink').textContent = here;
   $('adminLink').textContent = here + 'admin.html';
+
+  const voBtn = $('voteOpenBtn');
+  if (voBtn) voBtn.addEventListener('click', () => {
+    FundayRelay.setVoteOpen(true, 3);
+    toast('التصويت فتح · ٣ دقايق');
+  });
 
   const gpBtn = $('gphotoBtn');
   if (gpBtn) gpBtn.addEventListener('click', () => {

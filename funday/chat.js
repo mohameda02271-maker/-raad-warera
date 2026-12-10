@@ -30,11 +30,11 @@ import * as THREE from 'three';
     word-break:break-word}
   .feed .m.on{opacity:1;transform:none}
   .feed .m b{color:#6b3bd6;font-weight:800}
-  .emobtn{position:fixed;left:70px;bottom:16px;z-index:13;width:46px;height:46px;border-radius:50%;
-    display:grid;place-items:center;font-size:20px;cursor:pointer;pointer-events:auto;border:1px solid rgba(139,92,255,.5);
-    background:rgba(16,9,32,.8);color:#ffe9fb;box-shadow:0 0 18px rgba(139,92,255,.35);backdrop-filter:blur(9px)}
-  body.touch .emobtn{bottom:74px;left:14px}
-  .emopanel{position:fixed;left:14px;bottom:126px;z-index:14;display:none;flex-direction:column;gap:8px;
+  .emobtn{position:fixed;left:70px;bottom:16px;z-index:13;width:38px;height:38px;border-radius:50%;
+    display:grid;place-items:center;font-size:16px;cursor:pointer;pointer-events:auto;border:1px solid rgba(139,92,255,.45);
+    background:rgba(16,9,32,.72);color:#ffe9fb;box-shadow:0 0 12px rgba(139,92,255,.25);backdrop-filter:blur(9px)}
+  body.touch .emobtn{bottom:20px;left:70px;width:38px;height:38px;font-size:16px}
+  .emopanel{position:fixed;left:14px;bottom:66px;z-index:14;display:none;flex-direction:column;gap:8px;
     padding:10px;border-radius:16px;background:rgba(10,5,22,.92);border:1px solid rgba(139,92,255,.45);
     backdrop-filter:blur(12px);box-shadow:0 8px 40px rgba(0,0,0,.5);pointer-events:auto;max-width:min(320px,80vw)}
   .emopanel.on{display:flex}
@@ -46,14 +46,14 @@ import * as THREE from 'three';
     background:#fff;border:1px solid rgba(20,10,40,.2);border-radius:11px;padding:9px 11px;cursor:pointer;
     text-align:right;direction:rtl;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.35)}
   .qph:active{transform:scale(.97);background:#f3ecff}
-  .votebar{position:fixed;left:50%;transform:translateX(-50%);bottom:126px;z-index:11;display:flex;gap:8px;
-    max-width:min(760px,86vw);overflow-x:auto;overflow-y:hidden;pointer-events:auto;padding:2px 2px 6px;
+  .votebar{position:fixed;left:50%;transform:translateX(-50%);bottom:74px;z-index:11;display:none;gap:6px;
+    max-width:min(620px,74vw);overflow-x:auto;overflow-y:hidden;pointer-events:auto;padding:2px;
     scrollbar-width:none}
   .votebar::-webkit-scrollbar{display:none}
-  .vcard{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:12px;cursor:pointer;
+  .vcard{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:10px;cursor:pointer;
     background:rgba(10,5,22,.78);border:1px solid rgba(139,92,255,.42);backdrop-filter:blur(9px);
-    color:#efe8ff;font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700;
-    white-space:nowrap;max-width:190px;box-shadow:0 0 14px rgba(139,92,255,.18)}
+    color:#efe8ff;font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:11px;font-weight:700;
+    white-space:nowrap;max-width:150px;box-shadow:0 0 12px rgba(139,92,255,.16)}
   .vcard .vt{overflow:hidden;text-overflow:ellipsis;max-width:130px}
   .vcard .vn{background:rgba(255,47,208,.22);border-radius:8px;padding:1px 7px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:#ffd6f6}
   .vcard.on{border-color:rgba(255,47,208,.95);box-shadow:0 0 18px rgba(255,47,208,.45)}
@@ -90,17 +90,6 @@ import * as THREE from 'three';
   feed.className = 'feed';
   document.body.appendChild(feed);
 
-  const REACTIONS = ['\u{1F525}', '\u{1F602}', '\u2764\uFE0F', '\u{1F44F}'];
-  const rxBar = document.createElement('div');
-  rxBar.className = 'rxbar';
-  for (const e of REACTIONS) {
-    const b = document.createElement('button');
-    b.className = 'rxbtn'; b.type = 'button'; b.textContent = e;
-    b.setAttribute('aria-label', 'react ' + e);
-    b.addEventListener('click', () => react(e));
-    rxBar.appendChild(b);
-  }
-  document.body.appendChild(rxBar);
 
   const input = ui.querySelector('#chatInput');
   const sendBtn = ui.querySelector('#chatSend');
@@ -360,6 +349,12 @@ import * as THREE from 'three';
   document.body.appendChild(voteBar);
   let votesDoc = null;
   let lastPlaylistSig = '';
+  function voteOpen() {
+    if (!votesDoc || !votesDoc.open) return false;
+    if (votesDoc.ends && Date.now() > votesDoc.ends) return false;
+    return true;
+  }
+  setInterval(() => { try { renderVotes(); } catch (_) {} }, 4000);
 
   function renderVotes() {
     const st = state;
@@ -395,7 +390,7 @@ import * as THREE from 'three';
       card.querySelector('.vn').textContent = String(v.length);
       card.classList.toggle('on', v.indexOf(pid) > -1);
     }
-    voteBar.style.display = items.length ? 'flex' : 'none';
+    voteBar.style.display = (items.length && voteOpen()) ? 'flex' : 'none';
   }
 
   /* ---------- reactions floating above avatars ---------- */
