@@ -610,15 +610,18 @@ import * as THREE from 'three';
     if (kicked) return;
     const text = input.value.trim();
     if (!text) return;
+    const now = Date.now();
+    if (now - lastSend < 900) { pushFeed('FUN DAY', 'بالراحة شوية · slow down'); return; }
+    lastSend = now;
+    // the sender sees their own message at once; the room can lag, the sender cannot
+    pushFeed(myName(), text);
+    try { if (plaza) showBubble(null, text, myName(), true); } catch (_) {}
     input.value = '';
     if (document.body.classList.contains('touch')) {
       ui.classList.remove('open');
       chatBtn.style.display = '';
       input.blur();
     }
-    const now = Date.now();
-    if (now - lastSend < 900) { pushFeed('FUN DAY', 'بالراحة شوية · slow down'); return; }
-    lastSend = now;
     if (window.FundayRelay) {
       FundayRelay.sendChat({ id: pid, name: myName(), text }).then(r => {
         if (r && r.ok === false && r.status === 429) pushFeed('FUN DAY', 'بالراحة شوية · slow down');

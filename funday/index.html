@@ -943,7 +943,7 @@ fillR.position.set(26, 8, 6);
 scene.add(fillR);
 
 // ---------------------------------------------------------------- crowd
-const CROWD = 200;
+const CROWD = IS_TOUCH ? 110 : 200;   // phones: fewer bodies, more frame budget for audio
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 const CLOTH = [0xff2fd0, 0x22e6ff, 0x8b5cff, 0xffb03b, 0x7dff6b, 0xff2f5e, 0x3b7bff, 0xff7ae0, 0x9dff3b, 0xd7e2ff, 0x1de3a0, 0xff8a3b, 0xffd23b];
