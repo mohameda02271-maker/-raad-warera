@@ -52,14 +52,13 @@
   body.touch .np .ss{display:none}
   /* playlist panel */
   .np .plist{order:-1}
-  .yt-wrap{position:fixed;z-index:37;left:12px;top:62px;width:190px;height:107px;
-    border-radius:13px;overflow:hidden;display:none;background:#05030a;
-    border:1px solid rgba(255,47,208,.72);
-    box-shadow:0 0 20px rgba(255,47,208,.42),inset 0 0 0 1px rgba(34,230,255,.22)}
-  .yt-wrap::after{content:'YOUTUBE';position:absolute;right:6px;top:4px;font:800 7px "IBM Plex Mono",monospace;
-    letter-spacing:.16em;color:#ffb6ee;background:rgba(8,4,16,.72);padding:1px 4px;border-radius:5px;pointer-events:none}
-  body.touch .yt-wrap{top:54px;left:10px;width:176px;height:99px}
-  @media (max-width:760px){ .yt-wrap{top:52px;left:8px;width:164px;height:92px} }
+  .yt-wrap{position:fixed;z-index:37;left:10px;top:54px;width:148px;height:84px;
+    border-radius:9px;overflow:hidden;display:none;background:#05030a;
+    border:1px solid rgba(255,47,208,.45);box-shadow:0 0 10px rgba(255,47,208,.22)}
+  .yt-wrap::after{content:'YT';position:absolute;right:4px;top:3px;font:800 6px "IBM Plex Mono",monospace;
+    letter-spacing:.1em;color:#ffb6ee;background:rgba(8,4,16,.6);padding:0 3px;border-radius:4px;pointer-events:none}
+  body.touch .yt-wrap{top:52px;left:8px;width:140px;height:79px}
+  @media (max-width:760px){ .yt-wrap{top:50px;left:6px;width:132px;height:75px} }
   .yt-wrap.on{display:block}
   .yt-wrap iframe{width:100%;height:100%;border:0;display:block}
   .ytadd{display:none;gap:6px;padding:6px 8px;border-top:1px solid rgba(160,120,255,.28);align-items:center}
