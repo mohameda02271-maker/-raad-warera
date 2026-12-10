@@ -394,6 +394,7 @@ import * as THREE from 'three';
     if (!window.FundayRelay) { setTimeout(connect, 150); return; }
     FundayRelay.on('state', apply);
     FundayRelay.on('event', onEvent);
+    FundayRelay.on('star', st => { if (st && st.name) window.__star = { name: st.name, week: st.ts }; });
     FundayRelay.on('mod', m => {
       if (m && m.bans && FundayRelay.isBanned(myName())) {
         kicked = true;
@@ -418,6 +419,10 @@ import * as THREE from 'three';
       if (d.id === pid) return;                 // we already drew ours
       const a = remote.get(d.id);
       if (a) popReaction(a.group, d.emoji);
+      return;
+    }
+    if (d.type === 'spot') {
+      if (window.__spotPlayer) window.__spotPlayer(d.id, d.name);
       return;
     }
     if (d.type === 'kick') {

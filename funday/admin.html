@@ -216,6 +216,22 @@
       t.textContent = pl.name || 'PLAYER';
       n.appendChild(t);
       row.appendChild(n);
+      const sp = document.createElement('button');
+      sp.className = 'ghost';
+      sp.textContent = 'Spot';
+      sp.addEventListener('click', () => {
+        FundayRelay.sendEvent({ type: 'spot', id: pl.id, name: pl.name });
+        toast('سبوت ' + (pl.name || ''));
+      });
+      row.appendChild(sp);
+      const st = document.createElement('button');
+      st.className = 'ghost';
+      st.textContent = 'Star';
+      st.addEventListener('click', () => {
+        FundayRelay.sendStar(pl.name);
+        toast('نجم الليلة: ' + (pl.name || ''));
+      });
+      row.appendChild(st);
       const k = document.createElement('button');
       k.className = 'ghost';
       k.textContent = 'Kick';

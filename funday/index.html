@@ -1124,6 +1124,56 @@ function buildGuard() {
 
 window.__guards = guards;
 
+// ---------------------------------------------------------------- admin spotlight
+let spotRig = null;
+window.__spotPlayer = function (id, name) {
+  const chat = window.__chat;
+  const target = chat && chat.remote && chat.remote.get(id);
+  if (!target) return false;
+  if (spotRig) { scene.remove(spotRig.light); scene.remove(spotRig.cone); spotRig = null; }
+  const light = new THREE.SpotLight(0xffffff, 6, 30, 0.20, 0.15, 0);
+  light.position.set(0, 14, 0);
+  scene.add(light);
+  const geo = new THREE.ConeGeometry(1, 1, 18, 1, true);
+  geo.translate(0, -0.5, 0);
+  geo.rotateX(Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uOpacity: { value: 0.22 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform float uOpacity; varying vec2 vUv;
+      void main(){ float a = mix(0.15, 1.0, pow(vUv.y, 1.5)) * uOpacity; gl_FragColor = vec4(1.0,1.0,1.0,a); }`
+  });
+  const cone = new THREE.Mesh(geo, mat);
+  cone.frustumCulled = false;
+  scene.add(cone);
+  scene.add(light.target);
+  spotRig = { light, cone, mat, group: target.group, until: performance.now() + 9000 };
+  window.__stageMsg = { text: name || 'PLAYER', sub: 'ON STAGE', color: '#ffd23f', big: true, until: performance.now() + 9000 };
+  if (window.__flash) window.__flash(0.5);
+  return true;
+};
+
+function updateSpot() {
+  if (!spotRig) return;
+  if (performance.now() > spotRig.until) {
+    scene.remove(spotRig.light);
+    scene.remove(spotRig.cone);
+    spotRig.mat.dispose();
+    spotRig = null;
+    return;
+  }
+  const gp = spotRig.group.position;
+  spotRig.light.position.set(gp.x, 14, gp.z);
+  const target = new THREE.Vector3(gp.x, 1, gp.z);
+  spotRig.light.target.position.copy(target);
+  spotRig.light.target.updateMatrixWorld();
+  spotRig.cone.position.set(gp.x, 14, gp.z);
+  spotRig.cone.lookAt(target);
+  const len = 13;
+  spotRig.cone.scale.set(Math.tan(0.2) * len, Math.tan(0.2) * len, len);
+}
+
 // ---------------------------------------------------------------- NPC antics
 const ANTIC_KINDS = ['slip', 'bump', 'circle', 'fall'];
 let antic = null;
@@ -1583,6 +1633,16 @@ stage.add(boothGlow);
 
 // ---------------------------------------------------------------- screen content
 let lastScreenDraw = -1;
+function roundRectScreen(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
 function drawScreen(beat, time) {
   const g = screenCtx, W = 1024, H = 512;
   const kick = Math.pow(1 - (beat % 1), 3);
@@ -1667,6 +1727,51 @@ function drawScreen(beat, time) {
     g.strokeStyle = 'rgba(255,255,255,' + (a * 0.85).toFixed(3) + ')';
     g.shadowColor = '#ff2fd0'; g.shadowBlur = 40 * a;
     g.strokeText('FUN DAY', W / 2, H * 0.2);
+    g.restore();
+  }
+
+  // countdown to 8pm, then LIVE
+  const nowD = new Date();
+  const eight = new Date(nowD); eight.setHours(20, 0, 0, 0);
+  const msTo = eight - nowD;
+  if (msTo > 0) {
+    const hh = Math.floor(msTo / 3600000);
+    const mm = Math.floor((msTo % 3600000) / 60000);
+    const ss = Math.floor((msTo % 60000) / 1000);
+    const label = (hh > 0 ? hh + ':' : '') + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 40px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    g.fillStyle = 'rgba(6,3,14,0.72)';
+    g.fillRect(W / 2 - 210, H * 0.60, 420, 74);
+    g.fillStyle = '#9cf3ff';
+    g.font = 'bold 26px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    g.fillText('الحفلة بعد', W / 2, H * 0.60 + 24);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 40px "IBM Plex Mono",monospace';
+    g.fillText(label, W / 2, H * 0.60 + 54);
+    g.restore();
+  } else if (nowD.getHours() < 23) {
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 34px "IBM Plex Mono",monospace';
+    g.fillStyle = 'rgba(255,47,208,' + (0.7 + 0.3 * Math.abs(Math.sin(time * 3))).toFixed(2) + ')';
+    g.fillText('LIVE NOW', W / 2, H * 0.66);
+    g.restore();
+  }
+
+  // star of the night, stays up
+  if (window.__star && window.__star.name) {
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 30px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    const txt = '⭐ نجم الليلة: ' + window.__star.name;
+    const wdt = g.measureText(txt).width + 44;
+    g.fillStyle = 'rgba(255,210,63,0.92)';
+    roundRectScreen(g, W / 2 - wdt / 2, H * 0.80, wdt, 52, 26);
+    g.fill();
+    g.fillStyle = '#1a0f00';
+    g.fillText(txt, W / 2, H * 0.80 + 27);
     g.restore();
   }
 
@@ -2391,6 +2496,7 @@ function animate() {
   // crowd chatter bubbles (cheap, pooled sprites)
   updateChatter();
   updateAntics(performance.now());
+  updateSpot();
 
   // screen redraw at ~15 fps
   if (t - lastScreenDraw > 1 / 15) { drawScreen(beat, t); lastScreenDraw = t; }

@@ -120,6 +120,8 @@ window.FundayRelay = (function () {
         emit('chat', d);
       } else if (leaf === 'evt' && d.type) {
         emit('event', d);
+      } else if (leaf === 'star' && d.name) {
+        emit('star', d);
       } else if (leaf === 'kick' && d.id) {
         emit('event', { type: 'kick', id: d.id, name: d.name, ts: d.ts });
       } else if (leaf === 'ban' && d.names) {
@@ -179,6 +181,16 @@ window.FundayRelay = (function () {
     }
     if (client && client.connected) client.publish(BASE + '/evt', JSON.stringify(ev), { qos: 0 });
     return Promise.resolve(ev);
+  }
+
+  function sendStar(name) {
+    const msg = { t: 's', name: String(name || '').slice(0, 24), ts: Date.now() };
+    if (mode === 'server') {
+      return fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'star' }, msg)) }).catch(() => {});
+    }
+    if (client && client.connected) client.publish(BASE + '/star', JSON.stringify(msg), { qos: 0, retain: true });
+    emit('star', msg);
+    return Promise.resolve(msg);
   }
 
   function sendKick(id, name) {
@@ -284,5 +296,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();
