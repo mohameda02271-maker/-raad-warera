@@ -3203,7 +3203,7 @@ const victory = { flags: [], strings: [], lanterns: [] };
   for (const z of stringRows) {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(40, 5),
-      new THREE.MeshBasicMaterial({ map: STRING_TEX, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 })
+      new THREE.MeshBasicMaterial({ map: STRING_TEX, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.62 })
     );
     m.position.set(0, 8.2, z);
     m.userData = { ph: Math.random() * 6.28, baseY: 8.2 };
@@ -3242,9 +3242,9 @@ const victory = { flags: [], strings: [], lanterns: [] };
     : [[-14, 4], [-7, 7], [0, 5], [7, 8], [14, 4], [-10, 14], [0, 15], [10, 14], [-5, 21], [6, 21]];
   for (const [x, z] of lanternSpots) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: LANT_TEX, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    sp.scale.set(2.0, 3.0, 1);
-    sp.position.set(x, 6.4, z);
-    sp.userData = { ph: Math.random() * 6.28, baseY: 6.4 };
+    sp.scale.set(1.25, 1.9, 1);
+    sp.position.set(x, 7.3, z);
+    sp.userData = { ph: Math.random() * 6.28, baseY: 7.3 };
     scene.add(sp);
     victory.lanterns.push(sp);
   }
@@ -3261,7 +3261,7 @@ const victory = { flags: [], strings: [], lanterns: [] };
   for (const m of victory.strings) m.rotation.z = Math.sin(t * 0.6 + m.userData.ph) * 0.012;
   for (const l of victory.lanterns) {
     l.position.y = l.userData.baseY + Math.sin(t * 0.9 + l.userData.ph) * 0.12;
-    l.material.opacity = 0.82 + Math.sin(t * 1.7 + l.userData.ph) * 0.18;
+    l.material.opacity = 0.62 + Math.sin(t * 1.7 + l.userData.ph) * 0.14;
   }
   requestAnimationFrame(victoryTick);
 })();
