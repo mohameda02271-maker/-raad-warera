@@ -188,7 +188,7 @@
   audio.volume = 0.85;
   audio.crossOrigin = 'anonymous';
   audio.muted = localStorage.getItem('fundayMuted') === '1';
-  window.__fundayPlayer = { audio, state: null };
+  window.__fundayPlayer = { audio, state: null, wantPlay: () => wantPlay, gate: () => !!soundBtn };
 
   // YouTube tracks are switched off for tonight: the code stays, the iframe never gets built
   const YT_ENABLED = false;

@@ -168,13 +168,13 @@ window.FundayRelay = (function () {
         if (rv < lastRev || (rv === lastRev && at <= lastAt)) return;   // stale or out of order: ignore
         lastRev = rv; lastAt = at;
         lastMusic = d;
-        setOffset(d.at);
+        if (Date.now() - at < 5000) setOffset(d.at);   // only a fresh publish carries the relay clock
       } else if (leaf === 'cinema' && d.url !== undefined) {
         const rv = Number(d.rev) || 0, at = Number(d.at) || 0;
         if (rv < lastCineRev || (rv === lastCineRev && at <= lastCineAt)) return;   // stale never wins
         lastCineRev = rv; lastCineAt = at;
         lastCinema = d;
-        setOffset(d.at);
+        if (Date.now() - at < 5000) setOffset(d.at);   // a stale retained doc must not shift our clock
       } else if (leaf === 'timeq') {
         // a client asked for the relay clock
         if (d.to && d.to !== myId && d.from) {
@@ -429,7 +429,10 @@ window.FundayRelay = (function () {
   function cinemaCommand(cmd) {
     if (mode === 'relay' && !isDj()) return Promise.resolve({ error: 'dj only' });
     const c = lastCinema || { on: false, url: '', paused: true, positionMs: 0, rev: 0 };
-    const pos = cinemaPosition(c);
+    // `at` is stamped with the publishing client's own clock, so elapsed time is
+    // measured against Date.now(), not against the relay offset (which can be stale)
+    const pos = c.paused ? Math.max(0, Number(c.positionMs) || 0)
+      : Math.max(0, (Number(c.positionMs) || 0) + (Date.now() - (Number(c.at) || Date.now())));
     const doc = { on: !!c.on, url: c.url || '', paused: !!c.paused, positionMs: pos, rev: Date.now(), at: Date.now() };
     const a = cmd && cmd.action;
     if (a === 'set') {
