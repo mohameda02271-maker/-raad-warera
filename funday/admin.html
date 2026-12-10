@@ -122,6 +122,11 @@
         <button class="primary" id="lavaBtn" style="flex:1">Floor is Lava ٣٠ث</button>
         <button class="primary" id="starsBtn" style="flex:1">نجوم دقيقتين</button>
       </div>
+      <div class="row" style="margin-top:10px;align-items:center;gap:8px">
+        <span style="font-size:12px;color:#c9b8ff">قوة الليزر/الستروب</span>
+        <input type="range" id="showLvl" min="0" max="150" value="100" style="flex:1" />
+        <span id="showVal" style="font-size:12px;color:#fff;min-width:34px;text-align:center">100%</span>
+      </div>
       <div class="row" style="margin-top:10px">
         <label class="primary" style="flex:1;text-align:center;cursor:pointer;padding:10px;border-radius:10px">
           صور البيلبوردات <input type="file" id="billFiles" accept="image/*" multiple style="display:none" />
@@ -440,6 +445,18 @@
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
   $('plazaLink').textContent = here;
   $('adminLink').textContent = here + 'admin.html';
+
+  const sl = $('showLvl'), sv = $('showVal');
+  if (sl) {
+    let lastSend = 0;
+    sl.addEventListener('input', () => {
+      const v = Number(sl.value);
+      sv.textContent = v + '%';
+      const now = Date.now();
+      if (now - lastSend > 180) { lastSend = now; FundayRelay.sendEvent({ type: 'show', v: v / 100 }); }
+    });
+    sl.addEventListener('change', () => FundayRelay.sendEvent({ type: 'show', v: Number(sl.value) / 100 }));
+  }
 
   const billIn = $('billFiles');
   if (billIn) billIn.addEventListener('change', async () => {
