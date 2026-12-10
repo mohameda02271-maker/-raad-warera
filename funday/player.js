@@ -3,7 +3,7 @@
   if (window.__fundayPlayer) return;
 
   const CSS = `
-  .np{position:fixed;top:22px;right:26px;z-index:9;display:flex;align-items:center;gap:12px;
+  .np{position:fixed;top:22px;right:112px;z-index:9;display:flex;align-items:center;gap:12px;
     padding:9px 14px 9px 12px;border-radius:13px;max-width:min(46vw,340px);
     background:rgba(16,9,32,.62);border:1px solid rgba(139,92,255,.42);
     backdrop-filter:blur(9px);box-shadow:0 0 18px rgba(139,92,255,.18) inset,0 0 22px rgba(0,0,0,.35);
@@ -28,14 +28,14 @@
     background:rgba(20,10,40,.9);border:1px solid rgba(255,47,208,.6);
     font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:.08em;color:#fff;
     box-shadow:0 0 40px rgba(255,47,208,.45)}
-  body.touch .np{top:10px;right:46px;left:auto;bottom:auto;max-width:52vw;padding:6px 9px;gap:7px;border-radius:10px}
+  body.touch .np{top:10px;right:82px;left:auto;bottom:auto;max-width:52vw;padding:6px 9px;gap:7px;border-radius:10px}
   body.touch .np .ss{display:none}
   body.touch .np .tt{font-size:10.5px}
   body.touch .np .eq{height:14px;width:16px}
   body.touch .np button{width:24px;height:24px;font-size:11px}
   body.touch .beat{display:none}
   @media (max-width:760px){
-    .np{top:12px;right:48px;left:auto;bottom:auto;max-width:54vw;padding:6px 9px;gap:7px;border-radius:10px}
+    .np{top:12px;right:82px;left:auto;bottom:auto;max-width:54vw;padding:6px 9px;gap:7px;border-radius:10px}
     body.touch .beat{display:none}
     .np .tt{font-size:10.5px;max-width:34vw}
     .np .ss{display:none}
@@ -185,6 +185,7 @@
 
   const unlock = () => {
     wantPlay = true;
+    if (window.__fundayFullscreen) { try { window.__fundayFullscreen(); } catch (_) {} }
     if (cur && !cur.paused) audio.play().then(hideSound).catch(() => {});
     document.removeEventListener('pointerdown', unlock);
     document.removeEventListener('keydown', unlock);
