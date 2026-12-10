@@ -487,7 +487,8 @@ import * as THREE from 'three';
       a.last = Date.now();
     }
     for (const [id, a] of remote) {
-      if (!seen.has(id)) { plaza.scene.remove(a.group); remote.delete(id); }
+      // a missed presence tick is not a goodbye: keep the avatar for a while so emotes still land on it
+      if (!seen.has(id) && Date.now() - (a.last || 0) > 12000) { plaza.scene.remove(a.group); remote.delete(id); }
     }
   }
 
@@ -548,8 +549,16 @@ import * as THREE from 'three';
     }
     if (d.type === 'emote') {
       if (d.id === pid) return;
-      const a = remote.get(d.id);
-      if (a) { floatEmoji(a.group, d.kind); animateBody(a.group, d.kind); }
+      let a = remote.get(d.id);
+      if (!a && window.FundayRelay && FundayRelay.state) {
+        // build the sender's avatar from their last known spot, so the emoji floats over them
+        try {
+          const st = FundayRelay.state() || {};
+          const pl = (st.players || []).find(x => x.id === d.id);
+          if (pl) { a = ensureRemote({ id: pl.id, name: pl.name, x: pl.x, z: pl.z, ry: pl.ry }); a.group.position.set(pl.x, 0, pl.z); a.last = Date.now(); }
+        } catch (_) {}
+      }
+      if (a) { a.last = Date.now(); floatEmoji(a.group, d.kind); animateBody(a.group, d.kind); }
       if (window.__bumpHype) window.__bumpHype(4);
       return;
     }
