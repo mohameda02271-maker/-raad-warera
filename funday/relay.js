@@ -15,6 +15,9 @@ window.FundayRelay = (function () {
   let client = null;
   let offset = 0;              // relay clock - local clock
   let lastMusic = null;
+  let lastRev = -1, lastAt = 0;          // monotonic ordering: older state never wins
+  // exactly one source of truth: only the DJ client (the one that unlocked with the code) publishes track state
+  function isDj() { try { return !!localStorage.getItem('fundayDj'); } catch (_) { return false; } }
   let lastVotes = null;
   let chatLog = [];
   const players = new Map();
@@ -110,6 +113,7 @@ window.FundayRelay = (function () {
   ];
   function seedPlaylist() {
     if (lastMusic) return;                      // a real document exists: never touch it
+    if (!isDj()) return;                        // listeners never publish track state
     if (!client || !client.connected) { setTimeout(seedPlaylist, 2000); return; }
     const doc = { playlist: DEFAULT_TRACKS, trackId: DEFAULT_TRACKS[0].id, paused: true, positionMs: 0, rev: 1, at: Date.now(), t: 'm' };
     client.publish(BASE + '/music', JSON.stringify(doc), { qos: 0, retain: true });
@@ -165,10 +169,11 @@ window.FundayRelay = (function () {
         emit('mod', { bans: [...bans] });
         pushState();
       } else if (leaf === 'music' && d.playlist) {
-        if (!lastMusic || (d.rev || 0) >= (lastMusic.rev || 0)) {
-          lastMusic = d;
-          setOffset(d.at);
-        }
+        const rv = Number(d.rev) || 0, at = Number(d.at) || 0;
+        if (rv < lastRev || (rv === lastRev && at <= lastAt)) return;   // stale or out of order: ignore
+        lastRev = rv; lastAt = at;
+        lastMusic = d;
+        setOffset(d.at);
       } else if (leaf === 'timeq') {
         // a client asked for the relay clock
         if (d.to && d.to !== myId && d.from) {
@@ -330,7 +335,10 @@ window.FundayRelay = (function () {
 
   // admin publishes the whole music document; clients read it retained
   function publishMusic(doc) {
-    const payload = Object.assign({}, doc, { at: Date.now(), rev: (doc.rev || 0) + 1, t: 'm' });
+    if (!isDj()) return Promise.resolve({ error: 'dj only' });
+    const rev = Math.max(Date.now(), lastRev + 1);   // wall-clock rev: comparable across clients
+    const payload = Object.assign({}, doc, { at: Date.now(), rev: rev, t: 'm' });
+    lastRev = rev; lastAt = payload.at;
     lastMusic = payload;
     offset = 0;
     if (mode === 'server') {
@@ -348,6 +356,7 @@ window.FundayRelay = (function () {
   }
 
   function adminCommand(cmd, code) {
+    if (mode === 'relay' && !isDj()) return Promise.resolve({ error: 'dj only' });
     if (mode === 'server') {
       return fetch('/api/admin/command', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-code': code },
@@ -395,5 +404,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

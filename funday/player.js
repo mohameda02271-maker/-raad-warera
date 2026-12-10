@@ -300,6 +300,8 @@
 
   audio.addEventListener('ended', () => {
     if (!cur || !cur.current) return;
+    // auto-advance is the DJ's job only: otherwise every listener publishes a different "next"
+    if (window.FundayRelay && FundayRelay.isDj && !FundayRelay.isDj()) return;
     if (window.__fundayMode === 'relay' && window.FundayRelay) {
       const w = voteWinner();
       if (w) FundayRelay.adminCommand({ action: 'play', id: w }, '');
