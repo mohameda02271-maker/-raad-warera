@@ -3447,40 +3447,131 @@ starsTick();
 
 // ---------------------------------------------------------------- poster boards: one image per board, correct aspect
 const posters = [];
-function makePoster(src, x, y, z, w, ry) {
-  const geo = new THREE.PlaneGeometry(1, 1);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.rotation.y = ry;
-  scene.add(m);
-  const frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: 0xd4a017, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
-  frame.position.set(x, y, z);
-  frame.rotation.y = ry;
-  frame.translateZ(-0.08);
-  scene.add(frame);
-  const entry = { mesh: m, frame, ready: false, src, w };
+// ---------------------------------------------------------------- billboard posters
+// Real lightbox panels: the image keeps its own aspect (black bars trimmed off), sits
+// inside a dark backing board with a neon edge that catches the bloom, and throws a soft
+// spill of light onto the floor. Hung flat on the side walls at readable height.
+function posterGlowTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,0.85)');
+  grd.addColorStop(0.45, 'rgba(255,255,255,0.28)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const POSTER_GLOW = posterGlowTexture();
+
+// cut the black borders off a poster so the art fills the panel
+function trimPoster(img) {
+  const cv = document.createElement('canvas');
+  cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d');
+  g.drawImage(img, 0, 0);
+  let x0 = 0, y0 = 0, x1 = img.width - 1, y1 = img.height - 1;
+  try {
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    const W = cv.width, H = cv.height;
+    const rowIn = (y) => {
+      let hit = 0;
+      for (let x = 0; x < W; x += 3) {
+        const i = (y * W + x) * 4;
+        if (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 > 24) hit++;
+      }
+      return hit > (W / 3) * 0.04;
+    };
+    const colIn = (x) => {
+      let hit = 0;
+      for (let y = 0; y < H; y += 3) {
+        const i = (y * W + x) * 4;
+        if (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 > 24) hit++;
+      }
+      return hit > (H / 3) * 0.04;
+    };
+    while (y0 < y1 && !rowIn(y0)) y0++;
+    while (y1 > y0 && !rowIn(y1)) y1--;
+    while (x0 < x1 && !colIn(x0)) x0++;
+    while (x1 > x0 && !colIn(x1)) x1--;
+  } catch (_) { x0 = 0; y0 = 0; x1 = img.width - 1; y1 = img.height - 1; }
+  const cw = Math.max(2, x1 - x0 + 1), ch = Math.max(2, y1 - y0 + 1);
+  const out = document.createElement('canvas');
+  out.width = cw; out.height = ch;
+  out.getContext('2d').drawImage(img, x0, y0, cw, ch, 0, 0, cw, ch);
+  return { canvas: out, ar: cw / ch };
+}
+
+function makeLightbox(src, o) {
+  const grp = new THREE.Group();
+  grp.position.set(o.x, o.y, o.z);
+  grp.rotation.y = o.ry;
+  scene.add(grp);
+
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.24),
+    new THREE.MeshStandardMaterial({ color: 0x120c22, roughness: 0.55, metalness: 0.6 }));
+  grp.add(board);
+
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  plane.position.z = 0.14;
+  grp.add(plane);
+
+  // neon edge: bright enough to catch the bloom pass
+  const neonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(o.neon[0], o.neon[1], o.neon[2]) });
+  const bars = [];
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.1), neonMat); grp.add(b); bars.push(b); }
+
+  // spill of light on the floor in front of the panel
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+    map: POSTER_GLOW, color: new THREE.Color(o.spillCol || 0xff8ce0), transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.62
+  }));
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.set(o.x + Math.sin(o.ry) * 3.4, 0.05, o.z + Math.cos(o.ry) * 3.4);
+  scene.add(spill);
+
+  const entry = { group: grp, mesh: plane, board, bars, spill, ready: false, src };
   posters.push(entry);
+
+  function fit(w, h) {
+    plane.scale.set(w, h, 1);
+    board.scale.set(w + 0.62, h + 0.62, 1);
+    const t = 0.17;                                   // bar thickness
+    const bw = w + 0.62, bh = h + 0.62;
+    bars[0].scale.set(bw, t, 1); bars[0].position.set(0, bh / 2, 0.13);
+    bars[1].scale.set(bw, t, 1); bars[1].position.set(0, -bh / 2, 0.13);
+    bars[2].scale.set(t, bh, 1); bars[2].position.set(-bw / 2, 0, 0.13);
+    bars[3].scale.set(t, bh, 1); bars[3].position.set(bw / 2, 0, 0.13);
+    spill.scale.set(w * 1.9, h * 1.5, 1);
+  }
+
   new THREE.TextureLoader().load(src, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    const ar = t.image.width / t.image.height;      // keep the real aspect, never stretch
-    m.material.map = t;
-    m.material.needsUpdate = true;
-    m.scale.set(w, w / ar, 1);
-    frame.scale.set(w * 1.05, (w / ar) * 1.05, 1);
+    const img = t.image;
+    const cut = trimPoster(img);
+    const tex = new THREE.CanvasTexture(cut.canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    plane.material.map = tex;
+    plane.material.needsUpdate = true;
+    let w = o.maxH * cut.ar, h = o.maxH;
+    if (w > o.maxW) { w = o.maxW; h = o.maxW / cut.ar; }
+    fit(w, h);
     entry.ready = true;
-  }, undefined, () => { m.visible = false; frame.visible = false; });
+  }, undefined, () => { grp.visible = false; spill.visible = false; });
   return entry;
 }
-// beside the stage, all facing the dance floor
+// flat on the side walls, facing into the plaza
 DEFERRED.push(function buildPosters() {
-  makePoster('img/guilty-carrot.jpg', -24, 11.5, -15.5, 19, 0.62);
-  makePoster('img/john-wick.jpg', 25.5, 12.0, -13.5, 12.5, -0.62);
-  makePoster('img/warrior.jpg', -27.5, 10.5, -1.5, 14, 0.95);
+  makeLightbox('img/guilty-carrot.jpg', { x: -23.0, y: 5.6, z: -13.5, ry: Math.PI / 2, maxW: 7.4, maxH: 7.4, neon: [2.3, 0.42, 1.8], spillCol: 0xff8ce0 });
+  makeLightbox('img/john-wick.jpg', { x: 23.0, y: 5.9, z: -13.0, ry: -Math.PI / 2, maxW: 6.4, maxH: 8.2, neon: [0.5, 1.9, 2.4], spillCol: 0x8ff2ff });
+  makeLightbox('img/warrior.jpg', { x: -23.0, y: 5.4, z: -4.0, ry: Math.PI / 2, maxW: 7.2, maxH: 7.2, neon: [1.6, 0.7, 2.4], spillCol: 0xb79cff });
 });
 window.__posters = posters;
 
