@@ -25,7 +25,7 @@
     font-family:"IBM Plex Sans Arabic","IBM Plex Mono",system-ui,sans-serif;color:#fff}
   #scene{display:block;width:100%;height:100%}
   .vignette{position:fixed;inset:0;pointer-events:none;
-    background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(3,1,10,.5) 100%);
+    background:radial-gradient(ellipse at 50% 46%,transparent 42%,rgba(3,1,10,.72) 100%);
     mix-blend-mode:multiply}
   .ui{position:fixed;inset:0;pointer-events:none;z-index:5}
 
@@ -869,10 +869,8 @@ const fixtureGlows = lights.map(l => {
 });
 
 // ---------------------------------------------------------------- ambient light
-const ambLight = new THREE.AmbientLight(0x2b1d4d, 0.9);
-scene.add(ambLight);
-const hemiLight = new THREE.HemisphereLight(0x4d2f92, 0x07040e, 0.55);
-scene.add(hemiLight);
+scene.add(new THREE.AmbientLight(0x2b1d4d, 0.8));
+scene.add(new THREE.HemisphereLight(0x4d2f92, 0x07040e, 0.5));
 
 const stageFill = new THREE.PointLight(0xff3ec8, 1.5, 90, 0);
 stageFill.position.set(0, 5, -11);
@@ -2252,36 +2250,6 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 addEventListener('resize', onResize);
 
-// ---------------------------------------------------------------- lighting levels + show master
-const LIGHT_LEVELS = {
-  calm:   { exp: 0.92, amb: 0.62, hemi: 0.40, bloom: 0.26, fog: 0.0026, vig: 0.42 },
-  normal: { exp: 1.10, amb: 1.05, hemi: 0.62, bloom: 0.34, fog: 0.0032, vig: 0.55 },
-  bright: { exp: 1.42, amb: 1.75, hemi: 0.95, bloom: 0.44, fog: 0.0022, vig: 0.20 }
-};
-const LIGHT_NAMES = { calm: 'هادي', normal: 'عادي', bright: 'منوّر' };
-let showLevel = 1;                 // master for lasers / strobes / smoke, set from the admin panel
-let prepartyDim = 1;
-function brightKey() {
-  const k = localStorage.getItem('fundayBright') || 'normal';
-  return LIGHT_LEVELS[k] ? k : 'normal';
-}
-function applyLight() {
-  const L = LIGHT_LEVELS[brightKey()];
-  renderer.toneMappingExposure = L.exp * prepartyDim;
-  ambLight.intensity = L.amb * prepartyDim;
-  hemiLight.intensity = L.hemi * prepartyDim;
-  bloom.strength = L.bloom;
-  if (scene.fog) scene.fog.density = L.fog;
-  const v = document.querySelector('.vignette');
-  if (v) v.style.opacity = String(L.vig);
-  document.body.dataset.bright = brightKey();
-}
-window.__setBright = function (k) { localStorage.setItem('fundayBright', k); applyLight(); };
-window.__getBright = brightKey;
-window.__setShow = function (v) { showLevel = Math.max(0, Math.min(1.6, Number(v) || 0)); };
-window.__getShow = function () { return showLevel; };
-applyLight();
-
 // edition label in the HUD
 {
   const el = document.getElementById('edition');
@@ -2640,7 +2608,7 @@ function updateShow(beat, kick, t, dt) {
   for (const B of beams) {
     const sp = t * B.speed + B.phase;
     B.tgt.position.set(Math.sin(sp) * 15.5 * B.dir, 0.12, 7.5 + Math.cos(sp * 0.62) * 11.5);
-    B.light.intensity = (2.6 + kick * 1.5 + bpop * 15) * showLevel;
+    B.light.intensity = 2.6 + kick * 1.5 + bpop * 15;
     const lp = B.light.position, tp = B.tgt.position;
     const dx = tp.x - lp.x, dy = tp.y - lp.y, dz = tp.z - lp.z;
     const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
@@ -2654,7 +2622,7 @@ function updateShow(beat, kick, t, dt) {
   // strobe on every 4th beat
   const ph = beat % 4;
   const strobeAmt = ph < 0.12 ? (1 - ph / 0.12) : 0;
-  strobe.intensity = strobeAmt * 7 * showLevel;
+  strobe.intensity = strobeAmt * 7;
   const fb = flashBoost > 0 ? Math.max(0, 1 - (performance.now() - flashBoostT) / 380) * flashBoost : 0;
   const flashAmt = Math.max(strobeAmt * (IS_TOUCH ? 0.05 : 0.11), fb * (IS_TOUCH ? 0.22 : 0.34));
   flashEl.style.opacity = flashAmt.toFixed(3);
@@ -3142,8 +3110,9 @@ starsTick();
   }, 1000);
   // calm dusk lighting: dim the show, keep the plaza walkable
   try {
-    prepartyDim = 0.72;
-    applyLight();
+    renderer.toneMappingExposure = 0.62;
+    scene.fog = new THREE.FogExp2(0x2a1c46, 0.012);
+    for (const B of (window.__beams || [])) if (B.light) B.light.intensity *= 0.4;
   } catch (_) {}
 })();
 

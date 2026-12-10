@@ -19,8 +19,6 @@
   .np .ss{font-size:10px;letter-spacing:.14em;color:#b7a6ff;margin-top:3px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .np .ss b{color:var(--cyan);font-weight:700}
-  .np .bright{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;padding:0 8px}
-  .np .blvl{font-family:"IBM Plex Sans Arabic",sans-serif;font-size:10px;font-weight:700;color:#ffe9b8;direction:rtl}
   .np button{pointer-events:auto;flex:0 0 auto;width:30px;height:30px;border-radius:9px;border:1px solid rgba(34,230,255,.45);
     background:rgba(34,230,255,.1);color:#9cf3ff;font-size:13px;line-height:1;cursor:pointer;
     display:grid;place-items:center}
@@ -44,8 +42,6 @@
     .np .eq{height:14px;width:16px}
     .np .eq i{width:3px}
     .np button{width:24px;height:24px;font-size:11px}
-    .np .bright{width:auto;padding:0 6px;gap:3px}
-    .np .blvl{font-size:9.5px}
   }
   body.touch .np .ss{display:none}
   `;
@@ -61,33 +57,13 @@
       <div class="tt">FUN DAY · الموسيقى</div>
       <div class="ss">LIVE SYNC · <b>OFFLINE</b></div>
     </div>
-    <button type="button" class="mute" title="mute">&#128266;</button>
-    <button type="button" class="bright" title="brightness"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffe9b8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg><span class="blvl">عادي</span></button>`;
+    <button type="button" class="mute" title="mute">&#128266;</button>`;
   document.body.appendChild(bar);
 
   const eq = [...bar.querySelectorAll('.eq i')];
   const titleEl = bar.querySelector('.tt');
   const subEl = bar.querySelector('.ss');
   const muteBtn = bar.querySelector('.mute');
-  const brightBtn = bar.querySelector('.bright');
-  const blvl = bar.querySelector('.blvl');
-  const BKEYS = ['calm', 'normal', 'bright'];
-  const BNAMES = { calm: 'هادي', normal: 'عادي', bright: 'منوّر' };
-  function paintBright() {
-    const k = (window.__getBright && window.__getBright()) || localStorage.getItem('fundayBright') || 'normal';
-    if (blvl) blvl.textContent = BNAMES[k] || 'عادي';
-    bar.dataset.bright = k;
-  }
-  if (brightBtn) brightBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const cur = (window.__getBright && window.__getBright()) || 'normal';
-    const next = BKEYS[(BKEYS.indexOf(cur) + 1) % BKEYS.length];
-    localStorage.setItem('fundayBright', next);
-    if (window.__setBright) window.__setBright(next);
-    paintBright();
-  });
-  paintBright();
-  setInterval(paintBright, 2000);
 
   const audio = new Audio();
   // iOS is happier playing a media element that is actually in the document

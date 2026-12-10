@@ -529,10 +529,6 @@ import * as THREE from 'three';
       if (a) popReaction(a.group, d.emoji);
       return;
     }
-    if (d.type === 'show') {
-      if (window.__setShow) window.__setShow(d.v);
-      return;
-    }
     if (d.type === 'stars') {
       if (window.__startStars) window.__startStars(d.seconds || 120);
       return;
