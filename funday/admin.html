@@ -114,6 +114,16 @@
     </div>
 
     <div class="card">
+      <h2>Room <span id="roomCount" style="color:#8b7cc0"></span></h2>
+      <div id="roomList"></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="banName" placeholder="اسم تمنعه" style="flex:1;min-width:140px" />
+        <button class="ghost" id="banBtn">منع الاسم</button>
+      </div>
+      <div class="hint" id="banHint">Kick بيطلّعه من الحفلة فوراً عند الكل. المنع بيمنع نفس الاسم لو رجع فتح الصفحة تاني.</div>
+    </div>
+
+    <div class="card">
       <h2>Add a song</h2>
       <div class="row" style="margin-bottom:10px">
         <input type="text" id="newTitle" placeholder="اسم الأغنية" style="flex:1;min-width:160px" />
@@ -168,9 +178,56 @@
     render();
   }
 
+  function renderRoom(s) {
+    const box = $('roomList');
+    const players = (s.players || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    $('roomCount').textContent = players.length ? '(' + players.length + ')' : '';
+    const sig = players.map(p => p.id + ':' + p.name).join('|');
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.innerHTML = '';
+    if (!players.length) {
+      const e = document.createElement('div');
+      e.className = 'hint';
+      e.textContent = 'مفيش حد في الحفلة دلوقتي';
+      box.appendChild(e);
+      return;
+    }
+    players.forEach(pl => {
+      const row = document.createElement('div');
+      row.className = 'track';
+      const n = document.createElement('div');
+      n.className = 'info';
+      const t = document.createElement('div');
+      t.className = 't';
+      t.textContent = pl.name || 'PLAYER';
+      n.appendChild(t);
+      row.appendChild(n);
+      const k = document.createElement('button');
+      k.className = 'ghost';
+      k.textContent = 'Kick';
+      k.addEventListener('click', () => {
+        FundayRelay.sendKick(pl.id, pl.name);
+        toast('طلع ' + (pl.name || ''));
+      });
+      const b = document.createElement('button');
+      b.className = 'ghost';
+      b.textContent = 'Ban';
+      b.addEventListener('click', () => {
+        FundayRelay.sendKick(pl.id, pl.name);
+        FundayRelay.sendBan(pl.name);
+        toast('منع ' + (pl.name || ''));
+      });
+      row.appendChild(k);
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+  }
+
   function render() {
     const s = state;
     if (!s) return;
+    renderRoom(s);
     const t = s.current;
     $('nowTitle').textContent = t ? t.title + (t.artist ? ' — ' + t.artist : '') : 'لا يوجد شيء يعمل';
     const pos = s.positionMs;
@@ -268,6 +325,15 @@
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
   $('plazaLink').textContent = here;
   $('adminLink').textContent = here + 'admin.html';
+
+  const banBtn = $('banBtn');
+  if (banBtn) banBtn.addEventListener('click', () => {
+    const v = ($('banName').value || '').trim();
+    if (!v) return;
+    FundayRelay.sendBan(v);
+    $('banName').value = '';
+    toast('منع ' + v);
+  });
 
   FundayRelay.on('state', s => { state = s; render(); });
   FundayRelay.ready.then(m => {

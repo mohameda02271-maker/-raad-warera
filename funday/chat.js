@@ -287,6 +287,24 @@ import * as THREE from 'three';
     }, 7000);
   }
 
+  /* ---------- moderation overlay ---------- */
+  let kicked = false;
+  function modOverlay(text, sub) {
+    let el = document.getElementById('modOverlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'modOverlay';
+      el.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(4,2,10,.94);text-align:center;padding:24px';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<div style="max-width:520px"><div style="font:700 34px \'IBM Plex Sans Arabic\',sans-serif;color:#fff;margin-bottom:10px"></div>' +
+                   '<div style="font:500 16px \'IBM Plex Sans Arabic\',sans-serif;color:#b9a9e6"></div></div>';
+    el.firstChild.firstChild.textContent = text;
+    el.firstChild.lastChild.textContent = sub || '';
+    el.style.display = 'grid';
+    document.querySelectorAll('.ch,.chbtn,.rxbar,.feed,.djbtn,.fsbtn').forEach(n => { n.style.display = 'none'; });
+  }
+
   /* ---------- reactions floating above avatars ---------- */
   const rxCache = new Map();
   const rxLive = [];
@@ -347,6 +365,7 @@ import * as THREE from 'three';
     const seen = new Set();
     for (const p of s.players || []) {
       if (p.id === pid) continue;
+      if (window.FundayRelay && FundayRelay.isBanned && FundayRelay.isBanned(p.name)) continue;
       const fresh = !seen.has(p.id) && !known.has(p.id);
       seen.add(p.id);
       if (fresh) {
@@ -374,6 +393,16 @@ import * as THREE from 'three';
     if (!window.FundayRelay) { setTimeout(connect, 150); return; }
     FundayRelay.on('state', apply);
     FundayRelay.on('event', onEvent);
+    FundayRelay.on('mod', m => {
+      if (m && m.bans && FundayRelay.isBanned(myName())) {
+        kicked = true;
+        modOverlay('\u0627\u0646\u062a \u0645\u062a\u0634\u0627\u0644 \u0645\u0646 \u0627\u0644\u062d\u0641\u0644\u0629', 'You were removed from this room');
+      }
+    });
+    if (FundayRelay.isBanned && FundayRelay.isBanned(myName())) {
+      kicked = true;
+      modOverlay('\u0627\u0646\u062a \u0645\u062a\u0634\u0627\u0644 \u0645\u0646 \u0627\u0644\u062d\u0641\u0644\u0629', 'You were removed from this room');
+    }
   }
 
   function announce(text, sub, color, big) {
@@ -390,6 +419,17 @@ import * as THREE from 'three';
       if (a) popReaction(a.group, d.emoji);
       return;
     }
+    if (d.type === 'kick') {
+      if (d.id === pid) {
+        kicked = true;
+        modOverlay('\u0627\u062a\u0634\u0627\u0644\u062a \u0645\u0646 \u0627\u0644\u062d\u0641\u0644\u0629', 'You were removed from the room');
+        return;
+      }
+      const a = remote.get(d.id);
+      if (a) { plaza.scene.remove(a.group); remote.delete(d.id); }
+      if (d.name) pushFeed('FUN DAY', '\u0637\u0644\u0639 ' + d.name);
+      return;
+    }
     if (d.type === 'join') {
       if (d.id === pid) return;
       announce('\u0648\u0635\u0644 ' + (d.name || 'PLAYER'), 'ON THE FLOOR', '#ff2fd0', true);
@@ -399,7 +439,7 @@ import * as THREE from 'three';
 
   let lastPos = 0;
   function presence() {
-    if (!plaza) return;
+    if (!plaza || kicked) return;
     const p = plaza.player;
     const now = Date.now();
     if (now - lastPos < 2200) return;
@@ -412,6 +452,7 @@ import * as THREE from 'three';
   let lastSend = 0;
 
   function send() {
+    if (kicked) return;
     const text = input.value.trim();
     if (!text) return;
     input.value = '';

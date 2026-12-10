@@ -11,6 +11,7 @@ window.FundayRelay = (function () {
   const RELAY_URL = 'wss://broker.hivemq.com:8884/mqtt';
 
   let mode = 'probe';
+  const bans = new Set();
   let client = null;
   let offset = 0;              // relay clock - local clock
   let lastMusic = null;
@@ -119,6 +120,13 @@ window.FundayRelay = (function () {
         emit('chat', d);
       } else if (leaf === 'evt' && d.type) {
         emit('event', d);
+      } else if (leaf === 'kick' && d.id) {
+        emit('event', { type: 'kick', id: d.id, name: d.name, ts: d.ts });
+      } else if (leaf === 'ban' && d.names) {
+        bans.clear();
+        for (const n of d.names) bans.add(String(n).toLowerCase());
+        emit('mod', { bans: [...bans] });
+        pushState();
       } else if (leaf === 'music' && d.playlist) {
         if (!lastMusic || (d.rev || 0) >= (lastMusic.rev || 0)) {
           lastMusic = d;
@@ -172,6 +180,31 @@ window.FundayRelay = (function () {
     if (client && client.connected) client.publish(BASE + '/evt', JSON.stringify(ev), { qos: 0 });
     return Promise.resolve(ev);
   }
+
+  function sendKick(id, name) {
+    const msg = { t: 'k', id, name: name || '', ts: Date.now() };
+    if (mode === 'server') {
+      return fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'kick' }, msg)) }).catch(() => {});
+    }
+    if (client && client.connected) client.publish(BASE + '/kick', JSON.stringify(msg), { qos: 0 });
+    return Promise.resolve(msg);
+  }
+
+  function sendBan(name) {
+    const n = String(name || '').trim();
+    if (!n) return Promise.resolve({ error: 'empty' });
+    bans.add(n.toLowerCase());
+    const msg = { t: 'b', names: [...bans], ts: Date.now() };
+    if (mode === 'server') {
+      return fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type: 'ban' }, msg)) }).catch(() => {});
+    }
+    if (client && client.connected) client.publish(BASE + '/ban', JSON.stringify(msg), { qos: 0, retain: true });
+    emit('mod', { bans: [...bans] });
+    return Promise.resolve(msg);
+  }
+
+  function isBanned(name) { return bans.has(String(name || '').trim().toLowerCase()); }
+  function getBans() { return [...bans]; }
 
   function sendChat(p) {
     myId = p.id;
@@ -251,5 +284,5 @@ window.FundayRelay = (function () {
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, sendPresence, sendChat, sendEvent, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, sendPresence, sendChat, sendEvent, sendKick, sendBan, isBanned, getBans, publishMusic, adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();
