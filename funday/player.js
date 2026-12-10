@@ -209,12 +209,45 @@
     ytFrame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
     ytFrame.setAttribute('allowfullscreen', '');
     ytFrame.setAttribute('title', 'YouTube track');
-    ytFrame.src = 'https://www.youtube.com/embed/' + vid + '?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=' + origin;
+    // vq=tiny asks for 144p; the player is asked again through the API once it is ready
+    ytFrame.src = 'https://www.youtube.com/embed/' + vid + '?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&vq=tiny&origin=' + origin;
     ytWrap.appendChild(ytFrame);
     ytWrap.classList.add('on');
     ytId = vid;
     ytPausedSent = null;
+    window.__ytQuality = null;
+    setTimeout(ytForceQuality, 1500);
+    setTimeout(ytForceQuality, 4000);
   }
+  let ytLastQualityAsk = 0;
+  function ytForceQuality() {
+    if (!ytFrame) return;
+    ytLastQualityAsk = Date.now();
+    try {
+      ytCmd('setPlaybackQualityRange', ['tiny', 'tiny']);
+      ytCmd('setPlaybackQuality', ['tiny']);
+    } catch (_) {}
+    // if it refuses tiny, ask for small (240p) once, and record what it says
+    setTimeout(() => {
+      const q = window.__ytQuality;
+      if (q && q !== 'tiny' && q !== 'small') {
+        try { ytCmd('setPlaybackQuality', ['small']); } catch (_) {}
+      }
+    }, 1600);
+  }
+  // read back what YouTube actually chose
+  addEventListener('message', (e) => {
+    const org = String(e.origin || '');
+    if (!/^https?:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(org)) return;
+    let d = e.data;
+    try { if (typeof d === 'string') d = JSON.parse(d); } catch (_) { return; }
+    if (!d || d.event !== 'infoDelivery' || !d.info) return;
+    if (d.info.playbackQuality) {
+      window.__ytQuality = d.info.playbackQuality;
+      window.__ytQualityAt = Date.now();
+    }
+    if (d.info.playerState === 1 && Date.now() - ytLastQualityAsk > 3000) ytForceQuality();
+  });
   function ytHide() {
     ytWrap.classList.remove('on');
     ytWrap.innerHTML = '';
@@ -233,7 +266,7 @@
     setTimeout(go, 900);
     setTimeout(go, 2200);
   }
-  window.__yt = { id: () => ytId, visible: () => ytWrap.classList.contains('on'), frame: () => !!ytFrame };
+  window.__yt = { id: () => ytId, visible: () => ytWrap.classList.contains('on'), frame: () => !!ytFrame, quality: () => window.__ytQuality || null, forceQuality: ytForceQuality };
 
   let offset = 0;            // serverNow - clientNow
   let cur = null;            // current state snapshot
