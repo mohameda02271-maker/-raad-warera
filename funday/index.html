@@ -160,6 +160,13 @@
     background:linear-gradient(140deg,var(--cyan),var(--violet) 60%,var(--pink));
     box-shadow:0 0 26px rgba(139,92,255,.55)}
   .entry button:active{transform:scale(.98)}
+  .looks{display:flex;flex-direction:column;gap:7px;margin:2px 0 8px;align-items:center}
+  .lookrow{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,.25)}
+  .sw.on{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.7)}
+  .lktog{font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;padding:6px 11px;border-radius:10px;
+    border:1px solid rgba(139,92,255,.45);background:rgba(20,10,40,.7);color:#cfc0f2;cursor:pointer;direction:rtl}
+  .lktog.on{background:linear-gradient(160deg,rgba(255,47,208,.85),rgba(139,92,255,.85));color:#0a0416;font-weight:800}
   .entry-sub{font-size:12px;letter-spacing:.02em;color:#b9a8e8;margin:-2px 0 6px;text-align:center;direction:rtl}
   #entryMute{background:rgba(20,10,40,.72);border:1px solid rgba(139,92,255,.45);color:#d9c9ff;
     border-radius:11px;padding:7px 12px;font-size:12px;font-family:inherit;cursor:pointer;margin:2px 0 8px;direction:rtl}
@@ -230,6 +237,13 @@
     <input id="nameInput" maxlength="16" placeholder="اسمك هنا" autocomplete="off" spellcheck="false" />
     <div class="crews" id="crews"></div>
     <button id="enterBtn">ادخل الحفلة</button>
+    <div class="looks" id="looks">
+      <div class="lookrow" id="lookCols"></div>
+      <div class="lookrow">
+        <button class="lktog" id="lkGlasses" type="button">🕶 نضارة</button>
+        <button class="lktog" id="lkGlow" type="button">✨ جلو نيون</button>
+      </div>
+    </div>
     <div class="entry-sub">شات مكتوب · مزيكا لايف · رقص · ميني جيمز</div>
     <button id="entryMute" type="button" aria-label="sound">🔊 الصوت شغال</button>
     <div class="entry-note">كل خميس 8 مساءً · الاسم بيتحفظ على جهازك ويظهر فوق الأفاتار بتاعك</div>
@@ -1511,6 +1525,24 @@ pBox(pHead, 0.13, 0.04, 0.03, 0, -0.1, 0.23, matPDark);
 pBox(pHead, 0.46, 0.12, 0.46, 0, 0.27, 0, matPNeon);
 pBox(pHead, 0.44, 0.04, 0.2, 0, 0.2, 0.26, matPNeon);
 
+// sunglasses (optional) and a neon glow ring (optional)
+const pGlasses = new THREE.Group();
+pGlasses.position.set(0, 0.06, 0.23);
+pHead.add(pGlasses);
+pBox(pGlasses, 0.16, 0.1, 0.03, -0.1, 0, 0, matPDark);
+pBox(pGlasses, 0.16, 0.1, 0.03, 0.1, 0, 0, matPDark);
+pBox(pGlasses, 0.05, 0.03, 0.03, 0, 0, 0, matPDark);
+pGlasses.visible = false;
+
+const pGlow = new THREE.Mesh(
+  new THREE.TorusGeometry(0.5, 0.045, 10, 28),
+  new THREE.MeshBasicMaterial({ color: 0x22e6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+pGlow.position.y = 1.0;
+pGlow.rotation.x = Math.PI / 2;
+player.add(pGlow);
+pGlow.visible = false;
+
 // arms (groups so they swing from the shoulder)
 const pArmL = new THREE.Group();
 pArmL.position.set(-0.4, 1.56, 0);
@@ -2158,6 +2190,40 @@ window.__crewColour = function (id) { const c = CREWS.find(x => x.id === id); re
 })();
 
 const nameInput = document.getElementById('nameInput');
+const LOOK_COLS = ['#eaf1ff', '#ff2fd0', '#22e6ff', '#ffd23f', '#3dffa2', '#ff7a3d'];
+function getLook() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem('fundayLook') || '{}') || {}; } catch (_) { o = {}; }
+  return { col: o.col || LOOK_COLS[0], glasses: !!o.glasses, glow: !!o.glow };
+}
+function applyLook(o) {
+  window.__look = o;
+  if (matPJacket) matPJacket.color.set(o.col);
+  if (matPNeon) matPNeon.color.set(o.col);
+  if (pGlasses) pGlasses.visible = !!o.glasses;
+  if (pGlow) { pGlow.visible = !!o.glow; pGlow.material.color.set(o.col); }
+  const lc = document.getElementById('lookCols');
+  if (lc) for (const sw of lc.children) sw.classList.toggle('on', sw.dataset.col === o.col);
+  const g1 = document.getElementById('lkGlasses'), g2 = document.getElementById('lkGlow');
+  if (g1) g1.classList.toggle('on', !!o.glasses);
+  if (g2) g2.classList.toggle('on', !!o.glow);
+}
+(function buildLookUI() {
+  const cols = document.getElementById('lookCols');
+  if (!cols) return;
+  for (const c of LOOK_COLS) {
+    const b = document.createElement('div');
+    b.className = 'sw';
+    b.dataset.col = c;
+    b.style.background = c;
+    b.addEventListener('click', () => { const o = getLook(); o.col = c; localStorage.setItem('fundayLook', JSON.stringify(o)); applyLook(o); });
+    cols.appendChild(b);
+  }
+  document.getElementById('lkGlasses').addEventListener('click', () => { const o = getLook(); o.glasses = !o.glasses; localStorage.setItem('fundayLook', JSON.stringify(o)); applyLook(o); });
+  document.getElementById('lkGlow').addEventListener('click', () => { const o = getLook(); o.glow = !o.glow; localStorage.setItem('fundayLook', JSON.stringify(o)); applyLook(o); });
+  applyLook(getLook());
+})();
+
 const entryMute = document.getElementById('entryMute');
 function paintEntryMute() {
   const muted = localStorage.getItem('fundayMuted') === '1';

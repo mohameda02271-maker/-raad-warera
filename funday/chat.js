@@ -217,10 +217,11 @@ import * as THREE from 'three';
   /* ---------- remote avatars ---------- */
   const remote = new Map();
 
-  function makeAvatar(name, colorHex) {
+  function makeAvatar(name, colorHex, look) {
     const g = new THREE.Group();
     const col = new THREE.Color(colorHex);
-    const jacket = new THREE.MeshStandardMaterial({ color: 0xe7edff, roughness: 0.45, metalness: 0.2, emissive: col.clone().multiplyScalar(0.35), emissiveIntensity: 1 });
+    const lk = look || {};
+    const jacket = new THREE.MeshStandardMaterial({ color: lk.col || 0xe7edff, roughness: 0.45, metalness: 0.2, emissive: col.clone().multiplyScalar(0.35), emissiveIntensity: 1 });
     const neon = new THREE.MeshBasicMaterial({ color: col });
     const dark = new THREE.MeshBasicMaterial({ color: 0x101426 });
     const skin = new THREE.MeshStandardMaterial({ color: 0xe6b389, roughness: 0.8 });
@@ -238,6 +239,23 @@ import * as THREE from 'three';
       leg.position.set(0.15 * s, 0.34, 0); g.add(leg);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.18), jacket);
       arm.position.set(0.4 * s, 1.0, 0); g.add(arm);
+    }
+    if (lk.glasses) {
+      for (const s2 of [-1, 1]) {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.03), dark);
+        lens.position.set(0.1 * s2, 1.68, 0.23); g.add(lens);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.03), dark);
+      bridge.position.set(0, 1.68, 0.23); g.add(bridge);
+    }
+    if (lk.glow) {
+      const glowRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.5, 0.045, 10, 28),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(lk.col || colorHex), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      glowRing.position.y = 1.0;
+      glowRing.rotation.x = Math.PI / 2;
+      g.add(glowRing);
     }
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.55, 0.78, 32),
@@ -275,7 +293,7 @@ import * as THREE from 'three';
       let h = 0;
       for (let i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) % 9973;
       const crewCol = p.mu && window.__crewColour ? window.__crewColour(p.mu) : null;
-      a = { group: makeAvatar(p.name || 'PLAYER', crewCol || COLORS[h % COLORS.length]), bubble: null, bubbleUntil: 0, last: 0, mu: p.mu || null };
+      a = { group: makeAvatar(p.name || 'PLAYER', crewCol || COLORS[h % COLORS.length], p.lk), bubble: null, bubbleUntil: 0, last: 0, mu: p.mu || null };
       plaza.scene.add(a.group);
       remote.set(p.id, a);
     }
@@ -539,7 +557,7 @@ import * as THREE from 'three';
     lastPos = now;
     if (window.FundayRelay) {
       const crew = window.__myCrew ? window.__myCrew() : null;
-      FundayRelay.sendPresence({ id: pid, name: myName(), mu: crew ? crew.id : '', x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
+      FundayRelay.sendPresence({ id: pid, name: myName(), mu: crew ? crew.id : '', lk: window.__look || null, x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), ry: +p.rotation.y.toFixed(2) });
     }
   }
 
