@@ -2845,6 +2845,9 @@ let t = 0;
 const portraitQuery = window.matchMedia('(orientation: portrait)');
 function portraitBlocked() { return IS_TOUCH && portraitQuery.matches; }
 
+// fps readout state must exist before the first frame (declaring it later caused a TDZ crash)
+let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
+
 function animate() {
   const dt = Math.min(0.05, clock.getDelta());
   // on phones the plaza only runs in landscape
@@ -3613,7 +3616,7 @@ DEFERRED.push(function buildVictory() {
 })();
 
 // optional on-screen frame rate (?fps=1) so a real phone can report its own number
-let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
+fpsT0 = performance.now();
 try {
   if (new URLSearchParams(location.search).get('fps') === '1') {
     fpsEl = document.createElement('div');
