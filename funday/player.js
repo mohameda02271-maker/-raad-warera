@@ -235,7 +235,7 @@
   cineEl.innerHTML = '<video class="cine-v" playsinline preload="metadata"></video><div class="cine-tag">CINEMA</div>';
   try { document.body.appendChild(cineEl); } catch (_) {}
   const cineV = cineEl.querySelector('video');
-  let cineOn = false, cineUrl = '', hallMode = 'party';
+  let cineOn = false, cineUrl = '', hallMode = 'party', cineStallSince = 0, cineLastNudge = 0;
   window.__cinema = {
     on: () => cineOn, url: () => cineUrl, t: () => (cineV.currentTime || 0),
     paused: () => cineV.paused, ready: () => cineV.readyState, el: () => cineEl
@@ -1054,6 +1054,15 @@
       return;
     }
     if (cineV.paused) cineV.play().then(hideSound).catch(() => askSound());
+    // a film that never loads must not sit there black: nudge the element back to life
+    if (cineV.readyState === 0) {
+      if (!cineStallSince) cineStallSince = Date.now();
+      else if (Date.now() - cineStallSince > 8000 && Date.now() - cineLastNudge > 8000) {
+        cineLastNudge = Date.now();
+        try { cineV.load(); } catch (_) {}
+        cineV.play().catch(() => {});
+      }
+    } else { cineStallSince = 0; }
     // small drift is corrected with the rate, never with a seek; the DJ never corrects
     const dj = !!(window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj());
     const drift = tSec - (cineV.currentTime || 0);
