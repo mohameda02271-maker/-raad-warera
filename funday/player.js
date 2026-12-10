@@ -412,8 +412,10 @@
       hallMode = s.hall;
       if (window.__hall && window.__hall.setMode) window.__hall.setMode(s.hall);
     }
-    applyCinema(s.cinema);
-    if (cineOn || hallMode === 'cinema') {
+    // the film only exists inside the hall: a stale cinema doc must never hold the
+    // music hostage in party mode (that is how a room goes silent)
+    applyCinema(hallMode === 'cinema' ? s.cinema : null);
+    if (cineOn) {
       // the film owns the sound: the music element stands down, its clock keeps running
       if (!audio.paused) { try { audio.pause(); } catch (_) {} }
       render();
