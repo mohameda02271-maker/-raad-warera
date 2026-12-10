@@ -18,6 +18,8 @@ window.FundayRelay = (function () {
   let lastMusic = null;
   let lastRev = -1, lastAt = 0;
   let lastCinema = null;                  // cinema mode: one film for the whole room
+  let lastHall = null;                    // which room the whole party is in: party | cinema
+  let lastHallRev = -1, lastHallAt = 0;
   let lastCineRev = -1, lastCineAt = 0;          // monotonic ordering: older state never wins
   // exactly one source of truth: only the DJ client (the one that unlocked with the code) publishes track state
   function isDj() { try { return !!localStorage.getItem('fundayDj'); } catch (_) { return false; } }
@@ -58,6 +60,7 @@ window.FundayRelay = (function () {
       positionMs: musicPosition(m),
       current: cur,
       playlist: pl,
+      hall: hallSnapshot(),
       cinema: cinemaSnapshot(),
       chat: chatLog.slice(-12),
       players: activePlayers(),
@@ -69,6 +72,10 @@ window.FundayRelay = (function () {
     if (!c) return 0;
     if (c.paused) return Math.max(0, Number(c.positionMs) || 0);
     return Math.max(0, (Number(c.positionMs) || 0) + (Date.now() + offset) - (Number(c.at) || Date.now()));
+  }
+
+  function hallSnapshot() {
+    return { hall: (lastHall && lastHall.mode) || 'party', rev: (lastHall && lastHall.rev) || 0 };
   }
 
   function cinemaSnapshot() {
@@ -169,6 +176,11 @@ window.FundayRelay = (function () {
         lastRev = rv; lastAt = at;
         lastMusic = d;
         if (Date.now() - at < 5000) setOffset(d.at);   // only a fresh publish carries the relay clock
+      } else if (leaf === 'hall' && d.mode) {
+        const rv = Number(d.rev) || 0, at = Number(d.at) || 0;
+        if (rv < lastHallRev || (rv === lastHallRev && at <= lastHallAt)) return;
+        lastHallRev = rv; lastHallAt = at;
+        lastHall = d;
       } else if (leaf === 'cinema' && d.url !== undefined) {
         const rv = Number(d.rev) || 0, at = Number(d.at) || 0;
         if (rv < lastCineRev || (rv === lastCineRev && at <= lastCineAt)) return;   // stale never wins
@@ -457,10 +469,21 @@ window.FundayRelay = (function () {
     return publishCinema(doc);
   }
 
+  // the admin picks the room everyone is in: the plaza, or the cinema hall
+  function setHall(which) {
+    if (which !== 'cinema' && which !== 'party') return Promise.resolve({ error: 'bad mode' });
+    if (mode === 'relay' && !isDj()) return Promise.resolve({ error: 'dj only' });
+    const doc = { mode: which, rev: Date.now(), at: Date.now() };
+    lastHall = doc; lastHallRev = doc.rev; lastHallAt = doc.at;
+    if (client && client.connected) client.publish(BASE + '/hall', JSON.stringify(doc), { qos: 0, retain: true });
+    pushState(true);
+    return Promise.resolve({ ok: true, hall: which });
+  }
+
   function state() { return snapshot(); }
   function getMode() { return mode; }
   function getRoom() { return ROOM; }
   function getClient() { return client; }
 
-  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getOffset: () => offset };
 })();

@@ -2197,6 +2197,10 @@ const playerVel = new THREE.Vector3();
 let facing = 0;
 let walkPhase = 0;
 
+// party mode is flat; the cinema hall rakes its rows, so the floor height follows z
+let HALL_GROUND = null;
+function groundY(z) { return HALL_GROUND ? HALL_GROUND(z) : 0; }
+
 const BOUNDS = { x: 34, zMin: -9.4, zMax: 30 };
 
 function updatePlayer(dt, beat, time) {
@@ -2236,7 +2240,8 @@ function updatePlayer(dt, beat, time) {
   // gravity / jump
   vy -= 22 * dt;
   player.position.y += vy * dt;
-  if (player.position.y <= 0) { player.position.y = 0; vy = 0; grounded = true; }
+  const gy = groundY(player.position.z);
+  if (player.position.y <= gy) { player.position.y = gy; vy = 0; grounded = true; }
 
   // turn towards movement
   let d = facing - player.rotation.y;
@@ -2859,6 +2864,213 @@ function portraitBlocked() { return IS_TOUCH && portraitQuery.matches; }
 // fps readout state must exist before the first frame (declaring it later caused a TDZ crash)
 let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
 
+// ---------------------------------------------------------------- cinema hall
+// A second room, built far down +z so party mode is untouched. Warm auditorium:
+// raked rows of seats, lit step edges, wall sconces, and the film on a real screen
+// that throws light onto the front rows. Everything is boxes, three lights, one
+// instanced seat mesh, so the lowest preset on a phone still runs it.
+const HALL = (function () {
+  const HZ = 520;
+  const ROOM_W = 19, ROOM_D = 30, ROOM_H = 9.2;
+  const SCREEN_W = 15.4, SCREEN_H = SCREEN_W * 9 / 16;
+  const ROWS = 9, ROW0 = 7.4, ROW_GAP = 1.95, RAKE = 0.26;
+  const SEAT_X = [-7.0, -5.8, -4.6, -3.4, -2.2, 2.2, 3.4, 4.6, 5.8, 7.0];
+
+  const g = new THREE.Group();
+  g.visible = false;
+  scene.add(g);
+
+  const matFloor = new THREE.MeshStandardMaterial({ color: 0x1b1316, roughness: 0.93, metalness: 0.05 });
+  const matWall = new THREE.MeshStandardMaterial({ color: 0x241a20, roughness: 0.96 });
+  const matCeil = new THREE.MeshStandardMaterial({ color: 0x140e12, roughness: 1 });
+  const matSeat = new THREE.MeshStandardMaterial({ color: 0x4c1f26, roughness: 0.7, metalness: 0.08 });
+  const matStep = new THREE.MeshStandardMaterial({ color: 0x271b20, roughness: 0.9 });
+  const matTrim = new THREE.MeshStandardMaterial({ color: 0x3a2a24, roughness: 0.6, metalness: 0.25 });
+  const matWarm = new THREE.MeshBasicMaterial({ color: 0xffd7a6 });
+  const matSconce = new THREE.MeshBasicMaterial({ color: 0xffc182 });
+
+  function box(w, h, d, m, x, y, z) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  }
+
+  // floor, ceiling, four walls
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), matFloor);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, HZ + ROOM_D / 2);
+  g.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), matCeil);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(0, ROOM_H, HZ + ROOM_D / 2);
+  g.add(ceil);
+  box(0.3, ROOM_H, ROOM_D, matWall, -ROOM_W / 2, ROOM_H / 2, HZ + ROOM_D / 2);
+  box(0.3, ROOM_H, ROOM_D, matWall, ROOM_W / 2, ROOM_H / 2, HZ + ROOM_D / 2);
+  box(ROOM_W, ROOM_H, 0.3, matWall, 0, ROOM_H / 2, HZ + ROOM_D);
+  box(ROOM_W, ROOM_H, 0.3, matWall, 0, ROOM_H / 2, HZ - 0.15);
+
+  // the screen: dark frame, the picture plane, a warm halo behind it
+  box(SCREEN_W + 1.2, SCREEN_H + 1.2, 0.3, matTrim, 0, 1.35 + SCREEN_H / 2, HZ + 0.16);
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x0d0b10 });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), screenMat);
+  screen.position.set(0, 1.35 + SCREEN_H / 2, HZ + 0.34);
+  g.add(screen);
+
+  // idle card on the screen when no film is running
+  function idleTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 640; cv.height = 360;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#0b0910'; x.fillRect(0, 0, 640, 360);
+    const gr = x.createRadialGradient(320, 180, 20, 320, 180, 330);
+    gr.addColorStop(0, 'rgba(255,196,140,0.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 640, 360);
+    x.fillStyle = '#ffd9b0'; x.textAlign = 'center';
+    x.font = '800 30px "IBM Plex Mono", monospace';
+    x.fillText('CINEMA', 320, 168);
+    x.fillStyle = 'rgba(255,217,176,0.62)';
+    x.font = '700 17px "IBM Plex Mono", monospace';
+    x.fillText('الفيلم قريباً', 320, 205);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const idleTex = idleTexture();
+  screenMat.map = idleTex; screenMat.needsUpdate = true;
+
+  // light: screen spill on the front rows, a dim warm fill at the back
+  const spill = new THREE.PointLight(0xffe3c2, 3.2, 36, 2);
+  spill.position.set(0, 3.4, HZ + 3.6);
+  g.add(spill);
+  g.add(new THREE.AmbientLight(0x4a3230, 0.72));
+  const fill = new THREE.PointLight(0xffb27a, 0.5, 44, 2);
+  fill.position.set(0, ROOM_H - 1.3, HZ + ROOM_D - 5);
+  g.add(fill);
+
+  // raked rows: a step per row with a lit edge, seats instanced on top
+  const seatGeo = new THREE.BoxGeometry(1.02, 0.52, 0.88);
+  const seats = new THREE.InstancedMesh(seatGeo, matSeat, ROWS * SEAT_X.length);
+  seats.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  const m4 = new THREE.Matrix4();
+  let si = 0;
+  for (let r = 0; r < ROWS; r++) {
+    const y = 0.1 + r * RAKE;
+    const z = HZ + ROW0 + r * ROW_GAP;
+    box(ROOM_W - 1.4, y, ROW_GAP, matStep, 0, y / 2, z + ROW_GAP / 2);      // the step
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W - 2.0, 0.07), matWarm);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(0, y + 0.014, z - 0.22);
+    g.add(strip);
+    for (let c = 0; c < SEAT_X.length; c++) {
+      m4.makeTranslation(SEAT_X[c], y + 0.26, z);
+      seats.setMatrixAt(si++, m4);
+    }
+  }
+  seats.instanceMatrix.needsUpdate = true;
+  g.add(seats);
+
+  // aisle runners down the middle and along both walls
+  [[0, 3.0], [-ROOM_W / 2 + 0.9, 1.1], [ROOM_W / 2 - 0.9, 1.1]].forEach(([x, w]) => {
+    const runner = new THREE.Mesh(new THREE.PlaneGeometry(w, ROOM_D - 6), new THREE.MeshBasicMaterial({ color: 0x53372c }));
+    runner.rotation.x = -Math.PI / 2;
+    runner.position.set(x, 0.02, HZ + ROOM_D / 2 - 1);
+    g.add(runner);
+  });
+
+  // wall sconces, two heights, both sides
+  const sconceGeo = new THREE.BoxGeometry(0.16, 0.5, 0.34);
+  const sconces = new THREE.InstancedMesh(sconceGeo, matSconce, 24);
+  let ci = 0;
+  for (const side of [-1, 1]) {
+    for (const hy of [3.1, 5.9]) {
+      for (let k = 0; k < 6; k++) {
+        m4.makeTranslation(side * (ROOM_W / 2 - 0.22), hy, HZ + 4.5 + k * 4.4);
+        sconces.setMatrixAt(ci++, m4);
+      }
+    }
+  }
+  sconces.instanceMatrix.needsUpdate = true;
+  g.add(sconces);
+
+  // exit signs at the back corners
+  box(1.5, 0.42, 0.1, matWarm, -ROOM_W / 2 + 1.6, 3.3, HZ + ROOM_D - 0.35);
+  box(1.5, 0.42, 0.1, matWarm, ROOM_W / 2 - 1.6, 3.3, HZ + ROOM_D - 0.35);
+
+  // ---- the floor height under a given z (party mode is flat)
+  function hallGround(z) {
+    const r = Math.floor((z - (HZ + ROW0) + 0.55) / ROW_GAP);
+    if (r < 0) return 0;
+    return 0.1 + Math.min(ROWS - 1, r) * RAKE;
+  }
+  HALL_GROUND = hallGround;
+
+  // ---- film: one video element becomes the screen texture
+  let filmEl = null, filmTex = null;
+  function setFilm(video) {
+    if (video === filmEl) return;
+    filmEl = video;
+    if (!video) {
+      screenMat.map = idleTex; screenMat.color.set(0xffffff); screenMat.needsUpdate = true;
+      spill.intensity = 1.1;
+      return;
+    }
+    if (!filmTex) {
+      filmTex = new THREE.VideoTexture(video);
+      filmTex.colorSpace = THREE.SRGBColorSpace;
+      filmTex.minFilter = THREE.LinearFilter;
+      filmTex.magFilter = THREE.LinearFilter;
+      filmTex.generateMipmaps = false;
+    }
+    screenMat.map = filmTex; screenMat.color.set(0xffffff); screenMat.needsUpdate = true;
+  }
+
+  // ---- mode: the admin moves the whole room between the plaza and the hall
+  let hallMode = 'party';
+  function setMode(m) {
+    const next = m === 'cinema' ? 'cinema' : 'party';
+    if (next === hallMode) return hallMode;
+    hallMode = next;
+    g.visible = hallMode === 'cinema';
+    if (hallMode === 'cinema') {
+      BOUNDS.x = ROOM_W / 2 - 1.7;
+      BOUNDS.zMin = HZ + 2.8;
+      BOUNDS.zMax = HZ + ROOM_D - 1.6;
+      player.position.set(0, hallGround(HZ + ROOM_D - 3), HZ + ROOM_D - 3);
+      facing = Math.PI;            // face the screen
+      camYaw = 0; camPitch = 0.17; camDist = 6.4;
+      player.rotation.y = Math.PI;
+      if (window.__fundayPlayer) window.__fundayPlayer.hall = 'cinema';
+    } else {
+      BOUNDS.x = 34; BOUNDS.zMin = -9.4; BOUNDS.zMax = 30;
+      player.position.set(0, 0, 11);
+      facing = 0; camYaw = 0; camPitch = IS_SMALL ? 0.26 : 0.3; camDist = 8.8;
+      player.rotation.y = 0;
+      if (window.__fundayPlayer) window.__fundayPlayer.hall = 'party';
+    }
+    return hallMode;
+  }
+
+  // ---- per-frame: the crowd stands on the steps, and the screen breathes
+  function tick() {
+    if (hallMode !== 'cinema') return;
+    const rem = (window.__chat && window.__chat.remote) ? window.__chat.remote : null;
+    if (rem) {
+      for (const a of rem.values()) {
+        if (!a || !a.group) continue;
+        a.group.position.y = hallGround(a.group.position.z);
+      }
+    }
+    if (filmEl && !filmEl.paused) spill.intensity = 2.9 + Math.sin(t * 1.7) * 0.25;
+  }
+
+  if (window.FundayRelay) FundayRelay.on('state', s => { if (s && s.hall) setMode(s.hall); });
+
+  const api = { setMode, mode: () => hallMode, setFilm, tick, groundY: hallGround, group: g, screen, screenMat, spill };
+  window.__hall = api;
+  return api;
+})();
+
 function animate() {
   const dt = Math.min(0.05, clock.getDelta());
   // on phones the plaza only runs in landscape
@@ -2870,6 +3082,7 @@ function animate() {
   updatePlayer(dt, beat, t);
   updateCrowd(beat, t);
   updateCamera(dt);
+  if (window.__hall) window.__hall.tick();
 
   // lights sweep + pulse
   for (let i = 0; i < lights.length; i++) {

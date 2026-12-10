@@ -213,6 +213,7 @@
     'aspect-ratio:16/9;z-index:36;display:none;border-radius:10px;overflow:hidden;background:#000;',
     'box-shadow:0 18px 60px rgba(0,0,0,.62),0 0 0 1px rgba(190,170,255,.28)}',
     '.cine.on{display:block}',
+    '.cine.cine-off{display:block;left:-40px;top:auto;bottom:-40px;width:6px;height:6px;opacity:.02;transform:none;pointer-events:none;z-index:-1}',
     '.cine video{width:100%;height:100%;object-fit:contain;background:#000;display:block}',
     '.cine-tag{position:absolute;left:8px;top:6px;font:800 7px "IBM Plex Mono",monospace;letter-spacing:.18em;',
     'color:#e2d8ff;background:rgba(10,6,24,.62);padding:3px 6px;border-radius:4px;pointer-events:none}',
@@ -234,7 +235,7 @@
   cineEl.innerHTML = '<video class="cine-v" playsinline preload="metadata"></video><div class="cine-tag">CINEMA</div>';
   try { document.body.appendChild(cineEl); } catch (_) {}
   const cineV = cineEl.querySelector('video');
-  let cineOn = false, cineUrl = '';
+  let cineOn = false, cineUrl = '', hallMode = 'party';
   window.__cinema = {
     on: () => cineOn, url: () => cineUrl, t: () => (cineV.currentTime || 0),
     paused: () => cineV.paused, ready: () => cineV.readyState, el: () => cineEl
@@ -407,8 +408,12 @@
       partyFired = true;
       try { if (window.__fireworks) window.__fireworks(); } catch (_) {}
     }
+    if (s.hall) {
+      hallMode = s.hall;
+      if (window.__hall && window.__hall.setMode) window.__hall.setMode(s.hall);
+    }
     applyCinema(s.cinema);
-    if (cineOn) {
+    if (cineOn || hallMode === 'cinema') {
       // the film owns the sound: the music element stands down, its clock keeps running
       if (!audio.paused) { try { audio.pause(); } catch (_) {} }
       render();
@@ -822,6 +827,7 @@
     '<div class="foot" id="plFoot"><span class="lk2"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9b8ff" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg></span><span class="ft">الدي جي بس يغيّر الأغاني</span><span class="ub">اكتب الكود</span></div>' +
     '<div class="code" id="plCodeRow"><input id="plCode" type="password" placeholder="كود الدي جي" autocomplete="off"><button type="button" id="plGo">فتح</button></div>';
   panel.insertAdjacentHTML('beforeend', '<div class="cineadd" id="cineAdd">' +
+    '<div class="crow2"><button type="button" id="hallParty">حفلة</button><button type="button" id="hallCinema">سينما</button></div>' +
     '<div class="crow"><input id="cineUrl" type="url" placeholder="لينك الفيلم mp4"><button type="button" id="cineSet">شغّل</button></div>' +
     '<div class="crow2"><button type="button" id="cinePlay">▶</button><button type="button" id="cinePause">❚❚</button><button type="button" id="cineB10">-10</button><button type="button" id="cineF10">+10</button><button type="button" id="cineOff">قفل</button></div>' +
     '<span class="msg" id="cineMsg"></span></div>');
@@ -1005,12 +1011,25 @@
   function applyCinema(c) {
     const on = !!(c && c.on && c.url);
     if (!on) {
-      if (cineOn) { cineOn = false; cineEl.classList.remove('on'); try { cineV.pause(); } catch (_) {} }
+      if (cineOn) {
+        cineOn = false;
+        cineEl.classList.remove('on');
+        try { cineV.pause(); } catch (_) {}
+        if (window.__hall && window.__hall.setFilm) window.__hall.setFilm(null);
+      }
       return;
     }
     if (c.url !== cineUrl) { cineUrl = c.url; try { cineV.src = c.url; cineV.load(); } catch (_) {} }
     cineOn = true;
-    cineEl.classList.add('on');
+    if (window.__hall && window.__hall.setFilm) {
+      // the hall has a real screen: the element moves off-screen and feeds it
+      window.__hall.setFilm(cineV);
+      cineEl.classList.add('cine-off');
+      cineEl.classList.remove('on');
+    } else {
+      cineEl.classList.remove('cine-off');
+      cineEl.classList.add('on');
+    }
     const target = ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000;
     const tSec = Math.max(0, target);
     // a real jump only when it is more than a second out: seeking a film is expensive
@@ -1053,6 +1072,8 @@
     cineUrlEl.value = '';
   }
   const cineBtn = (id, fn) => { const el = panel.querySelector('#' + id); if (el) el.addEventListener('click', e => { e.stopPropagation(); fn(); }); };
+  cineBtn('hallParty', () => { if (window.FundayRelay && FundayRelay.setHall) FundayRelay.setHall('party').then(r => cineSay(r && r.error ? 'مش راضي' : 'رجعنا للحفلة')); });
+  cineBtn('hallCinema', () => { if (window.FundayRelay && FundayRelay.setHall) FundayRelay.setHall('cinema').then(r => cineSay(r && r.error ? 'مش راضي' : 'دخلنا السينما')); });
   cineBtn('cineSet', cineStart);
   cineBtn('cinePlay', () => { cineCmd({ action: 'play' }); });
   cineBtn('cinePause', () => { cineCmd({ action: 'pause' }); });
