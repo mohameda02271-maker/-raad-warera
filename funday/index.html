@@ -2333,15 +2333,10 @@ try { urlName = (new URLSearchParams(location.search).get('name') || '').trim();
 let savedName = '';
 try { savedName = localStorage.getItem('nightPlazaName') || ''; } catch (_) {}
 
-if (urlName) {
-  nameInput.value = urlName;
-  enterPlaza(urlName, false);
-} else if (savedName) {
-  nameInput.value = savedName;
-  enterPlaza(savedName);
-} else if (!IS_TOUCH) {
-  setTimeout(() => nameInput.focus(), 400);
-}
+// the entry card always shows: the name is only a prefilled value, never an auto-submit
+const prefill = urlName || savedName;
+if (prefill) nameInput.value = prefill;
+if (!IS_TOUCH) setTimeout(() => nameInput.focus(), 400);
 
 
 // ---------------------------------------------------------------- performers + show
@@ -3081,6 +3076,158 @@ starsTick();
     scene.fog = new THREE.FogExp2(0x2a1c46, 0.012);
     for (const B of (window.__beams || [])) if (B.light) B.light.intensity *= 0.4;
   } catch (_) {}
+})();
+
+// ---------------------------------------------------------------- victory decoration: flags, lanterns, light strings
+const victory = { flags: [], strings: [], lanterns: [] };
+(function buildVictory() {
+  // --- Egyptian flag texture: red / white / black with the gold eagle
+  function flagTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 160;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#ce1126'; g.fillRect(0, 0, 256, 54);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 54, 256, 52);
+    g.fillStyle = '#111111'; g.fillRect(0, 106, 256, 54);
+    // stylised gold eagle
+    g.save();
+    g.translate(128, 80);
+    g.fillStyle = '#d4a017';
+    g.beginPath();
+    g.moveTo(0, -16);
+    g.bezierCurveTo(10, -14, 16, -6, 14, 4);
+    g.bezierCurveTo(10, 12, 4, 14, 0, 15);
+    g.bezierCurveTo(-4, 14, -10, 12, -14, 4);
+    g.bezierCurveTo(-16, -6, -10, -14, 0, -16);
+    g.fill();
+    g.beginPath(); g.moveTo(-14, -2); g.lineTo(-22, -8); g.lineTo(-13, 3); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(14, -2); g.lineTo(22, -8); g.lineTo(13, 3); g.closePath(); g.fill();
+    g.fillStyle = '#f2c94c';
+    g.beginPath(); g.moveTo(0, -20); g.lineTo(3, -14); g.lineTo(-3, -14); g.closePath(); g.fill();
+    g.restore();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const FLAG_TEX = flagTexture();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xcfd6e6, roughness: 0.4, metalness: 0.7 });
+  const flagGeo = new THREE.PlaneGeometry(2.3, 1.45, 1, 1);
+  const flagMat = new THREE.MeshBasicMaterial({ map: FLAG_TEX, side: THREE.DoubleSide, transparent: true });
+  function addFlag(x, z, h) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, h, 6), poleMat);
+    pole.position.set(x, h / 2, z);
+    scene.add(pole);
+    const f = new THREE.Mesh(flagGeo, flagMat);
+    f.position.set(x + 1.18, h - 0.85, z);
+    f.userData = { ph: Math.random() * 6.28, baseX: x + 1.18 };
+    scene.add(f);
+    victory.flags.push(f);
+  }
+  const edgeN = IS_SMALL ? 4 : 5;
+  for (let i = 0; i < edgeN; i++) {
+    const z = 2 + i * 5.5;
+    addFlag(-23, z, 6.5);
+    addFlag(23, z, 6.5);
+  }
+  for (const x of [-9, -4.5, 4.5, 9]) addFlag(x, -8.5, 7.2);
+
+  // --- strings of warm bulbs (one plane per string, drawn on canvas)
+  function stringTexture(bulbs) {
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.strokeStyle = 'rgba(255,226,170,.55)';
+    g.lineWidth = 3;
+    g.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const x = i / 64 * 1024;
+      const y = 26 + Math.sin(i / 64 * Math.PI) * 52;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+    for (let i = 0; i < bulbs; i++) {
+      const t = (i + 0.5) / bulbs;
+      const x = t * 1024, y = 26 + Math.sin(t * Math.PI) * 52;
+      const r = 7;
+      const grd = g.createRadialGradient(x, y, 1, x, y, r * 3.4);
+      grd.addColorStop(0, 'rgba(255,236,190,1)');
+      grd.addColorStop(0.35, 'rgba(255,190,90,.85)');
+      grd.addColorStop(1, 'rgba(255,150,40,0)');
+      g.fillStyle = grd;
+      g.beginPath(); g.arc(x, y, r * 3.4, 0, 6.283); g.fill();
+      g.fillStyle = '#fff4d6';
+      g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+    }
+    const t2 = new THREE.CanvasTexture(cv);
+    t2.colorSpace = THREE.SRGBColorSpace;
+    return t2;
+  }
+  const STRING_TEX = stringTexture(26);
+  const stringRows = IS_SMALL ? [4, 12, 20] : [3, 9, 15, 21];
+  for (const z of stringRows) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 5),
+      new THREE.MeshBasicMaterial({ map: STRING_TEX, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 })
+    );
+    m.position.set(0, 8.2, z);
+    m.userData = { ph: Math.random() * 6.28, baseY: 8.2 };
+    scene.add(m);
+    victory.strings.push(m);
+  }
+
+  // --- Ramadan lanterns (فوانيس) hanging from the strings
+  function lanternTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 192;
+    const g = cv.getContext('2d');
+    const grd = g.createRadialGradient(64, 96, 6, 64, 96, 74);
+    grd.addColorStop(0, 'rgba(255,236,180,1)');
+    grd.addColorStop(0.45, 'rgba(255,176,60,.92)');
+    grd.addColorStop(1, 'rgba(200,90,20,0)');
+    g.fillStyle = grd;
+    g.beginPath(); g.ellipse(64, 100, 52, 62, 0, 0, 6.283); g.fill();
+    g.fillStyle = '#ffcf6b';
+    g.beginPath(); g.moveTo(64, 30); g.lineTo(112, 66); g.lineTo(112, 134); g.lineTo(64, 170); g.lineTo(16, 134); g.lineTo(16, 66); g.closePath(); g.fill();
+    g.strokeStyle = '#8a4a10'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = 'rgba(140,60,10,.45)';
+    for (let i = 0; i < 4; i++) {
+      g.beginPath(); g.moveTo(34 + i * 20, 70); g.lineTo(48 + i * 20, 128); g.stroke();
+    }
+    g.fillStyle = '#b06a18';
+    g.fillRect(52, 12, 24, 20);
+    g.beginPath(); g.arc(64, 10, 7, 0, 6.283); g.fill();
+    const t3 = new THREE.CanvasTexture(cv);
+    t3.colorSpace = THREE.SRGBColorSpace;
+    return t3;
+  }
+  const LANT_TEX = lanternTexture();
+  const lanternSpots = IS_SMALL
+    ? [[-9, 5], [0, 9], [9, 13], [-6, 17], [6, 17], [0, 22]]
+    : [[-14, 4], [-7, 7], [0, 5], [7, 8], [14, 4], [-10, 14], [0, 15], [10, 14], [-5, 21], [6, 21]];
+  for (const [x, z] of lanternSpots) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: LANT_TEX, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sp.scale.set(2.0, 3.0, 1);
+    sp.position.set(x, 6.4, z);
+    sp.userData = { ph: Math.random() * 6.28, baseY: 6.4 };
+    scene.add(sp);
+    victory.lanterns.push(sp);
+  }
+  window.__victory = victory;
+})();
+
+// gentle motion for the decorations
+(function victoryTick() {
+  const t = performance.now() / 1000;
+  for (const f of victory.flags) {
+    f.rotation.y = Math.sin(t * 1.6 + f.userData.ph) * 0.22;
+    f.rotation.z = Math.sin(t * 2.1 + f.userData.ph) * 0.05;
+  }
+  for (const m of victory.strings) m.rotation.z = Math.sin(t * 0.6 + m.userData.ph) * 0.012;
+  for (const l of victory.lanterns) {
+    l.position.y = l.userData.baseY + Math.sin(t * 0.9 + l.userData.ph) * 0.12;
+    l.material.opacity = 0.82 + Math.sin(t * 1.7 + l.userData.ph) * 0.18;
+  }
+  requestAnimationFrame(victoryTick);
 })();
 
 window.__plaza = { THREE, scene, player, get cam() { return camera; } };
