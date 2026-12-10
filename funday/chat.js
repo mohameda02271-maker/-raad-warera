@@ -326,6 +326,7 @@ import * as THREE from 'three';
 
   function apply(s) {
     state = s;
+    const firstRoster = !rosterDone;
     const msgs = s.chat || [];
     if (!initializedChat) {
       initializedChat = true;
@@ -351,7 +352,7 @@ import * as THREE from 'three';
       seen.add(p.id);
       if (fresh) {
         known.add(p.id);
-        if (performance.now() - joinedAt > 7000) {
+        if (!firstRoster && performance.now() - joinedAt > 4000) {
           announce('\u0648\u0635\u0644 ' + (p.name || 'PLAYER'), 'ON THE FLOOR', '#ff2fd0', true);
         }
       }
@@ -363,11 +364,13 @@ import * as THREE from 'three';
     for (const [id, a] of remote) {
       if (!seen.has(id)) { plaza.scene.remove(a.group); remote.delete(id); }
     }
+    rosterDone = true;
   }
 
   let lastSeenTs = 0;
   let initializedChat = false;
   const known = new Set();
+  let rosterDone = false;
   const joinedAt = performance.now();
 
   function connect() {
