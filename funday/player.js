@@ -154,6 +154,35 @@
     render();
   }
 
+
+  audio.addEventListener('ended', () => {
+    if (!cur || !cur.current) return;
+    if (window.__fundayMode === 'relay' && window.FundayRelay) {
+      FundayRelay.adminCommand({ action: 'next' }, '');
+      return;
+    }
+    fetch('/api/ended', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: cur.current.id, positionMs: Math.round(audio.currentTime * 1000) })
+    }).catch(() => {});
+  });
+
+  muteBtn.addEventListener('click', () => {
+    audio.muted = !audio.muted;
+    muteBtn.innerHTML = audio.muted ? '&#128263;' : '&#128266;';
+  });
+
+  const unlock = () => {
+    wantPlay = true;
+    if (cur && !cur.paused) audio.play().then(hideSound).catch(() => {});
+    document.removeEventListener('pointerdown', unlock);
+    document.removeEventListener('keydown', unlock);
+  };
+  document.addEventListener('pointerdown', unlock);
+  document.addEventListener('keydown', unlock);
+  const enterBtn = document.getElementById('enterBtn');
+  if (enterBtn) enterBtn.addEventListener('click', unlock);
+
   function hook() {
     if (!window.FundayRelay) { setTimeout(hook, 150); return; }
     FundayRelay.on('state', s => {
