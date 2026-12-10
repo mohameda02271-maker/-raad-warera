@@ -369,7 +369,7 @@
   /* ---------------- spatial audio + ambience ---------------- */
   const STAGE = { x: 0, z: -16.5 };
   let actx = null, srcNode = null, musicGain = null, musicFilter = null, wetGain = null, conv = null;
-  let ambGain = null, ambFilter = null, cheerGain = null, peopleGain = null;
+  let ambGain = null, ambFilter = null, cheerGain = null, peopleGain = null, peopleAnalyser = null;
   let graphReady = false;
   window.__audioSpatial = { ready: false, distance: 0, gain: 1, cutoff: 18000, wet: 0.1, ambience: 0 };
 
@@ -500,7 +500,10 @@
       // which runs the inverse of the music curve
       peopleGain = actx.createGain();
       peopleGain.gain.value = 0.3;
-      peopleGain.connect(actx.destination);
+      peopleAnalyser = actx.createAnalyser();
+      peopleAnalyser.fftSize = 2048;
+      peopleGain.connect(peopleAnalyser);
+      peopleAnalyser.connect(actx.destination);
 
       graphReady = true;
       window.__audioSpatial.ready = true;
@@ -556,9 +559,13 @@
       musicFilter.frequency.setTargetAtTime(cutoff, now, k);
       wetGain.gain.setTargetAtTime(wet, now, k);
     }
-    if (ambGain) ambGain.gain.setTargetAtTime(amb * people, now, k);
-    if (peopleGain) peopleGain.gain.setTargetAtTime(people, now, k);
-    window.__audioSpatial = { ready: true, mode: elementMode ? 'element' : 'graph', distance: +d.toFixed(1), gain: +gain.toFixed(3), music: +gain.toFixed(3), people: +people.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: +(amb * people).toFixed(4) };
+    const kp = force ? 0.05 : 0.12;
+    if (ambGain) ambGain.gain.setTargetAtTime(amb * people, now, kp);
+    if (peopleGain) peopleGain.gain.setTargetAtTime(people, now, kp);
+    const pl = window.__plaza && window.__plaza.player;
+    window.__audioSpatial = { ready: true, mode: elementMode ? 'element' : 'graph', distance: +d.toFixed(1), gain: +gain.toFixed(3), music: +gain.toFixed(3), people: +people.toFixed(3), cutoff: Math.round(cutoff), wet: +wet.toFixed(3), ambience: +(amb * people).toFixed(4),
+      actxState: actx.state, musicNode: musicGain ? +musicGain.gain.value.toFixed(3) : null, peopleNode: peopleGain ? +peopleGain.gain.value.toFixed(3) : null,
+      x: pl ? +pl.position.x.toFixed(1) : null, z: pl ? +pl.position.z.toFixed(1) : null };
   }
 
   // a short two-tone blip for anything another player does; it rides the people bus,
@@ -584,6 +591,20 @@
     } catch (_) { return 0; }
   }
   window.__peopleSound = playPeopleSound;
+  // measured level on the people bus, so a blip can be compared at two spots
+  window.__peoplePeak = function (ms) {
+    if (!peopleAnalyser) return Promise.resolve(-1);
+    const buf = new Float32Array(peopleAnalyser.fftSize);
+    let peak = 0;
+    const t0 = performance.now();
+    return new Promise(res => {
+      const iv = setInterval(() => {
+        peopleAnalyser.getFloatTimeDomainData(buf);
+        for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > peak) peak = v; }
+        if (performance.now() - t0 > (ms || 600)) { clearInterval(iv); res(+peak.toFixed(4)); }
+      }, 30);
+    });
+  };
 
   // ---------------------------------------------------------------- playlist panel
   const plBtn = bar.querySelector('.plist');
