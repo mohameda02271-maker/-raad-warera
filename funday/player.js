@@ -52,6 +52,18 @@
   body.touch .np .ss{display:none}
   /* playlist panel */
   .np .plist{order:-1}
+  .yt-wrap{position:fixed;z-index:37;left:50%;transform:translateX(-50%);bottom:58px;width:208px;height:117px;
+    border-radius:12px;overflow:hidden;display:none;background:#000;border:1px solid rgba(255,47,208,.6);
+    box-shadow:0 0 22px rgba(255,47,208,.45)}
+  .yt-wrap.on{display:block}
+  .yt-wrap iframe{width:100%;height:100%;border:0;display:block}
+  .ytadd{display:none;gap:6px;padding:6px 8px;border-top:1px solid rgba(160,120,255,.28);align-items:center}
+  .plist-panel.dj .ytadd{display:flex}
+  .ytadd input{flex:1;min-width:0;background:rgba(20,8,34,.9);border:1px solid rgba(160,120,255,.45);
+    border-radius:8px;color:#fff;font-size:11px;padding:5px 7px;font-family:inherit}
+  .ytadd button{background:linear-gradient(180deg,#ff2fd0,#a51d8f);border:0;border-radius:8px;color:#fff;
+    font-size:11px;font-weight:700;padding:5px 9px;font-family:inherit}
+  .ytadd .msg{font-size:10px;color:#ffb6ee;font-weight:700}
   .plist-panel{position:fixed;z-index:38;top:64px;right:10px;width:min(258px,64vw);
     max-height:min(58vh,300px);display:none;flex-direction:column;overflow:hidden;
     border-radius:12px;border:1px solid rgba(139,92,255,.5);
@@ -174,6 +186,51 @@
   audio.muted = localStorage.getItem('fundayMuted') === '1';
   window.__fundayPlayer = { audio, state: null };
 
+  /* ---------------- YouTube tracks ----------------
+     A DJ-added YouTube track plays in its own iframe. It never touches the audio
+     element or the sync maths for local tracks: while a YouTube track is current
+     the element is stopped, and switching back reloads the local file as usual. */
+  const ytWrap = document.createElement('div');
+  ytWrap.className = 'yt-wrap';
+  try { document.body.appendChild(ytWrap); } catch (_) {}
+  let ytFrame = null, ytId = null, ytPausedSent = null;
+
+  function ytCmd(func, args) {
+    try { ytFrame && ytFrame.contentWindow && ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*'); } catch (_) {}
+  }
+  function ytShow(vid) {
+    const origin = encodeURIComponent(location.origin);
+    ytWrap.innerHTML = '';
+    ytFrame = document.createElement('iframe');
+    ytFrame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+    ytFrame.setAttribute('allowfullscreen', '');
+    ytFrame.setAttribute('title', 'YouTube track');
+    ytFrame.src = 'https://www.youtube.com/embed/' + vid + '?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=' + origin;
+    ytWrap.appendChild(ytFrame);
+    ytWrap.classList.add('on');
+    ytId = vid;
+    ytPausedSent = null;
+  }
+  function ytHide() {
+    ytWrap.classList.remove('on');
+    ytWrap.innerHTML = '';
+    ytFrame = null; ytId = null; ytPausedSent = null;
+  }
+  function ytApply(vid, posMs, paused) {
+    if (ytId !== vid) ytShow(vid);
+    // let the player boot before commanding it
+    const go = () => {
+      if (ytPausedSent !== paused) {
+        ytCmd(paused ? 'pauseVideo' : 'playVideo');
+        ytPausedSent = paused;
+      }
+      if (!paused && posMs > 2000) ytCmd('seekTo', [posMs / 1000, true]);
+    };
+    setTimeout(go, 900);
+    setTimeout(go, 2200);
+  }
+  window.__yt = { id: () => ytId, visible: () => ytWrap.classList.contains('on'), frame: () => !!ytFrame };
+
   let offset = 0;            // serverNow - clientNow
   let cur = null;            // current state snapshot
   let curTrackId = null;
@@ -237,7 +294,7 @@
     const dur = s.current.duration ? fmt(s.current.duration * 1000) : '--:--';
     subEl.innerHTML = (s.paused ? 'PAUSED' : 'LIVE') + ' · <b>' + fmt(pos) + '</b> / ' + dur;
     bar.classList.toggle('paused', s.paused);
-    const playing = !s.paused && !audio.paused;
+    const playing = !s.paused && (s.current.yt ? true : !audio.paused);
     eq.forEach((el, i) => {
       el.style.height = playing ? (5 + Math.random() * 17).toFixed(0) + 'px' : '4px';
     });
@@ -250,10 +307,22 @@
     if (!t) {
       audio.pause();
       audio.removeAttribute('src');
+      if (ytId) ytHide();
       curTrackId = null;
       render();
       return;
     }
+    if (t.yt) {
+      // the iframe is the source for this track: keep the local element out of it
+      if (curTrackId !== t.id) {
+        try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (_) {}
+        curTrackId = t.id;
+      }
+      ytApply(t.yt, targetMs(s), !!s.paused);
+      render();
+      return;
+    }
+    if (ytId) ytHide();
     if (t.id !== curTrackId) {
       curTrackId = t.id;
       audio.playbackRate = 1;
@@ -613,6 +682,7 @@
   panel.innerHTML = '<div class="ph"><b>قائمة الأغاني</b><span>PLAYLIST</span></div><div class="pl"></div>' +
     '<div class="foot" id="plFoot"><span class="lk2"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#c9b8ff" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg></span><span class="ft">الدي جي بس يغيّر الأغاني</span><span class="ub">اكتب الكود</span></div>' +
     '<div class="code" id="plCodeRow"><input id="plCode" type="password" placeholder="كود الدي جي" autocomplete="off"><button type="button" id="plGo">فتح</button></div>';
+  panel.insertAdjacentHTML('beforeend', '<div class="ytadd" id="ytAdd"><input id="ytUrl" type="url" inputmode="url" placeholder="الصق لينك يوتيوب"><button type="button" id="ytGo">زود الأغنية</button><span class="msg" id="ytMsg"></span></div>');
   document.body.appendChild(panel);
   const plBody = panel.querySelector('.pl');
   const plFoot = panel.querySelector('#plFoot');
@@ -636,6 +706,7 @@
   function paintLock() {
     if (!plFoot) return;
     plFoot.classList.toggle('open', djOpen);
+    panel.classList.toggle('dj', djOpen);
     plFoot.classList.remove('warn');
     plLk2.innerHTML = djOpen ? OPEN_SVG : LOCK_SVG;
     plFt.textContent = djOpen ? 'الدي جي مفتوح · اضغط أي أغنية' : 'الدي جي بس يغيّر الأغاني';
@@ -686,6 +757,46 @@
     if (plCodeRow.classList.contains('on')) setTimeout(() => { try { plCode.focus(); } catch (_) {} }, 60);
   });
 
+  // ---- DJ pastes a YouTube link: resolve the id, add it to the room playlist
+  const ytUrl = panel.querySelector('#ytUrl');
+  const ytGo = panel.querySelector('#ytGo');
+  const ytMsg = panel.querySelector('#ytMsg');
+  function parseYtId(v) {
+    const str = String(v || '').trim();
+    let m = str.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{6,})/);
+    if (!m) m = str.match(/^([A-Za-z0-9_-]{11})$/);
+    return m ? m[1] : '';
+  }
+  function ytSay(text) {
+    if (!ytMsg) return;
+    ytMsg.textContent = text;
+    setTimeout(() => { if (ytMsg.textContent === text) ytMsg.textContent = ''; }, 2600);
+  }
+  async function addYtTrack() {
+    if (!djOpen) return;
+    const vid = parseYtId(ytUrl.value);
+    if (!vid) { ytSay('لينك مش مفهوم'); return; }
+    let title = 'YouTube';
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + vid));
+      if (r.ok) { const j = await r.json(); if (j && j.title) title = String(j.title).slice(0, 90); }
+    } catch (_) {}
+    wantPlay = true;
+    tryPlay();
+    try {
+      const res = await FundayRelay.adminCommand({ action: 'addyt', videoId: vid, title: title });
+      ytSay(res && res.error ? 'مش راضي يزود' : 'اتزودت');
+    } catch (_) { ytSay('مش راضي يزود'); }
+    ytUrl.value = '';
+    plBody.dataset.sig = '';
+    paintPanel();
+  }
+  if (ytGo) ytGo.addEventListener('click', (e) => { e.stopPropagation(); addYtTrack(); });
+  if (ytUrl) {
+    ytUrl.addEventListener('click', e => e.stopPropagation());
+    ytUrl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addYtTrack(); } });
+  }
+
   function trackList() {
     return (cur && cur.playlist) ? cur.playlist : [];
   }
@@ -697,7 +808,7 @@
       plBody.innerHTML = '<div class="empty">القائمة لسه فاضية · DJ هيزود الأغاني</div>';
       return;
     }
-    const sig = list.map(t => t.id + ':' + (t.title || '') + ':' + (t.url ? 1 : 0)).join('|') + '#' + curId + (djOpen ? '@open' : '@lock');
+    const sig = list.map(t => t.id + ':' + (t.title || '') + ':' + (t.url ? 1 : (t.yt ? 2 : 0))).join('|') + '#' + curId + (djOpen ? '@open' : '@lock');
     if (plBody.dataset.sig === sig) return;
     plBody.dataset.sig = sig;
     const html = list.map((t, i) => {
@@ -707,7 +818,7 @@
         '<span class="n">' + (now ? '▶' : (i + 1)) + '</span>' +
         '<span class="nm">' + (t.title || 'بدون اسم') + '</span>' +
         (t.artist ? '<span class="ar">' + t.artist + '</span>' : '') +
-        (soon ? '<span class="tag">قريباً</span>' : '') +
+        (soon ? '<span class="tag">قريباً</span>' : (t.yt ? '<span class="tag">YT</span>' : '')) +
         (djOpen ? '' : '<span class="lk">' + LOCK_SVG + '</span>') +
         '</div>';
     }).join('');
@@ -728,7 +839,7 @@
     }
     const id = row.dataset.id;
     const t = trackList().find(x => String(x.id) === id);
-    if (!t || !t.url) return;
+    if (!t || (!t.url && !t.yt)) return;
     wantPlay = true;
     tryPlay();
     try {

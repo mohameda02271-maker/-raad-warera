@@ -363,6 +363,15 @@ window.FundayRelay = (function () {
         const [it] = pl.splice(i, 1);
         pl.splice(Math.max(0, Math.min(pl.length, Number(cmd.index) || 0)), 0, it);
       }
+    } else if (a === 'addyt') {
+      // a YouTube track lives beside the local files: same playlist, its own player
+      const vid = String(cmd.videoId || '').replace(/[^A-Za-z0-9_-]/g, '');
+      if (vid.length < 6) return Promise.resolve({ error: 'bad video id' });
+      const id = 'yt-' + vid;
+      if (!pl.some(x => x.id === id)) {
+        pl.push({ id: id, title: cmd.title || 'YouTube', artist: 'YouTube', yt: vid, duration: 0 });
+      }
+      doc.trackId = id; doc.paused = false; doc.positionMs = 0;
     } else if (a === 'remove') {
       const i = pl.findIndex(x => x.id === cmd.id);
       if (i > -1) pl.splice(i, 1);
