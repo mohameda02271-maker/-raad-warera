@@ -148,6 +148,10 @@
     border:1px solid rgba(139,92,255,.4);background:rgba(12,6,26,.7);color:#e9e2ff;
     font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;font-size:12px;font-weight:700}
   .crew i{width:10px;height:10px;border-radius:50%;display:block}
+  .crew .mua{width:22px;height:22px;border-radius:50%;display:block;object-fit:cover;
+    background:#0a0514;border:1px solid rgba(255,255,255,.3);box-shadow:0 0 10px rgba(139,92,255,.35)}
+  .crew:has(.mua){padding:4px 10px 4px 5px}
+  .crew .mun{white-space:nowrap}
   .crew.on{border-color:#fff;box-shadow:0 0 16px rgba(255,255,255,.35)}
   .entry input{width:100%;padding:14px 16px;border-radius:12px;font-size:16px;
     font-family:"IBM Plex Sans Arabic","IBM Plex Mono",monospace;color:#fff;text-align:center;
@@ -2372,15 +2376,16 @@ const entryEl = document.getElementById('entry');
 // military-unit crews: the player picks a colour group on the way in
 // the real Egypt MU names, in the order the user gave them (no ranking implied)
 const CREWS = [
-  { id: 'kemet-core', name: 'Kemet-Core', col: '#ff2fd0', mu: '69f562f5747ceee9f38d631d' },
+  { id: 'kemet-core', name: 'Kemet-Core', col: '#ff2fd0', mu: '69f562f5747ceee9f38d631d', avatar: 'https://media.warera.io/avatars/mu/mu-69f562f5747ceee9f38d631d-1793273767617-ub3we3vb.jpg' },
   { id: 'egy-eagle-eye', name: 'Egy Eagle Eye', col: '#22e6ff' },
-  { id: 'horus', name: 'Horus', col: '#8b5cff' },
+  { id: 'horus', name: 'Horus', col: '#8b5cff', avatar: 'https://media.warera.io/avatars/mu/mu-694c845e726e57440ec0f87c-1791393296726-s6iquc9y.png' },
   { id: 'black-knights', name: 'Black Knights', col: '#ffd23f' },
-  { id: 'sheikhdom', name: 'Sheikhdom', col: '#3dffa2' },
+  { id: 'sheikhdom', name: 'Sheikhdom', col: '#3dffa2', avatar: 'https://media.warera.io/avatars/mu/mu-69960a20e855fe967a7e1a99-1771547240764-vmk44vdb.png' },
   { id: 'apex-forces', name: 'Apex Forces (AFE)', col: '#ff7a3d' },
-  { id: 'egy-sharks', name: 'EGY Sharks', col: '#7ad7ff' },
+  { id: 'egy-sharks', name: 'EGY Sharks', col: '#7ad7ff', avatar: 'https://media.warera.io/avatars/mu/mu-6a0d1b1b45fb467b6a96c3b0-1796081088036-h2b2av5m-static.gif' },
   { id: 'kemet-decision-force', name: 'Kemet Decision Force', col: '#ff5c8a' },
-  { id: 'asqlan-army', name: 'Asqlan Army', col: '#a8ff5c', mu: '69768897ca9bb7b0696dccb1' }
+  { id: 'asqlan-army', name: 'Asqlan Army', col: '#a8ff5c', mu: '69768897ca9bb7b0696dccb1', avatar: 'https://media.warera.io/avatars/mu/mu-69768897ca9bb7b0696dccb1-1780148030107-yoi0vgn1.png' },
+  { id: 'egy-strike', name: 'ايجي استرايك', col: '#ff4d6d' }
 ];
 function myCrew() {
   let v = '';
@@ -2396,7 +2401,9 @@ window.__crewColour = function (id) { const c = CREWS.find(x => x.id === id); re
   for (const c of CREWS) {
     const b = document.createElement('div');
     b.className = 'crew' + (cur && cur.id === c.id ? ' on' : '');
-    b.innerHTML = '<i style="background:' + c.col + '"></i>' + c.name;
+    b.innerHTML = (c.avatar
+      ? '<img class="mua" src="' + c.avatar + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<i style="background:' + c.col + '"></i>') + '<span class="mun">' + c.name + '</span>';
     b.addEventListener('click', () => {
       try { localStorage.setItem('fundayCrew', c.id); } catch (_) {}
       box.querySelectorAll('.crew').forEach(n => n.classList.remove('on'));
