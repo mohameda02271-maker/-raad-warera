@@ -137,6 +137,19 @@
     </div>
 
     <div class="card">
+      <h2>Upload a track</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input type="file" id="upFile" accept="audio/*" style="flex:1;min-width:200px" />
+        <button class="primary" id="upBtn">ارفع</button>
+      </div>
+      <div class="row">
+        <input type="password" id="ghToken" placeholder="GitHub token (يتحفظ على جهازك بس)" style="flex:1;min-width:220px" />
+        <button class="ghost" id="ghSave">حفظ</button>
+      </div>
+      <div class="hint" id="upHint">الملف بيترفع على مستودع الموقع وبيتحط في البلاي ليست أوتوماتيك. التوكن بيتخزن في المتصفح بتاعك مش في الصفحة. محتاج token صلاحيته Contents: write على المستودع.</div>
+    </div>
+
+    <div class="card">
       <h2>Links</h2>
       <div class="links">
         Plaza: <b id="plazaLink">—</b><br>
@@ -320,6 +333,80 @@
       $('newUrl').value = ''; $('newTitle').value = ''; $('newArtist').value = '';
       toast('تمت الإضافة');
     } catch (e) { toast(e.message); }
+  });
+
+  /* ---------------- upload a track straight into the repo ---------------- */
+  const REPO = 'mohameda02271-maker/-raad-warera';
+  const GH_BRANCH = 'main';
+  const AUDIO_DIR = 'funday/audio';
+  const SITE_AUDIO = 'https://mohameda02271-maker.github.io/-raad-warera/funday/audio/';
+
+  const ghInput = $('ghToken');
+  try { ghInput.value = localStorage.getItem('fundayGhToken') || ''; } catch (_) {}
+  $('ghSave').addEventListener('click', () => {
+    try { localStorage.setItem('fundayGhToken', ghInput.value.trim()); toast('اتحفظ على جهازك'); }
+    catch (_) { toast('المتصفح رافض يخزن'); }
+  });
+
+  function toBase64(file) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result).split(',')[1] || '');
+      fr.onerror = () => rej(new Error('read failed'));
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function slug(name) {
+    return String(name).toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '').slice(-60);
+  }
+
+  async function uploadTrack(file, token) {
+    const fname = 'up-' + Date.now().toString(36) + '-' + slug(file.name || 'track.mp3');
+    const path = AUDIO_DIR + '/' + fname;
+    const b64 = await toBase64(file);
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, {
+      method: 'PUT',
+      headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'add track ' + fname, content: b64, branch: GH_BRANCH })
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.message || ('GitHub ' + r.status));
+    }
+    const url = SITE_AUDIO + fname;
+    // GitHub Pages needs a moment to publish the file
+    for (let i = 0; i < 40; i++) {
+      await new Promise(res => setTimeout(res, 3000));
+      try {
+        const head = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (head.ok) break;
+      } catch (_) {}
+    }
+    return url;
+  }
+
+  $('upBtn').addEventListener('click', async () => {
+    const f = $('upFile').files && $('upFile').files[0];
+    const token = ($('ghToken').value || '').trim();
+    if (!f) return toast('اختار ملف الأول');
+    if (!token) return toast('محتاج GitHub token');
+    if (!state) return toast('استنى ثانية');
+    const hint = $('upHint');
+    hint.textContent = 'بيرفع… (' + Math.round(f.size / 1024) + 'KB)';
+    try {
+      const url = await uploadTrack(f, token);
+      const pl = state.playlist.slice();
+      const base = (f.name || 'track').replace(/\.[a-z0-9]+$/i, '');
+      pl.push({ id: 't' + Date.now().toString(36), title: base, artist: '', url, duration: 0 });
+      FundayRelay.publishMusic({ playlist: pl, trackId: state.current ? state.current.id : null, paused: state.paused, positionMs: state.positionMs, rev: state.rev });
+      hint.textContent = 'اتضاف: ' + base;
+      $('upFile').value = '';
+      toast('تمت الإضافة');
+    } catch (e) {
+      hint.textContent = 'فشل: ' + (e && e.message ? e.message : e);
+      toast('الرفع فشل');
+    }
   });
 
   const here = location.origin + location.pathname.replace(/admin\.html$/, '');
