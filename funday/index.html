@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211q" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211q" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211q" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211r" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211r" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211r" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5009,7 +5009,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211q"></script>
+<script src="./relay.js?v=20261211r"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5036,8 +5036,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211q" defer></script>
-<script type="module" src="./chat.js?v=20261211q"></script>
+<script src="./player.js?v=20261211r" defer></script>
+<script type="module" src="./chat.js?v=20261211r"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
@@ -5045,6 +5045,12 @@ window.__world = {
    The rows tighten as the viewport gets shorter so nothing ever lands on anything else. */
 @media (max-height: 620px) {
   body .beat{display:none}
+  /* the chat moves below the brand so the two never sit on each other */
+  body .ch{top:74px;width:min(360px,54vw)}
+  body .emobtn{top:126px}
+  body .feed{top:172px;max-height:26vh}
+  body .emopanel{top:170px}
+  body .chbtn{top:74px}
   body #fsBtn{top:56px;right:12px;width:34px;height:34px;border-radius:10px}
   body #camBtn{top:96px;right:12px;width:34px;height:34px;border-radius:10px}
   body #fpBtn{top:136px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
