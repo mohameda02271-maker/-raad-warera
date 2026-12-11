@@ -2883,7 +2883,9 @@ const HALL = (function () {
   scene.add(g);
 
   const hallStyle = document.createElement('style');
-  hallStyle.textContent = 'body.hall-cinema .preparty-bar{display:none}';
+  hallStyle.textContent = 'body.hall-cinema .preparty-bar{display:none}' +
+    'body.showtime .brand,body.showtime .hints,body.showtime .hype,body.showtime .lava-banner,' +
+    'body.showtime .preparty-bar,body.showtime .cine-tag,body.showtime .shottip{opacity:0!important;pointer-events:none!important}';
   document.head.appendChild(hallStyle);
 
   const matFloor = new THREE.MeshStandardMaterial({ color: 0x2e2024, roughness: 0.92, metalness: 0.05 });
@@ -3224,6 +3226,7 @@ const HALL = (function () {
     // party furniture has no place in the hall: the next-party banner, the hype bar
     document.body.classList.toggle('hall-cinema', hallMode === 'cinema');
     popBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
+    if (hallMode !== 'cinema') document.body.classList.remove('showtime');
     interBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
     paintInter(); paintRate();
     voteEl.style.display = hallMode === 'cinema' ? 'flex' : 'none';
@@ -3529,6 +3532,8 @@ const HALL = (function () {
     if (hallMode !== 'cinema') { setShow(0); return; }
     const cine = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
     setShow(cine && cine.on && !cine.paused ? 1 : 0);
+    const ytFilm = !!(cine && cine.url && /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))[A-Za-z0-9_-]{11}/.test(cine.url));
+    document.body.classList.toggle('showtime', !!(cine && cine.on && !cine.paused && !ytFilm));
     tickLights(dt);
     tickPopcorn(dt);
     interBtn.style.display = (window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj()) ? 'block' : 'none';
