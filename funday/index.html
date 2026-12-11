@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261212b" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261212b" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261212b" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261212c" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261212c" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261212c" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2150,17 +2150,24 @@ function drawScreen(beat, time) {
     const filmNow = (typeof FILMS !== 'undefined' && FILMS) ? FILMS.find(f => f.url === cineNow.url) : null;
     const nowTitle = filmNow ? filmNow.title
       : decodeURIComponent(String(cineNow.url).split('/').pop() || '').replace(/\.[a-z0-9.]+$/i, '').replace(/[_+]+/g, ' ').trim();
-    const line = (live ? '● دلوقتي في القاعة: ' : 'مستني في القاعة: ') + nowTitle + (live ? ' · ' + stamp : '');
-    g.textBaseline = 'middle';
-    g.textAlign = 'left';   // left of the frame: the avatar stands in the middle of the view
-    let fs = 24;
+    // two short lines on the left edge: the avatar stands in the middle of the view and a
+    // single long line would run straight behind their head
+    const bandTop = ph + 12;
+    g.textBaseline = 'top';
+    g.textAlign = 'left';
+    g.font = 'bold 20px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    g.fillStyle = live ? '#ff5fd9' : 'rgba(190,208,246,0.85)';
+    g.fillText(live ? '● دلوقتي في القاعة' : 'مستني في القاعة', 34, bandTop);
+    const titleLine = nowTitle + (live ? ' · ' + stamp : '');
+    let fs = 20;
+    const maxW = W * 0.42;
     g.font = 'bold ' + fs + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
-    while (g.measureText(line).width > W - 90 && fs > 13) {
+    while (g.measureText(titleLine).width > maxW && fs > 11) {
       fs -= 1;
       g.font = 'bold ' + fs + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
     }
-    g.fillStyle = live ? '#ff5fd9' : 'rgba(190,208,246,0.85)';
-    g.fillText(line, 36, ph + (H - ph) / 2);
+    g.fillStyle = 'rgba(235,240,255,0.95)';
+    g.fillText(titleLine, 34, bandTop + 26);
     g.restore();
   }
 
@@ -5036,7 +5043,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261212b"></script>
+<script src="./relay.js?v=20261212c"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5063,8 +5070,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261212b" defer></script>
-<script type="module" src="./chat.js?v=20261212b"></script>
+<script src="./player.js?v=20261212c" defer></script>
+<script type="module" src="./chat.js?v=20261212c"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
