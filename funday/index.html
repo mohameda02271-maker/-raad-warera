@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211s" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211s" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211s" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211t" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211t" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211t" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1882,6 +1882,8 @@ stage.add(boothGlow);
 // ---------------------------------------------------------------- screen content
 let lastScreenDraw = -1;
 let posterCv = null;   // the stage-screen poster, drawn once in the page's own art
+let lastPosterOn = false;
+function stagePosterUp() { return lastPosterOn; }
 
 // An original poster for the film: black hole, accretion disc, lensing ring and a starfield,
 // with the title set wide. Drawn here so no film artwork is downloaded or hosted.
@@ -2116,6 +2118,11 @@ function drawScreen(beat, time) {
   // page's own art, not a film still: a black hole and a starfield with the title, so nothing
   // copyrighted is hosted here. With no film chosen it draws nothing and the party visuals stay.
   const cineNow = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
+  const posterOn = !!(cineNow && cineNow.url);
+  if (posterOn !== lastPosterOn) {
+    lastPosterOn = posterOn;
+    document.body.classList.toggle('stage-poster', posterOn);
+  }
   if (cineNow && cineNow.url) {
     if (!posterCv) posterCv = buildInterstellarPoster();
     const live = !cineNow.paused;
@@ -3978,7 +3985,9 @@ function animate() {
     L.target.updateMatrixWorld();
     const pulse = 0.75 + kick * 1.5;
     L.spot.intensity = 1.45 * pulse;
-    L.beam.material.uniforms.uOpacity.value = 0.11 + kick * 0.13;
+    // the poster has to stay readable: the beams in front of the screen step right back
+    const beamDim = stagePosterUp() ? 0.16 : 1;
+    L.beam.material.uniforms.uOpacity.value = (0.11 + kick * 0.13) * beamDim;
     fixtureGlows[i].material.opacity = 0.55 + kick * 0.45;
     fixtureGlows[i].scale.setScalar(3.2 + kick * 1.6);
   }
@@ -3987,7 +3996,7 @@ function animate() {
 
   stageFill.intensity = 1.2 + kick * 1.5;
   lip.material.color.setHex(COL.pink).multiplyScalar(1.0 + kick * 0.8);
-  screenGlow.material.opacity = 0.10 + kick * 0.14;
+  screenGlow.material.opacity = stagePosterUp() ? 0.02 : (0.10 + kick * 0.14);
 
   for (const g of stagePeople) {
     const u = g.userData;
@@ -5009,7 +5018,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211s"></script>
+<script src="./relay.js?v=20261211t"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5036,8 +5045,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211s" defer></script>
-<script type="module" src="./chat.js?v=20261211s"></script>
+<script src="./player.js?v=20261211t" defer></script>
+<script type="module" src="./chat.js?v=20261211t"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
@@ -5052,6 +5061,12 @@ window.__world = {
   body .feed{top:186px;max-height:24vh}
   html body.touch .emopanel{top:178px}
   body .chbtn{top:74px}
+}
+/* while a poster is on the stage screen the chat strip narrows so it never crosses it */
+body.stage-poster .ch{width:min(300px,32vw)}
+body.stage-poster .feed{max-width:min(300px,32vw)}
+@media (max-height: 620px) {
+  body.stage-poster .ch{width:min(260px,46vw)}
   body #fsBtn{top:56px;right:12px;width:34px;height:34px;border-radius:10px}
   body #camBtn{top:96px;right:12px;width:34px;height:34px;border-radius:10px}
   body #fpBtn{top:136px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
