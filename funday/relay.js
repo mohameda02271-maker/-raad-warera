@@ -43,6 +43,7 @@ window.FundayRelay = (function () {
   let lastMusic = null;
   let lastRev = -1, lastAt = 0;
   let lastCinema = null;                  // cinema mode: one film for the whole room
+  let lastSeats = {};                    // who sits where in the hall: id -> seat index
   let lastHall = null;                    // which room the whole party is in: party | cinema
   let lastHallRev = -1, lastHallAt = 0;
   let lastCineRev = -1, lastCineAt = 0;          // monotonic ordering: older state never wins
@@ -258,6 +259,9 @@ window.FundayRelay = (function () {
         lastRev = rv; lastAt = at;
         lastMusic = d;
         if (Date.now() - at < 5000) setOffset(d.at);   // only a fresh publish carries the relay clock
+      } else if (leaf === 'seats' && d.seats) {
+        lastSeats = d.seats;
+        emit('seats', d.seats);
       } else if (leaf === 'hall' && d.mode) {
         const rv = Number(d.rev) || 0, at = Number(d.at) || 0;
         if (rv < lastHallRev || (rv === lastHallRev && at <= lastHallAt)) return;
@@ -559,6 +563,21 @@ window.FundayRelay = (function () {
     return publishCinema(doc);
   }
 
+  // seat picking: a viewer's seat rides in one retained doc, so a late joiner
+  // sees who is sitting where without anyone repeating it
+  function pickSeat(index) {
+    const i = Number(index);
+    if (!isFinite(i) || i < 0) return Promise.resolve(lastSeats);
+    lastSeats = Object.assign({}, lastSeats);
+    lastSeats[myId] = i;
+    if (client && client.connected) {
+      client.publish(BASE + '/seats', JSON.stringify({ seats: lastSeats, rev: Date.now() }), { qos: 0, retain: true });
+    }
+    emit('seats', lastSeats);
+    return Promise.resolve(lastSeats);
+  }
+  function getSeats() { return lastSeats; }
+
   // the admin picks the room everyone is in: the plaza, or the cinema hall
   function setHall(which) {
     if (which !== 'cinema' && which !== 'party') return Promise.resolve({ error: 'bad mode' });
@@ -595,5 +614,5 @@ window.FundayRelay = (function () {
     } catch (_) { return false; }
   }
 
-  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, reportMetrics, getOffset: () => offset };
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, pickSeat, getSeats, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, reportMetrics, getOffset: () => offset };
 })();
