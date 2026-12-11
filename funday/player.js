@@ -1120,6 +1120,7 @@
     const tSec = Math.max(0, target);
     // a landing in progress owns the element: nothing else may touch its clock or
     // start it playing, or the ask in flight is thrown away and it never arrives
+    if (cineLandTarget >= 0 && Date.now() - cineLandAt >= 15000) cineLandStop();   // never wait forever
     if (cineLanding()) {
       const landed = cineV.readyState >= 2 && Math.abs((cineV.currentTime || 0) - cineLandTarget) < 3;
       if (landed) {
@@ -1128,6 +1129,10 @@
         cineLandStart(tSec, true);
         return;
       } else {
+        // let it pull data while it lands: a paused element barely fetches anything, and
+        // a landing that never gets data is a black screen forever. Only its clock is
+        // off limits until it arrives.
+        if (!c.paused && cineV.paused) cineV.play().catch(() => {});
         if (c.paused && !cineV.paused) { try { cineV.pause(); } catch (_) {} }
         return;
       }

@@ -105,8 +105,10 @@ import * as THREE from 'three';
   .feed{left:calc(14px + env(safe-area-inset-left));right:auto;top:calc(114px + env(safe-area-inset-top));bottom:auto;
     max-width:min(360px,46vw);max-height:34vh;overflow:hidden;justify-content:flex-end}
   .chbtn{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));bottom:auto}
-  .emobtn{left:auto;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));bottom:auto}
-  .emopanel{left:calc(14px + env(safe-area-inset-left));top:calc(166px + env(safe-area-inset-top));bottom:auto}
+  .emobtn{left:calc(14px + env(safe-area-inset-left));right:auto;top:calc(68px + env(safe-area-inset-top));bottom:auto}
+  .emopanel{left:calc(14px + env(safe-area-inset-left));top:calc(114px + env(safe-area-inset-top));bottom:auto}
+  body.touch .emobtn{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(64px + env(safe-area-inset-top));bottom:auto}
+  body.touch .emopanel{left:calc(12px + env(safe-area-inset-left));top:calc(108px + env(safe-area-inset-top));bottom:auto}
   body.touch .ch{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(12px + env(safe-area-inset-top));bottom:auto;
     width:calc(100% - 130px);transform:none}
   body.touch .ch.open{left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));bottom:auto;
