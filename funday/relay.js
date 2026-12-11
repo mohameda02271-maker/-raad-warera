@@ -34,6 +34,7 @@ window.FundayRelay = (function () {
   }
   const BROKERS = brokerList();
   let brokerIdx = 0;
+  let privateRetry = null;
 
   let mode = 'probe';
   const bans = new Set();
@@ -189,10 +190,21 @@ window.FundayRelay = (function () {
         console.warn('funday: broker ' + cfg.url + ' did not answer, trying the next one');
         startRelay();
       }
-    }, 15000);   // the first handshake against a cold edge measured 8.5s; give it room
+    }, 25000);   // the first handshake against a cold edge measured 8.5s, longer under 3D load; give it room
     client.on('connect', () => {
       settled = true; clearTimeout(giveUp);
       try { if (cfg.url !== RELAY_URL) localStorage.setItem('fundayBrokerGood', cfg.url); } catch (_) {}
+      // a page that fell back to the public relay keeps trying the private broker in the
+      // background: a slow handshake must not split the room in two for the whole night
+      if (cfg.url === RELAY_URL && BROKERS.length > 1 && !privateRetry) {
+        privateRetry = setTimeout(() => {
+          privateRetry = null;
+          if (mode !== 'relay' || brokerIdx !== BROKERS.length - 1) return;
+          try { client.end(true); } catch (_) {}
+          brokerIdx = 0;
+          startRelay();
+        }, 45000);
+      }
       emit('status', { connected: true, mode: 'relay', broker: cfg.url });
       client.subscribe(BASE + '/#', { qos: 0 });
       client.publish(BASE + '/hello', JSON.stringify({ t: 'hello', id: myId }), { qos: 0 });
