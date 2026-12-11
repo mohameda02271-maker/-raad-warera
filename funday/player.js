@@ -1046,7 +1046,12 @@
   function cineLandStop() { cineLandTarget = -1; cineLandAt = 0; cineLandTries = 0; cineLandProg = -1; }
   function cineLandStart(t, reload) {
     cineLandTarget = t; cineLandAt = Date.now(); cineLandProg = -1;
-    if (reload) { cineLandTries++; try { cineV.load(); } catch (_) {} }
+    if (reload) {
+      cineLandTries++;
+      // ask for the range we actually need first: preloading from byte zero only puts a
+      // useless download in front of the jump we are waiting for
+      try { cineV.preload = 'none'; cineV.load(); } catch (_) {}
+    }
     const seekNow = () => {
       if (cineLandTarget < 0) return;
       try { cineV.currentTime = cineLandTarget; } catch (_) {}
@@ -1131,6 +1136,7 @@
       const prog = cineV.readyState * 1e6 + (cineV.buffered.length ? cineV.buffered.end(0) : 0);
       if (prog > cineLandProg) { cineLandProg = prog; cineLandAt = Date.now(); }
       if (landed) {
+        if (cineV.preload !== 'auto') cineV.preload = 'auto';   // landed: keep buffering ahead
         cineLandStop();
       } else if (Date.now() - cineLandAt > 12000 && cineLandTries < 1 && cineV.readyState === 0) {
         cineLandStart(tSec, true);   // nothing at all has arrived: one clean retry
