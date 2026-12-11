@@ -126,6 +126,7 @@ window.FundayRelay = (function () {
       paused: c ? !!c.paused : true,
       positionMs: cinemaPosition(c),
       serverNow: Date.now() + offset,
+      quality: (c && c.quality) || 'small',
       rev: (c && c.rev) || 0
     };
   }
@@ -466,6 +467,10 @@ window.FundayRelay = (function () {
       const i = pl.findIndex(x => x.id === doc.trackId);
       const j = i === -1 ? 0 : (i + (a === 'next' ? 1 : -1) + pl.length) % pl.length;
       if (pl[j]) { doc.trackId = pl[j].id; doc.paused = false; doc.positionMs = 0; }
+    } else if (a === 'quality') {
+      // the picture quality is a room decision, not a per-phone one: it rides in the same doc
+      doc.quality = String(cmd.quality || 'small').slice(0, 12);
+      doc.on = !!doc.url;
     } else if (a === 'seek') {
       doc.positionMs = Math.max(0, Number(cmd.positionMs) || 0);
     } else if (a === 'move') {
@@ -514,7 +519,7 @@ window.FundayRelay = (function () {
     // measured against Date.now(), not against the relay offset (which can be stale)
     const pos = c.paused ? Math.max(0, Number(c.positionMs) || 0)
       : Math.max(0, (Number(c.positionMs) || 0) + (Date.now() - (Number(c.at) || Date.now())));
-    const doc = { on: !!c.on, url: c.url || '', paused: !!c.paused, positionMs: pos, rev: Date.now(), at: Date.now() };
+    const doc = { on: !!c.on, url: c.url || '', paused: !!c.paused, positionMs: pos, quality: c.quality || 'small', rev: Date.now(), at: Date.now() };
     const a = cmd && cmd.action;
     if (a === 'set') {
       const u = String(cmd.url || '').trim();
@@ -530,6 +535,10 @@ window.FundayRelay = (function () {
       doc.on = true; doc.paused = false;
     } else if (a === 'pause') {
       doc.on = true; doc.paused = true;
+    } else if (a === 'quality') {
+      // the picture quality is a room decision, not a per-phone one: it rides in the same doc
+      doc.quality = String(cmd.quality || 'small').slice(0, 12);
+      doc.on = !!doc.url;
     } else if (a === 'seek') {
       doc.positionMs = Math.max(0, Number(cmd.positionMs) || 0);
     } else {

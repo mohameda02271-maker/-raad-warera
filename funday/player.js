@@ -831,6 +831,9 @@
   panel.insertAdjacentHTML('beforeend', '<div class="cineadd" id="cineAdd">' +
     '<div class="crow2"><button type="button" id="hallParty">حفلة</button><button type="button" id="hallCinema">سينما</button></div>' +
     '<div class="crow"><input id="cineUrl" type="url" placeholder="لينك الفيلم mp4"><button type="button" id="cineSet">شغّل</button></div>' +
+    '<div class="crow"><select id="cineQ" style="flex:1;background:#120e1c;color:#ffd9a0;border:1px solid #3a2a55;border-radius:8px;padding:6px">' +
+      '<option value="small">جودة: 240p (الأخف)</option><option value="medium">360p</option>' +
+      '<option value="large">480p</option><option value="hd720">720p</option></select></div>' +
     '<div class="crow2"><button type="button" id="cinePlay">▶</button><button type="button" id="cinePause">❚❚</button><button type="button" id="cineB10">-10</button><button type="button" id="cineF10">+10</button><button type="button" id="cineOff">قفل</button></div>' +
     '<span class="msg" id="cineMsg"></span></div>');
   panel.insertAdjacentHTML('beforeend', '<div class="ytadd" id="ytAdd"><input id="ytUrl" type="url" inputmode="url" placeholder="الصق لينك يوتيوب"><button type="button" id="ytGo">زود الأغنية</button><span class="msg" id="ytMsg"></span></div>');
@@ -1034,7 +1037,7 @@
       cineEl.classList.add('cine-off');
       try { cineV.pause(); } catch (_) {}
       if (window.__hall && window.__hall.setFilm) window.__hall.setFilm(null);
-      if (window.__hall && window.__hall.setYT) window.__hall.setYT(yid);
+      if (window.__hall && window.__hall.setYT) window.__hall.setYT(yid, c.quality);
       const yTarget = Math.max(0, ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000);
       const yDrift = yTarget - (window.__hall.ytTime ? window.__hall.ytTime() : 0);
       if (c.paused) {
@@ -1121,6 +1124,12 @@
   }
   const cineBtn = (id, fn) => { const el = panel.querySelector('#' + id); if (el) el.addEventListener('click', e => { e.stopPropagation(); fn(); }); };
   cineBtn('hallParty', () => { if (window.FundayRelay && FundayRelay.setHall) FundayRelay.setHall('party').then(r => cineSay(r && r.error ? 'مش راضي' : 'رجعنا للحفلة')); });
+  const cineQEl = panel.querySelector('#cineQ');
+  if (cineQEl) cineQEl.addEventListener('change', () => {
+    if (!window.FundayRelay || !FundayRelay.cinemaCommand) return;
+    FundayRelay.cinemaCommand({ action: 'quality', quality: cineQEl.value })
+      .then(r => cineSay(r && r.error ? 'مش راضي' : 'الجودة بقت ' + cineQEl.value));
+  });
   cineBtn('hallCinema', () => { if (window.FundayRelay && FundayRelay.setHall) FundayRelay.setHall('cinema').then(r => cineSay(r && r.error ? 'مش راضي' : 'دخلنا السينما')); });
   cineBtn('cineSet', cineStart);
   cineBtn('cinePlay', () => { cineCmd({ action: 'play' }); });
