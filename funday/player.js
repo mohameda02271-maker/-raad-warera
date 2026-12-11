@@ -1102,6 +1102,9 @@
         const same = !/^https?:\/\//i.test(wantUrl) || wantUrl.indexOf(location.origin) === 0;
         cineV.crossOrigin = same ? null : 'anonymous';
         cineV.src = wantUrl;
+        // start pulling bytes the moment the page knows a film is on: a late joiner should
+        // already have data in hand before they ask to be carried to the room's second
+        cineV.preload = 'auto';
         cineV.load();
         cineLandStop(); cineStallSince = 0;
       } catch (_) {}
