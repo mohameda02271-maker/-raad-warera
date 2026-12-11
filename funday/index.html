@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211p" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211p" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211p" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211q" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211q" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211q" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5009,7 +5009,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211p"></script>
+<script src="./relay.js?v=20261211q"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5036,7 +5036,40 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211p" defer></script>
-<script type="module" src="./chat.js?v=20261211p"></script>
+<script src="./player.js?v=20261211q" defer></script>
+<script type="module" src="./chat.js?v=20261211q"></script>
+<style>
+/* ---- right-side control column ----
+   Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
+   photo, camera view, bumper car, carnival ride, then JUMP alone in the bottom corner.
+   The rows tighten as the viewport gets shorter so nothing ever lands on anything else. */
+@media (max-height: 620px) {
+  body .beat{display:none}
+  body #fsBtn{top:56px;right:12px;width:34px;height:34px;border-radius:10px}
+  body #camBtn{top:96px;right:12px;width:34px;height:34px;border-radius:10px}
+  body #fpBtn{top:136px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
+  body #carBtn{top:176px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
+  body #rideBtn{top:216px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
+  body #djBtn{top:14px;right:12px;width:34px;height:34px;border-radius:10px;font-size:15px}
+  body .jump{right:12px;bottom:12px;width:64px;height:64px;font-size:11px}
+}
+@media (max-height: 430px) {
+  body #fsBtn{top:52px}
+  body #camBtn{top:90px}
+  body #fpBtn{top:128px}
+  body #carBtn{top:166px}
+  body #rideBtn{top:204px}
+  body .jump{width:58px;height:58px;bottom:10px;right:10px}
+}
+@media (max-height: 360px) {
+  body #djBtn{top:10px;width:30px;height:30px}
+  body #fsBtn{top:46px;width:30px;height:30px}
+  body #camBtn{top:80px;width:30px;height:30px}
+  body #fpBtn{top:114px;height:30px}
+  body #carBtn{top:148px;height:30px}
+  body #rideBtn{top:182px;height:30px}
+  body .jump{width:54px;height:54px}
+}
+</style>
 </body>
 </html>
