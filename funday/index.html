@@ -3125,6 +3125,10 @@ const HALL = (function () {
   // ---- a YouTube film: an iframe laid over the screen and moved with the camera.
   // The screen mesh stays dark behind it; the iframe carries the picture and the sound.
   let ytWrap = null, ytPlayer = null, ytReady = false, ytId = null, ytLoading = null;
+  // YouTube is allowed as a FILM in the hall and nowhere else. Party-playlist YouTube tracks
+  // stay switched off (YT_ENABLED in player.js and relay.js): a stale YouTube track is what
+  // silenced the party on Dec 10, and nothing here may reach the party's music element.
+  const HALL_YT_FILM = true;
   const _ytv = new THREE.Vector3();
   function screenRect() {
     if (!screen) return null;
@@ -3180,7 +3184,7 @@ const HALL = (function () {
     return ytWrap;
   }
   function setYT(id) {
-    if (!id) { clearYT(); return; }
+    if (!id || !HALL_YT_FILM) { clearYT(); return; }
     ensureYT();
     ytWrap.style.display = 'block';
     if (ytId === id && ytPlayer) return;
