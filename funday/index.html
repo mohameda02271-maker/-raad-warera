@@ -3223,6 +3223,9 @@ const HALL = (function () {
     g.visible = hallMode === 'cinema';
     // party furniture has no place in the hall: the next-party banner, the hype bar
     document.body.classList.toggle('hall-cinema', hallMode === 'cinema');
+    popBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
+    voteEl.style.display = hallMode === 'cinema' ? 'flex' : 'none';
+    paintChatTop();
     if (hallMode === 'cinema') {
       BOUNDS.x = ROOM_W / 2 - 1.9;
       BOUNDS.zMin = HZ + 3.2;
@@ -3330,12 +3333,138 @@ const HALL = (function () {
     for (const w of dimGlow) w.m.opacity = w.base * (1 - 0.62 * l);
   }
 
+  // ---- film vote: two films, one tap, the count on the wall
+  const FILMS = [
+    { id: 'film:sintel', title: 'Sintel', url: 'films/sintel.mp4' },
+    { id: 'film:tos', title: 'Tears of Steel', url: 'films/tears-of-steel.mp4' }
+  ];
+  function myPid() {
+    let p = '';
+    try { p = localStorage.getItem('hallPid') || ''; } catch (_) {}
+    if (!p) {
+      p = 'h' + Math.random().toString(36).slice(2, 9);
+      try { localStorage.setItem('hallPid', p); } catch (_) {}
+    }
+    return p;
+  }
+  const voteEl = document.createElement('div');
+  voteEl.id = 'hallVote';
+  voteEl.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:12;display:none;gap:8px;align-items:center;' +
+    'font:700 12px "IBM Plex Mono",monospace;color:#ffe6c8';
+  document.body.appendChild(voteEl);
+  function paintVote() {
+    if (hallMode !== 'cinema') { voteEl.style.display = 'none'; return; }
+    const cine = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
+    if (cine && cine.on) { voteEl.style.display = 'none'; return; }
+    const v = (window.FundayRelay && FundayRelay.getVotes) ? FundayRelay.getVotes() : null;
+    const items = (v && v.items) || [];
+    const pid = myPid();
+    voteEl.style.display = 'flex';
+    voteEl.innerHTML = '<span style="opacity:.72">صوّت للفيلم الجاي</span>';
+    FILMS.forEach(f => {
+      const it = items.find(x => x.id === f.id);
+      const n = it ? it.votes.length : 0;
+      const mine = !!(it && it.votes.indexOf(pid) > -1);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = f.title + ' · ' + n;
+      b.style.cssText = 'padding:8px 12px;border-radius:10px;cursor:pointer;font:700 12px "IBM Plex Mono",monospace;' +
+        'border:1px solid ' + (mine ? '#22e6ff' : 'rgba(170,140,255,.45)') + ';' +
+        'background:' + (mine ? 'rgba(34,230,255,.22)' : 'rgba(140,110,255,.25)') + ';color:#ffe6c8';
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        if (window.FundayRelay && FundayRelay.castVote) FundayRelay.castVote(f.id, { title: f.title, artist: 'cinema' }, pid);
+        setTimeout(paintVote, 300);
+      });
+      voteEl.appendChild(b);
+    });
+  }
+  setInterval(paintVote, 1500);
+
+  // ---- popcorn: a handful over the seats, seen by the whole room
+  const POP = 90;
+  const popPos = new Float32Array(POP * 3);
+  const popVel = new Float32Array(POP * 3);
+  for (let i = 0; i < POP; i++) popPos[i * 3 + 1] = -60;
+  const popGeo = new THREE.BufferGeometry();
+  popGeo.setAttribute('position', new THREE.BufferAttribute(popPos, 3));
+  const popcorn = new THREE.Points(popGeo, new THREE.PointsMaterial({
+    color: 0xfff0c4, size: 0.17, transparent: true, opacity: 0.95, depthWrite: false }));
+  popcorn.frustumCulled = false;
+  g.add(popcorn);
+  let popLive = false;
+  function throwPopcorn(seatIndex) {
+    const s = seatPoint(seatIndex === undefined ? Math.floor(Math.random() * seatPts.length) : seatIndex) || seatPts[0];
+    for (let i = 0; i < POP; i++) {
+      popPos[i * 3] = s.x + (Math.random() - 0.5) * 1.2;
+      popPos[i * 3 + 1] = s.y + 0.7 + Math.random() * 0.4;
+      popPos[i * 3 + 2] = s.z + (Math.random() - 0.5) * 0.8;
+      popVel[i * 3] = (Math.random() - 0.5) * 1.7;
+      popVel[i * 3 + 1] = 2.3 + Math.random() * 2.6;
+      popVel[i * 3 + 2] = (Math.random() - 0.5) * 1.7;
+    }
+    popLive = true;
+    popGeo.attributes.position.needsUpdate = true;
+  }
+  function tickPopcorn(dt) {
+    if (!popLive) return;
+    let alive = 0;
+    for (let i = 0; i < POP; i++) {
+      popVel[i * 3 + 1] -= 9.2 * dt;
+      popPos[i * 3] += popVel[i * 3] * dt;
+      popPos[i * 3 + 1] += popVel[i * 3 + 1] * dt;
+      popPos[i * 3 + 2] += popVel[i * 3 + 2] * dt;
+      if (popPos[i * 3 + 1] > 0.06) alive++; else popPos[i * 3 + 1] = -60;
+    }
+    popGeo.attributes.position.needsUpdate = true;
+    if (!alive) popLive = false;
+  }
+  const popBtn = document.createElement('button');
+  popBtn.type = 'button';
+  popBtn.textContent = '🍿';
+  popBtn.title = 'بُب كورن';
+  popBtn.style.cssText = 'position:fixed;right:16px;bottom:104px;z-index:12;display:none;width:48px;height:48px;border-radius:50%;' +
+    'border:1px solid rgba(255,210,140,.5);background:rgba(30,16,40,.82);font-size:21px;cursor:pointer';
+  document.body.appendChild(popBtn);
+  popBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const seat = mySeat >= 0 ? mySeat : Math.floor(Math.random() * seatPts.length);
+    throwPopcorn(seat);
+    if (window.FundayRelay && FundayRelay.sendEvent) FundayRelay.sendEvent({ type: 'popcorn', seat });
+  });
+
+  // ---- chat above the screen, so the room reads like a room
+  const chatTop = document.createElement('div');
+  chatTop.id = 'hallChat';
+  chatTop.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:11;display:none;max-width:72vw;text-align:center;' +
+    'font:700 13px "IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.95);pointer-events:none';
+  document.body.appendChild(chatTop);
+  const chatLines = [];
+  function esc(t) { return String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+  function paintChatTop() {
+    chatTop.style.display = hallMode === 'cinema' ? 'block' : 'none';
+    chatTop.innerHTML = chatLines.map(l => '<div>' + l + '</div>').join('');
+  }
+  function onHallChat(d) {
+    if (!d || !d.text) return;
+    chatLines.push('<b style="color:#9ff3ff">' + esc(d.name || '?') + '</b> ' + esc(String(d.text).slice(0, 90)));
+    if (chatLines.length > 3) chatLines.shift();
+    paintChatTop();
+  }
+  if (window.FundayRelay) {
+    FundayRelay.on('chat', onHallChat);
+    FundayRelay.on('event', d => { if (d && d.type === 'popcorn') throwPopcorn(d.seat); });
+  }
+
   // ---- per-frame: the crowd stands on the steps, the screen breathes, camera stays in
   function tick(dt) {
     if (hallMode !== 'cinema') { setShow(0); return; }
     const cine = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
     setShow(cine && cine.on && !cine.paused ? 1 : 0);
     tickLights(dt);
+    tickPopcorn(dt);
+    popBtn.style.display = 'block';
+    if (chatTop.style.display !== 'block') paintChatTop();
     const rem = (window.__chat && window.__chat.remote) ? window.__chat.remote : null;
     if (rem) {
       for (const a of rem.values()) {
@@ -3369,7 +3498,8 @@ const HALL = (function () {
   const api = { setMode, mode: () => hallMode, setFilm, setYT, clearYT, hideYT, ytTime, ytPlay, ytPause, ytSeek, ytRate, screenRect,
               tick, groundY: hallGround, group: g, screen, screenMat, spill,
               seatPoint, nearestSeat, pickFromScreen, setMySeat, paintSeats, mySeat: () => mySeat,
-              setShow, showLevel: () => showLevel, seatCount: () => seatPts.length };
+              setShow, showLevel: () => showLevel, seatCount: () => seatPts.length,
+              throwPopcorn, paintVote, films: () => FILMS };
   window.__hall = api;
   return api;
 })();
