@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211o" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211o" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211o" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211p" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211p" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211p" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1881,7 +1881,64 @@ stage.add(boothGlow);
 
 // ---------------------------------------------------------------- screen content
 let lastScreenDraw = -1;
-let lastPromoTitle = '', lastPromoSize = 58;   // stage-screen promo: title and the size that fits it
+let posterCv = null;   // the stage-screen poster, drawn once in the page's own art
+
+// An original poster for the film: black hole, accretion disc, lensing ring and a starfield,
+// with the title set wide. Drawn here so no film artwork is downloaded or hosted.
+function buildInterstellarPoster() {
+  const PW = 512, PH = 768;
+  const cv = makeCanvas(PW, PH);
+  const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, PH);
+  bg.addColorStop(0, '#05070f'); bg.addColorStop(0.55, '#0a1020'); bg.addColorStop(1, '#02040a');
+  g.fillStyle = bg; g.fillRect(0, 0, PW, PH);
+  let seed = 1337;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 460; i++) {
+    const x = rnd() * PW, y = rnd() * PH * 0.82, r = rnd() * 1.5 + 0.2, a = 0.2 + rnd() * 0.8;
+    g.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  }
+  const cx = PW / 2, cy = PH * 0.42, R = 92;
+  g.save();
+  g.translate(cx, cy);
+  const glow = g.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 3.6);
+  glow.addColorStop(0, 'rgba(255,196,120,0.5)');
+  glow.addColorStop(0.35, 'rgba(255,140,60,0.16)');
+  glow.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, R * 3.6, 0, 6.2832); g.fill();
+  g.save();
+  g.rotate(-0.2); g.scale(1, 0.3);
+  const disc = g.createRadialGradient(0, 0, R * 0.95, 0, 0, R * 2.7);
+  disc.addColorStop(0, 'rgba(255,255,238,0.95)');
+  disc.addColorStop(0.3, 'rgba(255,186,96,0.85)');
+  disc.addColorStop(0.7, 'rgba(255,96,32,0.42)');
+  disc.addColorStop(1, 'rgba(255,60,10,0)');
+  g.fillStyle = disc; g.beginPath(); g.arc(0, 0, R * 2.7, 0, 6.2832); g.fill();
+  g.restore();
+  g.fillStyle = '#000000'; g.beginPath(); g.arc(0, 0, R, 0, 6.2832); g.fill();
+  g.strokeStyle = 'rgba(255,242,214,0.92)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(0, 0, R + 2, 0, 6.2832); g.stroke();
+  g.restore();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const spaced = (txt, y, size, gap, col) => {
+    g.font = 'bold ' + size + 'px "IBM Plex Mono", monospace';
+    let total = 0;
+    for (const ch of txt) total += g.measureText(ch).width + gap;
+    total -= gap;
+    let x = cx - total / 2;
+    g.fillStyle = col;
+    for (const ch of txt) { g.fillText(ch, x + g.measureText(ch).width / 2, y); x += g.measureText(ch).width + gap; }
+  };
+  spaced('INTERSTELLAR', PH * 0.73, 38, 5, '#ffffff');
+  g.font = '600 18px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+  g.fillStyle = 'rgba(186,214,255,0.9)';
+  g.fillText('دلوقتي في قاعة السينما', cx, PH * 0.815);
+  g.font = '500 12px "IBM Plex Mono", monospace';
+  g.fillStyle = 'rgba(140,170,220,0.75)';
+  g.fillText('FUN DAY · THE PLAZA', cx, PH * 0.875);
+  return cv;
+}
 function roundRectScreen(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -2055,52 +2112,39 @@ function drawScreen(beat, time) {
     g.restore();
   }
 
-  // The stage screen carries the film that is on in the cinema: a live promo card with the
-  // title and the minute it is at, so the plaza knows what is playing. With no film it
-  // draws nothing and the usual party visuals stay exactly as they were.
+  // The stage screen carries the film that is on in the cinema. The poster is drawn in the
+  // page's own art, not a film still: a black hole and a starfield with the title, so nothing
+  // copyrighted is hosted here. With no film chosen it draws nothing and the party visuals stay.
   const cineNow = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
   if (cineNow && cineNow.url) {
-    const film = (typeof FILMS !== 'undefined' && FILMS) ? FILMS.find(f => f.url === cineNow.url) : null;
-    const title = film ? film.title : decodeURIComponent(String(cineNow.url).split('/').pop() || '')
-      .replace(/\.[a-z0-9.]+$/i, '').replace(/[_+]+/g, ' ').trim();
-    if (title !== lastPromoTitle) { lastPromoTitle = title; lastPromoSize = 58; }
+    if (!posterCv) posterCv = buildInterstellarPoster();
     const live = !cineNow.paused;
     const posSec = Math.max(0, (Number(cineNow.positionMs) || 0) +
       (live ? ((Date.now() + (FundayRelay.getOffset ? FundayRelay.getOffset() : 0)) - (Number(cineNow.serverNow) || Date.now())) : 0)) / 1000;
     const stamp = Math.floor(posSec / 60) + ':' + String(Math.floor(posSec % 60)).padStart(2, '0');
-    const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
-    const cx = W / 2;
     g.save();
-    const bg = g.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, 'rgba(9,3,24,0.97)'); bg.addColorStop(0.5, 'rgba(40,6,62,0.95)'); bg.addColorStop(1, 'rgba(6,2,18,0.97)');
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(255,255,255,0.028)';
-    for (let sy = 0; sy < H; sy += 6) g.fillRect(0, sy, W, 2);
-    // pulsing play badge
-    const cy = H * 0.33, R = 60 + pulse * 7;
-    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(255,47,208,' + (0.16 + pulse * 0.14).toFixed(2) + ')'; g.fill();
-    g.lineWidth = 4; g.strokeStyle = 'rgba(255,120,235,' + (0.7 + pulse * 0.3).toFixed(2) + ')'; g.stroke();
-    g.beginPath(); g.moveTo(cx - 17, cy - 25); g.lineTo(cx + 29, cy); g.lineTo(cx - 17, cy + 25); g.closePath();
-    g.fillStyle = '#ffffff'; g.fill();
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'bold 24px "IBM Plex Mono",monospace';
-    g.fillStyle = '#9cf3ff';
-    g.fillText('NOW IN THE CINEMA', cx, H * 0.545);
-    g.font = 'bold ' + lastPromoSize + 'px "IBM Plex Mono","IBM Plex Sans Arabic",monospace';
-    while (g.measureText(title).width > W - 120 && lastPromoSize > 26) {
-      lastPromoSize -= 4;
-      g.font = 'bold ' + lastPromoSize + 'px "IBM Plex Mono","IBM Plex Sans Arabic",monospace';
-    }
-    g.shadowColor = '#ff2fd0'; g.shadowBlur = 30;
-    g.fillStyle = '#ffffff'; g.fillText(title, cx, H * 0.655);
-    g.shadowBlur = 0;
-    g.font = 'bold 30px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
-    g.fillStyle = '#ffd6f6';
-    g.fillText(live ? ('دلوقتي في قاعة السينما · ' + stamp) : 'الفيلم مستني في قاعة السينما', cx, H * 0.78);
+    g.fillStyle = '#04030a';
+    g.fillRect(0, 0, W, H);
+    const ph = H, pw = Math.round(ph * 512 / 768), px = Math.round((W - pw) / 2);
+    // a soft spill behind the poster so it sits on the screen instead of floating
+    const spill = g.createRadialGradient(W / 2, H / 2, pw * 0.2, W / 2, H / 2, pw * 1.15);
+    spill.addColorStop(0, 'rgba(90,140,255,0.16)');
+    spill.addColorStop(1, 'rgba(90,140,255,0)');
+    g.fillStyle = spill; g.fillRect(0, 0, W, H);
+    g.drawImage(posterCv, px, 0, pw, ph);
+    // the live line sits on the black bar beside the poster
+    g.textBaseline = 'middle';
+    g.textAlign = 'right';
+    g.font = 'bold 22px "IBM Plex Mono","IBM Plex Sans Arabic",monospace';
+    g.fillStyle = live ? '#ff5fd9' : 'rgba(180,200,240,0.75)';
+    g.fillText(live ? ('● NOW · ' + stamp) : 'الفيلم مستني', px - 22, H / 2);
+    g.textAlign = 'left';
     g.font = 'bold 22px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
     g.fillStyle = 'rgba(156,243,255,0.9)';
-    g.fillText('ادخل القاعة واتفرج', cx, H * 0.885);
+    g.fillText('قاعة السينما', px + pw + 22, H / 2 - 16);
+    g.font = 'bold 18px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    g.fillStyle = 'rgba(255,214,246,0.8)';
+    g.fillText('ادخل واتفرج', px + pw + 22, H / 2 + 16);
     g.restore();
   }
 
@@ -4965,7 +5009,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211o"></script>
+<script src="./relay.js?v=20261211p"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -4992,7 +5036,7 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211o" defer></script>
-<script type="module" src="./chat.js?v=20261211o"></script>
+<script src="./player.js?v=20261211p" defer></script>
+<script type="module" src="./chat.js?v=20261211p"></script>
 </body>
 </html>
