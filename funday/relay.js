@@ -43,6 +43,7 @@ window.FundayRelay = (function () {
   let lastMusic = null;
   let lastRev = -1, lastAt = 0;
   let lastCinema = null;                  // cinema mode: one film for the whole room
+  let lastInter = null, lastRate = null;
   let lastSeats = {};                    // who sits where in the hall: id -> seat index
   let lastHall = null;                    // which room the whole party is in: party | cinema
   let lastHallRev = -1, lastHallAt = 0;
@@ -259,6 +260,12 @@ window.FundayRelay = (function () {
         lastRev = rv; lastAt = at;
         lastMusic = d;
         if (Date.now() - at < 5000) setOffset(d.at);   // only a fresh publish carries the relay clock
+      } else if (leaf === 'inter') {
+        lastInter = d;
+        emit('inter', d);
+      } else if (leaf === 'rate' && d.votes) {
+        lastRate = d;
+        emit('rate', d);
       } else if (leaf === 'seats' && d.seats) {
         lastSeats = d.seats;
         emit('seats', d.seats);
@@ -563,6 +570,29 @@ window.FundayRelay = (function () {
     return publishCinema(doc);
   }
 
+  // intermission: one retained doc, so everyone sees the same break and the same clock
+  function setIntermission(minutes) {
+    const m = Number(minutes) || 0;
+    const doc = m > 0 ? { on: true, ends: Date.now() + m * 60000, rev: Date.now() } : { on: false, ends: 0, rev: Date.now() };
+    lastInter = doc;
+    if (client && client.connected) client.publish(BASE + '/inter', JSON.stringify(doc), { qos: 0, retain: true });
+    emit('inter', doc);
+    return Promise.resolve(doc);
+  }
+  const getInter = () => lastInter;
+
+  // star rating: one vote per person per film, in the same retained pattern
+  function rateFilm(filmId, stars, pid) {
+    const doc = { film: String(filmId || ''), votes: Object.assign({}, (lastRate && lastRate.votes) || {}), rev: Date.now() };
+    if (lastRate && lastRate.film && lastRate.film !== doc.film) doc.votes = {};
+    doc.votes[pid] = Math.max(1, Math.min(5, Number(stars) || 0));
+    lastRate = doc;
+    if (client && client.connected) client.publish(BASE + '/rate', JSON.stringify(doc), { qos: 0, retain: true });
+    emit('rate', doc);
+    return Promise.resolve(doc);
+  }
+  const getRate = () => lastRate;
+
   // seat picking: a viewer's seat rides in one retained doc, so a late joiner
   // sees who is sitting where without anyone repeating it
   function pickSeat(index) {
@@ -614,5 +644,5 @@ window.FundayRelay = (function () {
     } catch (_) { return false; }
   }
 
-  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, pickSeat, getSeats, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, reportMetrics, getOffset: () => offset };
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, pickSeat, getSeats, setIntermission, getInter, rateFilm, getRate, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, reportMetrics, getOffset: () => offset };
 })();

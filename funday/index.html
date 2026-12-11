@@ -3224,6 +3224,8 @@ const HALL = (function () {
     // party furniture has no place in the hall: the next-party banner, the hype bar
     document.body.classList.toggle('hall-cinema', hallMode === 'cinema');
     popBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
+    interBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
+    paintInter(); paintRate();
     voteEl.style.display = hallMode === 'cinema' ? 'flex' : 'none';
     paintChatTop();
     if (hallMode === 'cinema') {
@@ -3456,6 +3458,69 @@ const HALL = (function () {
     FundayRelay.on('event', d => { if (d && d.type === 'popcorn') throwPopcorn(d.seat); });
   }
 
+  // ---- intermission and star rating
+  const interEl = document.createElement('div');
+  interEl.id = 'hallInter';
+  interEl.style.cssText = 'position:fixed;left:50%;top:22%;transform:translate(-50%,0);z-index:13;display:none;text-align:center;' +
+    'padding:18px 26px;border-radius:18px;border:1px solid rgba(255,200,140,.4);background:rgba(18,10,26,.9);' +
+    'font:800 20px "IBM Plex Sans Arabic",sans-serif;color:#ffe6c8;box-shadow:0 18px 60px rgba(0,0,0,.6)';
+  document.body.appendChild(interEl);
+  const interBtn = document.createElement('button');
+  interBtn.type = 'button';
+  interBtn.textContent = 'استراحة';
+  interBtn.style.cssText = 'position:fixed;right:16px;bottom:160px;z-index:12;display:none;padding:10px 12px;border-radius:12px;' +
+    'border:1px solid rgba(255,210,140,.45);background:rgba(30,16,40,.82);color:#ffe6c8;font:700 12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer';
+  document.body.appendChild(interBtn);
+  function paintInter() {
+    const d = (window.FundayRelay && FundayRelay.getInter) ? FundayRelay.getInter() : null;
+    if (hallMode !== 'cinema' || !d || !d.on || d.ends <= Date.now()) { interEl.style.display = 'none'; return; }
+    const left = Math.max(0, Math.round((d.ends - Date.now()) / 1000));
+    interEl.style.display = 'block';
+    interEl.innerHTML = 'استراحة ☕<div style="font:700 13px \\'IBM Plex Mono\\',monospace;margin-top:6px;color:#9ff3ff">' +
+      Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</div>';
+  }
+  interBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!(window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj())) return;
+    FundayRelay.setIntermission(5);
+  });
+  setInterval(paintInter, 1000);
+
+  const rateEl = document.createElement('div');
+  rateEl.id = 'hallRate';
+  rateEl.style.cssText = 'position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:12;display:none;gap:6px;align-items:center;' +
+    'font:700 12px "IBM Plex Mono",monospace;color:#ffe6c8';
+  document.body.appendChild(rateEl);
+  function filmKey() {
+    const c = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
+    if (!c || !c.url) return '';
+    return String(c.url).split('/').pop().replace(/\.[a-z0-9]+$/i, '');
+  }
+  function paintRate() {
+    if (hallMode !== 'cinema') { rateEl.style.display = 'none'; return; }
+    const key = filmKey();
+    if (!key) { rateEl.style.display = 'none'; return; }
+    const d = (window.FundayRelay && FundayRelay.getRate) ? FundayRelay.getRate() : null;
+    const mine = (d && d.film === key && d.votes) ? d.votes[myPid()] : 0;
+    const vals = (d && d.film === key && d.votes) ? Object.keys(d.votes).map(k => d.votes[k]) : [];
+    const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+    rateEl.style.display = 'flex';
+    rateEl.innerHTML = '<span style="opacity:.72">قيّم الفيلم' + (vals.length ? ' · ' + avg.toFixed(1) + '/5' : '') + '</span>';
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = i <= mine ? '★' : '☆';
+      b.style.cssText = 'background:none;border:none;cursor:pointer;font-size:17px;line-height:1;color:' + (i <= mine ? '#ffd23f' : '#b9a8e8');
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (window.FundayRelay && FundayRelay.rateFilm) FundayRelay.rateFilm(key, i, myPid());
+        setTimeout(paintRate, 300);
+      });
+      rateEl.appendChild(b);
+    }
+  }
+  setInterval(paintRate, 1500);
+
   // ---- per-frame: the crowd stands on the steps, the screen breathes, camera stays in
   function tick(dt) {
     if (hallMode !== 'cinema') { setShow(0); return; }
@@ -3463,6 +3528,7 @@ const HALL = (function () {
     setShow(cine && cine.on && !cine.paused ? 1 : 0);
     tickLights(dt);
     tickPopcorn(dt);
+    interBtn.style.display = (window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj()) ? 'block' : 'none';
     popBtn.style.display = 'block';
     if (chatTop.style.display !== 'block') paintChatTop();
     const rem = (window.__chat && window.__chat.remote) ? window.__chat.remote : null;
@@ -3499,7 +3565,7 @@ const HALL = (function () {
               tick, groundY: hallGround, group: g, screen, screenMat, spill,
               seatPoint, nearestSeat, pickFromScreen, setMySeat, paintSeats, mySeat: () => mySeat,
               setShow, showLevel: () => showLevel, seatCount: () => seatPts.length,
-              throwPopcorn, paintVote, films: () => FILMS };
+              throwPopcorn, paintVote, films: () => FILMS, setIntermission: m => FundayRelay.setIntermission(m), paintInter, paintRate };
   window.__hall = api;
   return api;
 })();
