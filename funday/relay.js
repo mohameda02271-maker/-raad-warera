@@ -174,7 +174,7 @@ window.FundayRelay = (function () {
       clientId: 'fd_' + Math.random().toString(16).slice(2, 10),
       keepalive: 30,
       reconnectPeriod: 2500,
-      connectTimeout: 15000,
+      connectTimeout: 30000,
       clean: true
     };
     if (cfg.user) opts.username = cfg.user;
@@ -190,7 +190,7 @@ window.FundayRelay = (function () {
         console.warn('funday: broker ' + cfg.url + ' did not answer, trying the next one');
         startRelay();
       }
-    }, 25000);   // the first handshake against a cold edge measured 8.5s, longer under 3D load; give it room
+    }, 32000);   // measured: 8.5s idle, 14s+ while the 3D scene is loading; the client's own timeout must not fire first
     client.on('connect', () => {
       settled = true; clearTimeout(giveUp);
       try { if (cfg.url !== RELAY_URL) localStorage.setItem('fundayBrokerGood', cfg.url); } catch (_) {}
