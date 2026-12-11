@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211i" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211i" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211i" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211j" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211j" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211j" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1881,6 +1881,7 @@ stage.add(boothGlow);
 
 // ---------------------------------------------------------------- screen content
 let lastScreenDraw = -1;
+let lastPromoTitle = '', lastPromoSize = 58;   // stage-screen promo: title and the size that fits it
 function roundRectScreen(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -2051,6 +2052,55 @@ function drawScreen(beat, time) {
       g.fillStyle = 'rgba(255,255,255,' + (0.85 * a).toFixed(3) + ')';
       g.fillText(sm.sub, W / 2, H * 0.42 + 82);
     }
+    g.restore();
+  }
+
+  // The stage screen carries the film that is on in the cinema: a live promo card with the
+  // title and the minute it is at, so the plaza knows what is playing. With no film it
+  // draws nothing and the usual party visuals stay exactly as they were.
+  const cineNow = (window.FundayRelay && FundayRelay.getCinema) ? FundayRelay.getCinema() : null;
+  if (cineNow && cineNow.on && cineNow.url) {
+    const film = (typeof FILMS !== 'undefined' && FILMS) ? FILMS.find(f => f.url === cineNow.url) : null;
+    const title = film ? film.title : decodeURIComponent(String(cineNow.url).split('/').pop() || '')
+      .replace(/\.[a-z0-9.]+$/i, '').replace(/[_+]+/g, ' ').trim();
+    if (title !== lastPromoTitle) { lastPromoTitle = title; lastPromoSize = 58; }
+    const live = !cineNow.paused;
+    const posSec = Math.max(0, (Number(cineNow.positionMs) || 0) +
+      (live ? ((Date.now() + (FundayRelay.getOffset ? FundayRelay.getOffset() : 0)) - (Number(cineNow.serverNow) || Date.now())) : 0)) / 1000;
+    const stamp = Math.floor(posSec / 60) + ':' + String(Math.floor(posSec % 60)).padStart(2, '0');
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
+    const cx = W / 2;
+    g.save();
+    const bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, 'rgba(9,3,24,0.97)'); bg.addColorStop(0.5, 'rgba(40,6,62,0.95)'); bg.addColorStop(1, 'rgba(6,2,18,0.97)');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,0.028)';
+    for (let sy = 0; sy < H; sy += 6) g.fillRect(0, sy, W, 2);
+    // pulsing play badge
+    const cy = H * 0.33, R = 60 + pulse * 7;
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,47,208,' + (0.16 + pulse * 0.14).toFixed(2) + ')'; g.fill();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(255,120,235,' + (0.7 + pulse * 0.3).toFixed(2) + ')'; g.stroke();
+    g.beginPath(); g.moveTo(cx - 17, cy - 25); g.lineTo(cx + 29, cy); g.lineTo(cx - 17, cy + 25); g.closePath();
+    g.fillStyle = '#ffffff'; g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 24px "IBM Plex Mono",monospace';
+    g.fillStyle = '#9cf3ff';
+    g.fillText('NOW IN THE CINEMA', cx, H * 0.545);
+    g.font = 'bold ' + lastPromoSize + 'px "IBM Plex Mono","IBM Plex Sans Arabic",monospace';
+    while (g.measureText(title).width > W - 120 && lastPromoSize > 26) {
+      lastPromoSize -= 4;
+      g.font = 'bold ' + lastPromoSize + 'px "IBM Plex Mono","IBM Plex Sans Arabic",monospace';
+    }
+    g.shadowColor = '#ff2fd0'; g.shadowBlur = 30;
+    g.fillStyle = '#ffffff'; g.fillText(title, cx, H * 0.655);
+    g.shadowBlur = 0;
+    g.font = 'bold 30px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    g.fillStyle = '#ffd6f6';
+    g.fillText('دلوقتي في قاعة السينما · ' + (live ? stamp : 'متوقف مؤقتًا'), cx, H * 0.78);
+    g.font = 'bold 22px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    g.fillStyle = 'rgba(156,243,255,0.9)';
+    g.fillText('ادخل القاعة واتفرج', cx, H * 0.885);
     g.restore();
   }
 
@@ -4670,7 +4720,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211i"></script>
+<script src="./relay.js?v=20261211j"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -4697,7 +4747,7 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211i" defer></script>
-<script type="module" src="./chat.js?v=20261211i"></script>
+<script src="./player.js?v=20261211j" defer></script>
+<script type="module" src="./chat.js?v=20261211j"></script>
 </body>
 </html>
