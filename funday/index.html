@@ -3341,7 +3341,12 @@ const HALL = (function () {
   // ---- film vote: two films, one tap, the count on the wall
   const FILMS = [
     { id: 'film:sintel', title: 'Sintel', url: 'films/sintel.mp4' },
-    { id: 'film:tos', title: 'Tears of Steel', url: 'films/tears-of-steel.mp4' }
+    { id: 'film:tos', title: 'Tears of Steel', url: 'films/tears-of-steel.mp4' },
+    // a full-length feature we do not host: archive.org's CORS route, and this file is faststart,
+    // so it starts on the first range instead of after the whole download
+    // A full-length public-domain feature we do not host: Wikimedia's 480p transcode.
+    // It is CORS-open and byte-range clean, so it starts on the first range and can be seeked.
+    { id: 'film:notld', title: 'Night of the Living Dead', url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/2/24/Night_of_the_Living_Dead_%281968%29.webm/Night_of_the_Living_Dead_%281968%29.webm.480p.vp9.webm' }
   ];
   function myPid() {
     let p = '';
