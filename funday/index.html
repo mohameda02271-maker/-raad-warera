@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211m" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211m" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211m" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211n" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211n" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211n" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2166,6 +2166,20 @@ function setCamMode(m) {
   const b = document.getElementById('carBtn');
   if (b) b.addEventListener('click', () => setInCar(!inCar));
 })();
+(function initRideBtn(){
+  const b = document.getElementById('rideBtn');
+  if (b) b.addEventListener('click', () => setRiding(riding < 0));
+})();
+if (window.FundayRelay && FundayRelay.on) {
+  FundayRelay.on('event', d => {
+    if (!d) return;
+    if (d.type === 'car') setRemoteCar(d.id, !!d.on);
+    else if (d.type === 'ride') {
+      const sp = Number(d.speed);
+      if (riding < 0 && isFinite(sp) && sp > 0) rideSpeed = Math.max(0.15, Math.min(2.8, sp));
+    }
+  });
+}
 (function initCamToggle(){
   const b = document.getElementById('fpBtn');
   if (b) b.addEventListener('click', () => setCamMode(camMode === 'first' ? 'third' : 'first'));
@@ -2293,7 +2307,13 @@ function buildArena() {
     post.position.set(ARENA.x + Math.cos(a) * (ARENA.hx + 0.6), 0.75, ARENA.z + Math.sin(a) * (ARENA.hz + 0.6));
     scene.add(post);
   }
-  // the car: a low neon buggy that rides with whoever is driving it
+  const car = makeCarMesh();
+  car.visible = false;
+  player.add(car);
+  carState.mesh = car;
+}
+// one buggy, built the same for the driver and for everyone else in the room
+function makeCarMesh() {
   const car = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 2.5), new THREE.MeshStandardMaterial({ color: 0x22e6ff, roughness: 0.35, metalness: 0.5, emissive: 0x0a3a4a, emissiveIntensity: 1 }));
   body.position.y = 0.55; car.add(body);
@@ -2311,11 +2331,34 @@ function buildArena() {
     w.position.set(wx, 0.34, wz);
     car.add(w);
   }
-  car.visible = false;
-  player.add(car);
-  carState.mesh = car;
+  return car;
 }
 DEFERRED.push(buildArena);
+
+// other people's cars: a driver broadcasts that they are in one, so the car shows up on
+// everyone's screen instead of just their own. The heartbeat keeps late joiners right.
+const remoteCars = new Map();
+function setRemoteCar(id, on) {
+  if (!id || id === myPid()) return;
+  const rec = remoteCars.get(id);
+  if (!on) {
+    if (rec) { if (rec.group.parent) rec.group.parent.remove(rec.group); remoteCars.delete(id); }
+    return;
+  }
+  if (rec) { rec.last = Date.now(); return; }
+  const rem = (window.__chat && window.__chat.remote) ? window.__chat.remote.get(id) : null;
+  if (!rem || !rem.group) return;
+  const mesh = makeCarMesh();
+  rem.group.add(mesh);
+  remoteCars.set(id, { group: mesh, last: Date.now() });
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, rec] of remoteCars) {
+    if (now - rec.last > 15000) { if (rec.group.parent) rec.group.parent.remove(rec.group); remoteCars.delete(id); }
+  }
+  if (inCar && window.FundayRelay) FundayRelay.sendEvent({ type: 'car', id: myPid(), on: true });
+}, 4000);
 function setInCar(on) {
   // the hall is a different room: no bumper cars in there
   inCar = !!on && !document.body.classList.contains('hall-cinema');
@@ -2327,10 +2370,98 @@ function setInCar(on) {
     }
   }
   if (carState.mesh) carState.mesh.visible = inCar;
+  if (window.FundayRelay) { try { FundayRelay.sendEvent({ type: 'car', id: myPid(), on: inCar }); } catch (_) {} }
   const b = document.getElementById('carBtn');
   if (b) { b.classList.toggle('on', inCar); b.setAttribute('aria-pressed', inCar ? 'true' : 'false'); }
   return inCar;
 }
+
+// ---------------------------------------------------------------- carnival ride
+// A star-flyer tower on the plaza floor. The player who sits in it drives it: W spins it
+// up, S slows it down, and the chairs swing out further the faster it goes.
+const RIDE = { x: -22, z: 18, radius: 4.6, seats: 6, base: 0.6 };
+let rideSpeed = RIDE.base, rideAngle = 0, riding = -1, lastRidePub = 0;
+const rideSeats = [];
+let rideSpin = null;
+function buildRide() {
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.0, 13, 10),
+    new THREE.MeshStandardMaterial({ color: 0x2a1b4a, roughness: 0.5, metalness: 0.6 }));
+  tower.position.set(RIDE.x, 6.5, RIDE.z);
+  scene.add(tower);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.5, 0.9, 12),
+    new THREE.MeshStandardMaterial({ color: 0x12081f, roughness: 0.5, metalness: 0.7, emissive: 0x3a0a44, emissiveIntensity: 1 }));
+  hub.position.set(RIDE.x, 12.7, RIDE.z);
+  scene.add(hub);
+  rideSpin = new THREE.Group();
+  rideSpin.position.set(RIDE.x, 12.7, RIDE.z);
+  scene.add(rideSpin);
+  for (let i = 0; i < RIDE.seats; i++) {
+    const a = (i / RIDE.seats) * Math.PI * 2;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, RIDE.radius),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x22e6ff : 0xff2fd0 }));
+    arm.position.set(Math.sin(a) * RIDE.radius / 2, 0, Math.cos(a) * RIDE.radius / 2);
+    arm.rotation.y = a;
+    rideSpin.add(arm);
+    const seat = new THREE.Group();
+    seat.position.set(Math.sin(a) * RIDE.radius, -1.0, Math.cos(a) * RIDE.radius);
+    const chair = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.26, 1.2),
+      new THREE.MeshStandardMaterial({ color: 0xff2fd0, roughness: 0.4, metalness: 0.45, emissive: 0x4a0a30, emissiveIntensity: 1 }));
+    seat.add(chair);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 0.14),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    back.position.set(0, 0.5, -0.55);
+    seat.add(back);
+    rideSpin.add(seat);
+    rideSeats.push(seat);
+  }
+}
+DEFERRED.push(buildRide);
+function setRiding(on) {
+  if (on && document.body.classList.contains('hall-cinema')) return riding;
+  riding = on ? 0 : -1;
+  if (riding >= 0) {
+    rideSpeed = Math.max(RIDE.base, rideSpeed);
+  } else {
+    player.position.set(RIDE.x + RIDE.radius + 2.5, 0, RIDE.z);
+    playerVel.set(0, 0, 0);
+  }
+  const b = document.getElementById('rideBtn');
+  if (b) { b.classList.toggle('on', riding >= 0); b.setAttribute('aria-pressed', riding >= 0 ? 'true' : 'false'); }
+  if (window.FundayRelay) { try { FundayRelay.sendEvent({ type: 'ride', id: myPid(), on: riding >= 0, speed: rideSpeed }); } catch (_) {} }
+  return riding;
+}
+(function rideTick() {
+  let last = performance.now();
+  const world = new THREE.Vector3();
+  function step() {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (riding >= 0) {
+      // the rider drives: throttle up, brake down, never quite stopping
+      const up = isDown('KeyW', 'ArrowUp') ? 1 : 0;
+      const dn = isDown('KeyS', 'ArrowDown') ? 1 : 0;
+      let input = up - dn;
+      if (joy.id !== null) input = Math.max(-1, Math.min(1, -joy.dy));
+      rideSpeed = Math.max(0.2, Math.min(2.8, rideSpeed + input * 1.1 * dt));
+      if (now - lastRidePub > 300 && window.FundayRelay) {
+        lastRidePub = now;
+        try { FundayRelay.sendEvent({ type: 'ride', id: myPid(), on: true, speed: rideSpeed }); } catch (_) {}
+      }
+    } else {
+      rideSpeed += (RIDE.base - rideSpeed) * Math.min(1, dt * 0.8);   // drifts back to a gentle turn
+    }
+    rideAngle += rideSpeed * dt;
+    if (rideSpin) rideSpin.rotation.y = rideAngle;
+    if (riding >= 0 && rideSeats[riding]) {
+      rideSeats[riding].getWorldPosition(world);
+      player.position.set(world.x, world.y + 0.95, world.z);
+      facing = rideAngle + Math.PI;
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
 
 // ---------------------------------------------------------------- player movement
 let vy = 0, grounded = true;
@@ -2345,6 +2476,7 @@ function groundY(z) { return HALL_GROUND ? HALL_GROUND(z) : 0; }
 const BOUNDS = { x: 34, zMin: -9.4, zMax: 30 };
 
 function updatePlayer(dt, beat, time) {
+  if (riding >= 0) { playerVel.set(0, 0, 0); return; }   // the ride carries you
   let ix = 0, iz = 0;
   if (isDown('KeyW', 'ArrowUp')) iz -= 1;
   if (isDown('KeyS', 'ArrowDown')) iz += 1;
@@ -3425,6 +3557,7 @@ const HALL = (function () {
     voteEl.style.display = hallMode === 'cinema' ? 'flex' : 'none';
     paintChatTop();
     if (hallMode !== 'party' && inCar) setInCar(false);
+    if (hallMode !== 'party' && riding >= 0) setRiding(false);
     if (hallMode === 'cinema') {
       BOUNDS.x = ROOM_W / 2 - 1.9;
       BOUNDS.zMin = HZ + 3.2;
@@ -4776,6 +4909,11 @@ window.__world = {
   .carbtn{top:110px;right:70px;width:auto;min-width:46px;padding:0 9px}
   .carbtn span{font-size:17px;line-height:1}
   .carbtn.on{border-color:rgba(255,210,63,.85);box-shadow:0 0 20px rgba(255,210,63,.45);background:rgba(60,30,6,.7)}
+  .ridebtn{top:154px;right:70px;width:auto;min-width:46px;padding:0 9px}
+  .ridebtn span{font-size:17px;line-height:1}
+  .ridebtn.on{border-color:rgba(34,230,255,.9);box-shadow:0 0 20px rgba(34,230,255,.5);background:rgba(6,32,44,.75)}
+  body.touch .ridebtn{top:264px;right:12px;width:auto;height:34px;border-radius:10px}
+  @media (max-width:760px){ .ridebtn{top:264px;right:12px;width:auto;height:34px;border-radius:10px} }
   body.touch .carbtn{top:222px;right:12px;width:auto;height:34px;border-radius:10px}
   @media (max-width:760px){ .carbtn{top:222px;right:12px;width:auto;height:34px;border-radius:10px} }
   body.touch .fpbtn{top:180px;right:12px;width:auto;height:34px;border-radius:10px}
@@ -4804,6 +4942,7 @@ window.__world = {
 <button class="fsbtn cambtn" id="camBtn" title="photo" aria-label="photo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#dcd0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2a2 2 0 0 0 1.7-1l.4-.7A2 2 0 0 1 10.5 3h3a2 2 0 0 1 1.7 1l.4.7a2 2 0 0 0 1.7 1h1.2A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg></button>
 <button class="fsbtn fpbtn" id="fpBtn" type="button" title="camera view" aria-label="camera view" aria-pressed="false"><span>خارجي</span></button>
 <button class="fsbtn carbtn" id="carBtn" type="button" title="bumper car" aria-label="bumper car" aria-pressed="false"><span>🚗</span></button>
+<button class="fsbtn ridebtn" id="rideBtn" type="button" title="carnival ride" aria-label="carnival ride" aria-pressed="false"><span>🎡</span></button>
 <div class="shottip" id="shotTip">📸 اتحفظت الصورة</div>
 <script>
 (function(){
@@ -4836,7 +4975,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211m"></script>
+<script src="./relay.js?v=20261211n"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -4863,7 +5002,7 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211m" defer></script>
-<script type="module" src="./chat.js?v=20261211m"></script>
+<script src="./player.js?v=20261211n" defer></script>
+<script type="module" src="./chat.js?v=20261211n"></script>
 </body>
 </html>
