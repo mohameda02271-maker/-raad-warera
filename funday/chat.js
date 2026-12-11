@@ -122,6 +122,39 @@ import * as THREE from 'three';
     .rxbar{left:12px;top:64px;bottom:auto}
     .feed{left:12px;top:112px;bottom:auto;max-width:calc(100% - 60px);max-height:30vh}
   }
+
+  /* ---- the chat is one small pill at the bottom-left ----
+     It opens when tapped, closes itself again, and never sits across the film. */
+  .chbtn{display:grid;left:calc(14px + env(safe-area-inset-left));right:auto;top:auto;
+    bottom:calc(16px + env(safe-area-inset-bottom));width:86px;height:38px;padding:0 12px;border-radius:999px;
+    grid-auto-flow:column;align-items:center;justify-content:center;gap:6px;z-index:16;
+    font:800 12px "IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;color:#12061f;
+    background:linear-gradient(160deg,rgba(255,47,208,.96),rgba(139,92,255,.96));
+    box-shadow:0 0 20px rgba(255,47,208,.45);border:none;cursor:pointer}
+  .chbtn svg{width:17px;height:17px;stroke:#12061f}
+  .ch{display:none;left:calc(14px + env(safe-area-inset-left));right:auto;top:auto;
+    bottom:calc(64px + env(safe-area-inset-bottom));transform:none;width:min(420px,74vw);z-index:17}
+  .ch.open{display:flex}
+  .feed{display:none;left:calc(14px + env(safe-area-inset-left));right:auto;top:auto;
+    bottom:calc(116px + env(safe-area-inset-bottom));max-width:min(420px,74vw);max-height:36vh;
+    overflow:hidden;justify-content:flex-end;z-index:17}
+  body.chat-open .feed{display:flex}
+  body.touch .chbtn{display:grid}
+  body.touch .ch{display:none}
+  body.touch .ch.open{display:flex;bottom:calc(64px + env(safe-area-inset-bottom));width:min(420px,74vw)}
+  body.touch .feed{left:calc(14px + env(safe-area-inset-left));top:auto;bottom:calc(116px + env(safe-area-inset-bottom));
+    max-width:min(420px,74vw);max-height:34vh}
+  /* in the hall it keeps well clear of the film and dims while the film runs */
+  body.hall-cinema .chbtn{bottom:calc(12px + env(safe-area-inset-bottom));height:34px;width:78px}
+  body.showtime .chbtn{opacity:.5}
+  body.showtime .chbtn:hover{opacity:1}
+  /* the emote button sits beside the pill, and its panel opens above them */
+  html body .emobtn{left:calc(108px + env(safe-area-inset-left));right:auto;top:auto;
+    bottom:calc(16px + env(safe-area-inset-bottom));width:38px;height:38px;z-index:16}
+  html body .emopanel{left:calc(14px + env(safe-area-inset-left));right:auto;top:auto;
+    bottom:calc(64px + env(safe-area-inset-bottom));z-index:18}
+  body.hall-cinema .emobtn{bottom:calc(12px + env(safe-area-inset-bottom));width:34px;height:34px}
+  body.showtime .emobtn{opacity:.5}
   `;
   const st = document.createElement('style');
   st.textContent = CSS;
@@ -145,15 +178,28 @@ import * as THREE from 'three';
   chatBtn.title = 'chat';
   chatBtn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#12061f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.8-.8L3 21l1.9-5.6A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
   document.body.appendChild(chatBtn);
-  chatBtn.addEventListener('click', () => {
+  let chatCloseTimer = 0;
+  function openChat() {
     ui.classList.add('open');
+    document.body.classList.add('chat-open');
     chatBtn.style.display = 'none';
+    clearTimeout(chatCloseTimer);
+    chatCloseTimer = setTimeout(closeChat, 9000);   // it closes itself again
     setTimeout(() => input.focus(), 50);
-  });
+  }
+  function closeChat() {
+    clearTimeout(chatCloseTimer);
+    ui.classList.remove('open');
+    document.body.classList.remove('chat-open');
+    chatBtn.style.display = '';
+    try { input.blur(); } catch (_) {}
+  }
+  window.__chatOpen = openChat;
+  window.__chatClose = closeChat;
+  chatBtn.addEventListener('click', openChat);
+  input.addEventListener('input', () => { clearTimeout(chatCloseTimer); chatCloseTimer = setTimeout(closeChat, 12000); });
   input.addEventListener('blur', () => {
-    setTimeout(() => {
-      if (!input.value.trim()) { ui.classList.remove('open'); chatBtn.style.display = ''; }
-    }, 200);
+    setTimeout(() => { if (!input.value.trim()) closeChat(); }, 220);
   });
 
   const pid = (() => {
@@ -667,11 +713,7 @@ import * as THREE from 'three';
     pushFeed(myName(), text, 'own');
     try { if (plaza) showBubble(null, text, myName(), true); } catch (_) {}
     input.value = '';
-    if (document.body.classList.contains('touch')) {
-      ui.classList.remove('open');
-      chatBtn.style.display = '';
-      input.blur();
-    }
+    closeChat();   // sent: fold back into the pill
     if (window.FundayRelay) {
       FundayRelay.sendChat({ id: pid, name: myName(), text }).then(r => {
         if (r && r.ok === false && r.status === 429) pushFeed('FUN DAY', 'بالراحة شوية · slow down');

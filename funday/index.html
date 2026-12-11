@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261212c" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261212c" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261212c" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261212d" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261212d" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261212d" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2532,6 +2532,53 @@ function setRiding(on) {
   requestAnimationFrame(step);
 })();
 
+// ---------------------------------------------------------------- film fullscreen
+// The hall shows the film on the 3D screen. This puts the same film on the whole viewport
+// for anyone who wants it big, and hands them back to the hall when they tap رجوع.
+let filmFullEl = null, filmFullV = null, filmFullTimer = 0;
+function ensureFilmFull() {
+  if (filmFullEl) return filmFullEl;
+  filmFullEl = document.createElement('div');
+  filmFullEl.id = 'filmFull';
+  filmFullEl.innerHTML = '<video playsinline preload="auto"></video><button type="button" id="filmFullExit">رجوع للقاعة</button>';
+  document.body.appendChild(filmFullEl);
+  filmFullV = filmFullEl.querySelector('video');
+  filmFullEl.querySelector('#filmFullExit').addEventListener('click', () => setFilmFull(false));
+  return filmFullEl;
+}
+function setFilmFull(on) {
+  const hall = document.querySelector('.cine video');
+  ensureFilmFull();
+  const want = !!on && hall && hall.currentSrc;
+  if (want) {
+    filmFullV.src = hall.currentSrc;
+    filmFullV.muted = hall.muted;
+    try { filmFullV.currentTime = hall.currentTime; } catch (_) {}
+    filmFullV.play().catch(() => {});
+    filmFullEl.classList.add('on');
+    document.body.classList.add('film-full');
+    clearInterval(filmFullTimer);
+    filmFullTimer = setInterval(() => {
+      if (!filmFullEl.classList.contains('on')) return;
+      if (Math.abs(filmFullV.currentTime - hall.currentTime) > 1.5) { try { filmFullV.currentTime = hall.currentTime; } catch (_) {} }
+      if (hall.paused && !filmFullV.paused) filmFullV.pause();
+      if (!hall.paused && filmFullV.paused) filmFullV.play().catch(() => {});
+    }, 1500);
+  } else {
+    filmFullEl.classList.remove('on');
+    document.body.classList.remove('film-full');
+    clearInterval(filmFullTimer);
+    try { filmFullV.pause(); } catch (_) {}
+  }
+  const b = document.getElementById('filmFullBtn');
+  if (b) b.classList.toggle('on', want);
+  return want;
+}
+(function initFilmFull() {
+  const b = document.getElementById('filmFullBtn');
+  if (b) b.addEventListener('click', () => setFilmFull(!document.body.classList.contains('film-full')));
+})();
+
 // ---------------------------------------------------------------- player movement
 let vy = 0, grounded = true;
 const playerVel = new THREE.Vector3();
@@ -4977,6 +5024,18 @@ window.__world = {
   .carbtn{top:110px;right:70px;width:auto;min-width:46px;padding:0 9px}
   .carbtn span{font-size:17px;line-height:1}
   .carbtn.on{border-color:rgba(255,210,63,.85);box-shadow:0 0 20px rgba(255,210,63,.45);background:rgba(60,30,6,.7)}
+  .filmbtn{top:198px;right:70px;width:auto;min-width:46px;padding:0 9px;display:none}
+  .filmbtn span{font-size:17px;line-height:1}
+  body.hall-cinema .filmbtn{display:grid}
+  #filmFull{position:fixed;inset:0;z-index:60;background:#000;display:none}
+  #filmFull.on{display:block}
+  #filmFull video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+  #filmFull button{position:fixed;right:18px;top:18px;z-index:61;padding:10px 16px;border-radius:12px;
+    font:800 13px "IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;color:#fff;cursor:pointer;
+    background:rgba(12,6,26,.82);border:1px solid rgba(139,92,255,.6);backdrop-filter:blur(9px)}
+  @media (max-height: 620px) {
+    body #filmFullBtn{top:256px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
+  }
   .ridebtn{top:154px;right:70px;width:auto;min-width:46px;padding:0 9px}
   .ridebtn span{font-size:17px;line-height:1}
   .ridebtn.on{border-color:rgba(34,230,255,.9);box-shadow:0 0 20px rgba(34,230,255,.5);background:rgba(6,32,44,.75)}
@@ -5011,6 +5070,7 @@ window.__world = {
 <button class="fsbtn fpbtn" id="fpBtn" type="button" title="camera view" aria-label="camera view" aria-pressed="false"><span>خارجي</span></button>
 <button class="fsbtn carbtn" id="carBtn" type="button" title="bumper car" aria-label="bumper car" aria-pressed="false"><span>🚗</span></button>
 <button class="fsbtn ridebtn" id="rideBtn" type="button" title="carnival ride" aria-label="carnival ride" aria-pressed="false"><span>🎡</span></button>
+<button class="fsbtn filmbtn" id="filmFullBtn" type="button" title="fullscreen film" aria-label="fullscreen film"><span>⛶</span></button>
 <div class="shottip" id="shotTip">📸 اتحفظت الصورة</div>
 <script>
 (function(){
@@ -5043,7 +5103,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261212c"></script>
+<script src="./relay.js?v=20261212d"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5070,8 +5130,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261212c" defer></script>
-<script type="module" src="./chat.js?v=20261212c"></script>
+<script src="./player.js?v=20261212d" defer></script>
+<script type="module" src="./chat.js?v=20261212d"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
@@ -5079,19 +5139,10 @@ window.__world = {
    The rows tighten as the viewport gets shorter so nothing ever lands on anything else. */
 @media (max-height: 620px) {
   body .beat{display:none}
-  /* the chat moves below the brand so the two never sit on each other */
-  body .ch{top:74px;width:min(360px,54vw)}
-  /* chat.js appends its own sheet later, so these need the extra weight to win */
-  html body.touch .emobtn{top:132px;left:14px}
-  body .feed{top:186px;max-height:24vh}
-  html body.touch .emopanel{top:178px}
-  body .chbtn{top:74px}
+  /* the chat is a pill at the bottom-left (chat.js owns that), so nothing to place here */
 }
-/* while a poster is on the stage screen the chat strip narrows so it never crosses it */
-body.stage-poster .ch{width:min(300px,32vw)}
-body.stage-poster .feed{max-width:min(300px,32vw)}
+/* the chat is a collapsed pill now, so it never crosses the stage poster */
 @media (max-height: 620px) {
-  body.stage-poster .ch{width:min(260px,46vw)}
   body #fsBtn{top:56px;right:12px;width:34px;height:34px;border-radius:10px}
   body #camBtn{top:96px;right:12px;width:34px;height:34px;border-radius:10px}
   body #fpBtn{top:136px;right:12px;width:54px;min-width:54px;height:34px;border-radius:10px;padding:0}
