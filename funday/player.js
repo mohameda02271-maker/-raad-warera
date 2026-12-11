@@ -235,6 +235,7 @@
   cineEl.innerHTML = '<video class="cine-v" playsinline preload="metadata"></video><div class="cine-tag">CINEMA</div>';
   try { document.body.appendChild(cineEl); } catch (_) {}
   const cineV = cineEl.querySelector('video');
+  cineV.addEventListener('error', () => { if (typeof filmFailed === 'function') filmFailed(); });
   let cineOn = false, cineUrl = '', hallMode = 'party', cineStallSince = 0, cineLastNudge = 0;
   window.__cinema = {
     on: () => cineOn, url: () => cineUrl, t: () => (cineV.currentTime || 0),
@@ -832,8 +833,9 @@
     '<div class="crow2"><button type="button" id="hallParty">حفلة</button><button type="button" id="hallCinema">سينما</button></div>' +
     '<div class="crow"><input id="cineUrl" type="url" placeholder="لينك الفيلم mp4"><button type="button" id="cineSet">شغّل</button></div>' +
     '<div class="crow"><select id="cineQ" style="flex:1;background:#120e1c;color:#ffd9a0;border:1px solid #3a2a55;border-radius:8px;padding:6px">' +
-      '<option value="small">جودة: 240p (الأخف)</option><option value="medium">360p</option>' +
-      '<option value="large">480p</option><option value="hd720">720p</option></select></div>' +
+      '<option value="orig">فيلمنا: الأصلي</option><option value="360">فيلمنا: 360p</option>' +
+      '<option value="480">فيلمنا: 480p</option></select></div>' +
+    '<span class="msg" id="cineQMsg" style="font-size:9px;opacity:.7">يوتيوب: كل واحد يختار الجودة من إعدادات الفيديو</span>' +
     '<div class="crow2"><button type="button" id="cinePlay">▶</button><button type="button" id="cinePause">❚❚</button><button type="button" id="cineB10">-10</button><button type="button" id="cineF10">+10</button><button type="button" id="cineOff">قفل</button></div>' +
     '<span class="msg" id="cineMsg"></span></div>');
   panel.insertAdjacentHTML('beforeend', '<div class="ytadd" id="ytAdd"><input id="ytUrl" type="url" inputmode="url" placeholder="الصق لينك يوتيوب"><button type="button" id="ytGo">زود الأغنية</button><span class="msg" id="ytMsg"></span></div>');
@@ -1014,6 +1016,24 @@
 
   /* ---------------- cinema: follow the room clock ---------------- */
   // A YouTube link is a legal film source inside the hall only. Party music never goes through it.
+  // A film we host ourselves can be encoded at more than one size. The room doc names the
+  // size, and the page loads that file: `film.mp4` at 360 becomes `film-360.mp4`. If that
+  // file is not there, the page falls back to the original rather than showing nothing.
+  function hostedVariant(url, q) {
+    if (!q || q === 'orig') return url;
+    const m = /^(.*?)(\.[a-z0-9]+)(\?.*)?$/i.exec(String(url || ''));
+    if (!m) return url;
+    return m[1] + '-' + q + m[2] + (m[3] || '');
+  }
+  let cineFallbackDone = '';
+  function filmFailed() {
+    // the room asked for a size we do not have: play the original instead of nothing
+    const m = /^(.*)-[0-9]{3,4}(\.[a-z0-9]+)(\?.*)?$/i.exec(cineUrl || '');
+    if (!m || cineFallbackDone === cineUrl) return;
+    cineFallbackDone = cineUrl;
+    cineUrl = m[1] + m[2] + (m[3] || '');
+    try { cineV.src = cineUrl; cineV.load(); } catch (_) {}
+  }
   const YT_FILM_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/;
   function ytFilmId(url) { const m = YT_FILM_RE.exec(String(url || '')); return m ? m[1] : null; }
   function applyCinema(c) {
@@ -1037,7 +1057,7 @@
       cineEl.classList.add('cine-off');
       try { cineV.pause(); } catch (_) {}
       if (window.__hall && window.__hall.setFilm) window.__hall.setFilm(null);
-      if (window.__hall && window.__hall.setYT) window.__hall.setYT(yid, c.quality);
+      if (window.__hall && window.__hall.setYT) window.__hall.setYT(yid);
       const yTarget = Math.max(0, ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000);
       const yDrift = yTarget - (window.__hall.ytTime ? window.__hall.ytTime() : 0);
       if (c.paused) {
@@ -1052,13 +1072,14 @@
       return;
     }
     if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
-    if (c.url !== cineUrl) {
-      cineUrl = c.url;
+    const wantUrl = hostedVariant(c.url, c.quality);
+    if (wantUrl !== cineUrl) {
+      cineUrl = wantUrl;
       try {
         // a film on another host must be CORS-clean or it cannot become a texture
-        const same = !/^https?:\/\//i.test(c.url) || c.url.indexOf(location.origin) === 0;
+        const same = !/^https?:\/\//i.test(wantUrl) || wantUrl.indexOf(location.origin) === 0;
         cineV.crossOrigin = same ? null : 'anonymous';
-        cineV.src = c.url;
+        cineV.src = wantUrl;
         cineV.load();
       } catch (_) {}
     }
@@ -1127,8 +1148,10 @@
   const cineQEl = panel.querySelector('#cineQ');
   if (cineQEl) cineQEl.addEventListener('change', () => {
     if (!window.FundayRelay || !FundayRelay.cinemaCommand) return;
+    const cur = FundayRelay.getCinema ? FundayRelay.getCinema() : null;
+    if (cur && cur.url && ytFilmId(cur.url)) { cineSay('يوتيوب: الجودة من إعدادات الفيديو'); return; }
     FundayRelay.cinemaCommand({ action: 'quality', quality: cineQEl.value })
-      .then(r => cineSay(r && r.error ? 'مش راضي' : 'الجودة بقت ' + cineQEl.value));
+      .then(r => cineSay(r && r.error ? 'مش راضي' : 'جودة الفيلم: ' + cineQEl.value));
   });
   cineBtn('hallCinema', () => { if (window.FundayRelay && FundayRelay.setHall) FundayRelay.setHall('cinema').then(r => cineSay(r && r.error ? 'مش راضي' : 'دخلنا السينما')); });
   cineBtn('cineSet', cineStart);

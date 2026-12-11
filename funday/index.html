@@ -3124,7 +3124,7 @@ const HALL = (function () {
 
   // ---- a YouTube film: an iframe laid over the screen and moved with the camera.
   // The screen mesh stays dark behind it; the iframe carries the picture and the sound.
-  let ytWrap = null, ytPlayer = null, ytReady = false, ytId = null, ytLoading = null, ytQuality = 'small';
+  let ytWrap = null, ytPlayer = null, ytReady = false, ytId = null, ytLoading = null;
   const _ytv = new THREE.Vector3();
   function screenRect() {
     if (!screen) return null;
@@ -3172,17 +3172,15 @@ const HALL = (function () {
     if (ytWrap) return ytWrap;
     ytWrap = document.createElement('div');
     ytWrap.id = 'ytScreen';
-    ytWrap.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:none;background:#000;display:none;overflow:hidden;will-change:transform';
+    ytWrap.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:auto;background:#000;display:none;overflow:hidden;will-change:transform';
     ytWrap.innerHTML = '<div id="ytHost" style="width:100%;height:100%"></div>' +
       '<div style="position:absolute;left:0;right:0;bottom:0;z-index:3;font:700 11px ui-monospace,monospace;color:#ffe0b0;' +
-      'background:rgba(0,0,0,.82);padding:3px 6px;text-align:center;letter-spacing:.02em">يوتيوب · ممكن يتأخر أو يظهر إعلان</div>';
+      'background:rgba(0,0,0,.82);padding:3px 6px;text-align:center;letter-spacing:.02em">يوتيوب · الجودة من إعدادات الفيديو · ممكن يظهر إعلان</div>';
     document.body.appendChild(ytWrap);
     return ytWrap;
   }
-  function setYT(id, quality) {
+  function setYT(id) {
     if (!id) { clearYT(); return; }
-    const q = quality || 'small';
-    if (q !== ytQuality) { ytQuality = q; try { if (ytPlayer && ytReady) ytPlayer.setPlaybackQuality(q); } catch (_) {} }
     ensureYT();
     ytWrap.style.display = 'block';
     if (ytId === id && ytPlayer) return;
@@ -3193,12 +3191,11 @@ const HALL = (function () {
       host.innerHTML = '<div id="ytPlayer" style="width:100%;height:100%"></div>';
       ytPlayer = new YT.Player('ytPlayer', {
         videoId: id, width: '100%', height: '100%',
-        playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, fs: 0 },
+        playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, modestbranding: 1 },
         events: { onReady: () => {
           ytReady = true;
           // without this the iframe inherits the browser's autoplay block and never starts
           try { const f = ytPlayer.getIframe(); if (f) f.setAttribute('allow', 'autoplay; encrypted-media; fullscreen'); } catch (_) {}
-          try { ytPlayer.setPlaybackQuality(ytQuality); } catch (_) {}
           try { ytPlayer.playVideo(); } catch (_) {}
         } }
       });
