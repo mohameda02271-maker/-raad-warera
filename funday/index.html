@@ -4272,6 +4272,32 @@ window.__world = {
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
 <script src="./relay.js"></script>
+<script>
+/* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
+   offset against the room, and dropped frames, and reports the same numbers into the room
+   so they can be read back without a browser on the page. Off by default. */
+(function () {
+  if (!/[?&]measure=1/.test(location.search)) return;
+  var el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9999;font:11px/1.35 ui-monospace,monospace;color:#ffd9a0;background:rgba(0,0,0,.72);padding:5px 7px;border-radius:6px;pointer-events:none;max-width:calc(100% - 12px)';
+  el.textContent = 'measure: waiting for a film';
+  (document.body || document.documentElement).appendChild(el);
+  setInterval(function () {
+    var v = document.querySelector('.cine video');
+    var c = window.FundayRelay && FundayRelay.getCinema ? FundayRelay.getCinema() : null;
+    if (!v || !c || !c.on || !c.url) { el.textContent = 'measure: no film in the room'; return; }
+    var exp = c.positionMs + (Date.now() - c.serverNow);
+    var off = Math.round(v.currentTime * 1000 - exp);
+    var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+    var m = { vT: Math.round(v.currentTime * 1000), exp: Math.round(exp), off: off, paused: v.paused, rs: v.readyState,
+              frames: q ? q.totalVideoFrames : null, dropped: q ? q.droppedVideoFrames : null,
+              hall: window.__hall ? window.__hall.mode() : null };
+    el.textContent = 'off ' + (off > 0 ? '+' : '') + off + 'ms · film ' + v.currentTime.toFixed(2) + 's · rs' + v.readyState +
+      ' · dropped ' + (m.dropped == null ? '-' : m.dropped) + (m.hall ? ' · ' + m.hall : '');
+    if (FundayRelay.reportMetrics) FundayRelay.reportMetrics(m);
+  }, 2000);
+})();
+</script>
 <script src="./player.js" defer></script>
 <script type="module" src="./chat.js"></script>
 </body>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FUNDAY · measure</title>
+<style>
+  body { margin:0; background:#07070c; color:#ffd9a0; font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; padding:12px; }
+  h1 { font-size:14px; margin:0 0 8px; color:#ffcf8a; font-weight:600; }
+  #who { opacity:.8; margin-bottom:10px; word-break:break-all; }
+  video { width:100%; max-width:520px; background:#000; border-radius:8px; display:block; }
+  #line { position:fixed; left:6px; right:6px; bottom:6px; background:rgba(0,0,0,.78); padding:6px 8px; border-radius:6px; font-size:12px; }
+  .hint { opacity:.55; font-size:11px; margin-top:8px; }
+</style>
+</head>
+<body>
+<h1>قياس · measure</h1>
+<div id="who">connecting…</div>
+<video id="v" muted playsinline></video>
+<div class="hint">This page only measures. It plays the room's film and reports its own clock, offset and dropped frames back into the room.</div>
+<div id="line">waiting for the room</div>
+<script src="./vendor/mqtt.min.js"></script>
+<script src="./relay.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var NAME = params.get('name') || ('m-' + Math.random().toString(16).slice(2, 6));
+  var v = document.getElementById('v');
+  var line = document.getElementById('line');
+  var who = document.getElementById('who');
+  var lastUrl = '', sent = 0;
+  v.muted = true; v.playsInline = true;
+
+  setInterval(function () {
+    var s = FundayRelay.state ? FundayRelay.state() : null;
+    var c = FundayRelay.getCinema ? FundayRelay.getCinema() : null;
+    who.textContent = NAME + ' · room ' + FundayRelay.getRoom() + ' · ' + FundayRelay.getBroker() + (s ? ' · hall ' + s.hall : '');
+    if (!c || !c.on || !c.url) { line.textContent = 'no film in the room'; return; }
+    if (c.url !== lastUrl) { lastUrl = c.url; v.src = c.url; v.load(); }
+    var exp = c.positionMs + (Date.now() - c.serverNow);
+    var want = exp / 1000;
+    var d = Math.abs(v.currentTime - want);
+    if (d > 1.2) { try { v.currentTime = want; } catch (_) {} }
+    else { v.playbackRate = d > 0.15 ? (v.currentTime < want ? 1.06 : 0.94) : 1; }
+    if (c.paused) { if (!v.paused) v.pause(); }
+    else if (v.paused) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+  }, 500);
+
+  setInterval(function () {
+    var c = FundayRelay.getCinema ? FundayRelay.getCinema() : null;
+    if (!c || !c.on || !c.url) return;
+    var exp = c.positionMs + (Date.now() - c.serverNow);
+    var off = Math.round(v.currentTime * 1000 - exp);
+    var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+    var m = { name: NAME, rev: c.rev, vT: Math.round(v.currentTime * 1000), exp: Math.round(exp), off: off,
+              paused: v.paused, rs: v.readyState,
+              frames: q ? q.totalVideoFrames : null, dropped: q ? q.droppedVideoFrames : null };
+    line.textContent = 'off ' + (off > 0 ? '+' : '') + off + 'ms · film ' + v.currentTime.toFixed(2) + 's · rs' + v.readyState +
+      ' · dropped ' + (m.dropped == null ? '-' : m.dropped) + ' · sent ' + sent;
+    if (FundayRelay.reportMetrics && FundayRelay.reportMetrics(m)) sent++;
+  }, 2000);
+})();
+</script>
+</body>
+</html>

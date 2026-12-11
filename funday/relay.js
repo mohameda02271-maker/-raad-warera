@@ -552,5 +552,15 @@ window.FundayRelay = (function () {
   function getClient() { return client; }
   function getBroker() { return (BROKERS[brokerIdx] || {}).url || RELAY_URL; }
 
-  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, getOffset: () => offset };
+  // A measuring client reports its own numbers into the room so they can be read
+  // back without a browser sitting on the page. Nothing else uses this topic.
+  function reportMetrics(m) {
+    if (!client || !client.connected) return false;
+    try {
+      client.publish(BASE + '/metrics', JSON.stringify(Object.assign({ id: myId, t: Date.now() }, m || {})), { qos: 0 });
+      return true;
+    } catch (_) { return false; }
+  }
+
+  return { on, ready, isDj, publishHype, sendPresence, sendChat, sendEvent, sendKick, sendBan, sendStar, castVote, getVotes, setVoteOpen, publishBillboard, getBillboard, isBanned, getBans, publishMusic, publishCinema, cinemaCommand, setHall, getHall: () => hallSnapshot(), getCinema: () => cinemaSnapshot(), adminCommand, state, getMode, getRoom, getClient, getBroker, reportMetrics, getOffset: () => offset };
 })();
