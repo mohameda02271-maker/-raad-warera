@@ -1034,18 +1034,27 @@
     cineUrl = m[1] + m[2] + (m[3] || '');
     try { cineV.src = cineUrl; cineV.load(); } catch (_) {}
   }
-  // A film on another host (Wikimedia and friends) does not always honour a bare
-  // currentTime jump: once the element is streaming it keeps pulling from the first
-  // byte, so the clock runs on while the picture stays frozen on the old frame.
-  // Reloading the element aborts that download and the next range request lands on
-  // the second we asked for. This is the only way a late joiner sees the film.
-  let cineSeekTo = -1, cineSeekAt = 0, cineEverReady = false, cineFresh = false;
-  function cineHardSeek(t) {
-    cineSeekTo = t; cineSeekAt = Date.now();
-    try { cineV.load(); } catch (_) {}
-    const land = () => { if (cineSeekTo >= 0) { try { cineV.currentTime = cineSeekTo; } catch (_) {} } };
-    cineV.addEventListener('loadedmetadata', land, { once: true });
-    setTimeout(land, 1200);
+  // Landing a film on the room's second.
+  // A film served by someone else (Wikimedia and friends) will not honour a bare
+  // currentTime jump while it is streaming: the element keeps pulling from the first
+  // byte, the clock runs on, and the picture stays frozen on the old frame. So a jump
+  // is a small state machine: ask once, leave the element completely alone until it
+  // arrives, and only then play. Asking again while the ask is in flight is what kept
+  // a late joiner on a black screen.
+  let cineLandTarget = -1, cineLandAt = 0, cineLandTries = 0;
+  function cineLanding() { return cineLandTarget >= 0 && Date.now() - cineLandAt < 15000; }
+  function cineLandStop() { cineLandTarget = -1; cineLandAt = 0; cineLandTries = 0; }
+  function cineLandStart(t, reload) {
+    cineLandTarget = t; cineLandAt = Date.now();
+    if (reload) { cineLandTries++; try { cineV.load(); } catch (_) {} }
+    const seekNow = () => {
+      if (cineLandTarget < 0) return;
+      try { cineV.currentTime = cineLandTarget; } catch (_) {}
+    };
+    if (cineV.readyState >= 1) seekNow();
+    const once = () => { cineV.removeEventListener('loadedmetadata', once); seekNow(); };
+    cineV.addEventListener('loadedmetadata', once);
+    setTimeout(() => { cineV.removeEventListener('loadedmetadata', once); seekNow(); }, 1500);
   }
   const YT_FILM_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/;
   function ytFilmId(url) { const m = YT_FILM_RE.exec(String(url || '')); return m ? m[1] : null; }
@@ -1094,7 +1103,7 @@
         cineV.crossOrigin = same ? null : 'anonymous';
         cineV.src = wantUrl;
         cineV.load();
-        cineFresh = true; cineEverReady = false; cineStallSince = 0; cineSeekTo = -1;
+        cineLandStop(); cineStallSince = 0;
       } catch (_) {}
     }
     cineOn = true;
@@ -1109,20 +1118,27 @@
     }
     const target = ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000;
     const tSec = Math.max(0, target);
-    // a real jump only when it is more than a second out: seeking a film is expensive
-    const off = Math.abs((cineV.currentTime || 0) - tSec);
-    if (off > 2 && !cineV.seeking) {
-      // a film that just loaded is asked to land on the room's second straight away,
-      // instead of playing from the top and being dragged forward later
-      if (cineFresh && off > 5 && Date.now() - cineSeekAt > 5000) {
-        cineFresh = false;
-        cineHardSeek(tSec);
-      } else if (cineV.readyState >= 1) {
-        try { cineV.currentTime = tSec; } catch (_) {}
+    // a landing in progress owns the element: nothing else may touch its clock or
+    // start it playing, or the ask in flight is thrown away and it never arrives
+    if (cineLanding()) {
+      const landed = cineV.readyState >= 2 && Math.abs((cineV.currentTime || 0) - cineLandTarget) < 3;
+      if (landed) {
+        cineLandStop();
+      } else if (Date.now() - cineLandAt > 9000 && cineLandTries < 2) {
+        cineLandStart(tSec, true);
+        return;
+      } else {
+        if (c.paused && !cineV.paused) { try { cineV.pause(); } catch (_) {} }
+        return;
       }
-    } else if (cineV.readyState >= 1 && off > 1.2 && !cineV.seeking && Date.now() - cineSeekAt > 3000) {
-      // one ask every few seconds: re-asking while a seek is in flight aborts it, and
-      // the film then never lands on the second the room is on
+    }
+    const off = Math.abs((cineV.currentTime || 0) - tSec);
+    if (off > 4 && !cineV.seeking) {
+      // far from the room's second: land on it first, play afterwards
+      cineLandStart(tSec, off > 30 && cineV.readyState >= 1);
+      return;
+    }
+    if (cineV.readyState >= 1 && off > 1.2 && !cineV.seeking && Date.now() - cineSeekAt > 3000) {
       cineSeekAt = Date.now();
       try { cineV.currentTime = tSec; } catch (_) {}
     }
@@ -1133,22 +1149,11 @@
       return;
     }
     if (cineV.paused) cineV.play().then(hideSound).catch(() => askSound());
-    // a film that never loads must not sit there black: nudge the element back to life
-    if (cineV.readyState >= 2) { cineStallSince = 0; cineEverReady = true; }
-    else if (cineEverReady) {
-      // it was decoding and now it is not: the jump it was asked for never landed
-      if (!cineStallSince) cineStallSince = Date.now();
-      else if (Date.now() - cineStallSince > 3000 && Date.now() - cineLastNudge > 8000) {
-        cineLastNudge = Date.now(); cineStallSince = 0;
-        cineHardSeek(tSec);
-      }
-    } else if (cineV.readyState === 0) {
-      if (!cineStallSince) cineStallSince = Date.now();
-      else if (Date.now() - cineStallSince > 8000 && Date.now() - cineLastNudge > 8000) {
-        cineLastNudge = Date.now();
-        try { cineV.load(); } catch (_) {}
-        cineV.play().catch(() => {});
-      }
+    // a film that never loads must not sit there black: land it again, harder
+    if (cineV.readyState >= 2) { cineStallSince = 0; }
+    else if (cineV.readyState === 0 && Date.now() - cineLastNudge > 8000) {
+      cineLastNudge = Date.now();
+      cineLandStart(tSec, true);
     } else { cineStallSince = 0; }
     // small drift is corrected with the rate, never with a seek; the DJ never corrects
     const dj = !!(window.FundayRelay && FundayRelay.isDj && FundayRelay.isDj());
