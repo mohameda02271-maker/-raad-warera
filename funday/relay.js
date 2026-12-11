@@ -70,9 +70,25 @@ window.FundayRelay = (function () {
     return Math.max(0, (Number(m.positionMs) || 0) + (Date.now() + offset) - (Number(m.at) || Date.now()));
   }
 
+  // The room's playlist lives in the retained doc. If that doc is ever missing (a new broker,
+  // a wiped volume, a fresh room) the page still has the full list instead of silence.
+  const DEFAULT_PLAYLIST = [
+    {"id": "t1", "title": "هنا القاهرة", "artist": "عنبة", "url": "audio/hena-elqahira.mp3", "duration": 190},
+    {"id": "t2", "title": "أنا مش ديلار يا حكومة", "artist": "إسلام كابونجا", "url": "audio/ana-mesh-dellar.mp3", "duration": 277},
+    {"id": "t3", "title": "بعبع دايرتي", "artist": "مصطفى الجن وهادي الصغير", "url": "audio/bob3-dairty.mp3", "duration": 201},
+    {"id": "t4", "title": "ستاموني", "artist": "شهاب ودي جي توتي", "url": "audio/satamoni.mp3", "duration": 225},
+    {"id": "t5", "title": "نانو", "artist": "توليت مع ساينت ليفانت", "url": "audio/nano.mp3", "duration": 261},
+    {"id": "t7", "title": "الحظ", "artist": "ويجز", "url": "audio/el-hazz.mp3", "duration": 164},
+    {"id": "t8", "title": "الشباب نباره علي الحصنه", "artist": "حمو المرشدي", "url": "audio/el-shabab-nara.mp3", "duration": 146},
+    {"id": "t9", "title": "طب بحبك", "artist": "حمو المرشدي", "url": "audio/tab-bahebak.mp3", "duration": 161},
+    {"id": "t10", "title": "امارة (لايف)", "artist": "Lege-Cy x POLYYY", "url": "audio/amara-live.mp3", "duration": 244.84},
+    {"id": "t12", "title": "مراية الحب", "artist": "تامر عاشور", "url": "audio/merayt-el-hob.mp3", "duration": 243.01},
+    {"id": "t11", "title": "لو تعرف", "artist": "رامي صبري", "url": "audio/law-tearaf.mp3", "duration": 204.47},
+  ];
+
   function snapshot() {
     const m = lastMusic;
-    const pl = (m && m.playlist) || [];
+    const pl = (m && m.playlist && m.playlist.length) ? m.playlist : DEFAULT_PLAYLIST;
     const cur = m && m.trackId ? pl.find(t => t.id === m.trackId) || null : null;
     return {
       serverNow: Date.now() + offset,
