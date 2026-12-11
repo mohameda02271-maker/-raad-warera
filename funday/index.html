@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211h" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211h" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211h" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261211i" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211i" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211i" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -565,17 +565,9 @@ function applyBills() {
     else drawBillboard(bb, BILL_LINES[i % BILL_LINES.length]);
   });
 }
-function setBillImages(list) {
-  if (!list || !list.length) { billImgs = []; applyBills(); return; }
-  const loaded = new Array(list.length);
-  let n = 0;
-  list.forEach((src, idx) => {
-    const im = new Image();
-    im.onload = () => { loaded[idx] = im; if (++n === list.length) { billImgs = loaded.filter(Boolean); applyBills(); } };
-    im.onerror = () => { if (++n === list.length) { billImgs = loaded.filter(Boolean); applyBills(); } };
-    im.src = src;
-  });
-}
+// poster images on the billboards were taken out of the plaza for good: the boards show
+// the party lines only, so an old retained doc cannot paint posters back on a fresh load
+function setBillImages() { billImgs = []; applyBills(); }
 window.__setBillImages = setBillImages;
 {
   let li = 0;
@@ -4368,66 +4360,14 @@ function makeLightbox(src, o) {
   return entry;
 }
 // flat on the side walls, facing into the plaza
-DEFERRED.push(function buildPosters() {
-  makeLightbox('img/guilty-carrot.jpg', { x: -23.0, y: 5.6, z: -13.5, ry: Math.PI / 2, maxW: 7.4, maxH: 7.4, neon: [2.3, 0.42, 1.8], spillCol: 0xff8ce0 });
-  makeLightbox('img/john-wick.jpg', { x: 23.0, y: 5.9, z: -13.0, ry: -Math.PI / 2, maxW: 6.4, maxH: 8.2, neon: [0.5, 1.9, 2.4], spillCol: 0x8ff2ff });
-  makeLightbox('img/warrior.jpg', { x: -23.0, y: 5.4, z: -4.0, ry: Math.PI / 2, maxW: 7.2, maxH: 7.2, neon: [1.6, 0.7, 2.4], spillCol: 0xb79cff });
-});
+// the poster lightboxes came out of the plaza: the side walls stay bare neon now
+DEFERRED.push(function buildPosters() {});
 window.__posters = posters;
 
 // ---------------------------------------------------------------- victory decoration: flags, lanterns, light strings
 const victory = { flags: [], strings: [], lanterns: [] };
 DEFERRED.push(function buildVictory() {
-  // --- Egyptian flag texture: red / white / black with the gold eagle
-  function flagTexture() {
-    const cv = document.createElement('canvas');
-    cv.width = 256; cv.height = 160;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#ce1126'; g.fillRect(0, 0, 256, 54);
-    g.fillStyle = '#ffffff'; g.fillRect(0, 54, 256, 52);
-    g.fillStyle = '#111111'; g.fillRect(0, 106, 256, 54);
-    // stylised gold eagle
-    g.save();
-    g.translate(128, 80);
-    g.fillStyle = '#d4a017';
-    g.beginPath();
-    g.moveTo(0, -16);
-    g.bezierCurveTo(10, -14, 16, -6, 14, 4);
-    g.bezierCurveTo(10, 12, 4, 14, 0, 15);
-    g.bezierCurveTo(-4, 14, -10, 12, -14, 4);
-    g.bezierCurveTo(-16, -6, -10, -14, 0, -16);
-    g.fill();
-    g.beginPath(); g.moveTo(-14, -2); g.lineTo(-22, -8); g.lineTo(-13, 3); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(14, -2); g.lineTo(22, -8); g.lineTo(13, 3); g.closePath(); g.fill();
-    g.fillStyle = '#f2c94c';
-    g.beginPath(); g.moveTo(0, -20); g.lineTo(3, -14); g.lineTo(-3, -14); g.closePath(); g.fill();
-    g.restore();
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
-  const FLAG_TEX = flagTexture();
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0xcfd6e6, roughness: 0.4, metalness: 0.7 });
-  const flagGeo = new THREE.PlaneGeometry(2.3, 1.45, 1, 1);
-  const flagMat = new THREE.MeshBasicMaterial({ map: FLAG_TEX, side: THREE.DoubleSide, transparent: true });
-  function addFlag(x, z, h) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, h, 6), poleMat);
-    pole.position.set(x, h / 2, z);
-    scene.add(pole);
-    const f = new THREE.Mesh(flagGeo, flagMat);
-    f.position.set(x + 1.18, h - 0.85, z);
-    f.userData = { ph: Math.random() * 6.28, baseX: x + 1.18 };
-    scene.add(f);
-    victory.flags.push(f);
-  }
-  const edgeN = IS_SMALL ? 4 : 5;
-  for (let i = 0; i < edgeN; i++) {
-    const z = 2 + i * 5.5;
-    addFlag(-23, z, 6.5);
-    addFlag(23, z, 6.5);
-  }
-  for (const x of [-9, -4.5, 4.5, 9]) addFlag(x, -8.5, 7.2);
-
+  // the Egyptian flags were taken out of the plaza; the lanterns and light strings stay
   // --- strings of warm bulbs (one plane per string, drawn on canvas)
   function stringTexture(bulbs) {
     const cv = document.createElement('canvas');
@@ -4730,7 +4670,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211h"></script>
+<script src="./relay.js?v=20261211i"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -4757,7 +4697,7 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211h" defer></script>
-<script type="module" src="./chat.js?v=20261211h"></script>
+<script src="./player.js?v=20261211i" defer></script>
+<script type="module" src="./chat.js?v=20261211i"></script>
 </body>
 </html>
