@@ -3201,6 +3201,7 @@ const HALL = (function () {
       });
     });
   }
+  function hideYT() { if (ytWrap) ytWrap.style.visibility = 'hidden'; }
   function clearYT() {
     ytId = null; ytReady = false;
     try { if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy(); } catch (_) {}
@@ -3268,7 +3269,7 @@ const HALL = (function () {
 
   if (window.FundayRelay) FundayRelay.on('state', s => { if (s && s.hall) setMode(s.hall); });
 
-  const api = { setMode, mode: () => hallMode, setFilm, setYT, clearYT, ytTime, ytPlay, ytPause, ytSeek, ytRate, screenRect,
+  const api = { setMode, mode: () => hallMode, setFilm, setYT, clearYT, hideYT, ytTime, ytPlay, ytPause, ytSeek, ytRate, screenRect,
               tick, groundY: hallGround, group: g, screen, screenMat, spill };
   window.__hall = api;
   return api;
@@ -3277,7 +3278,7 @@ const HALL = (function () {
 function animate() {
   const dt = Math.min(0.05, clock.getDelta());
   // on phones the plaza only runs in landscape
-  if (portraitBlocked()) { requestAnimationFrame(animate); return; }
+  if (portraitBlocked()) { if (window.__hall && window.__hall.hideYT) window.__hall.hideYT(); requestAnimationFrame(animate); return; }
   t += dt;
   const beat = t / BEAT;
   const kick = Math.pow(1 - (beat % 1), 3);
