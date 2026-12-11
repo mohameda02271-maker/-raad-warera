@@ -20,6 +20,12 @@ window.FundayRelay = (function () {
       if (raw) { const c = JSON.parse(raw); if (c && c.url) out.push(c); }
     } catch (_) {}
     if (window.FUNDAY_BROKER && window.FUNDAY_BROKER.url) out.push(window.FUNDAY_BROKER);
+    // the broker that worked last time goes first: a cold Railway edge can take ~8s
+    // on the first handshake, so anything already proven gets no waiting behind it
+    try {
+      const good = localStorage.getItem('fundayBrokerGood');
+      if (good) out.sort((a, b) => (b.url === good ? 1 : 0) - (a.url === good ? 1 : 0));
+    } catch (_) {}
     out.push({ url: RELAY_URL });
     return out;
   }
@@ -147,7 +153,7 @@ window.FundayRelay = (function () {
       clientId: 'fd_' + Math.random().toString(16).slice(2, 10),
       keepalive: 30,
       reconnectPeriod: 2500,
-      connectTimeout: 8000,
+      connectTimeout: 15000,
       clean: true
     };
     if (cfg.user) opts.username = cfg.user;
@@ -163,16 +169,21 @@ window.FundayRelay = (function () {
         console.warn('funday: broker ' + cfg.url + ' did not answer, trying the next one');
         startRelay();
       }
-    }, 7000);
+    }, 15000);   // the first handshake against a cold edge measured 8.5s; give it room
     client.on('connect', () => {
       settled = true; clearTimeout(giveUp);
+      try { localStorage.setItem('fundayBrokerGood', cfg.url); } catch (_) {}
       emit('status', { connected: true, mode: 'relay', broker: cfg.url });
       client.subscribe(BASE + '/#', { qos: 0 });
       client.publish(BASE + '/hello', JSON.stringify({ t: 'hello', id: myId }), { qos: 0 });
     });
     client.on('close', () => emit('status', { connected: false, mode: 'relay' }));
-    client.on('error', () => {
+    client.on('error', (err) => {
       if (settled) return;
+      // a real rejection (wrong password, unknown user) will never fix itself: move on now.
+      // anything else waits for the giveUp timer, so a slow handshake is not mistaken for a dead broker.
+      const hard = /not authorized|unauthor|bad user|bad username|password/i.test(String(err && err.message || ''));
+      if (!hard) return;
       if (brokerIdx < BROKERS.length - 1) {
         brokerIdx++;
         clearTimeout(giveUp);
