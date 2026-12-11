@@ -95,6 +95,31 @@ import * as THREE from 'three';
     .feed{left:12px;bottom:72px;max-width:56vw;padding:7px 9px;border-radius:13px}
     .feed .m{font-size:10.5px;padding:1px 0}
   }
+
+  /* The chat lives at the top-left of the screen, in the party and in the hall, and the
+     emote dock sits directly under it. Fixed offsets so the three never drift apart. */
+  .ch{left:calc(14px + env(safe-area-inset-left));right:auto;top:calc(14px + env(safe-area-inset-top));bottom:auto;
+    transform:none;width:min(420px,52vw)}
+  .rxbar{left:calc(14px + env(safe-area-inset-left));right:auto;top:calc(66px + env(safe-area-inset-top));bottom:auto;
+    transform:none;justify-content:flex-start;flex-wrap:wrap;max-width:min(420px,52vw)}
+  .feed{left:calc(14px + env(safe-area-inset-left));right:auto;top:calc(114px + env(safe-area-inset-top));bottom:auto;
+    max-width:min(360px,46vw);max-height:34vh;overflow:hidden;justify-content:flex-end}
+  .chbtn{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));bottom:auto}
+  .emobtn{left:auto;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));bottom:auto}
+  .emopanel{left:calc(14px + env(safe-area-inset-left));top:calc(166px + env(safe-area-inset-top));bottom:auto}
+  body.touch .ch{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(12px + env(safe-area-inset-top));bottom:auto;
+    width:calc(100% - 130px);transform:none}
+  body.touch .ch.open{left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));bottom:auto;
+    width:calc(100% - 24px)}
+  body.touch .rxbar{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(64px + env(safe-area-inset-top));bottom:auto;
+    transform:none;flex-direction:row;flex-wrap:wrap;max-width:calc(100% - 24px)}
+  body.touch .feed{left:calc(12px + env(safe-area-inset-left));top:calc(112px + env(safe-area-inset-top));bottom:auto;
+    max-width:calc(100% - 60px);max-height:30vh}
+  @media (max-width:760px){
+    .ch{left:12px;top:12px;bottom:auto;width:calc(100% - 130px)}
+    .rxbar{left:12px;top:64px;bottom:auto}
+    .feed{left:12px;top:112px;bottom:auto;max-width:calc(100% - 60px);max-height:30vh}
+  }
   `;
   const st = document.createElement('style');
   st.textContent = CSS;
