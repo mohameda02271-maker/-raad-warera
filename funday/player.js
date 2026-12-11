@@ -1041,11 +1041,11 @@
   // is a small state machine: ask once, leave the element completely alone until it
   // arrives, and only then play. Asking again while the ask is in flight is what kept
   // a late joiner on a black screen.
-  let cineLandTarget = -1, cineLandAt = 0, cineLandTries = 0;
-  function cineLanding() { return cineLandTarget >= 0 && Date.now() - cineLandAt < 15000; }
-  function cineLandStop() { cineLandTarget = -1; cineLandAt = 0; cineLandTries = 0; }
+  let cineLandTarget = -1, cineLandAt = 0, cineLandTries = 0, cineLandProg = -1;
+  function cineLanding() { return cineLandTarget >= 0 && Date.now() - cineLandAt < 30000; }
+  function cineLandStop() { cineLandTarget = -1; cineLandAt = 0; cineLandTries = 0; cineLandProg = -1; }
   function cineLandStart(t, reload) {
-    cineLandTarget = t; cineLandAt = Date.now();
+    cineLandTarget = t; cineLandAt = Date.now(); cineLandProg = -1;
     if (reload) { cineLandTries++; try { cineV.load(); } catch (_) {} }
     const seekNow = () => {
       if (cineLandTarget < 0) return;
@@ -1123,11 +1123,17 @@
     if (cineLandTarget >= 0 && Date.now() - cineLandAt >= 15000) cineLandStop();   // never wait forever
     if (cineLanding()) {
       const landed = cineV.readyState >= 2 && Math.abs((cineV.currentTime || 0) - cineLandTarget) < 3;
+      // anything arriving counts: a fetch that is working must never be thrown away, because
+      // that is exactly what made a late joiner wait half a minute for a picture
+      const prog = cineV.readyState * 1e6 + (cineV.buffered.length ? cineV.buffered.end(0) : 0);
+      if (prog > cineLandProg) { cineLandProg = prog; cineLandAt = Date.now(); }
       if (landed) {
         cineLandStop();
-      } else if (Date.now() - cineLandAt > 9000 && cineLandTries < 2) {
-        cineLandStart(tSec, true);
+      } else if (Date.now() - cineLandAt > 12000 && cineLandTries < 1 && cineV.readyState === 0) {
+        cineLandStart(tSec, true);   // nothing at all has arrived: one clean retry
         return;
+      } else if (Date.now() - cineLandAt > 25000) {
+        cineLandStop();              // stop waiting and let the normal path play from here
       } else {
         // let it pull data while it lands: a paused element barely fetches anything, and
         // a landing that never gets data is a black screen forever. Only its clock is
