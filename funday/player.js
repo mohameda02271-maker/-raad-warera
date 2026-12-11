@@ -1120,7 +1120,10 @@
       } else if (cineV.readyState >= 1) {
         try { cineV.currentTime = tSec; } catch (_) {}
       }
-    } else if (cineV.readyState >= 1 && off > 1.2) {
+    } else if (cineV.readyState >= 1 && off > 1.2 && !cineV.seeking && Date.now() - cineSeekAt > 3000) {
+      // one ask every few seconds: re-asking while a seek is in flight aborts it, and
+      // the film then never lands on the second the room is on
+      cineSeekAt = Date.now();
       try { cineV.currentTime = tSec; } catch (_) {}
     }
     if (c.paused) {
