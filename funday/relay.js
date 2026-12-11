@@ -24,7 +24,10 @@ window.FundayRelay = (function () {
     // on the first handshake, so anything already proven gets no waiting behind it
     try {
       const good = localStorage.getItem('fundayBrokerGood');
-      if (good) out.sort((a, b) => (b.url === good ? 1 : 0) - (a.url === good ? 1 : 0));
+      // never let the public safety net become the remembered favourite: that would
+      // make one bad handshake permanent, and the private broker would never come back
+      if (good && good !== RELAY_URL) out.sort((a, b) => (b.url === good ? 1 : 0) - (a.url === good ? 1 : 0));
+      else if (good === RELAY_URL) localStorage.removeItem('fundayBrokerGood');
     } catch (_) {}
     out.push({ url: RELAY_URL });
     return out;
@@ -188,7 +191,7 @@ window.FundayRelay = (function () {
     }, 15000);   // the first handshake against a cold edge measured 8.5s; give it room
     client.on('connect', () => {
       settled = true; clearTimeout(giveUp);
-      try { localStorage.setItem('fundayBrokerGood', cfg.url); } catch (_) {}
+      try { if (cfg.url !== RELAY_URL) localStorage.setItem('fundayBrokerGood', cfg.url); } catch (_) {}
       emit('status', { connected: true, mode: 'relay', broker: cfg.url });
       client.subscribe(BASE + '/#', { qos: 0 });
       client.publish(BASE + '/hello', JSON.stringify({ t: 'hello', id: myId }), { qos: 0 });
