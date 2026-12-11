@@ -566,6 +566,15 @@ window.FundayRelay = (function () {
     const doc = { mode: which, rev: Date.now(), at: Date.now() };
     lastHall = doc; lastHallRev = doc.rev; lastHallAt = doc.at;
     if (client && client.connected) client.publish(BASE + '/hall', JSON.stringify(doc), { qos: 0, retain: true });
+    // going back to the party must stop the film for everyone, not just hide it:
+    // the doc keeps its url and place, so the DJ can resume where it stopped
+    if (which === 'party' && lastCinema && lastCinema.on) {
+      const c = lastCinema;
+      const pos = c.paused ? Math.max(0, Number(c.positionMs) || 0)
+        : Math.max(0, (Number(c.positionMs) || 0) + (Date.now() - (Number(c.at) || Date.now())));
+      publishCinema({ on: false, url: c.url || '', paused: true, positionMs: pos,
+                      quality: c.quality || 'orig', rev: Date.now(), at: Date.now() });
+    }
     pushState(true);
     return Promise.resolve({ ok: true, hall: which });
   }

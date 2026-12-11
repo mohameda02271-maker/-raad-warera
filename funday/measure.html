@@ -20,6 +20,7 @@
 <div class="hint">This page only measures. It plays the room's film and reports its own clock, offset and dropped frames back into the room.</div>
 <div id="line">waiting for the room</div>
 <script src="./vendor/mqtt.min.js"></script>
+<script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
 <script src="./relay.js"></script>
 <script>
 (function () {
@@ -35,7 +36,7 @@
     var s = FundayRelay.state ? FundayRelay.state() : null;
     var c = FundayRelay.getCinema ? FundayRelay.getCinema() : null;
     who.textContent = NAME + ' · room ' + FundayRelay.getRoom() + ' · ' + FundayRelay.getBroker() + (s ? ' · hall ' + s.hall : '');
-    if (!c || !c.on || !c.url) { line.textContent = 'no film in the room'; return; }
+    if (!c || !c.on || !c.url) { if (!v.paused) { try { v.pause(); } catch (_) {} } line.textContent = 'no film in the room'; return; }
     if (c.url !== lastUrl) { lastUrl = c.url; v.src = c.url; v.load(); }
     var exp = c.positionMs + (Date.now() - c.serverNow);
     var want = exp / 1000;
