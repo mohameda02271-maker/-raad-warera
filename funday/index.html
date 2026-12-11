@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="FUN DAY" />
-<link rel="manifest" href="./manifest.webmanifest?v=20261211x" />
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211x" />
-<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261211x" />
+<link rel="manifest" href="./manifest.webmanifest?v=20261212a" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261212a" />
+<link rel="icon" type="image/png" href="./icons/icon-192.png?v=20261212a" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1938,7 +1938,12 @@ function buildInterstellarPoster() {
   g.shadowBlur = 0;
   g.font = '700 26px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
   g.fillStyle = 'rgba(198,222,255,0.95)';
-  g.fillText('دلوقتي في قاعة السينما', cx, PH * 0.87);
+  g.fillText('قريبًا في قاعة السينما', cx, PH * 0.87);
+  // it is a promo, not the film on the screen tonight: say so on the art itself
+  g.textAlign = 'left';
+  g.font = 'bold 17px "IBM Plex Mono",monospace';
+  g.fillStyle = 'rgba(255,95,217,0.95)';
+  g.fillText('PROMO', 34, 30);
   return cv;
 }
 function roundRectScreen(g, x, y, w, h, r) {
@@ -2141,19 +2146,21 @@ function drawScreen(beat, time) {
     g.fillStyle = spill; g.fillRect(0, 0, W, H);
     g.drawImage(posterCv, px, 0, pw, ph);
     g.fillStyle = '#04030a'; g.fillRect(0, ph, W, H - ph);   // below the art: black, and the truss sits here
-    // the live line sits on the black bar beside the poster
+    // under the promo: what is actually running in the hall right now, by name
+    const filmNow = (typeof FILMS !== 'undefined' && FILMS) ? FILMS.find(f => f.url === cineNow.url) : null;
+    const nowTitle = filmNow ? filmNow.title
+      : decodeURIComponent(String(cineNow.url).split('/').pop() || '').replace(/\.[a-z0-9.]+$/i, '').replace(/[_+]+/g, ' ').trim();
+    const line = (live ? '● دلوقتي في القاعة: ' : 'مستني في القاعة: ') + nowTitle + (live ? ' · ' + stamp : '');
     g.textBaseline = 'middle';
-    g.textAlign = 'right';
-    g.font = 'bold 22px "IBM Plex Mono","IBM Plex Sans Arabic",monospace';
-    g.fillStyle = live ? '#ff5fd9' : 'rgba(180,200,240,0.75)';
-    g.fillText(live ? ('● NOW · ' + stamp) : 'الفيلم مستني', px - 22, ph * 0.62);
-    g.textAlign = 'left';
-    g.font = 'bold 22px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
-    g.fillStyle = 'rgba(156,243,255,0.9)';
-    g.fillText('قاعة السينما', px + pw + 22, ph * 0.6);
-    g.font = 'bold 18px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
-    g.fillStyle = 'rgba(255,214,246,0.8)';
-    g.fillText('ادخل واتفرج', px + pw + 22, ph * 0.66);
+    g.textAlign = 'center';
+    let fs = 25;
+    g.font = 'bold ' + fs + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    while (g.measureText(line).width > W - 70 && fs > 13) {
+      fs -= 1;
+      g.font = 'bold ' + fs + 'px "IBM Plex Sans Arabic","IBM Plex Mono",monospace';
+    }
+    g.fillStyle = live ? '#ff5fd9' : 'rgba(190,208,246,0.85)';
+    g.fillText(line, W / 2, ph + (H - ph) / 2);
     g.restore();
   }
 
@@ -5029,7 +5036,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261211x"></script>
+<script src="./relay.js?v=20261212a"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5056,8 +5063,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261211x" defer></script>
-<script type="module" src="./chat.js?v=20261211x"></script>
+<script src="./player.js?v=20261212a" defer></script>
+<script type="module" src="./chat.js?v=20261212a"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
