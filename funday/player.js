@@ -1010,6 +1010,9 @@
   window.__playlistPanel = togglePanel;
 
   /* ---------------- cinema: follow the room clock ---------------- */
+  // A YouTube link is a legal film source inside the hall only. Party music never goes through it.
+  const YT_FILM_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/;
+  function ytFilmId(url) { const m = YT_FILM_RE.exec(String(url || '')); return m ? m[1] : null; }
   function applyCinema(c) {
     const on = !!(c && c.on && c.url);
     if (!on) {
@@ -1018,9 +1021,34 @@
         cineEl.classList.remove('on');
         try { cineV.pause(); } catch (_) {}
         if (window.__hall && window.__hall.setFilm) window.__hall.setFilm(null);
+        if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
       }
       return;
     }
+    const yid = ytFilmId(c.url);
+    if (yid) {
+      // YouTube film: the iframe is the screen. Nothing here touches party music.
+      cineOn = true;
+      cineUrl = c.url;
+      cineEl.classList.remove('on');
+      cineEl.classList.add('cine-off');
+      try { cineV.pause(); } catch (_) {}
+      if (window.__hall && window.__hall.setFilm) window.__hall.setFilm(null);
+      if (window.__hall && window.__hall.setYT) window.__hall.setYT(yid);
+      const yTarget = Math.max(0, ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000);
+      const yDrift = yTarget - (window.__hall.ytTime ? window.__hall.ytTime() : 0);
+      if (c.paused) {
+        if (window.__hall.ytPause) window.__hall.ytPause();
+        if (window.__hall.ytRate) window.__hall.ytRate(1);
+        hideSound();
+        return;
+      }
+      if (window.__hall.ytPlay) window.__hall.ytPlay();
+      if (Math.abs(yDrift) > 1.5) { if (window.__hall.ytSeek) window.__hall.ytSeek(yTarget); }
+      else if (window.__hall.ytRate) window.__hall.ytRate(Math.abs(yDrift) > 0.4 ? (yDrift > 0 ? 1.04 : 0.96) : 1);
+      return;
+    }
+    if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
     if (c.url !== cineUrl) {
       cineUrl = c.url;
       try {

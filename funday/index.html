@@ -3122,6 +3122,78 @@ const HALL = (function () {
     screenMat.map = filmTex; screenMat.color.set(0xffffff); screenMat.needsUpdate = true;
   }
 
+  // ---- a YouTube film: an iframe laid over the screen and moved with the camera.
+  // The screen mesh stays dark behind it; the iframe carries the picture and the sound.
+  let ytWrap = null, ytPlayer = null, ytReady = false, ytId = null, ytLoading = null;
+  const _ytv = new THREE.Vector3();
+  function screenRect() {
+    if (!screen) return null;
+    screen.updateWorldMatrix(true, false);
+    const geo = screen.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox, mn = bb.min, mx = bb.max;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < 8; i++) {
+      _ytv.set(i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z).applyMatrix4(screen.matrixWorld).project(camera);
+      const sx = (_ytv.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-_ytv.y * 0.5 + 0.5) * window.innerHeight;
+      if (sx < x0) x0 = sx; if (sx > x1) x1 = sx;
+      if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+    }
+    return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
+  }
+  function loadYT(cb) {
+    if (window.YT && window.YT.Player) return cb();
+    if (!ytLoading) {
+      ytLoading = new Promise(res => {
+        window.onYouTubeIframeAPIReady = () => res();
+        const sc = document.createElement('script');
+        sc.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(sc);
+      });
+    }
+    ytLoading.then(cb);
+  }
+  function ensureYT() {
+    if (ytWrap) return ytWrap;
+    ytWrap = document.createElement('div');
+    ytWrap.id = 'ytScreen';
+    ytWrap.style.cssText = 'position:fixed;z-index:4;pointer-events:none;background:#000;display:none;overflow:hidden';
+    ytWrap.innerHTML = '<div id="ytHost" style="width:100%;height:100%"></div>' +
+      '<div style="position:absolute;left:0;right:0;bottom:0;font:600 9px ui-monospace,monospace;color:#ffd9a0;' +
+      'background:rgba(0,0,0,.6);padding:2px 6px;text-align:center">يوتيوب · ممكن يتأخر شوية أو يظهر إعلان</div>';
+    document.body.appendChild(ytWrap);
+    return ytWrap;
+  }
+  function setYT(id) {
+    if (!id) { clearYT(); return; }
+    ensureYT();
+    ytWrap.style.display = 'block';
+    if (ytId === id && ytPlayer) return;
+    ytId = id; ytReady = false;
+    loadYT(() => {
+      if (ytId !== id) return;
+      const host = ytWrap.querySelector('#ytHost');
+      host.innerHTML = '<div id="ytPlayer" style="width:100%;height:100%"></div>';
+      ytPlayer = new YT.Player('ytPlayer', {
+        videoId: id, width: '100%', height: '100%',
+        playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, fs: 0 },
+        events: { onReady: () => { ytReady = true; } }
+      });
+    });
+  }
+  function clearYT() {
+    ytId = null; ytReady = false;
+    try { if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy(); } catch (_) {}
+    ytPlayer = null;
+    if (ytWrap) ytWrap.style.display = 'none';
+  }
+  const ytTime = () => { try { return (ytPlayer && ytReady) ? ytPlayer.getCurrentTime() : 0; } catch (_) { return 0; } };
+  const ytPlay = () => { try { if (ytPlayer && ytReady) ytPlayer.playVideo(); } catch (_) {} };
+  const ytPause = () => { try { if (ytPlayer && ytReady) ytPlayer.pauseVideo(); } catch (_) {} };
+  const ytSeek = (sec) => { try { if (ytPlayer && ytReady) ytPlayer.seekTo(sec, true); } catch (_) {} };
+  const ytRate = (r) => { try { if (ytPlayer && ytReady) ytPlayer.setPlaybackRate(r); } catch (_) {} };
+
   // ---- mode: the admin moves the whole room between the plaza and the hall
   let hallMode = 'party';
   function setMode(m) {
@@ -3161,13 +3233,21 @@ const HALL = (function () {
       }
     }
     if (filmEl && !filmEl.paused) spill.intensity = 4.2 + Math.sin(t * 1.7) * 0.35;
+    if (ytWrap && ytWrap.style.display !== 'none') {
+      const r = screenRect();
+      if (r && r.w > 8 && r.h > 8) {
+        ytWrap.style.left = r.x + 'px'; ytWrap.style.top = r.y + 'px';
+        ytWrap.style.width = r.w + 'px'; ytWrap.style.height = r.h + 'px';
+      }
+    }
     camera.position.z = Math.min(HZ + ROOM_D - 1.1, Math.max(HZ + 1.1, camera.position.z));
     camera.position.x = Math.min(ROOM_W / 2 - 1.1, Math.max(-ROOM_W / 2 + 1.1, camera.position.x));
   }
 
   if (window.FundayRelay) FundayRelay.on('state', s => { if (s && s.hall) setMode(s.hall); });
 
-  const api = { setMode, mode: () => hallMode, setFilm, tick, groundY: hallGround, group: g, screen, screenMat, spill };
+  const api = { setMode, mode: () => hallMode, setFilm, setYT, clearYT, ytTime, ytPlay, ytPause, ytSeek, ytRate, screenRect,
+              tick, groundY: hallGround, group: g, screen, screenMat, spill };
   window.__hall = api;
   return api;
 })();
