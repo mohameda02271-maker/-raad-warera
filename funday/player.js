@@ -1034,6 +1034,19 @@
     cineUrl = m[1] + m[2] + (m[3] || '');
     try { cineV.src = cineUrl; cineV.load(); } catch (_) {}
   }
+  // A film on another host (Wikimedia and friends) does not always honour a bare
+  // currentTime jump: once the element is streaming it keeps pulling from the first
+  // byte, so the clock runs on while the picture stays frozen on the old frame.
+  // Reloading the element aborts that download and the next range request lands on
+  // the second we asked for. This is the only way a late joiner sees the film.
+  let cineSeekTo = -1, cineSeekAt = 0, cineEverReady = false, cineFresh = false;
+  function cineHardSeek(t) {
+    cineSeekTo = t; cineSeekAt = Date.now();
+    try { cineV.load(); } catch (_) {}
+    const land = () => { if (cineSeekTo >= 0) { try { cineV.currentTime = cineSeekTo; } catch (_) {} } };
+    cineV.addEventListener('loadedmetadata', land, { once: true });
+    setTimeout(land, 1200);
+  }
   const YT_FILM_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/;
   function ytFilmId(url) { const m = YT_FILM_RE.exec(String(url || '')); return m ? m[1] : null; }
   function applyCinema(c) {
@@ -1081,6 +1094,7 @@
         cineV.crossOrigin = same ? null : 'anonymous';
         cineV.src = wantUrl;
         cineV.load();
+        cineFresh = true; cineEverReady = false; cineStallSince = 0; cineSeekTo = -1;
       } catch (_) {}
     }
     cineOn = true;
@@ -1096,7 +1110,17 @@
     const target = ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000;
     const tSec = Math.max(0, target);
     // a real jump only when it is more than a second out: seeking a film is expensive
-    if (cineV.readyState >= 1 && Math.abs((cineV.currentTime || 0) - tSec) > 1.2) {
+    const off = Math.abs((cineV.currentTime || 0) - tSec);
+    if (off > 2 && !cineV.seeking) {
+      // a film that just loaded is asked to land on the room's second straight away,
+      // instead of playing from the top and being dragged forward later
+      if (cineFresh && off > 5 && Date.now() - cineSeekAt > 5000) {
+        cineFresh = false;
+        cineHardSeek(tSec);
+      } else if (cineV.readyState >= 1) {
+        try { cineV.currentTime = tSec; } catch (_) {}
+      }
+    } else if (cineV.readyState >= 1 && off > 1.2) {
       try { cineV.currentTime = tSec; } catch (_) {}
     }
     if (c.paused) {
@@ -1107,7 +1131,15 @@
     }
     if (cineV.paused) cineV.play().then(hideSound).catch(() => askSound());
     // a film that never loads must not sit there black: nudge the element back to life
-    if (cineV.readyState === 0) {
+    if (cineV.readyState >= 2) { cineStallSince = 0; cineEverReady = true; }
+    else if (cineEverReady) {
+      // it was decoding and now it is not: the jump it was asked for never landed
+      if (!cineStallSince) cineStallSince = Date.now();
+      else if (Date.now() - cineStallSince > 3000 && Date.now() - cineLastNudge > 8000) {
+        cineLastNudge = Date.now(); cineStallSince = 0;
+        cineHardSeek(tSec);
+      }
+    } else if (cineV.readyState === 0) {
       if (!cineStallSince) cineStallSince = Date.now();
       else if (Date.now() - cineStallSince > 8000 && Date.now() - cineLastNudge > 8000) {
         cineLastNudge = Date.now();
