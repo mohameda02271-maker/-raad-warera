@@ -1,8 +1,4 @@
-    interEl.textContent = 'استراحة ☕';
-    const sub = document.createElement('div');
-    sub.style.cssText = 'font:700 13px "IBM Plex Mono",monospace;margin-top:6px;color:#9ff3ff';
-    sub.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-    interEl.appendChild(sub);<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -3480,8 +3476,11 @@ const HALL = (function () {
     if (hallMode !== 'cinema' || !d || !d.on || d.ends <= Date.now()) { interEl.style.display = 'none'; return; }
     const left = Math.max(0, Math.round((d.ends - Date.now()) / 1000));
     interEl.style.display = 'block';
-    interEl.innerHTML = 'استراحة ☕<div style="font:700 13px \\'IBM Plex Mono\\',monospace;margin-top:6px;color:#9ff3ff">' +
-      Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</div>';
+    interEl.textContent = 'استراحة ☕';
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font:700 13px "IBM Plex Mono",monospace;margin-top:6px;color:#9ff3ff';
+    sub.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    interEl.appendChild(sub);
   }
   interBtn.addEventListener('click', e => {
     e.stopPropagation();
