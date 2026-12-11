@@ -1,4 +1,8 @@
-<!doctype html>
+    interEl.textContent = 'استراحة ☕';
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font:700 13px "IBM Plex Mono",monospace;margin-top:6px;color:#9ff3ff';
+    sub.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    interEl.appendChild(sub);<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
