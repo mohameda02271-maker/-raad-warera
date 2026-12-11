@@ -179,13 +179,14 @@ import * as THREE from 'three';
   chatBtn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#12061f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.8-.8L3 21l1.9-5.6A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
   document.body.appendChild(chatBtn);
   let chatCloseTimer = 0;
-  function openChat() {
+  function openChat(ms) {
+    const stay = Number(ms) || 5000;
     ui.classList.add('open');
     document.body.classList.add('chat-open');
     chatBtn.style.display = 'none';
     clearTimeout(chatCloseTimer);
-    chatCloseTimer = setTimeout(closeChat, 9000);   // it closes itself again
-    setTimeout(() => input.focus(), 50);
+    chatCloseTimer = setTimeout(closeChat, stay);   // five seconds after the last message
+    if (!input.value) setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) input.focus(); }, 50);
   }
   function closeChat() {
     clearTimeout(chatCloseTimer);
@@ -197,7 +198,7 @@ import * as THREE from 'three';
   window.__chatOpen = openChat;
   window.__chatClose = closeChat;
   chatBtn.addEventListener('click', openChat);
-  input.addEventListener('input', () => { clearTimeout(chatCloseTimer); chatCloseTimer = setTimeout(closeChat, 12000); });
+  input.addEventListener('input', () => { clearTimeout(chatCloseTimer); chatCloseTimer = setTimeout(closeChat, 8000); });
   input.addEventListener('blur', () => {
     setTimeout(() => { if (!input.value.trim()) closeChat(); }, 220);
   });
@@ -420,6 +421,8 @@ import * as THREE from 'three';
     feed.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     while (feed.children.length > 4) feed.removeChild(feed.firstChild);
+    // a new message opens the chat, and it folds away five seconds after the last one
+    try { if (typeof openChat === 'function') openChat(5000); } catch (_) {}
     setTimeout(() => {
       el.classList.remove('on');
       setTimeout(() => el.remove(), 400);
