@@ -1042,6 +1042,7 @@
   // arrives, and only then play. Asking again while the ask is in flight is what kept
   // a late joiner on a black screen.
   let cineLandTarget = -1, cineLandAt = 0, cineLandTries = 0, cineLandProg = -1;
+  let cineFirstLoad = false;   // the element is still opening the film we just handed it
   function cineLanding() { return cineLandTarget >= 0 && Date.now() - cineLandAt < 30000; }
   function cineLandStop() { cineLandTarget = -1; cineLandAt = 0; cineLandTries = 0; cineLandProg = -1; }
   function cineLandStart(t, reload) {
@@ -1108,6 +1109,7 @@
         const sameBase = !/^https?:\/\//i.test(baseUrl) || baseUrl.indexOf(location.origin) === 0;
         cineV.crossOrigin = sameBase ? null : 'anonymous';
         cineV.src = wantUrl;
+        cineFirstLoad = true;
         // start pulling bytes the moment the page knows a film is on: a late joiner should
         // already have data in hand before they ask to be carried to the room's second
         cineV.preload = 'auto';
@@ -1152,8 +1154,10 @@
         return;
       }
     }
+    if (cineV.readyState >= 2) cineFirstLoad = false;
     const off = Math.abs((cineV.currentTime || 0) - tSec);
-    if (off > 4 && !cineV.seeking) {
+    // while the film is still opening, leave it alone: it already asked for the right range
+    if (off > 4 && !cineV.seeking && !cineFirstLoad) {
       // far from the room's second: land on it first, play afterwards
       cineLandStart(tSec, off > 30 && cineV.readyState >= 1);
       return;
