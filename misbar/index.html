@@ -1549,6 +1549,7 @@ async function loadPlayer(id, via) {
     const muBadge = $("pMuBadge");
     if (muBadge && state.muName) muBadge.textContent = "MU: " + state.muName;
     try {
+      syncGearSel();
       await getConfig();
       prefillCalc();
     } catch (e) {
