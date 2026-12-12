@@ -1087,7 +1087,7 @@ footer a {
           <div class="card-title">
             <span class="t">المصانع والإنتاج</span><span class="hint" id="companyHint"></span>
           </div>
-          <div id="companyBody"><div class="hint">بيتحمّل مع اللاعب من <span class="mono">company.getCompanies</span>.</div></div>
+          <div id="companyBody"><div class="hint">بيتحمّل مع اللاعب: إنتاج كل مصنع، وقيمته، وحالته.</div></div>
         </div>
         <div class="card" id="optCard">
           <div class="card-title">
@@ -1102,6 +1102,24 @@ footer a {
               <span class="t">الاقتصاد والدوري</span><span class="hint" id="econHint"></span>
             </div>
             <div id="econBody"><div class="hint">بيتحمّل مع اللاعب: دوري الوحدة، قيمة إنتاج المصانع، وأسعار آخر 30 يوم.</div></div>
+          </div>
+          <div class="card" id="lootCard">
+            <div class="card-title">
+              <span class="t">غنيمة المعارك · سقف مقاس</span><span class="hint" id="lootHint"></span>
+            </div>
+            <div id="lootBody"><div class="hint">بيتحمّل مع اللاعب من سجل معاركه الفعلي: الفلوس اللي دخلت من كل معركة، والصناديق، والغنائم اللي وقعت بترتيب المركز.</div></div>
+          </div>
+          <div class="card" id="rankCard">
+            <div class="card-title">
+              <span class="t">أعلى الضاربين والغنائم</span><span class="hint" id="rankHint"></span>
+            </div>
+            <div id="rankBody"><div class="hint">بيتحمّل مع اللاعب: ترتيب الضرر في آخر معركة، والغنيمة اللي خدها كل مركز.</div></div>
+          </div>
+          <div class="card" id="muCard">
+            <div class="card-title">
+              <span class="t">عدّادات الوحدة</span><span class="hint" id="muHint"></span>
+            </div>
+            <div id="muBody"><div class="hint">بيتحمّل مع اللاعب: ضرر ومساعدة كل عضو في الوحدة، أسبوعي وشهري وإجمالي.</div></div>
           </div>
         <div class="card" id="simCard">
           <div class="card-title">
@@ -1704,7 +1722,7 @@ async function loadPlayer(id, via) {
     if (user?.mu) {
       const mem = await trpcTry("muMember.getByMu", { muId: user.mu });
       state.muMembers = Array.isArray(mem) ? mem : [];
-      const top = state.muMembers.slice().sort((x, y) => Number(y.weeklyDamagesCount || 0) - Number(x.weeklyDamagesCount || 0)).slice(0, 3);
+      const top = state.muMembers.slice().sort((x, y) => Number(y.weeklyDamagesCount || 0) - Number(x.weeklyDamagesCount || 0)).slice(0, 5);
       await Promise.all(top.map(async (m) => {
         const u2 = await trpcTry("user.getUserLite", { userId: m.user });
         m.__name = u2?.username || m.user.slice(-6);
@@ -1717,21 +1735,7 @@ async function loadPlayer(id, via) {
       const rows = await Promise.all(ids.map((cid) => trpcTry("company.getById", { companyId: cid })));
       state.companies = rows.filter(Boolean);
     } catch (_) {
-      state.league = null;
-    state.muMembers = [];
-    try {
-      state.league = await trpcTry("league.getUserLeague", { userId: id });
-    } catch (_) {}
-    if (user?.mu) {
-      const mem = await trpcTry("muMember.getByMu", { muId: user.mu });
-      state.muMembers = Array.isArray(mem) ? mem : [];
-      const top = state.muMembers.slice().sort((x, y) => Number(y.weeklyDamagesCount || 0) - Number(x.weeklyDamagesCount || 0)).slice(0, 3);
-      await Promise.all(top.map(async (m) => {
-        const u2 = await trpcTry("user.getUserLite", { userId: m.user });
-        m.__name = u2?.username || m.user.slice(-6);
-      }));
-    }
-    state.companies = [];
+      state.companies = [];
     }
     if (user?.mu) {
       const mu = await trpcTry("mu.getById", { muId: user.mu });
@@ -1764,7 +1768,9 @@ async function loadPlayer(id, via) {
       renderSim();
       renderCompanies();
       renderIntel();
+      renderMuCounters();
       loadEcon();
+      loadBattleLoot();
     } catch (e) {
       console.warn("builds panel:", e && e.message);
     }
@@ -2806,7 +2812,11 @@ async function loadEcon() {
     : row("دوري الوحدة", "مش متاح");
   const companies = state.companies || [];
   const facHtml = companies.length
-    ? companies.map((c) => `<div class="bc-row"><span>${esc(c.itemCode || "—")} · ${num(c.production, 1)} PP/س</span><b>${num(Number(c.production || 0) * ppVal, 2)} /س · ${num(Number(c.production || 0) * ppVal * 8, 1)} /8س</b></div>`).join("")
+    ? companies.map((c) => {
+        const off = !!c.disabledAt;
+        const st = off ? "موقوف" : c.isFull ? "مخزن مليان" : "شغال";
+        return `<div class="bc-row"><span>${esc(c.itemCode || "—")} · ${num(c.production, 1)} PP/س · ${st}</span><b>${num(off ? 0 : Number(c.production || 0) * ppVal, 2)} /س · ${num(off ? 0 : Number(c.production || 0) * ppVal * 8, 1)} /8س</b></div>`;
+      }).join("")
     : row("المصانع", "مفيش");
   const priceHtml = prices.length
     ? prices.map((x) => {
@@ -2821,6 +2831,142 @@ async function loadEcon() {
       <div><div class="hint" style="margin-bottom:4px">أسعار آخر 30 يوم (اليوم / الفرق عن المتوسط)</div>${priceHtml}</div>
     </div>`;
   if (hint) hint.textContent = "قراءة " + whenCairo(Date.now());
+}
+
+/* ---------------- battle loot: measured ceiling + top hitters + MU ------ */
+const lootState = { rows: [], rank: null, busy: false };
+
+function lootRate(s) {
+  const dmg = Number(s.totalDmg || 0);
+  const money = Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0);
+  return dmg > 0 ? (money / dmg) * 1000 : 0;
+}
+function lootItemText(it) {
+  if (!it || !it.code) return "—";
+  const sk = it.skills || {};
+  const parts = Object.keys(sk).map((k) => `${k} ${sk[k]}`).join(" · ");
+  return `${esc(it.code)}${parts ? ` (${esc(parts)})` : ""}`;
+}
+
+function renderBattleLoot() {
+  const body = $("lootBody");
+  const hint = $("lootHint");
+  if (!body) return;
+  const rows = lootState.rows;
+  if (!rows.length) {
+    body.innerHTML = '<div class="hint">مفيش معركة خلصت للاعب في آخر قايمة الدولة، فمفيش غنائم مقاسة. جرّب لاعب تاني أو بعد ما يخلص معركة.</div>';
+    if (hint) hint.textContent = "0";
+    return;
+  }
+  const rates = rows.map(lootRate).filter((x) => x > 0);
+  const ceiling = rates.length ? Math.max(...rates) : 0;
+  const dmgSum = rows.reduce((t, s) => t + Number(s.totalDmg || 0), 0);
+  const moneySum = rows.reduce((t, s) => t + Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0), 0);
+  const avg = dmgSum > 0 ? (moneySum / dmgSum) * 1000 : 0;
+  const c1 = rows.reduce((t, s) => t + Number(s.case1Count || 0), 0);
+  const c2 = rows.reduce((t, s) => t + Number(s.case2Count || 0), 0);
+  const stat = (k, v, sub) => `<div class="stat-box"><small>${k}</small><strong>${v}</strong><div class="sub">${sub}</div></div>`;
+  const lines = rows.map((s) => {
+    const b = s.__battle || {};
+    const when = b.endedAt ? whenCairo(Date.parse(b.endedAt)) : "—";
+    const money = Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0);
+    const drops = (s.poolLoot || []).map((l) => `${l.item?.code || "—"} #${num(l.rank)}`).join(" · ") || "مفيش غنائم";
+    return `<div class="bc-row"><span>${esc(when)} · ${fmtBig(s.totalDmg)} ضرر · ${num(s.hits)} ضربة</span><b>${num(money, 3)} فلوس · ${num(s.case1Count)} case1${Number(s.case2Count) ? ` · ${num(s.case2Count)} case2` : ""}</b></div>
+      <div class="hint" style="margin:-2px 0 6px">الغنائم: ${esc(drops)}</div>`;
+  }).join("");
+  body.innerHTML = `<div class="cstats" style="margin-bottom:8px">
+      ${stat("سقف الغنيمة", "$" + num(ceiling, 4), "لكل 1000 ضرر · أعلى معركة")}
+      ${stat("المتوسط المقاس", "$" + num(avg, 4), "لكل 1000 ضرر · " + rows.length + " معركة")}
+      ${stat("صناديق", num(c1), c2 ? num(c2) + " case2" : "من " + fmtBig(dmgSum) + " ضرر")}
+    </div>
+    ${lines}
+    <div class="note-box">الأرقام دي مقاسة من سجل معاركك الفعلي: فلوس الغنيمة ÷ الضرر × 1000. السقف = أعلى معدل في معاركك، والمتوسط = مجموع الفلوس ÷ مجموع الضرر. الـ API بيرجّع غنائم اللاعب في المعارك اللي هو فيها بس (غير كده 404)، فالقياس على معاركه.</div>`;
+  if (hint) hint.innerHTML = `<b class="mono">${rows.length}</b> معركة مقاسة`;
+}
+
+function renderBattleRanking() {
+  const body = $("rankBody");
+  const hint = $("rankHint");
+  if (!body) return;
+  const r = lootState.rank;
+  if (!r || !r.items.length) {
+    body.innerHTML = '<div class="hint">مفيش ترتيب ضرر على المعركة دي.</div>';
+    if (hint) hint.textContent = "";
+    return;
+  }
+  const top = r.items[0]?.value || 0;
+  body.innerHTML = r.items.map((it) => {
+    const share = top > 0 ? (Number(it.value || 0) / top) * 100 : 0;
+    return `<div class="bc-row"><span>#${num(it.rank)} · ${esc(it.__name || String(it.user).slice(-6))}</span><b>${fmtBig(it.value)} ضرر · ${share.toFixed(0)}% من الأول</b></div>
+      <div class="hint" style="margin:-2px 0 6px">غنيمة المركز: ${lootItemText(it.lootItem)}</div>`;
+  }).join("");
+  if (hint) hint.innerHTML = `آخر معركة · <b class="mono">${num(r.count)}</b> لاعب في الترتيب`;
+}
+
+function renderMuCounters() {
+  const body = $("muBody");
+  const hint = $("muHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p) { body.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>'; if (hint) hint.textContent = ""; return; }
+  if (!p.mu) { body.innerHTML = '<div class="hint">اللاعب مش في وحدة.</div>'; if (hint) hint.textContent = ""; return; }
+  const mem = state.muMembers || [];
+  if (!mem.length) { body.innerHTML = '<div class="hint">الوحدة رجعت من غير أعضاء.</div>'; if (hint) hint.textContent = ""; return; }
+  const sum = (k) => mem.reduce((t, m) => t + Number(m[k] || 0), 0);
+  const top = mem.slice().sort((a, b) => Number(b.weeklyDamagesCount || 0) - Number(a.weeklyDamagesCount || 0)).slice(0, 5);
+  const stat = (k, v, sub) => `<div class="stat-box"><small>${k}</small><strong>${v}</strong><div class="sub">${sub}</div></div>`;
+  body.innerHTML = `<div class="cstats" style="margin-bottom:8px">
+      ${stat("أعضاء", num(mem.length), esc(state.muName || ""))}
+      ${stat("ضرر أسبوعي", fmtBig(sum("weeklyDamagesCount")), "شهري " + fmtBig(sum("monthlyDamagesCount")))}
+      ${stat("ضرر إجمالي", fmtBig(sum("totalDamagesCount")), "")}
+      ${stat("مساعدات", num(sum("weeklyHelpCount")), "شهري " + num(sum("monthlyHelpCount")) + " · إجمالي " + num(sum("totalHelpCount")))}
+    </div>
+    ${top.map((m) => `<div class="bc-row"><span>${esc(m.__name || String(m.user).slice(-6))}</span><b>${fmtBig(m.weeklyDamagesCount)} /أسبوع · ${fmtBig(m.monthlyDamagesCount)} /شهر · ${num(m.weeklyHelpCount)} مساعدة</b></div>`).join("")}`;
+  if (hint) hint.innerHTML = `<b class="mono">${num(mem.length)}</b> عضو`;
+}
+
+async function loadBattleLoot() {
+  const body = $("lootBody");
+  const hint = $("lootHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p) { body.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>'; if (hint) hint.textContent = ""; return; }
+  if (lootState.busy) return;
+  lootState.busy = true;
+  lootState.rows = [];
+  lootState.rank = null;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب سجل معاركك…</div>';
+  const rBody = $("rankBody");
+  if (rBody) rBody.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب ترتيب الضرر…</div>';
+  try {
+    const list = await trpcTry("battle.getBattles", { limit: 100, countryId: p.country });
+    const ended = (list?.items || []).filter((b) => b && b.isActive === false);
+    let probes = 0;
+    for (const b of ended) {
+      if (probes >= 12 || lootState.rows.length >= 6) break;
+      probes += 1;
+      const s = await trpcTry("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: p._id });
+      if (s) lootState.rows.push({ ...s, __battle: b });
+      if (hint) hint.innerHTML = `<span class="loader"></span> ${lootState.rows.length} من ${probes}`;
+    }
+    renderBattleLoot();
+    const target = (lootState.rows[0] && lootState.rows[0].__battle) || ended[0] || null;
+    if (target) {
+      const rk = await trpcTry("battleRanking.getRanking", { battleId: target._id, dataType: "damage", type: "user", side: "merged", limit: 8 });
+      const items = (rk?.items || []).slice(0, 8);
+      for (const it of items) {
+        const u = await trpcTry("user.getUserLite", { userId: it.user });
+        it.__name = u?.username || String(it.user).slice(-6);
+      }
+      lootState.rank = { battleId: target._id, count: rk?.itemCount || items.length, items };
+    }
+    renderBattleRanking();
+  } catch (_) {
+    renderBattleLoot();
+    renderBattleRanking();
+  } finally {
+    lootState.busy = false;
+  }
 }
 
 /* ---------------- 8h window + factories ---------------------------------- */
@@ -2878,7 +3024,7 @@ function renderCompanies() {
       <strong>${num(c.production, 1)}<span style="font-size:10px;color:var(--dim2)"> /ساعة</span></strong>
       <div class="sub">8 ساعات: ${num(Number(c.production || 0) * 8, 0)} · قيمة ${fmtBig(c.estimatedValue)} · ${c.isFull ? "مخزن مليان" : "بيشتغل"}</div>
     </div>`).join("")}</div>
-    <div class="note-box">الإنتاج سحبته من <b>company.getCompanies</b> + <b>company.getById</b> (الحقل <span class="mono">production</span> لكل مصنع). سيرفر المطورين مش بيطلّع أسعار بيع ولا معاملات، فمش ممكن نحسب دخل بالفلوس من غير تخمين — اللي فوق كميات إنتاج بس.</div>`;
+    <div class="note-box">الإنتاج لكل مصنع زي ما رجع من السيرفر، من غير أي تقدير. سيرفر المطورين مش بيطلّع أسعار بيع ولا معاملات، فالدخل بالفلوس هنا محسوب من قيمة نقطة الإنتاج بس.</div>`;
 }
 
 
