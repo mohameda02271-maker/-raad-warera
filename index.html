@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.30</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.31</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -4189,13 +4189,10 @@ async function fetchMuFullData(q){
 
   if(rawMembers.length <= 1 && muId){
     const mRes = await trpcTryMany([
-      ['user.getUsersByMu', { muId }],
-      ['user.getByMu', { muId }],
-      ['user.getByMuId', { muId }],
-      ['user.getManyPaginated', { muId, limit: 50 }],
-      ['mu.getMembers', { muId }],
-      ['mu.getMuMembers', { muId }],
-      ['mu.getUsers', { muId }]
+      // muMember.getByMu is the real roster endpoint (one row per member with damage/help counters);
+      // every name below it was probed on 2026-12-13 and answers 404 "No procedure found".
+      ['muMember.getByMu', { muId }],
+      ['user.getUsersByMu', { muId }]
     ], r => {
       const l = Array.isArray(r) ? r : extractListFromResponse(r);
       return l.length > 0;
