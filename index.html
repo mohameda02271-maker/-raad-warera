@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.33</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.34</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -5497,6 +5497,113 @@ setTimeout(injectExplanations, 1500);
             'Computed from your real battle record (' + found.length + ' battles) at current case and gear prices, and the field above now holds this number.'
             + (items ? ' ' + gearCodes.size + ' of ' + items + ' loot item(s) were priced at the official per-piece average' + (gearCodes.size < items ? ', the rest have no priced code and are not counted' : '') + '.' : '')
             + (found.length < 3 ? ' That is from ' + (found.length === 1 ? 'a single battle' : found.length + ' battles') + ' only, so more battles make it sharper.' : ''));
+    } finally { busy = false; }
+  };
+
+  const boot = () => { if(!mount()) setTimeout(boot, 800); };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<script>
+/* ===== v9.34: live top hitters per battle, with the loot each rank won ===== */
+(function(){
+  if(window.__raadHitters) return; window.__raadHitters = true;
+  const $id = id => document.getElementById(id);
+  const B = (ar, en) => u286B(ar, en);
+  const H = (ar, en) => u286H(ar, en);
+  const nameCache = {};
+  let battlesCache = [], busy = false;
+
+  async function uname(id){
+    const k = String(id);
+    if(nameCache[k]) return nameCache[k];
+    try{ const u = await trpc('user.getUserLite', { userId: k }); const n = (u && (u.username || u.name)) || k; nameCache[k] = n; return n; }catch(_){ return '…' + k.slice(-4); }
+  }
+  const lootTxt = li => {
+    if(!li) return '—';
+    const code = li.code || (li.item && li.item.code) || '';
+    if(!code) return '—';
+    const sk = li.skills || (li.item && li.item.skills) || {};
+    const mods = Object.keys(sk).filter(k => +sk[k]).map(k => k + ' ' + sk[k]).join(', ');
+    return escapeHtml(code) + (mods ? ' · ' + escapeHtml(mods) : '');
+  };
+
+  function mount(){
+    if($id('hittersCard')) return true;
+    const anchor = $id('spyBattlesBox');
+    if(!anchor || !anchor.parentNode) return false;
+    const card = document.createElement('div');
+    card.id = 'hittersCard';
+    card.style.cssText = 'margin-top:14px;border-top:1px solid var(--line);padding-top:14px';
+    card.innerHTML = '<div class="card-title"><span>' + B('🔥 أقوى الضاربين الآن + غنيمة كل مركز', '🔥 Top hitters now + the loot each rank won') + '</span>'
+      + '<button class="btn btn-sm" type="button" onclick="loadTopHitters(true)">' + B('🔄 تحديث', '🔄 Refresh') + '</button></div>'
+      + '<div id="hittersPick" style="margin:6px 0"></div><div id="topHittersOut" class="hint">' + B('اضغط تحديث علشان أجيب المعارك الجارية وترتيب الضاربين من الـAPI.', 'Tap refresh to pull the live battles and the damage ranking from the API.') + '</div>';
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    return true;
+  }
+
+  async function getBattles(cid){
+    const out = [];
+    for(const q of [{ isActive: true, limit: 100 }]){
+      for(let a = 0; a < 2; a++){
+        try{ const r = await trpc('battle.getBattles', q); const arr = Array.isArray(r) ? r : (r && r.items) || []; if(arr.length){ out.push(...arr); break; } }catch(_){ await new Promise(r => setTimeout(r, 700)); }
+      }
+    }
+    const seen = new Set();
+    const uniq = out.filter(b => { if(!b || !b._id || seen.has(String(b._id))) return false; seen.add(String(b._id)); return true; });
+    const mine = cid ? uniq.filter(b => String(b.attacker && b.attacker.country) === String(cid) || String(b.defender && b.defender.country) === String(cid)) : [];
+    return mine.length ? mine : uniq;
+  }
+
+  async function renderBattle(battleId){
+    const out = $id('topHittersOut'); if(!out) return;
+    out.innerHTML = H('⏳ جاري جلب ترتيب الضاربين...', '⏳ Loading the damage ranking...');
+    const ST = (typeof state !== 'undefined' && state) ? state : {};
+    let cMap = {}; try{ cMap = await getCountriesMap(); }catch(_){}
+    const b = battlesCache.filter(x => String(x._id) === String(battleId))[0] || {};
+    const sideName = s => { const c = cMap[String(b[s] && b[s].country)]; return (c && (c.name || c.title)) || String((b[s] && b[s].country) || '').slice(-6); };
+    let html = '<div class="hint" style="margin-bottom:6px">' + escapeHtml(sideName('attacker')) + ' 🆚 ' + escapeHtml(sideName('defender')) + ' · ' + B('دور ', 'round ') + (b.currentRound && b.currentRound.number ? b.currentRound.number : '—') + '</div>';
+    for(const side of ['attacker', 'defender']){
+      let rows = [];
+      for(let a = 0; a < 2 && !rows.length; a++){
+        try{ const r = await trpc('battleRanking.getRanking', { battleId: String(battleId), dataType: 'damage', type: 'user', side }); rows = (r && (r.items || r)) || []; }catch(_){ await new Promise(r => setTimeout(r, 600)); }
+      }
+      html += '<div class="card-title" style="margin-top:10px;font-size:13px"><span>' + (side === 'attacker' ? '⚔️ ' : '🛡️ ') + escapeHtml(sideName(side)) + '</span></div>';
+      if(!rows.length){ html += '<div class="hint">' + B('مفيش ترتيب للجهة دي لسه.', 'No ranking for this side yet.') + '</div>'; continue; }
+      html += '<div style="overflow-x:auto"><table style="font-size:12px"><thead><tr><th>#</th><th>' + B('الضارب', 'Hitter') + '</th><th>' + B('الضرر', 'Damage') + '</th><th>' + B('غنيمة المركز', 'Loot won') + '</th></tr></thead><tbody>';
+      for(const r of rows.slice(0, 5)){
+        const nm = await uname(r.user);
+        html += '<tr><td>' + (r.rank != null ? r.rank : '') + '</td><td style="unicode-bidi:isolate">' + escapeHtml(nm) + '</td><td dir="ltr">' + fmtBig(r.value || 0) + '</td><td style="unicode-bidi:isolate">' + lootTxt(r.lootItem) + '</td></tr>';
+      }
+      html += '</tbody></table></div>';
+      const rest = rows.slice(5);
+      if(rest.length){
+        const total = rows.reduce((a, r) => a + (+r.value || 0), 0);
+        html += '<div class="hint" style="margin-top:4px">' + B('فيه ' + rest.length + ' ضارب تاني · إجمالي ضرر الجهة في الترتيب: ' + fmtBig(total), rest.length + ' more hitters · side total in the ranking: ' + fmtBig(total)) + '</div>';
+      }
+    }
+    out.innerHTML = html;
+  }
+
+  window.loadTopHitters = async function(force){
+    if(busy) return; busy = true;
+    try{
+      const ST = (typeof state !== 'undefined' && state) ? state : {};
+      const cid = ST.countryId || '';
+      const out = $id('topHittersOut');
+      if(out) out.innerHTML = H('⏳ بجمع المعارك الجارية من الـAPI...', '⏳ Collecting live battles from the API...');
+      battlesCache = await getBattles(cid);
+      const pick = $id('hittersPick');
+      if(!battlesCache.length){ if(out) out.innerHTML = H('مفيش معارك جارية ظاهرة دلوقتي.', 'No live battles listed right now.'); if(pick) pick.innerHTML = ''; return; }
+      if(pick){
+        let cMap = {}; try{ cMap = await getCountriesMap(); }catch(_){}
+        const nm = s => { const c = cMap[String(s && s.country)]; return (c && (c.name || c.title)) || String((s && s.country) || '').slice(-6); };
+        pick.innerHTML = '<select id="hittersSelect" style="width:100%;padding:8px;border-radius:8px;background:var(--inset);color:inherit;border:1px solid var(--line2)" onchange="renderHittersBattle(this.value)">'
+          + battlesCache.map(b => '<option value="' + escapeHtml(String(b._id)) + '">' + escapeHtml(nm(b.attacker) + ' 🆚 ' + nm(b.defender)) + '</option>').join('')
+          + '</select>';
+      }
+      window.renderHittersBattle = renderBattle;
+      await renderBattle(String(battlesCache[0]._id));
     } finally { busy = false; }
   };
 
