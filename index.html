@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.34</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.35</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -5420,6 +5420,7 @@ setTimeout(injectExplanations, 1500);
     if($id('lootMeasureBtn')) return true;
     const inp = $id('optLoot'); if(!inp) return false;
     const holder = inp.closest('div') || inp.parentNode;
+    try{ const sv = localStorage.getItem('raad_loot_per1k'); if(sv && +sv > 0) inp.value = sv; }catch(_){}
     const wrap = document.createElement('div');
     wrap.style.margin = '6px 0 4px';
     wrap.innerHTML = '<button class="btn btn-sec btn-sm" type="button" id="lootMeasureBtn" onclick="measureLootIncome()">'
@@ -5482,19 +5483,19 @@ setTimeout(injectExplanations, 1500);
       if(!(dmg > 0)){ if(out) out.innerHTML = H('الضرر في السجل صفر، مقدرش أحسب.', 'The recorded damage is zero, so I cannot compute it.'); return; }
       const per1k = value / (dmg / 1000);
       const inp = $id('optLoot');
-      if(inp && per1k > 0){ inp.value = String(Math.round(per1k * 1000) / 1000); try{ if(typeof runSkillOpt === 'function'){} }catch(_){} }
+      if(inp && per1k > 0){ inp.value = String(Math.round(per1k * 1000) / 1000); try{ localStorage.setItem('raad_loot_per1k', inp.value); }catch(_){} }
       const lines = [];
       lines.push(u286R('المعارك اللي اتقاست', 'Battles measured', found.length + ' / ' + cand.length));
       lines.push(u286R('إجمالي الضرر', 'Total damage', fmtBig(dmg)));
       lines.push(u286R('الضربات', 'Hits', fmtBig(hits)));
       lines.push(u286R('الغنايم', 'Loot', c1 + ' case1 + ' + c2 + ' case2' + (cash ? ' + ' + money(cash) : '')));
       lines.push(u286R('قيمة الغنايم', 'Loot value', money(value) + ' (' + money(c1 * p1 + c2 * p2) + ' cases' + (cash ? ' + ' + money(cash) + ' cash' : '') + (gearValue ? ' + ' + money(gearValue) + ' gear' : '') + ')'));
-      lines.push(u286R('دخل اللوت لكل 1000 ضرر', 'Loot per 1000 damage', '<b style="color:var(--green)">' + money(per1k) + '</b>'));
+      lines.push(u286R('سقف دخل اللوت لكل 1000 ضرر', 'Loot per 1000 damage (ceiling)', '<b style="color:var(--green)">' + money(per1k) + '</b>'));
       if(out) out.innerHTML = '<div class="grid-2" style="margin-bottom:6px">' + lines.join('') + '</div>'
-        + H('اتحسب من سجل معاركك الفعلي (' + found.length + ' معركة) بأسعار الصناديق والجير الحالية، والخانة فوق اتحدثت بالرقم ده.'
+        + H('الرقم ده سقف مش متوسط: الغنيمة بتتوزع على مراكز الضرر، وأول كام مركز بياخدوا العناصر والباقي بياخد صفر أو حاجة بسيطة. اتحسب من سجل معاركك الفعلي (' + found.length + ' معركة) بأسعار الصناديق والجير الحالية، والخانة فوق اتحدثت بالرقم ده.'
             + (items ? ' فيه ' + gearCodes.size + ' من ' + items + ' عنصر غنايم اتقيّموا بمتوسط سعر القطعة الرسمي' + (gearCodes.size < items ? '، والباقي من غير كود مسعّر فمش محسوب' : '') + '.' : '')
             + (found.length < 3 ? ' الرقم من ' + (found.length === 1 ? 'معركة واحدة' : found.length + ' معارك') + ' بس، وكل ما تزيد المعارك يبقى أدق.' : ''),
-            'Computed from your real battle record (' + found.length + ' battles) at current case and gear prices, and the field above now holds this number.'
+            'This is a ceiling, not an average: loot is handed out by damage rank, and only the top few ranks get the items while the rest get nothing or very little. Computed from your real battle record (' + found.length + ' battles) at current case and gear prices, and the field above now holds this number.'
             + (items ? ' ' + gearCodes.size + ' of ' + items + ' loot item(s) were priced at the official per-piece average' + (gearCodes.size < items ? ', the rest have no priced code and are not counted' : '') + '.' : '')
             + (found.length < 3 ? ' That is from ' + (found.length === 1 ? 'a single battle' : found.length + ' battles') + ' only, so more battles make it sharper.' : ''));
     } finally { busy = false; }
@@ -5604,6 +5605,100 @@ setTimeout(injectExplanations, 1500);
       }
       window.renderHittersBattle = renderBattle;
       await renderBattle(String(battlesCache[0]._id));
+    } finally { busy = false; }
+  };
+
+  const boot = () => { if(!mount()) setTimeout(boot, 800); };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<script>
+/* ===== v9.35: 30-day price history for the goods he actually buys ===== */
+(function(){
+  if(window.__raadHist) return; window.__raadHist = true;
+  const $id = id => document.getElementById(id);
+  const B = (ar, en) => u286B(ar, en);
+  const H = (ar, en) => u286H(ar, en);
+  const ITEMS = [
+    { code: 'bread', ar: 'خبز', en: 'Bread' },
+    { code: 'cookedFish', ar: 'سمك مطهو', en: 'Cooked fish' },
+    { code: 'steak', ar: 'ستيك', en: 'Steak' },
+    { code: 'scraps', ar: 'خردة', en: 'Scraps' },
+    { code: 'case1', ar: 'صندوق 1', en: 'Case 1' },
+    { code: 'case2', ar: 'صندوق 2', en: 'Case 2' }
+  ];
+  const TTL = 6 * 3600e3;
+  const money = v => '$' + (Math.round((+v || 0) * 1000) / 1000).toLocaleString();
+  const pct = v => (v >= 0 ? '+' : '') + (Math.round(v * 1000) / 10) + '%';
+  let busy = false;
+
+  async function hist(code){
+    const k = 'raad_hist_' + code;
+    try{ const o = JSON.parse(localStorage.getItem(k) || 'null'); if(o && Date.now() - o.t < TTL && o.d) return o.d; }catch(_){}
+    const d = await trpc('itemTrading.getItemTrading', { itemCode: code });
+    try{ localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); }catch(_){}
+    return d;
+  }
+  function spark(vals, good){
+    const vs = vals.filter(v => +v > 0); if(vs.length < 2) return '';
+    const mn = Math.min(...vs), mx = Math.max(...vs), W = 72, Hh = 22;
+    const pts = vs.map((v, i) => (i / (vs.length - 1) * W).toFixed(1) + ',' + (Hh - ((v - mn) / (mx - mn || 1)) * (Hh - 3) - 1.5).toFixed(1)).join(' ');
+    return '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="vertical-align:middle"><polyline points="' + pts + '" fill="none" stroke="' + (good ? '#2ee59d' : '#58a6ff') + '" stroke-width="1.4"/></svg>';
+  }
+
+  function mount(){
+    if($id('histCard')) return true;
+    const anchor = $id('orderBookCard');
+    if(!anchor || !anchor.parentNode) return false;
+    const card = document.createElement('div');
+    card.className = 'card'; card.id = 'histCard';
+    card.innerHTML = '<div class="card-title"><span>' + B('📈 سعر آخر 30 يوم: الأكل والخردة والصناديق', '📈 Last 30 days: food, scraps and cases') + '</span>'
+      + '<button class="btn btn-sm" type="button" onclick="loadPriceHistory(true)">' + B('🔄 تحديث', '🔄 Refresh') + '</button></div>'
+      + '<div id="histOut" class="hint">' + B('اضغط تحديث علشان أجيب تاريخ الأسعار من الـAPI.', 'Tap refresh to pull the price history from the API.') + '</div>';
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    return true;
+  }
+
+  window.loadPriceHistory = async function(force){
+    if(busy) return; busy = true;
+    const out = $id('histOut');
+    try{
+      if(out) out.innerHTML = H('⏳ بجيب تاريخ 30 يوم من الـAPI...', '⏳ Loading 30 days of history from the API...');
+      const rows = [];
+      for(const it of ITEMS){
+        let d = null;
+        for(let a = 0; a < 2 && !d; a++){ try{ d = await hist(it.code); }catch(_){ await new Promise(r => setTimeout(r, 600)); } }
+        if(!d || !d.values || !d.values.length) continue;
+        const vals = d.values.map(v => +v.avgValue || 0).filter(v => v > 0);
+        if(!vals.length) continue;
+        const cur = +d.currentValue || vals[vals.length - 1];
+        const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const mn = Math.min(...vals), mx = Math.max(...vals);
+        const last = d.values[d.values.length - 1];
+        rows.push({ it, cur, avg, mn, mx, vals, vol: +last.totalQuantity || 0, tx: +last.transactionsCount || 0, delta: avg ? (cur - avg) / avg : 0 });
+      }
+      if(!rows.length){ if(out) out.innerHTML = H('مقدرتش أجيب تاريخ الأسعار دلوقتي، جرّب تاني.', 'Could not read the price history right now; try again.'); return; }
+      let html = '<div style="overflow-x:auto"><table style="font-size:12px"><thead><tr><th>' + B('الصنف', 'Item') + '</th><th>' + B('النهاردة', 'Now') + '</th><th>' + B('متوسط 30 يوم', '30-day avg') + '</th><th>' + B('الفرق', 'vs avg') + '</th><th>' + B('أقل / أعلى', 'Low / high') + '</th><th>' + B('الحركة', 'Trend') + '</th></tr></thead><tbody>';
+      for(const r of rows){
+        const good = r.delta < 0;
+        const col = Math.abs(r.delta) < 0.02 ? 'var(--muted)' : (good ? 'var(--green)' : 'var(--red,#ff6b6b)');
+        html += '<tr><td><span class="ar">' + r.it.ar + '</span><span class="en">' + r.it.en + '</span></td>'
+          + '<td dir="ltr">' + money(r.cur) + '</td>'
+          + '<td dir="ltr">' + money(r.avg) + '</td>'
+          + '<td dir="ltr" style="color:' + col + ';font-weight:800">' + pct(r.delta) + '</td>'
+          + '<td dir="ltr" style="font-size:11px">' + money(r.mn) + ' / ' + money(r.mx) + '</td>'
+          + '<td>' + spark(r.vals, good) + '</td></tr>';
+      }
+      html += '</tbody></table></div>';
+      const sorted = rows.slice().sort((a, b) => a.delta - b.delta);
+      const cheap = sorted[0], dear = sorted[sorted.length - 1];
+      html += '<div class="hint" style="margin-top:8px">'
+        + H('أرخص من متوسطه: ' + cheap.it.ar + ' (' + pct(cheap.delta) + ') · أغلى من متوسطه: ' + dear.it.ar + ' (' + pct(dear.delta) + ').'
+            + ' الفرق موجب يعني السعر أغلى من متوسط الشهر، وسالب يعني أرخص.',
+            'Cheapest vs its own average: ' + cheap.it.en + ' (' + pct(cheap.delta) + ') · dearest: ' + dear.it.en + ' (' + pct(dear.delta) + ').'
+            + ' A positive number means dearer than the 30-day average, negative means cheaper.')
+        + '</div>';
+      if(out) out.innerHTML = html;
     } finally { busy = false; }
   };
 
