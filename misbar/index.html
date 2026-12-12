@@ -1643,8 +1643,10 @@ function renderIntel() {
       ${row("قيمة الجير", fmtBig((w.equipments || 0) + (w.weapons || 0)))}
       ${row("قيمة المخزون", fmtBig(w.items))}
       ${row("قيمة المصانع", fmtBig(w.companies))}
+      ${state.league ? row("الليج", esc(`${state.league.league?.kind || "regular"} · جروب ${state.league.league?.groupIndex ?? "—"} · ${num(state.league.me?.points)} نقطة · مركز ${num(state.league.me?.rank)} من ${num(state.league.league?.membersCount)} · مضاعف ${Number(state.league.league?.multiplier || 1).toFixed(2)}`)) : row("الليج", "مش متاح")}
+      ${state.muMembers.length ? row("أعضاء الوحدة (أعلى ضرر أسبوعي)", esc(state.muMembers.slice().sort((x, y) => Number(y.weeklyDamagesCount || 0) - Number(x.weeklyDamagesCount || 0)).slice(0, 3).map((m) => `${esc(m.__name || m.user.slice(-6))}: ${fmtBig(m.weeklyDamagesCount)}`).join(" · "))) : ""}
     </div>
-    <div class="hint" style="margin-top:8px">اللي الـ API مش بيرجّعه لصالح أي لاعب تاني: تاريخ الحبات القديمة، وقيمة الغنائم اللي كسبها، وسجل الضرر يوم بيوم. اللي فوق كله من رد الحساب نفسه.</div>`;
+    <div class="hint" style="margin-top:8px">اللي الـ API مش بيرجّعه لصالح أي لاعب تاني من غير مفتاح: تاريخ الحبات القديم، وأرباح اللوت، وسجل الضرر يوم بيوم، وكشف موظفي المصانع (بيرجع 401 من غير مفتاح)، وأسعار الجير من الترانزاكشنز. أسعار السوق المتاحة بتغطي المواد الخام بس مش الجير.</div>`;
   if (stamp) stamp.textContent = "قراءة " + whenCairo(Date.now());
 }
 
@@ -1678,6 +1680,20 @@ async function loadPlayer(id, via) {
       user?.region ? trpcTry("region.getById", { regionId: user.region }) : Promise.resolve(null),
     ]);
     state.gear = equipment || {};
+    state.league = null;
+    state.muMembers = [];
+    try {
+      state.league = await trpcTry("league.getUserLeague", { userId: id });
+    } catch (_) {}
+    if (user?.mu) {
+      const mem = await trpcTry("muMember.getByMu", { muId: user.mu });
+      state.muMembers = Array.isArray(mem) ? mem : [];
+      const top = state.muMembers.slice().sort((x, y) => Number(y.weeklyDamagesCount || 0) - Number(x.weeklyDamagesCount || 0)).slice(0, 3);
+      await Promise.all(top.map(async (m) => {
+        const u2 = await trpcTry("user.getUserLite", { userId: m.user });
+        m.__name = u2?.username || m.user.slice(-6);
+      }));
+    }
     state.companies = [];
     try {
       const list = await trpcTry("company.getCompanies", { userId: id });
@@ -1685,7 +1701,21 @@ async function loadPlayer(id, via) {
       const rows = await Promise.all(ids.map((cid) => trpcTry("company.getById", { companyId: cid })));
       state.companies = rows.filter(Boolean);
     } catch (_) {
-      state.companies = [];
+      state.league = null;
+    state.muMembers = [];
+    try {
+      state.league = await trpcTry("league.getUserLeague", { userId: id });
+    } catch (_) {}
+    if (user?.mu) {
+      const mem = await trpcTry("muMember.getByMu", { muId: user.mu });
+      state.muMembers = Array.isArray(mem) ? mem : [];
+      const top = state.muMembers.slice().sort((x, y) => Number(y.weeklyDamagesCount || 0) - Number(x.weeklyDamagesCount || 0)).slice(0, 3);
+      await Promise.all(top.map(async (m) => {
+        const u2 = await trpcTry("user.getUserLite", { userId: m.user });
+        m.__name = u2?.username || m.user.slice(-6);
+      }));
+    }
+    state.companies = [];
     }
     if (user?.mu) {
       const mu = await trpcTry("mu.getById", { muId: user.mu });
