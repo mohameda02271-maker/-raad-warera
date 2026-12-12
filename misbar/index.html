@@ -1097,6 +1097,12 @@ footer a {
             <div class="hint">حمّل لاعب، والمحسّن يقارن توزيع مهاراته الحالي بأفضل توزيع لنفس نقاطه.</div>
           </div>
         </div>
+          <div class="card" id="econCard">
+            <div class="card-title">
+              <span class="t">الاقتصاد والدوري</span><span class="hint" id="econHint"></span>
+            </div>
+            <div id="econBody"><div class="hint">بيتحمّل مع اللاعب: دوري الوحدة، قيمة إنتاج المصانع، وأسعار آخر 30 يوم.</div></div>
+          </div>
         <div class="card" id="simCard">
           <div class="card-title">
             <span class="t">محاكاة بيلدات</span><span class="hint" id="simHint">حمّل لاعب الأول</span>
@@ -1758,6 +1764,7 @@ async function loadPlayer(id, via) {
       renderSim();
       renderCompanies();
       renderIntel();
+      loadEcon();
     } catch (e) {
       console.warn("builds panel:", e && e.message);
     }
@@ -2762,6 +2769,58 @@ function renderSim() {
     sim.builds.push({ name: preset.name, key: preset.key, lv: preset.weights ? simAlloc(ctx, preset.weights) : { ...ctx.current } });
     renderSim();
   }));
+}
+
+
+/* ---------------- economy: unit league, factory value, 30-day prices ----- */
+const PRICE_ITEMS = [["bread", "خبز"], ["steak", "ستيك"], ["scraps", "خردة"], ["case1", "case1"], ["case2", "case2"]];
+const econPriceCache = {};
+
+async function loadEcon() {
+  const body = $("econBody");
+  const hint = $("econHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p) { body.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>'; if (hint) hint.textContent = ""; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب الدوري والأسعار…</div>';
+  const pp = await trpcTry("gameStat.getPpMoneyValue");
+  const ppVal = typeof pp === "number" ? pp : 0;
+  let unitLeague = null;
+  if (p.mu) unitLeague = await trpcTry("muLeague.getMuLeague", { muId: p.mu });
+  const prices = [];
+  for (const [code, label] of PRICE_ITEMS) {
+    if (econPriceCache[code] === undefined) {
+      const d = await trpcTry("itemTrading.getItemTrading", { itemCode: code });
+      const vals = (d?.values || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
+      econPriceCache[code] = vals.length
+        ? { today: vals[vals.length - 1], avg: vals.reduce((x, y) => x + y, 0) / vals.length, n: vals.length }
+        : null;
+    }
+    if (econPriceCache[code]) prices.push({ label, ...econPriceCache[code] });
+  }
+  const row = (k, v) => `<div class="bc-row"><span>${k}</span><b>${v}</b></div>`;
+  const unit = unitLeague?.rows?.find((r) => r.mu === p.mu);
+  const leagueHtml = unit
+    ? row("دوري الوحدة", `مركز ${num(unit.rank)} · ${fmtBig(unit.points)} نقطة · ${num(unit.seats)} مقعد · قسم ${num(unit.division)} · ${unit.move === "up" ? "صعود" : unit.move === "down" ? "هبوط" : "ثبات"}`) +
+      row("جايزة الوحدة", `${fmtBig(unit.pot?.money)} فلوس · ${num(unit.pot?.case1)} case1 · ${num(unit.pot?.case2)} case2${unit.pot?.hasBadge ? " · بادج" : ""}`)
+    : row("دوري الوحدة", "مش متاح");
+  const companies = state.companies || [];
+  const facHtml = companies.length
+    ? companies.map((c) => `<div class="bc-row"><span>${esc(c.itemCode || "—")} · ${num(c.production, 1)} PP/س</span><b>${num(Number(c.production || 0) * ppVal, 2)} /س · ${num(Number(c.production || 0) * ppVal * 8, 1)} /8س</b></div>`).join("")
+    : row("المصانع", "مفيش");
+  const priceHtml = prices.length
+    ? prices.map((x) => {
+        const gap = x.avg > 0 ? ((x.today / x.avg - 1) * 100) : 0;
+        const tone = gap > 0.5 ? "var(--bad)" : gap < -0.5 ? "var(--ok)" : "var(--dim2)";
+        return `<div class="bc-row"><span>${esc(x.label)} · ${num(x.n)} يوم</span><b>${num(x.today, 4)} <span style="color:${tone}">${gap >= 0 ? "+" : ""}${gap.toFixed(1)}%</span></b></div>`;
+      }).join("")
+    : row("الأسعار", "مفيش بيانات");
+  body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+      <div><div class="hint" style="margin-bottom:4px">الدوري</div>${leagueHtml}</div>
+      <div><div class="hint" style="margin-bottom:4px">المصانع · قيمة الإنتاج (PP = ${num(ppVal, 4)})</div>${facHtml}</div>
+      <div><div class="hint" style="margin-bottom:4px">أسعار آخر 30 يوم (اليوم / الفرق عن المتوسط)</div>${priceHtml}</div>
+    </div>`;
+  if (hint) hint.textContent = "قراءة " + whenCairo(Date.now());
 }
 
 /* ---------------- 8h window + factories ---------------------------------- */
