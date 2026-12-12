@@ -1166,6 +1166,16 @@ footer a {
             <div class="card-title"><span class="t"> الحروب والمعاهدات</span></div>
             <div id="cWars"></div>
           </div>
+          <div class="card" id="rosterCard">
+            <div class="card-title">
+              <span class="t">قائمة اللاعبين والجاهزية</span><span class="hint" id="rosterHint"></span>
+            </div>
+            <div class="row" style="margin-bottom:8px">
+              <button class="btn btn-sm" id="btnRoster" type="button">اسحب اللاعبين</button>
+              <button class="btn btn-sec btn-sm" id="btnRosterMore" type="button" style="display:none">المزيد</button>
+            </div>
+            <div id="rosterBody"><div class="hint">اضغط «اسحب اللاعبين» وتطلعلك قائمة بلاعبين الدولة: الصحة، الجوع، وحالة الحبة لكل واحد.</div></div>
+          </div>
           <div class="card">
             <div class="card-title">
               <span class="t"> أقوى اللاعبين في الدولة</span><span class="hint" id="cPlayersHint"></span>
@@ -2308,6 +2318,8 @@ async function loadCountryIntel(query) {
     state.countryId = country._id;
     state.countryPlayers = [];
     state.countryMus = [];
+    roster.rows = [];
+    roster.cursor = null;
     $("countryBox").classList.remove("hidden");
     const regs0 = await getRegions();
     const regions = Object.values(regs0).filter((r) => r && r.country === country._id);
@@ -2810,6 +2822,87 @@ function renderCompanies() {
     <div class="note-box">الإنتاج سحبته من <b>company.getCompanies</b> + <b>company.getById</b> (الحقل <span class="mono">production</span> لكل مصنع). سيرفر المطورين مش بيطلّع أسعار بيع ولا معاملات، فمش ممكن نحسب دخل بالفلوس من غير تخمين — اللي فوق كميات إنتاج بس.</div>`;
 }
 
+
+/* ---------------- country roster: health, hunger, pill -------------------- */
+const roster = { rows: [], cursor: null, total: 0, loaded: 0, busy: false };
+
+function pillTag(p) {
+  const b = p.buffs || {};
+  const now = Date.now();
+  const buffEnd = b.buffEndAt ? Date.parse(b.buffEndAt) : 0;
+  const debEnd = b.debuffEndAt ? Date.parse(b.debuffEndAt) : 0;
+  if (buffEnd && buffEnd > now) return { txt: "باف", cls: "badge", left: Math.round((buffEnd - now) / 60000) };
+  if (debEnd && debEnd > now) return { txt: "ديبف", cls: "badge danger", left: Math.round((debEnd - now) / 60000) };
+  return { txt: "بدون", cls: "badge blue", left: 0 };
+}
+
+async function loadRoster(reset) {
+  const countryId = state.countryId;
+  if (!countryId || roster.busy) return;
+  roster.busy = true;
+  if (reset) { roster.rows = []; roster.cursor = null; }
+  const hint = $("rosterHint");
+  const body = $("rosterBody");
+  if (hint) hint.innerHTML = '<span class="loader"></span> بيسحب اللاعبين…';
+  try {
+    const page = await trpc("user.getUsersByCountry", { countryId, limit: 24, ...(roster.cursor ? { cursor: roster.cursor } : {}) });
+    const ids = (page?.items || []).map((x) => x._id);
+    roster.cursor = page?.nextCursor || null;
+    const users = [];
+    for (const id of ids) {
+      const u = await trpcTry("user.getUserById", { userId: id });
+      if (u) users.push(u);
+      if (hint) hint.innerHTML = `<span class="loader"></span> قرأ ${users.length} من ${ids.length}`;
+    }
+    roster.rows = roster.rows.concat(users.map((u) => {
+      const sk = u.skills || {};
+      const hpMax = Number(sk.health?.total || sk.health?.value || 100);
+      const hp = Number(sk.health?.currentBarValue || 0);
+      const hgMax = Number(sk.hunger?.total || sk.hunger?.value || 10);
+      const hg = Number(sk.hunger?.currentBarValue || 0);
+      return {
+        id: u._id, name: u.username || u._id.slice(-6), level: Number(u.leveling?.level || 0),
+        hp, hpMax, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
+        hg, hgMax, hgPct: hgMax ? Math.round((hg / hgMax) * 100) : 0,
+        pill: pillTag(u), last: u.dates?.lastConnectionAt || null,
+      };
+    }));
+    const pillRank = (r) => (r.pill.txt === "باف" ? 2 : r.pill.txt === "ديبف" ? 0 : 1);
+    roster.rows.sort((a, b) => pillRank(b) - pillRank(a) || b.hpPct - a.hpPct);
+    renderRoster();
+    const buff = roster.rows.filter((r) => r.pill.txt === "باف").length;
+    const deb = roster.rows.filter((r) => r.pill.txt === "ديبف").length;
+    const none = roster.rows.length - buff - deb;
+    if (hint)
+      hint.innerHTML = `${roster.rows.length} من ${num(state.country?.currentPopulation)} لاعب · <span style="color:var(--ok)">باف ${buff}</span> · <span style="color:var(--bad)">ديبف ${deb}</span> · بدون ${none}`;
+  } catch (e) {
+    if (hint) hint.textContent = e && e.message ? e.message : "مقدرناش نجيب القائمة.";
+  } finally {
+    roster.busy = false;
+    const more = $("btnRosterMore");
+    if (more) more.style.display = roster.cursor ? "inline-flex" : "none";
+  }
+}
+
+function renderRoster() {
+  const body = $("rosterBody");
+  if (!body) return;
+  if (!roster.rows.length) { body.innerHTML = '<div class="hint">مفيش لاعبين مقروءين.</div>'; return; }
+  const rows = roster.rows.map((r) => `<div class="rank-row">
+      <span class="l" style="flex:1 1 auto">
+        <span class="pos">L${r.level}</span>
+        <span>${esc(r.name)}</span>
+        <span class="${r.pill.cls}" style="font-size:9.5px">${r.pill.txt}${r.pill.left ? " " + r.pill.left + "د" : ""}</span>
+      </span>
+      <span class="v" style="display:flex;gap:10px;align-items:center">
+        <span title="الصحة">${num(r.hpPct)}%<small style="color:var(--dim2)"> HP</small></span>
+        <span title="الجوع">${num(r.hgPct)}%<small style="color:var(--dim2)"> HG</small></span>
+        <span style="color:var(--dim2);font-size:10px">${esc(timeAgo(r.last) || "—")}</span>
+      </span>
+    </div>`).join("");
+  body.innerHTML = `<div class="hint" style="margin-bottom:6px">مرتب بالأعلى صحةً · HP = الصحة · HG = الجوع · آخر عمود آخر اتصال</div>${rows}`;
+}
+
 /* ---------------- wire up ------------------------------------------------ */
 $("btnSearch").addEventListener("click", searchPlayer);
 $("inPlayer").addEventListener("keydown", (e) => {
@@ -2820,6 +2913,8 @@ $("inPlayer").addEventListener("keydown", (e) => {
 });
 $("btnBattles").addEventListener("click", () => loadBattles());
 $("btnCountry").addEventListener("click", () => loadCountryIntel($("inCountry").value));
+$("btnRoster") && $("btnRoster").addEventListener("click", () => loadRoster(true));
+$("btnRosterMore") && $("btnRosterMore").addEventListener("click", () => loadRoster(false));
 $("inCountry").addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
