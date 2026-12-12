@@ -2916,7 +2916,7 @@ function renderMuCounters() {
   const top = mem.slice().sort((a, b) => Number(b.weeklyDamagesCount || 0) - Number(a.weeklyDamagesCount || 0)).slice(0, 5);
   const stat = (k, v, sub) => `<div class="stat-box"><small>${k}</small><strong>${v}</strong><div class="sub">${sub}</div></div>`;
   body.innerHTML = `<div class="cstats" style="margin-bottom:8px">
-      ${stat("أعضاء", num(mem.length), esc(state.muName || ""))}
+      ${stat("أعضاء", num(mem.length), esc(String(state.muName || "").split(" · ")[0]))}
       ${stat("ضرر أسبوعي", fmtBig(sum("weeklyDamagesCount")), "شهري " + fmtBig(sum("monthlyDamagesCount")))}
       ${stat("ضرر إجمالي", fmtBig(sum("totalDamagesCount")), "")}
       ${stat("مساعدات", num(sum("weeklyHelpCount")), "شهري " + num(sum("monthlyHelpCount")) + " · إجمالي " + num(sum("totalHelpCount")))}
@@ -2949,6 +2949,7 @@ async function loadBattleLoot() {
       if (s) lootState.rows.push({ ...s, __battle: b });
       if (hint) hint.innerHTML = `<span class="loader"></span> ${lootState.rows.length} من ${probes}`;
     }
+    lootState.rows.sort((a, b) => (Date.parse((b.__battle || {}).endedAt || 0) || 0) - (Date.parse((a.__battle || {}).endedAt || 0) || 0));
     renderBattleLoot();
     const target = (lootState.rows[0] && lootState.rows[0].__battle) || ended[0] || null;
     if (target) {
