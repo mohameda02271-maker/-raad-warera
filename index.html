@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.36</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.37</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -4330,6 +4330,8 @@ async function runMuScan(){
     if(data.hqLevel != null) metaParts.push(`مستوى المقر (HQ): <b>Lv.${escapeHtml(data.hqLevel)}</b>`);
     if(data.totalDamageStat > 0) metaParts.push(`إجمالي ضرر الوحدة التراكمي: <b>${fmtBig(data.totalDamageStat)}</b>`);
     if(data.apiTotals) metaParts.push(`ضرر الأسبوع (من الـAPI): <b style="color:var(--green)">${fmtBig(data.apiTotals.week)}</b> · الشهر: <b>${fmtBig(data.apiTotals.month)}</b> · مساعدات الأسبوع: <b>${fmtBig(data.apiTotals.help)}</b>`);
+    const withHp = data.members.filter(x => (+x.hpMax || 0) > 0).length;
+    if(withHp < data.members.length) metaParts.push(`<span style="color:var(--gold)">⚠️ اتقرا ${withHp} من ${data.members.length} عضو من الـAPI، فأرقام الضرر الفوري ناقصة — اضغط فحص تاني</span>`);
     $('muExtraMeta').innerHTML = metaParts.join(' &nbsp;•&nbsp; ');
 
     if(!data.members.length){
@@ -5762,7 +5764,7 @@ setTimeout(injectExplanations, 1500);
     const prices = (typeof window.susPrices === 'object' && window.susPrices) || {};
     if(out) out.innerHTML = H('⏳ بحسب أرباح كل مصنع...', '⏳ Working out each factory...');
     let html = '<button class="btn btn-sec btn-sm" type="button" style="margin-bottom:6px" onclick="(async()=>{await fetchCompanies();await renderCompanyTable();})()">' + B('🔄 تحديث المصانع', '🔄 Refresh factories') + '</button>'
-      + '<div style="overflow-x:auto"><table style="font-size:12px"><thead><tr><th>' + B('المصنع', 'Company') + '</th><th>' + B('المنتج', 'Item') + '</th><th>' + B('PP/ساعة', 'PP/h') + '</th><th>' + B('المحرك', 'Engine') + '</th><th>' + B('قيمة الساعة', 'Value/h') + '</th><th>' + B('الحالة', 'Status') + '</th><th></th></tr></thead><tbody>';
+      + '<div style="overflow-x:auto"><table style="font-size:11.5px;table-layout:fixed;width:100%"><thead><tr><th style="width:30%">' + B('المصنع', 'Company') + '</th><th style="width:24%">' + B('المنتج', 'Item') + '</th><th style="width:13%">' + B('PP/س', 'PP/h') + '</th><th style="width:13%">' + B('محرك', 'Eng') + '</th><th style="width:20%">' + B('قيمة/س', 'Val/h') + '</th></tr></thead><tbody>';
     let totalHour = 0;
     for(const c of list){
       const prod = +(c.production || 0), ae = +(((c.activeUpgradeLevels || {}).automatedEngine) || 0);
@@ -5771,13 +5773,14 @@ setTimeout(injectExplanations, 1500);
       const valueHour = prod * pp;
       if(!c.disabledAt) totalHour += valueHour;
       const disabled = !!c.disabledAt;
-      html += '<tr><td style="unicode-bidi:isolate">' + escapeHtml(String(c.name || c._id || '').slice(0, 18)) + '</td>'
-        + '<td dir="ltr">' + escapeHtml(code || '—') + (price ? ' · ' + money(price) : '') + '</td>'
+      html += '<tr><td style="unicode-bidi:isolate;word-break:break-all">' + escapeHtml(String(c.name || c._id || '').slice(0, 14))
+        + (disabled ? ' <span class="badge warn" style="font-size:9px;padding:0 4px">' + B('متوقف', 'off') + '</span>' : '')
+        + '</td>'
+        + '<td dir="ltr" style="word-break:break-all">' + escapeHtml(code || '—') + (price ? ' · ' + money(price) : '') + '</td>'
         + '<td dir="ltr">' + (Math.round(prod * 100) / 100) + '</td>'
         + '<td dir="ltr">' + (ae || '—') + '</td>'
-        + '<td dir="ltr" style="color:var(--green);font-weight:800">' + money(valueHour) + '</td>'
-        + '<td>' + (disabled ? '<span class="badge warn">' + B('متوقف', 'disabled') + '</span>' : '<span class="badge">' + B('شغال', 'running') + '</span>') + '</td>'
-        + '<td><button class="btn btn-sm" type="button" onclick="fillFactoryFrom(\'' + escapeHtml(String(c._id)) + '\')">' + B('املا الحاسبة', 'Fill') + '</button></td></tr>';
+        + '<td dir="ltr" style="color:var(--green);font-weight:800;white-space:nowrap">' + money(valueHour)
+        + '<br><button class="btn btn-sm" type="button" style="margin-top:2px;font-size:10px;padding:1px 5px" onclick="fillFactoryFrom(\'' + escapeHtml(String(c._id)) + '\')">' + B('املا', 'Fill') + '</button></td></tr>';
     }
     html += '</tbody></table></div>';
     html += '<div style="margin-top:6px">' + H('قيمة الإنتاج لكل مصنع = PP/ساعة × قيمة نقطة الإنتاج (' + money(pp) + ' للـPP من الـAPI). مجموع الشغال: ' + money(totalHour) + ' في الساعة.',
