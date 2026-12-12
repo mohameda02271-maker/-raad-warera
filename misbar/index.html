@@ -1014,7 +1014,13 @@ footer a {
             <div class="hint">حمّل لاعب من تاب القاعدة، والمحسّن هيقارن توزيع مهاراته الحالي بأفضل توزيع لنفس نقاطه.</div>
           </div>
         </div>
-                <div class="card" id="simCard">
+                <div class="card" id="companyCard">
+          <div class="card-title">
+            <span class="t">المصانع والإنتاج</span><span class="hint" id="companyHint"></span>
+          </div>
+          <div id="companyBody"><div class="hint">بيتحمّل مع اللاعب من <span class="mono">company.getCompanies</span>.</div></div>
+        </div>
+        <div class="card" id="simCard">
           <div class="card-title">
             <span class="t">محاكاة بيلدات</span><span class="hint" id="simHint">حمّل لاعب الأول</span>
           </div>
@@ -1528,6 +1534,15 @@ async function loadPlayer(id, via) {
       user?.region ? trpcTry("region.getById", { regionId: user.region }) : Promise.resolve(null),
     ]);
     state.gear = equipment || {};
+    state.companies = [];
+    try {
+      const list = await trpcTry("company.getCompanies", { userId: id });
+      const ids = (list && Array.isArray(list.items) ? list.items : []).slice(0, 4);
+      const rows = await Promise.all(ids.map((cid) => trpcTry("company.getById", { companyId: cid })));
+      state.companies = rows.filter(Boolean);
+    } catch (_) {
+      state.companies = [];
+    }
     if (user?.mu) {
       const mu = await trpcTry("mu.getById", { muId: user.mu });
       if (mu && mu.name) {
@@ -1543,6 +1558,7 @@ async function loadPlayer(id, via) {
     renderOptimizer();
     sim.builds = [];
     renderSim();
+    renderCompanies();
   } catch (error) {
     state.player = null;
     setApiBadge(false, "فشل القراءة");
@@ -2350,9 +2366,11 @@ function renderSim() {
   if (!sim.builds.length) simSeed();
   const results = sim.builds.map((b) => simEvaluate(ctx, b.lv));
   const base = results[0] ? results[0].perHit : 0;
+  const w = window8h();
+  const hits8h = w.hits;
   const model = buildModel(state.player, state.config);
   const check = model ? Math.abs(model.currentOutcome.perHit - results[0].perHit) / Math.max(1, model.currentOutcome.perHit) : 0;
-  hint.innerHTML = `ميزانية النقاط <b class="mono">${num(ctx.budget)}</b> · مطابقة موديل المحسّن <b class="mono">${(check * 100).toFixed(2)}%</b> · الأسعار مش معروضة لأن سيرفر المطورين مفيهوش سوق أو معاملات`;
+  hint.innerHTML = `النافذة: <b class="mono">${fmtBig(hits8h)}</b> ضربة من ${num(w.pool, 0)} HP · ميزانية النقاط <b class="mono">${num(ctx.budget)}</b> · مطابقة موديل المحسّن <b class="mono">${(check * 100).toFixed(2)}%</b> · الأسعار مش معروضة لأن سيرفر المطورين مفيهوش سوق أو معاملات`;
   presets.innerHTML = SIM_PRESETS.map((p) => `<button class="chip" type="button" data-preset="${p.key}">+ ${esc(p.name)}</button>`).join("") +
     '<button class="chip" type="button" data-preset="reset">إعادة التوزيع من اللاعب</button>';
   const head = sim.builds.map((b, i) => `<th>
@@ -2372,6 +2390,7 @@ function renderSim() {
           const d = base > 0 ? (r.perHit / base - 1) * 100 : 0;
           return `<span style="color:${d > 0.05 ? "var(--ok)" : d < -0.05 ? "var(--bad)" : "var(--dim)"}">${d >= 0 ? "+" : ""}${d.toFixed(1)}%</span>`;
         })}
+        ${row("ضرر نافذة 8 ساعات", (r) => `<b>${fmtBig(hits8h * r.perHit)}</b>`)}
         ${row("نقاط المهارات", (r) => num(r.cost))}
       </tbody>
     </table></div>
@@ -2391,6 +2410,43 @@ function renderSim() {
     sim.builds.push({ name: preset.name, key: preset.key, lv: preset.weights ? simAlloc(ctx, preset.weights) : { ...ctx.current } });
     renderSim();
   }));
+}
+
+/* ---------------- 8h window + factories ---------------------------------- */
+function window8h() {
+  const sk = state.player?.skills || {};
+  const hp = Number(sk.health?.currentBarValue ?? 0);
+  const regen = Number(sk.health?.hourlyBarRegen ?? 0);
+  const armor = Number(sk.armor?.totalAfterSoftCap ?? sk.armor?.total ?? 0);
+  const dodge = Number(sk.dodge?.totalAfterSoftCap ?? sk.dodge?.total ?? 0);
+  const hpPerHit = calcHpPerHit(armor, dodge);
+  const pool = hp + regen * 8;
+  return { pool, hp, regen, hpPerHit, hits: hpPerHit > 0 ? Math.floor(pool / hpPerHit) : 0 };
+}
+
+function renderCompanies() {
+  const box = $("companyBody");
+  if (!box) return;
+  const list = state.companies || [];
+  const hint = $("companyHint");
+  if (!state.player) {
+    box.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>';
+    if (hint) hint.textContent = "";
+    return;
+  }
+  if (!list.length) {
+    box.innerHTML = '<div class="hint">مفيش مصانع على الحساب ده على سيرفر المطورين.</div>';
+    if (hint) hint.textContent = "0";
+    return;
+  }
+  const perHour = list.reduce((t, c) => t + Number(c.production || 0), 0);
+  if (hint) hint.innerHTML = `<b class="mono">${list.length}</b> مصنع · <b class="mono">${num(perHour, 1)}</b>/ساعة · <b class="mono">${num(perHour * 8, 0)}</b> في 8 ساعات`;
+  box.innerHTML = `<div class="cstats" style="margin-bottom:8px">${list.map((c) => `<div class="stat-box">
+      <small>${esc(c.itemCode || "—")} · ${esc(c.name || "company")}</small>
+      <strong>${num(c.production, 1)}<span style="font-size:10px;color:var(--dim2)"> /ساعة</span></strong>
+      <div class="sub">8 ساعات: ${num(Number(c.production || 0) * 8, 0)} · قيمة ${fmtBig(c.estimatedValue)} · ${c.isFull ? "مخزن مليان" : "بيشتغل"}</div>
+    </div>`).join("")}</div>
+    <div class="note-box">الإنتاج سحبته من <b>company.getCompanies</b> + <b>company.getById</b> (الحقل <span class="mono">production</span> لكل مصنع). سيرفر المطورين مش بيطلّع أسعار بيع ولا معاملات، فمش ممكن نحسب دخل بالفلوس من غير تخمين — اللي فوق كميات إنتاج بس.</div>`;
 }
 
 /* ---------------- wire up ------------------------------------------------ */
