@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.31</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.32</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -1470,7 +1470,7 @@ function updUnitCalc(){
   const place = Math.max(0, Math.min(8, Math.floor(+(($('upd286Place') || {}).value || 0))));
   try{ localStorage.setItem('raad_u286_place', String(place)); }catch(_){}
   const info = window.susMuInfo || {};
-  if(!place){ out.innerHTML = u286H('الـAPI مش بيطلّع مركز وحدتك في الدوري، فاكتبه إنت من صفحة الدوري في اللعبة (1-8) ونحسب الجايزة ونصيبك. مفيش مركز افتراضي.', 'The API does not expose your unit league place, so type it from the league page in the game (1-8) and we compute the prize and your share. No default place is assumed.'); return; }
+  if(!place){ out.innerHTML = u286H('مركز وحدتك ونقاطها وجايزتها بقت بتجي من الـAPI في كارت «الدوري الأسبوعي» فوق. الحقل ده بقى حاسبة اختيارية بس لو عايز تجرب مركز تاني (1-8) ونحسب نصيب العضو.', 'Your unit place, points and prize now come from the API in the weekly-league card above. This field is only an optional what-if calculator if you want to try another place (1-8) and see the member share.'); return; }
   const base = U286.placeBase(place), mult = info.div ? U286.divMult(info.div) : 0;
   if(!base || !mult){
     out.innerHTML = u286H('اختار مركز من 1 لـ8 وجيب بياناتك الأول علشان مضاعف قسم وحدتك يتحسب.', 'Pick a place from 1 to 8 and fetch your data first so your unit division multiplier is known.');
@@ -3449,7 +3449,7 @@ async function renderStanding(){
       ['♻️ سكراب + 🏭 شركات', 'Scrap + companies', 'سكراب بسعر السوق · الشركات يدوي', 'scrap at market price, companies manual']
     ];
     const srcHtml = src.map(r => `<div class="pk-cons-item"><span>${r[0]}</span></div>` + xpHtml(r[2], r[3], true)).join('');
-    el.innerHTML += `<div class="hint" style="margin:12px 0 4px"><b>💰 كل مصادر الدخل</b></div>` + srcHtml + (lg ? `<div class="hint" style="margin:12px 0 4px"><b>🏆 دخل الدوريات (تقدير، مش مؤكد)</b></div>` + xpHtml('جوائز الدوري مش في الـAPI ولا الـconfig. دوري الوحدات من المقال الرسمي v0.28.6 (250 × مضاعف قسم وحدتك الجاي من الـAPI)، والدوري الفردي من لقطات 30 نوفمبر (مضاعف x1.42 لمستوى 37) على المركز اللي بتدخله إنت (الـAPI مبيدّيش مركز الدوري، لأن الدوري بيقسّم اللاعبين حسب المستوى/الفئة). مش داخلة في حساب الجير لأن المركز بيتغير خلال الأسبوع.', 'League prizes are not in the API or game config. The unit league comes from the official v0.28.6 article (250 x your unit division multiplier from the API), and the player league from 30 Nov screenshots (x1.42 at level 37) applied to the rank you enter (the API does not expose league rank; leagues group players by level/division). Not included in gear math because rank changes during the week.') + lg : '');
+    el.innerHTML += `<div class="hint" style="margin:12px 0 4px"><b>💰 كل مصادر الدخل</b></div>` + srcHtml + (lg ? `<div class="hint" style="margin:12px 0 4px"><b>🏆 دخل الدوريات (تقدير، مش مؤكد)</b></div>` + xpHtml('جوائز الدوري بقت من الـAPI: league.getUserLeague بيرجّع مركزك ونقاطك وجايزة كل مركز بالدولار والصناديق والبادج، وmuLeague.getMuLeague بيرجّع مركز وحدتك ونصيبها. الأرقام هنا تقديرية لأن المركز بيتغير خلال الأسبوع، ومش داخلة في حساب الجير.', 'League prizes now come from the API: league.getUserLeague returns your rank, points and the exact prize per place in money, cases and badge, and muLeague.getMuLeague returns the unit rank and share. The numbers here are estimates because rank moves during the week, and they are not part of the gear math.') + lg : '');
     calc('u'); calc('m');
   }
 
@@ -5265,6 +5265,145 @@ function injectExplanations(){
 }
 injectExplanations();
 setTimeout(injectExplanations, 1500);
+</script>
+<script>
+/* ===== v9.32: live weekly league (player + unit) from the official API ===== */
+(function(){
+  if(window.__raadLeague) return; window.__raadLeague = true;
+  const $id = id => document.getElementById(id);
+  const B = (ar, en) => u286B(ar, en);
+  const R = (ar, en, val) => u286R(ar, en, val);
+  const H = (ar, en) => u286H(ar, en);
+  const money = v => '$' + Math.round(+v || 0).toLocaleString();
+  const nameCache = {};
+
+  function leftLabel(ms){
+    if(!(ms > 0)) return null;
+    const mins = Math.floor(ms / 60000), h = Math.floor(mins / 60), d = Math.floor(h / 24);
+    if(d >= 1){
+      const ar = d === 1 ? 'يوم واحد' : d === 2 ? 'يومين' : (d <= 10 ? d + ' أيام' : d + ' يوم');
+      return { ar, en: d + (d === 1 ? ' day' : ' days') };
+    }
+    if(h >= 1){
+      const ar = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : (h <= 10 ? h + ' ساعات' : h + ' ساعة');
+      return { ar, en: h + (h === 1 ? ' hour' : ' hours') };
+    }
+    const m = Math.max(1, mins);
+    const ar = m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : (m <= 10 ? m + ' دقايق' : m + ' دقيقة');
+    return { ar, en: m + (m === 1 ? ' minute' : ' minutes') };
+  }
+  const bi = o => o ? '<span class="ar">' + o.ar + '</span><span class="en">' + o.en + '</span>' : '—';
+
+  async function uname(id){
+    const k = String(id);
+    if(nameCache[k]) return nameCache[k];
+    try{ const u = await trpc('user.getUserLite', { userId: k }); const n = (u && (u.username || u.name)) || k; nameCache[k] = n; return n; }catch(_){ return '…' + k.slice(-4); }
+  }
+  const moveTxt = m => m === 'up' ? { ar: 'صعود ⬆️', en: 'up ⬆️' } : m === 'down' ? { ar: 'هبوط ⬇️', en: 'down ⬇️' } : { ar: 'ثبات ➡️', en: 'stay ➡️' };
+  const U = () => (typeof U286 !== 'undefined' ? U286 : null);
+  const divName = d => (U() && U().divName) ? U().divName(d) : String(d);
+  const divNameAr = d => (U() && U().divNameAr) ? U().divNameAr(d) : String(d);
+
+  function mount(){
+    if($id('leagueCard')) return true;
+    const anchor = $id('standingCard');
+    if(!anchor || !anchor.parentNode) return false;
+    const card = document.createElement('div');
+    card.className = 'card'; card.id = 'leagueCard';
+    card.innerHTML = '<div class="card-title"><span>' + B('🏆 الدوري الأسبوعي: أنت ووحدتك (من الـAPI)', '🏆 Weekly league: you and your unit (from the API)') + '</span>'
+      + '<button class="btn btn-sm" type="button" onclick="loadLeagueLive(true)">' + B('🔄 تحديث', '🔄 Refresh') + '</button></div>'
+      + '<div id="leagueLiveOut" class="hint">' + B('جيب بياناتك الأول، بعدين اضغط تحديث.', 'Fetch your data first, then tap refresh.') + '</div>';
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    return true;
+  }
+
+  window.loadLeagueLive = async function(force){
+    const out = $id('leagueLiveOut'); if(!out) return;
+    const ST = (typeof state !== 'undefined' && state) ? state : {};
+    const uid = ST.userId || '';
+    const muId = ST.lastKnownMuId || '';
+    if(!uid){ out.innerHTML = H('جيب بيانات لاعب الأول علشان الدوري يظهر.', 'Fetch a player first so the league shows.'); return; }
+    out.innerHTML = H('⏳ جاري جلب الدوري من الـAPI...', '⏳ Loading the league from the API...');
+    let lg = null, mu = null, muName = '', aboveName = '';
+    for(let a = 0; a < 3 && !lg; a++){ try{ lg = await trpc('league.getUserLeague', { userId: String(uid) }); }catch(_){ await new Promise(r => setTimeout(r, 900)); } }
+    if(muId){
+      for(let a = 0; a < 2 && !mu; a++){ try{ mu = await trpc('muLeague.getMuLeague', { muId: String(muId) }); }catch(_){ await new Promise(r => setTimeout(r, 900)); } }
+      try{ const m = await trpc('mu.getById', { muId: String(muId) }); muName = (m && (m.name || m.title)) || ''; }catch(_){}
+    }
+    const me = lg && lg.me, league = lg && lg.league, rows = (lg && lg.rows) || [], rewards = (lg && lg.placeRewards) || [];
+    const ends = lg && lg.weekEndsAt ? Date.parse(lg.weekEndsAt) : 0;
+    let html = '<div class="card-title" style="margin-top:4px;font-size:13px"><span>' + B('🎯 دوريك الفردي', '🎯 Your player league') + '</span></div>';
+    if(lg && me){
+      const myReward = rewards[me.rank - 1] || null;
+      const nextUp = rows.filter(r => me.rank > 1 && r.rank === me.rank - 1)[0] || null;
+      let nextName = '';
+      if(nextUp){ nextName = await uname(nextUp.user); }
+      html += '<div class="grid-2" style="margin-bottom:8px">'
+        + R('مركزك / عدد اللاعبين', 'Your rank / players', '<b>' + me.rank + '</b> / ' + (league ? league.membersCount : '—'))
+        + R('نقاطك', 'Your points', fmtBig(me.points))
+        + R('المضاعف', 'Multiplier', league ? (Math.round(league.multiplier * 100) / 100) + '×' : '—')
+        + R('باقي على نهاية الأسبوع', 'Week ends in', bi(ends ? leftLabel(ends - Date.now()) : null))
+        + '</div>';
+      if(myReward){
+        const parts = [];
+        if(+myReward.money) parts.push(money(myReward.money));
+        if(+myReward.case1) parts.push(myReward.case1 + ' case1');
+        if(+myReward.case2) parts.push(myReward.case2 + ' case2');
+        if(myReward.hasBadge) parts.push(B('بادج', 'badge'));
+        html += R('جايزة مركزك الحالي (من الـAPI)', 'Prize at your current rank (from the API)', parts.length ? '<b style="color:var(--green)">' + parts.join(' + ') + '</b>' : '—');
+      }
+      if(nextUp){
+        const gap = Math.max(0, nextUp.points - me.points);
+        html += R('اللي فوقك', 'Ahead of you', (nextName ? '<span style="unicode-bidi:isolate">' + escapeHtml(nextName) + '</span> · ' : '') + fmtBig(gap) + ' ' + B('نقطة', 'points'));
+      }
+      if(rows.length > 1){
+        html += '<div class="hint" style="margin:8px 0 4px">' + B('ترتيب مجموعتك (أول 5)', 'Your group (top 5)') + '</div><div style="overflow-x:auto"><table style="font-size:12px"><thead><tr><th>#</th><th>' + B('اللاعب', 'Player') + '</th><th>' + B('النقاط', 'Points') + '</th></tr></thead><tbody>';
+        const top = rows.slice(0, 5);
+        for(const r of top){
+          const nm = String(r.user) === String(uid) ? (B('إنت', 'You')) : escapeHtml(await uname(r.user));
+          html += '<tr' + (String(r.user) === String(uid) ? ' style="color:var(--green);font-weight:800"' : '') + '><td>' + r.rank + '</td><td style="unicode-bidi:isolate">' + nm + '</td><td dir="ltr">' + fmtBig(r.points) + '</td></tr>';
+        }
+        html += '</tbody></table></div>';
+      }
+    } else {
+      html += H('مقدرتش أجيب دوريك الفردي من الـAPI دلوقتي.', 'Could not read your player league from the API right now.');
+    }
+    html += '<div class="card-title" style="margin-top:14px;font-size:13px"><span>' + B('🛡️ دوري وحدتك', '🛡️ Your unit league') + '</span></div>';
+    if(mu && mu.rows && mu.rows.length){
+      const mine = mu.rows.filter(r => String(r.mu) === String(muId))[0] || null;
+      const above = mine ? mu.rows.filter(r => r.rank === mine.rank - 1)[0] : null;
+      if(above){ try{ const am = await trpc('mu.getById', { muId: String(above.mu) }); aboveName = (am && (am.name || am.title)) || ''; }catch(_){} }
+      const endsMu = mu.weekEndsAt ? Date.parse(mu.weekEndsAt) : 0;
+      if(mine){
+        const pot = mine.pot || {};
+        const potParts = [];
+        if(+pot.money) potParts.push(money(pot.money));
+        if(+pot.case1) potParts.push(pot.case1 + ' case1');
+        if(+pot.case2) potParts.push(pot.case2 + ' case2');
+        if(pot.hasBadge) potParts.push(B('بادج', 'badge'));
+        html += '<div class="grid-2" style="margin-bottom:8px">'
+          + R('الوحدة', 'Unit', muName ? '<span style="unicode-bidi:isolate">' + escapeHtml(muName) + '</span>' : '—')
+          + R('مركزها / عدد الوحدات', 'Rank / units', '<b>' + mine.rank + '</b> / ' + mu.rows.length)
+          + R('نقاطها', 'Points', fmtBig(mine.points))
+          + R('القسم', 'Division', '<span class="ar">' + divNameAr(mine.division) + '</span><span class="en">' + divName(mine.division) + '</span>')
+          + R('المقاعد', 'Seats', mine.seats != null ? mine.seats : '—')
+          + R('الحركة الأسبوع الجاي', 'Next week', bi(moveTxt(mine.move)))
+          + R('باقي على نهاية الأسبوع', 'Week ends in', bi(endsMu ? leftLabel(endsMu - Date.now()) : null))
+          + '</div>'
+          + R('جايزة مركزها الحالي (من الـAPI)', 'Prize at its current rank (from the API)', potParts.length ? '<b style="color:var(--green)">' + potParts.join(' + ') + '</b>' : '—');
+        if(above) html += R('الوحدة اللي فوقها', 'Unit ahead', (aboveName ? '<span style="unicode-bidi:isolate">' + escapeHtml(aboveName) + '</span> · ' : '') + fmtBig(Math.max(0, above.points - mine.points)) + ' ' + B('نقطة', 'points'));
+      } else {
+        html += H('وحدتك مش داخلة الدوري الأسبوع ده.', 'Your unit is not in the league this week.');
+      }
+    } else {
+      html += H('مقدرتش أجيب دوري وحدتك من الـAPI دلوقتي.', 'Could not read your unit league from the API right now.');
+    }
+    out.innerHTML = html;
+  };
+
+  const boot = () => { if(!mount()) setTimeout(boot, 800); };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
 </script>
 <script>window.goatcounter={no_onload:true,path:function(){return location.pathname||'/'},title:'RAAD',referrer:function(r){try{var u=new URL(r);return u.origin+u.pathname}catch(e){return ''}}};</script>
 <script data-goatcounter="https://raad-warera.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="(function(){var g=window.goatcounter,gd=g.get_data;g.get_data=function(v){var d=gd(v);d.q='';return d};g.count()})()"></script>
