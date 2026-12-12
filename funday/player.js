@@ -1094,13 +1094,19 @@
       return;
     }
     if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
-    const wantUrl = hostedVariant(c.url, c.quality);
+    // The second the room is on right now. A film that is already well past its start is
+    // loaded with that second in the URL, so the element's very first request is the range
+    // it needs instead of the first byte of the file. That is what makes a cold tap quick.
+    const nowSec = Math.max(0, ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000);
+    const baseUrl = hostedVariant(c.url, c.quality);
+    const wantUrl = nowSec > 20 ? (baseUrl + '#t=' + Math.floor(nowSec)) : baseUrl;
     if (wantUrl !== cineUrl) {
       cineUrl = wantUrl;
+      cineLandStop();
       try {
         // a film on another host must be CORS-clean or it cannot become a texture
-        const same = !/^https?:\/\//i.test(wantUrl) || wantUrl.indexOf(location.origin) === 0;
-        cineV.crossOrigin = same ? null : 'anonymous';
+        const sameBase = !/^https?:\/\//i.test(baseUrl) || baseUrl.indexOf(location.origin) === 0;
+        cineV.crossOrigin = sameBase ? null : 'anonymous';
         cineV.src = wantUrl;
         // start pulling bytes the moment the page knows a film is on: a late joiner should
         // already have data in hand before they ask to be carried to the room's second
