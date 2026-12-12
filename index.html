@@ -440,7 +440,7 @@ html[data-lang=en] .xp .en{display:block}
   <div class="brand">
     <div class="logo">⚡</div>
     <div>
-      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.35</span></div>
+      <div style="font-size:15px">RAAD // رَعـد <span class="badge">v9.36</span></div>
       <div style="font-size:11px;color:var(--muted)">غرفة القيادة الشاملة لـ WarEra</div>
     </div>
   </div>
@@ -4253,6 +4253,20 @@ async function fetchMuFullData(q){
 
   const members = memberProfiles.filter(Boolean).map(computePlayerRealtimeCombat).sort((a,b) => b.realtimeBurst - a.realtimeBurst);
 
+  // authoritative per-member damage/help counters from muMember.getByMu (one call, stable numbers)
+  let apiTotals = null; const apiMap = {};
+  if(muId){
+    try{
+      const ros = await trpc('muMember.getByMu', { muId: String(muId) });
+      if(Array.isArray(ros) && ros.length){
+        let w = 0, mo = 0, tt = 0, hp = 0;
+        ros.forEach(r => { const k = String(r.user); apiMap[k] = { w: +r.weeklyDamagesCount || 0, m: +r.monthlyDamagesCount || 0, t: +r.totalDamagesCount || 0, h: +r.weeklyHelpCount || 0 }; w += apiMap[k].w; mo += apiMap[k].m; tt += apiMap[k].t; hp += apiMap[k].h; });
+        apiTotals = { week: w, month: mo, total: tt, help: hp, count: ros.length };
+      }
+    }catch(_){}
+  }
+  members.forEach(mm => { const a = apiMap[String(mm._id || mm.id || '')]; if(a){ mm.weekDmg = a.w; mm.monthDmg = a.m; mm.apiTotalDmg = a.t; mm.weekHelp = a.h; } });
+
   const cMap = await getCountriesMap();
   const cObj = (typeof mu.country === 'object' ? mu.country : null) || (muCountryId ? cMap[muCountryId] : null);
   const countryName = cObj?.name || mu.countryName || '';
@@ -4271,6 +4285,7 @@ async function fetchMuFullData(q){
     totalDamageStat: Number(mu.totalDamage ?? mu.damage ?? mu.points ?? 0) || 0,
     hqLevel: mu.hqLevel ?? mu.level ?? null,
     members,
+    apiTotals,
     totalBurst: members.reduce((s, x) => s + x.realtimeBurst, 0),
     singleSalvo: members.reduce((s, x) => s + x.avgHit, 0),
     totalHits: members.reduce((s, x) => s + x.hitsAvailable, 0),
@@ -4314,6 +4329,7 @@ async function runMuScan(){
     if(data.id) metaParts.push(`ID: <b>${escapeHtml(data.id)}</b>`);
     if(data.hqLevel != null) metaParts.push(`مستوى المقر (HQ): <b>Lv.${escapeHtml(data.hqLevel)}</b>`);
     if(data.totalDamageStat > 0) metaParts.push(`إجمالي ضرر الوحدة التراكمي: <b>${fmtBig(data.totalDamageStat)}</b>`);
+    if(data.apiTotals) metaParts.push(`ضرر الأسبوع (من الـAPI): <b style="color:var(--green)">${fmtBig(data.apiTotals.week)}</b> · الشهر: <b>${fmtBig(data.apiTotals.month)}</b> · مساعدات الأسبوع: <b>${fmtBig(data.apiTotals.help)}</b>`);
     $('muExtraMeta').innerHTML = metaParts.join(' &nbsp;•&nbsp; ');
 
     if(!data.members.length){
@@ -4330,7 +4346,7 @@ async function runMuScan(){
                 ${m.hasPill ? '<span class="badge" style="font-size:10px;padding:1px 6px">💊 Pill</span>' : ''}
               </div>
               <div class="hint" style="margin-top:2px">
-                ❤️ الصحة: <b>${escapeHtml(m.hpCur)}/${escapeHtml(m.hpMax)}</b> (${escapeHtml(m.hpPct)}%) · 🔫 ${escapeHtml(m.weaponName)} · ضربة: <b>${escapeHtml(m.avgHit.toLocaleString())}</b>
+                ❤️ الصحة: <b>${escapeHtml(m.hpCur)}/${escapeHtml(m.hpMax)}</b> (${escapeHtml(m.hpPct)}%) · 🔫 ${escapeHtml(m.weaponName)}${m.weekDmg != null ? ' · ضرر الأسبوع: <b>' + fmtBig(m.weekDmg) + '</b>' : ''} · ضربة: <b>${escapeHtml(m.avgHit.toLocaleString())}</b>
               </div>
             </div>
           </div>
@@ -5703,6 +5719,95 @@ setTimeout(injectExplanations, 1500);
   };
 
   const boot = () => { if(!mount()) setTimeout(boot, 800); };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<script>
+/* ===== v9.36: his companies, live PP value, and a one-tap fill for the factory calculator ===== */
+(function(){
+  if(window.__raadFactory) return; window.__raadFactory = true;
+  const $id = id => document.getElementById(id);
+  const B = (ar, en) => u286B(ar, en);
+  const H = (ar, en) => u286H(ar, en);
+  const money = v => '$' + (Math.round((+v || 0) * 100) / 100).toLocaleString();
+  let ppVal = null, busy = false;
+
+  async function getPp(){
+    if(ppVal != null) return ppVal;
+    try{ ppVal = Number(await trpc('gameStat.getPpMoneyValue')) || 0; }catch(_){ ppVal = 0; }
+    return ppVal;
+  }
+
+  function mountBox(){
+    if($id('companyTableOut')) return true;
+    const anchor = $id('userCompaniesList');
+    if(!anchor || !anchor.parentNode) return false;
+    const box = document.createElement('div');
+    box.id = 'companyTableOut';
+    box.className = 'hint';
+    box.style.marginTop = '8px';
+    box.innerHTML = '<button class="btn btn-sec btn-sm" type="button" onclick="(async()=>{await fetchCompanies();await renderCompanyTable();})()">' + B('🏭 جيب مصانعي وأرباحها', '🏭 Pull my factories and their profit') + '</button>';
+    anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    return true;
+  }
+
+  window.renderCompanyTable = async function(){
+    if(!mountBox()) return;
+    const out = $id('companyTableOut');
+    const ST = (typeof state !== 'undefined' && state) ? state : {};
+    const list = (ST.companies || []).filter(c => c && typeof c === 'object');
+    if(!list.length){ if(out) out.innerHTML = '<button class="btn btn-sec btn-sm" type="button" onclick="(async()=>{await fetchCompanies();await renderCompanyTable();})()">' + B('🏭 جيب مصانعي وأرباحها', '🏭 Pull my factories and their profit') + '</button>'
+      + H(' اضغط الزرار علشان أجيب شركاتك من الـAPI. لو مفيش نتيجة يبقى الـAPI رافض الطلب دلوقتي (rate limit) — جرّب بعد شوية.', ' Tap the button to pull your companies from the API. If nothing comes back the API is refusing the request right now (rate limit), so try again in a moment.'); return; }
+    const pp = await getPp();
+    const prices = (typeof window.susPrices === 'object' && window.susPrices) || {};
+    if(out) out.innerHTML = H('⏳ بحسب أرباح كل مصنع...', '⏳ Working out each factory...');
+    let html = '<button class="btn btn-sec btn-sm" type="button" style="margin-bottom:6px" onclick="(async()=>{await fetchCompanies();await renderCompanyTable();})()">' + B('🔄 تحديث المصانع', '🔄 Refresh factories') + '</button>'
+      + '<div style="overflow-x:auto"><table style="font-size:12px"><thead><tr><th>' + B('المصنع', 'Company') + '</th><th>' + B('المنتج', 'Item') + '</th><th>' + B('PP/ساعة', 'PP/h') + '</th><th>' + B('المحرك', 'Engine') + '</th><th>' + B('قيمة الساعة', 'Value/h') + '</th><th>' + B('الحالة', 'Status') + '</th><th></th></tr></thead><tbody>';
+    let totalHour = 0;
+    for(const c of list){
+      const prod = +(c.production || 0), ae = +(((c.activeUpgradeLevels || {}).automatedEngine) || 0);
+      const code = c.itemCode || '';
+      const price = +(prices[code] || 0);
+      const valueHour = prod * pp;
+      if(!c.disabledAt) totalHour += valueHour;
+      const disabled = !!c.disabledAt;
+      html += '<tr><td style="unicode-bidi:isolate">' + escapeHtml(String(c.name || c._id || '').slice(0, 18)) + '</td>'
+        + '<td dir="ltr">' + escapeHtml(code || '—') + (price ? ' · ' + money(price) : '') + '</td>'
+        + '<td dir="ltr">' + (Math.round(prod * 100) / 100) + '</td>'
+        + '<td dir="ltr">' + (ae || '—') + '</td>'
+        + '<td dir="ltr" style="color:var(--green);font-weight:800">' + money(valueHour) + '</td>'
+        + '<td>' + (disabled ? '<span class="badge warn">' + B('متوقف', 'disabled') + '</span>' : '<span class="badge">' + B('شغال', 'running') + '</span>') + '</td>'
+        + '<td><button class="btn btn-sm" type="button" onclick="fillFactoryFrom(\'' + escapeHtml(String(c._id)) + '\')">' + B('املا الحاسبة', 'Fill') + '</button></td></tr>';
+    }
+    html += '</tbody></table></div>';
+    html += '<div style="margin-top:6px">' + H('قيمة الإنتاج لكل مصنع = PP/ساعة × قيمة نقطة الإنتاج (' + money(pp) + ' للـPP من الـAPI). مجموع الشغال: ' + money(totalHour) + ' في الساعة.',
+      'Each company value = PP/h x production-point value (' + money(pp) + ' per PP from the API). Running total: ' + money(totalHour) + ' per hour.') + '</div>';
+    if(out) out.innerHTML = html;
+  };
+
+  window.fillFactoryFrom = async function(companyId){
+    const ST = (typeof state !== 'undefined' && state) ? state : {};
+    const c = (ST.companies || []).filter(x => x && String(x._id) === String(companyId))[0];
+    if(!c) return;
+    const prices = (typeof window.susPrices === 'object' && window.susPrices) || {};
+    if($id('inFacPP')) $id('inFacPP').value = Math.round((+c.production || 0) * 100) / 100;
+    if($id('inFacAE')) $id('inFacAE').value = +(((c.activeUpgradeLevels || {}).automatedEngine) || 0);
+    if($id('inFacPrice') && prices[c.itemCode]) $id('inFacPrice').value = Math.round(prices[c.itemCode] * 1000) / 1000;
+    if(typeof calcFactory === 'function') calcFactory();
+    const out = $id('companyTableOut');
+    if(out && out.firstChild) out.insertAdjacentHTML('afterbegin', '<div class="alert ok" style="margin-bottom:6px">' + H('اتمليت الحاسبة من: ' + (c.name || c._id), 'Calculator filled from: ' + (c.name || c._id)) + '</div>');
+  };
+
+  function wrap(){
+    if(typeof window.fetchCompanies !== 'function'){ setTimeout(wrap, 700); return; }
+    const orig = window.fetchCompanies;
+    if(orig.__wrapped) return;
+    const wrapped = async function(){ try{ return await orig.apply(this, arguments); } finally { try{ await window.renderCompanyTable(); }catch(_){} } };
+    wrapped.__wrapped = true;
+    window.fetchCompanies = wrapped;
+  }
+  wrap();
+  const boot = () => { mountBox(); };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
