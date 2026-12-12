@@ -998,7 +998,14 @@ footer a {
             </div>
             <div class="hint" id="pMeta" style="margin-top: 10px"></div>
           </div>
-          <div class="card">
+                <div class="card" id="intelCard">
+        <div class="card-title">
+          <span class="t">استخبارات اللاعب</span><span class="hint" id="intelStamp"></span>
+        </div>
+        <div class="cstats" id="intelStats"></div>
+        <div id="intelRows"></div>
+      </div>
+<div class="card">
             <div class="card-title">
               <span class="t"> الموارد الحالية</span><span class="hint mono" id="vitalsStamp"></span>
             </div>
@@ -1575,6 +1582,79 @@ function navTo(tab) {
 }
 document.querySelectorAll(".nav-item").forEach((btn) => btn.addEventListener("click", () => navTo(btn.dataset.tab)));
 
+
+/* ---------------- player intel ------------------------------------------- */
+function buffState(p) {
+  const b = p.buffs || {};
+  const now = Date.now();
+  const buffEnd = b.buffEndAt ? Date.parse(b.buffEndAt) : 0;
+  const debEnd = b.debuffEndAt ? Date.parse(b.debuffEndAt) : 0;
+  if (buffEnd && buffEnd > now) {
+    const tookAt = new Date(buffEnd - 8 * 3600 * 1000);
+    return {
+      on: true,
+      tone: "ok",
+      text: `الحبة فعّالة (${(b.buffCodes || []).join(", ") || "باف"}) · بتخلص بعد ${timeAgo(new Date(buffEnd).toISOString()).replace("", "")}`,
+      tookAt,
+    };
+  }
+  if (debEnd && debEnd > now) {
+    const tookAt = new Date(debEnd - 18 * 3600 * 1000);
+    return {
+      on: false,
+      tone: "bad",
+      text: `ديبف (${(b.debuffCodes || []).join(", ") || "ديبف"}) · بيخلص بعد ${timeAgo(new Date(debEnd).toISOString())}`,
+      tookAt,
+    };
+  }
+  return { on: false, tone: "dim", text: "مفيش حبة أو ديبف مسجّل على الحساب دلوقتي", tookAt: null };
+}
+function renderIntel() {
+  const p = state.player;
+  const box = $("intelStats");
+  const rows = $("intelRows");
+  const stamp = $("intelStamp");
+  if (!box || !rows) return;
+  if (!p) {
+    box.innerHTML = "";
+    rows.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>';
+    if (stamp) stamp.textContent = "";
+    return;
+  }
+  const st = p.stats || {};
+  const w = st.wealth || {};
+  const weekly = Number(p.rankings?.weeklyUserDamages?.value ?? 0);
+  const total = Number(st.damagesCount ?? 0);
+  const perDay = weekly / 7;
+  const b = buffState(p);
+  const cells = [
+    ["الفلوس (كاش)", fmtBig(w.money), ""],
+    ["إجمالي الثروة", fmtBig(w.total), "blue"],
+    ["ضرر اليوم (متوسط)", fmtBig(perDay), "gold"],
+    ["ضرر الأسبوع", fmtBig(weekly), ""],
+    ["الضرر الكلي", fmtBig(total), "purple"],
+    ["مصانع", String((state.companies || []).length), ""],
+  ];
+  box.innerHTML = cells.map(([l, v, c]) => `<div class="stat-box"><small>${l}</small><strong class="${c}">${v || "—"}</strong></div>`).join("");
+  const muBadge = state.muName ? esc(state.muName) : "—";
+  const tookLine = b.tookAt
+    ? `أخدها حوالي ${b.tookAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" })} القاهرة (تقديري من نهاية النافذة)`
+    : "الـ API بيرجّع الحبة وهي شغالة بس، مش تاريخها";
+  const row = (k, v) => `<div class="bc-row"><span>${k}</span><b>${v}</b></div>`;
+  rows.innerHTML = `<div style="margin-top:8px">
+      ${row("حالة الحبة", `<span style="color:var(--${b.tone === "ok" ? "ok" : b.tone === "bad" ? "bad" : "dim2"})">${esc(b.text)}</span>`)}
+      ${row("وقت الحبة", esc(tookLine))}
+      ${row("آخر اتصال", esc(timeAgo(p.dates?.lastConnectionAt) || "—") + " قبل كده")}
+      ${row("الوحدة", muBadge)}
+      ${row("الرتبة العسكرية", esc(p.militaryRank ?? "—"))}
+      ${row("قيمة الجير", fmtBig((w.equipments || 0) + (w.weapons || 0)))}
+      ${row("قيمة المخزون", fmtBig(w.items))}
+      ${row("قيمة المصانع", fmtBig(w.companies))}
+    </div>
+    <div class="hint" style="margin-top:8px">اللي الـ API مش بيرجّعه لصالح أي لاعب تاني: تاريخ الحبات القديمة، وقيمة الغنائم اللي كسبها، وسجل الضرر يوم بيوم. اللي فوق كله من رد الحساب نفسه.</div>`;
+  if (stamp) stamp.textContent = "قراءة " + whenCairo(Date.now());
+}
+
 /* ---------------- player: search, load, render --------------------------- */
 function clearPlayer() {
   state.player = null;
@@ -1644,6 +1724,7 @@ async function loadPlayer(id, via) {
       sim.builds = [];
       renderSim();
       renderCompanies();
+      renderIntel();
     } catch (e) {
       console.warn("builds panel:", e && e.message);
     }
