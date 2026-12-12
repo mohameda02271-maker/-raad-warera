@@ -2596,6 +2596,29 @@ async function priceOf(slot, tier, skills) {
   priceCache[code] = out;
   return out;
 }
+function gearSkills(slot, tier) {
+  const mod = GEAR_MODS[slot][tier] || {};
+  if (slot === "weapon") return { attack: mod.atk, criticalChance: mod.critc };
+  if (mod.prt) return mod;
+  return { [({ helmet: "criticalDamages", gloves: "precision", chest: "armor", pants: "armor", boots: "dodge" })[slot]]: mod.arm || mod.ddg || mod.critd || mod.prc };
+}
+/* RAAD's gear wear: each hit burns 1 state point per piece, so a piece costs price/100 per hit.
+   Gear cost per 1000 damage = sum(price/100) / average hit x 1000. */
+async function gearWearPerHit() {
+  let wear = 0;
+  const parts = [];
+  for (const slot of GEAR_SLOTS) {
+    const tier = gearSel[slot] || 0;
+    if (!tier) continue;
+    const pr = await priceOf(slot, tier, gearSkills(slot, tier));
+    if (pr.price > 0) {
+      wear += pr.price / 100;
+      parts.push(`${GEAR_AR[slot]} ${num(pr.price, 1)} (${pr.how})`);
+    }
+  }
+  return { wear, parts };
+}
+
 async function gearPriceTotal() {
   let total = 0;
   const parts = [];
@@ -2746,13 +2769,21 @@ function renderSim() {
       <div class="bc-row"><span>كريت</span><b>${fmtBig(r.attackTotal * (1 + r.criticalDamage / 100) * (1 + ctx.battle))}</b></div>
       <div class="bc-row"><span>دقة / كريت</span><b>${num(r.precision)}% / ${num(r.criticalChance)}%</b></div>
       <div class="bc-row"><span>نقاط</span><b>${num(r.cost)}</b></div>
+      <div class="bc-row"><span>تكلفة الجير /1000 ضرر</span><b id="cpk-${i}">…</b></div>
       <div class="bc-skills">
         ${DAMAGE_SKILLS.map((n) => `<label class="bc-skill"><span>${SKILL_LABEL[n]}</span><input class="sim-in" data-i="${i}" data-k="${n}" type="number" min="0" max="10" value="${b.lv[n]}"></label>`).join("")}
       </div>
     </div>`;
   }).join("");
   body.innerHTML = `<div class="build-grid">${cards}</div>
-    <div class="hint" style="margin-top:8px">عدّل مستويات المهارات جوه أي بيلد واضغط محاكاة تاني.</div>`;
+    <div class="hint" style="margin-top:8px">عدّل مستويات المهارات جوه أي بيلد واضغط محاكاة تاني. تكلفة الجير لكل 1000 ضرر = استهلاك القطع (سعر القطعة ÷ متانتها 100) مقسوم على متوسط الضربة، بأسعار الـ API.</div>`;
+  gearWearPerHit().then(({ wear }) => {
+    results.forEach((r, i) => {
+      const el = document.getElementById(`cpk-${i}`);
+      if (!el) return;
+      el.textContent = r.perHit > 0 && wear > 0 ? num((wear / r.perHit) * 1000, 3) : "—";
+    });
+  });
   gearPriceTotal().then(({ total, parts }) => {
     const line = $("gearPriceLine");
     if (!line) return;
@@ -2878,10 +2909,24 @@ function renderBattleLoot() {
       ${stat("سقف الغنيمة", "$" + num(ceiling, 4), "لكل 1000 ضرر · أعلى معركة")}
       ${stat("المتوسط المقاس", "$" + num(avg, 4), "لكل 1000 ضرر · " + rows.length + " معركة")}
       ${stat("صناديق", num(c1), c2 ? num(c2) + " case2" : "من " + fmtBig(dmgSum) + " ضرر")}
+      ${stat("الصافي /1000 ضرر", '<span id="lootNet">…</span>', "سقف الغنيمة − تكلفة الجير")}
     </div>
     ${lines}
     <div class="note-box">الأرقام دي مقاسة من سجل معاركك الفعلي: فلوس الغنيمة ÷ الضرر × 1000. السقف = أعلى معدل في معاركك، والمتوسط = مجموع الفلوس ÷ مجموع الضرر. الـ API بيرجّع غنائم اللاعب في المعارك اللي هو فيها بس (غير كده 404)، فالقياس على معاركه.</div>`;
   if (hint) hint.innerHTML = `<b class="mono">${rows.length}</b> معركة مقاسة`;
+  (async () => {
+    try {
+      const { wear } = await gearWearPerHit();
+      const model = buildModel(state.player, state.config);
+      const perHit = model ? model.currentOutcome.perHit : 0;
+      const el = $("lootNet");
+      if (!el) return;
+      if (!wear || !perHit || !ceiling) { el.textContent = "—"; return; }
+      const net = ceiling - (wear / perHit) * 1000;
+      el.textContent = (net >= 0 ? "+" : "") + num(net, 4);
+      el.style.color = net >= 0 ? "var(--ok)" : "var(--bad)";
+    } catch (_) {}
+  })();
 }
 
 function renderBattleRanking() {
