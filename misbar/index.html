@@ -991,6 +991,14 @@ footer a {
           </div>
           <div id="companyBody"><div class="hint">بيتحمّل مع اللاعب من <span class="mono">company.getCompanies</span>.</div></div>
         </div>
+        <div class="card" id="optCard">
+          <div class="card-title">
+            <span class="t">محسّن البيلد</span><span class="badge" id="optBadge">مستني لاعب</span>
+          </div>
+          <div id="optBody">
+            <div class="hint">حمّل لاعب، والمحسّن يقارن توزيع مهاراته الحالي بأفضل توزيع لنفس نقاطه.</div>
+          </div>
+        </div>
         <div class="card" id="simCard">
           <div class="card-title">
             <span class="t">محاكاة بيلدات</span><span class="hint" id="simHint">حمّل لاعب الأول</span>
@@ -998,10 +1006,17 @@ footer a {
           <div class="chips" id="simPresets"></div>
           <div class="hint" style="margin:4px 0 2px">الجير داخل المحاكاة (زي رعد: كل قطعة بمستوى)</div>
           <div class="row" id="gearRow" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+          <div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap">
+            <div style="flex:1 1 260px">
+              <label for="wareraKey">مفتاح WarEra (اختياري — لأسعار الترانزاكشنز زي رعد)</label>
+              <input id="wareraKey" type="password" autocomplete="off" spellcheck="false" placeholder="لو سيبته فاضي، السعر يبقى متوسط الـ API الرسمي" />
+            </div>
+          </div>
           <div class="row" style="margin:8px 0 10px">
             <button class="btn" id="btnSim" type="button">محاكاة</button>
             <span class="hint" id="simBtnHint">اضغط محاكاة بعد ما تحمّل لاعب. بعد النتيجة تقدر تعدّل مستويات المهارات وتعيد التشغيل.</span>
           </div>
+          <div class="hint" id="gearPriceLine" style="margin-bottom:6px"></div>
           <div id="simBody">
             <div class="hint">
               حمّل لاعب من تاب القاعدة، وبعدها تقارن 4 بيلدات جنب بعض — الحالي، وأقصى ضرر، وكريت، ومتوازن — وتعدّل مستويات
@@ -1190,7 +1205,9 @@ async function trpc(proc, input) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
     try {
-      const res = await fetch(url, { headers: { accept: "application/json" }, signal: controller.signal });
+      const keyEl = document.getElementById("wareraKey");
+      const key = keyEl && keyEl.value ? keyEl.value.trim() : "";
+      const res = await fetch(url, { headers: { accept: "application/json", ...(key ? { "x-api-key": key } : {}) }, signal: controller.signal });
       const body = await res.json().catch(() => null);
       if (!res.ok || body?.error) {
         const code = body?.error?.data?.code;
@@ -1531,13 +1548,27 @@ async function loadPlayer(id, via) {
     renderPlayer();
     const muBadge = $("pMuBadge");
     if (muBadge && state.muName) muBadge.textContent = "MU: " + state.muName;
-    prefillCalc();
-    renderOptimizer();
-    syncGearSel();
-    renderGearRow();
-    sim.builds = [];
-    renderSim();
-    renderCompanies();
+    try {
+      await getConfig();
+      prefillCalc();
+    } catch (e) {
+      console.warn("state panel:", e && e.message);
+    }
+    try {
+      renderOptimizer();
+    } catch (e) {
+      console.warn("optimizer:", e && e.message);
+    }
+    try {
+      await getConfig();
+      syncGearSel();
+      renderGearRow();
+      sim.builds = [];
+      renderSim();
+      renderCompanies();
+    } catch (e) {
+      console.warn("builds panel:", e && e.message);
+    }
   } catch (error) {
     state.player = null;
     setApiBadge(false, "فشل القراءة");
@@ -2269,6 +2300,75 @@ function gearMods(slot) {
   const t = gearSel[slot] || 0;
   return GEAR_MODS[slot][t] || {};
 }
+const WEAPON_CODES = ["", "knife", "gun", "rifle", "sniper", "tank", "jet"];
+function gearCode(slot, tier) {
+  if (!tier) return "";
+  return slot === "weapon" ? WEAPON_CODES[tier] || "" : slot + tier;
+}
+const priceCache = {};
+function rollSum(sk) {
+  return sk ? Object.values(sk).reduce((t, v) => t + (Number(v) || 0), 0) : 0;
+}
+function median(arr) {
+  const s = [...arr].sort((x, y) => x - y);
+  const n = s.length;
+  return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0;
+}
+/* RAAD's price chain: last 100 itemMarket sales -> median, exact stat match with nearest-roll fallback;
+   without a key, the official average from gameStat.getEquipmentAvgByCode. Basis is returned for display. */
+async function priceOf(slot, tier, skills) {
+  const code = gearCode(slot, tier);
+  if (!code) return { price: 0, how: "بدون" };
+  if (priceCache[code]) return priceCache[code];
+  let out = { price: 0, how: "—" };
+  const keyEl = $("wareraKey");
+  if (keyEl && keyEl.value.trim()) {
+    const d = await trpcTry("transaction.getPaginatedTransactions", { itemCode: code, transactionType: "itemMarket", limit: 100 });
+    const sales = (d?.items || [])
+      .map((x) => ({ sk: (typeof x.item === "object" && x.item?.skills) || null, p: Number(x.money) / Math.max(1, Number(x.quantity) || 1) }))
+      .filter((x) => x.p > 0);
+    if (sales.length >= 3) {
+      const med = median(sales.map((x) => x.p));
+      const target = rollSum(skills);
+      let how = `وسيط ${sales.length} بيعة`;
+      let price = med;
+      if (target > 0) {
+        const exact = sales.filter((x) => rollSum(x.sk) === target).map((x) => x.p);
+        if (exact.length >= 1) { price = median(exact); how = `نفس الاستات · ${exact.length} بيعة`; }
+        else {
+          const best = sales.reduce((b, x) => {
+            const d2 = Math.abs(rollSum(x.sk) - target);
+            return !b || d2 < b.d ? { d: d2, p: x.p, r: rollSum(x.sk) } : b;
+          }, null);
+          if (best) { price = best.p; how = `أقرب استات (رول ${best.r})`; }
+        }
+      }
+      out = { price, how };
+    }
+  }
+  if (!out.price) {
+    const avg = await trpcTry("gameStat.getEquipmentAvgByCode", { itemCode: code });
+    if (typeof avg === "number" && avg > 0) out = { price: avg, how: "متوسط الـ API الرسمي" };
+    else out = { price: 0, how: "مفيش سعر" };
+  }
+  priceCache[code] = out;
+  return out;
+}
+async function gearPriceTotal() {
+  let total = 0;
+  const parts = [];
+  for (const slot of GEAR_SLOTS) {
+    const tier = gearSel[slot] || 0;
+    if (!tier) continue;
+    const mod = GEAR_MODS[slot][tier] || {};
+    const skills = slot === "weapon" ? { attack: mod.atk, criticalChance: mod.critc } : mod.prt ? mod : { [({ helmet: "criticalDamages", gloves: "precision", chest: "armor", pants: "armor", boots: "dodge" })[slot]]: mod.arm || mod.ddg || mod.critd || mod.prc };
+    const p = await priceOf(slot, tier, skills);
+    total += p.price;
+    parts.push(`${GEAR_AR[slot]} ${p.price ? num(p.price, 1) : "—"} (${p.how})`);
+  }
+  return { total, parts };
+}
+
 function renderGearRow() {
   const row = $("gearRow");
   if (!row) return;
@@ -2414,6 +2514,13 @@ function renderSim() {
       </tbody>
     </table></div>
     <div class="hint" style="margin-top:8px">الأعمدة دي بيلدات مستقلة بنفس الجير والرتبة والذخيرة والحبة اللي فوق. عدّل أي مستوى في رأس العمود واضغط محاكاة تاني. ضرر النافذة = ضربات النافذة × متوسط الضربة، زي رعد.</div>`;
+  gearPriceTotal().then(({ total, parts }) => {
+    const line = $("gearPriceLine");
+    if (!line) return;
+    line.innerHTML = total
+      ? `<b>سعر طقم الجير المختار: ${num(total, 1)}</b> · ${esc(parts.join(" · "))}`
+      : "الجير المختار بدون أسعار متاحة.";
+  });
   body.querySelectorAll(".sim-in").forEach((input) => input.addEventListener("change", () => {
     const i = Number(input.dataset.i), k = input.dataset.k;
     const v = Math.max(0, Math.min(10, Number(input.value) || 0));
