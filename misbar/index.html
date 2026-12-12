@@ -959,66 +959,31 @@ footer a {
       </section>
       <!-- ============ BUILDS ============ -->
       <section id="view-builds" class="tab-view">
-        <div class="card">
+        <div class="card" id="stateCard">
           <div class="card-title">
-            <span class="t"> حاسبة الضرر</span><span class="badge blue" id="calcFrom">يدوي</span>
+            <span class="t">حالة اللاعب (من الـ API)</span><span class="hint" id="stateStamp"></span>
           </div>
-          <div class="grid-3" style="margin-bottom: 10px">
-            <div>
-              <label for="cAtk">الهجوم (مهارة + سلاح)</label
-              ><input id="cAtk" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div><label for="cPrc">الدقة %</label><input id="cPrc" type="number" inputmode="decimal" value="50" /></div>
-            <div>
-              <label for="cCrit">فرصة الكريت %</label><input id="cCrit" type="number" inputmode="decimal" value="10" />
-            </div>
-            <div>
-              <label for="cCritD">ضرر الكريت %</label
-              ><input id="cCritD" type="number" inputmode="decimal" value="100" />
-            </div>
-            <div>
-              <label for="cAmmo">الذخيرة %</label><input id="cAmmo" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div>
-              <label for="cRank">الرتبة العسكرية %</label
-              ><input id="cRank" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div>
-              <label for="cPill">الحبة</label
-              ><select id="cPill">
-                <option value="60">مفعّلة (+60%)</option>
-                <option value="0">مش مفعّلة</option>
-                <option value="-60">ديبف (−60%)</option>
+          <div class="cstats" id="calcState"></div>
+          <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+            <div style="flex:1 1 240px">
+              <label for="cPill">نافذة الحبة (زي رعد)</label>
+              <select id="cPill">
+                <option value="cycle">يوم الحبة: كل الضربات داخل بف الـ 8 ساعات (+60%)</option>
+                <option value="none">بدون حبة (0%)</option>
+                <option value="debuff">ديبف فقط (−60%)</option>
               </select>
             </div>
-            <div>
-              <label for="cBattle">بونص المعركة %</label
-              ><input id="cBattle" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div>
-              <label for="cHp">الصحة الحالية</label><input id="cHp" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div>
-              <label for="cArmor">الدرع</label><input id="cArmor" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div>
-              <label for="cDodge">المراوغة</label><input id="cDodge" type="number" inputmode="decimal" value="0" />
-            </div>
-            <div>
-              <label for="cBonus">بونص هجوم إضافي %</label
-              ><input id="cBonus" type="number" inputmode="decimal" value="0" />
+            <div style="flex:0 1 170px">
+              <label for="cBattle">بونص المعركة %</label>
+              <select id="cBattle">
+                <option value="0">بدون بونص</option>
+                <option value="60">60% (افتراض رعد)</option>
+                <option value="100">100%</option>
+              </select>
             </div>
           </div>
-          <div class="grid-4" id="calcOut" style="margin-bottom: 10px"></div>
-          <div class="hint" id="calcHint"></div>
-        </div>
-        <div class="card" id="optCard">
-          <div class="card-title">
-            <span class="t"> مُحسِّن البيلد</span><span class="badge" id="optBadge">مستني لاعب</span>
-          </div>
-          <div id="optBody">
-            <div class="hint">حمّل لاعب من تاب القاعدة، والمحسّن هيقارن توزيع مهاراته الحالي بأفضل توزيع لنفس نقاطه.</div>
-          </div>
+          <div class="cstats" id="calcOut" style="margin-top:10px"></div>
+          <div class="hint" id="calcHint" style="margin-top:8px"></div>
         </div>
                 <div class="card" id="companyCard">
           <div class="card-title">
@@ -1031,6 +996,12 @@ footer a {
             <span class="t">محاكاة بيلدات</span><span class="hint" id="simHint">حمّل لاعب الأول</span>
           </div>
           <div class="chips" id="simPresets"></div>
+          <div class="hint" style="margin:4px 0 2px">الجير داخل المحاكاة (زي رعد: كل قطعة بمستوى)</div>
+          <div class="row" id="gearRow" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+          <div class="row" style="margin:8px 0 10px">
+            <button class="btn" id="btnSim" type="button">محاكاة</button>
+            <span class="hint" id="simBtnHint">اضغط محاكاة بعد ما تحمّل لاعب. بعد النتيجة تقدر تعدّل مستويات المهارات وتعيد التشغيل.</span>
+          </div>
           <div id="simBody">
             <div class="hint">
               حمّل لاعب من تاب القاعدة، وبعدها تقارن 4 بيلدات جنب بعض — الحالي، وأقصى ضرر، وكريت، ومتوازن — وتعدّل مستويات
@@ -1562,6 +1533,8 @@ async function loadPlayer(id, via) {
     if (muBadge && state.muName) muBadge.textContent = "MU: " + state.muName;
     prefillCalc();
     renderOptimizer();
+    syncGearSel();
+    renderGearRow();
     sim.builds = [];
     renderSim();
     renderCompanies();
@@ -1973,55 +1946,51 @@ async function loadWars(battles) {
 
 /* ---------------- builds: calculator + optimizer ------------------------- */
 function prefillCalc() {
+  renderState();
+}
+function renderState() {
   const p = state.player;
-  if (!p) return;
-  const d = playerDamage();
-  if (!d) return;
-  $("cAtk").value = Math.round(d.baseAttack);
-  $("cPrc").value = Math.round(d.prc);
-  $("cCrit").value = Math.round(d.crit);
-  $("cCritD").value = Math.round(d.critMult);
-  $("cAmmo").value = Math.round(d.ammo);
-  $("cRank").value = Math.round(d.rank);
-  $("cPill").value = d.pill > 0 ? "60" : d.pill < 0 ? "-60" : "0";
-  $("cHp").value = Math.round(Number(p.skills?.health?.currentBarValue ?? 0));
-  $("cArmor").value = Math.round(Number(p.skills?.armor?.totalAfterSoftCap ?? p.skills?.armor?.total ?? 0));
-  $("cDodge").value = Math.round(Number(p.skills?.dodge?.totalAfterSoftCap ?? p.skills?.dodge?.total ?? 0));
-  $("calcFrom").textContent = "من اللاعب المحمّل";
-  recalcCalc();
+  const box = $("calcState");
+  if (!box) return;
+  if (!p) {
+    box.innerHTML = '<div class="stat-box"><small>لاعب</small><strong>—</strong><div class="sub">حمّل لاعب</div></div>';
+    return;
+  }
+  const sk = p.skills || {};
+  const atk = sk.attack || {}, prc = sk.precision || {}, cc = sk.criticalChance || {}, cd = sk.criticalDamages || {};
+  const s = raadSession();
+  const w = simContext();
+  const cur = w ? simEvaluate(w, w.current) : null;
+  const cells = [
+    ["الهجوم (مهارة + سلاح)", num(Number(atk.value ?? 0) + Number(atk.weapon ?? 0))],
+    ["الدقة", num(Number(prc.total ?? 0)) + "%"],
+    ["فرصة الكريت", num(Number(cc.total ?? 0)) + "%"],
+    ["ضرر الكريت", num(Number(cd.total ?? 0)) + "%"],
+    ["الذخيرة", num(Number(atk.ammoPercent ?? 0)) + "%"],
+    ["الرتبة", num(Number(atk.militaryRankPercent ?? 0)) + "%"],
+    ["الدرع", num(s.armor)],
+    ["المراوغة", num(s.dodge)],
+    ["HP لكل ضربة", num(s.hpPerHit, 2)],
+    ["ضربات النافذة", num(s.hits, 0)],
+  ];
+  box.innerHTML = cells.map(([l, v]) => `<div class="stat-box"><small>${l}</small><strong>${v}</strong></div>`).join("");
+  const stamp = $("stateStamp");
+  if (stamp) stamp.textContent = "قراءة " + whenCairo(state.checkedAt || Date.now());
+  const out = $("calcOut");
+  if (out && cur) {
+    out.innerHTML = [
+      ["متوسط الضربة", fmtBig(cur.perHit), ""],
+      ["ضربة كريت", fmtBig(cur.attackTotal * (1 + Number(cd.total ?? 100) / 100) * (1 + w.battle)), "gold"],
+      ["الهجوم الفعّال", fmtBig(cur.attackTotal), "blue"],
+      ["ضرر نافذة الحبة", fmtBig(s.hits * cur.perHit), "purple"],
+    ].map(([l, v, cls]) => `<div class="stat-box"><small>${l}</small><strong class="${cls}">${v}</strong></div>`).join("");
+  }
+  const hint = $("calcHint");
+  if (hint) hint.innerHTML = `نافذة ${s.hours} ساعات: صحة ${num(s.hp, 1)} + تجديد ${num((s.hp / 10) * s.hours, 0)} = ${num(s.hpBar, 0)} HP، وجوع ${num(s.hg, 1)} يدّي ${num(s.hgN)} وجبة × ${s.foodPct}% من صحتك. إجمالي ${num(s.pool, 0)} HP ÷ ${num(s.hpPerHit, 2)} HP لكل ضربة = <b class="mono">${num(s.hits, 0)}</b> ضربة. نفس حسبة رعد بالحرف.`;
 }
 
 function recalcCalc() {
-  const v = (id, dflt) => {
-    const n = Number($(id).value);
-    return isFinite(n) ? n : dflt || 0;
-  };
-  const atk = v("cAtk"),
-    prc = v("cPrc"),
-    crit = v("cCrit"),
-    critMult = v("cCritD");
-  const ammo = v("cAmmo"),
-    rank = v("cRank"),
-    pill = Number($("cPill").value || 0),
-    battle = v("cBattle");
-  const hp = v("cHp"),
-    armor = v("cArmor"),
-    dodge = v("cDodge"),
-    extra = v("cBonus");
-  const atkWithBonus = atk * (1 + extra / 100);
-  const hit = calcHitDamage({ atk: atkWithBonus, prc, crit, critMult, ammo, rank, pill, battle });
-  const hpPerHit = calcHpPerHit(armor, dodge);
-  const hits = hpPerHit > 0 ? Math.floor(hp / hpPerHit) : 0;
-  $("calcOut").innerHTML = [
-    { l: "متوسط الضربة", v: fmtBig(hit.avg), cls: "" },
-    { l: "ضربة كريت", v: fmtBig(hit.crit), cls: "gold" },
-    { l: "الهجوم الفعّال", v: fmtBig(hit.atkEff), cls: "blue" },
-    { l: "ضرر صحتك كلها", v: fmtBig(hits * hit.avg), cls: "purple" },
-  ]
-    .map((c) => `<div class="stat-box"><small>${c.l}</small><strong class="${c.cls}">${c.v}</strong></div>`)
-    .join("");
-  $("calcHint").innerHTML =
-    `بصحتك الحالية <b class="mono">${num(hp)}</b> و <b class="mono">${num(hpPerHit, 2)}</b> HP لكل ضربة عليك = <b class="mono">${num(hits)}</b> ضربة. الحبة المفعّلة +60% والديبف −60%، والذخيرة والرتبة بتتضاعف على الهجوم.`;
+  renderState();
 }
 
 function renderOptimizer() {
@@ -2273,6 +2242,44 @@ const SIM_PRESETS = [
   { key: "balanced", name: "متوازن", weights: { attack: 1, precision: 1, criticalChance: 0.85, criticalDamages: 0.8 } },
 ];
 const sim = { builds: [] };
+const GEAR_MODS = {
+  weapon: [null, { atk: 31, critc: 3 }, { atk: 56, critc: 8 }, { atk: 81, critc: 13 }, { atk: 116, critc: 18 }, { atk: 161, critc: 31 }, { atk: 261, critc: 46 }],
+  helmet: [null, { critd: 8 }, { critd: 23 }, { critd: 41 }, { critd: 81 }, { critd: 101 }, { critd: 136 }],
+  gloves: [null, { prc: 3 }, { prc: 8 }, { prc: 13 }, { prc: 23 }, { prc: 36 }, { prc: 56 }],
+  chest: [null, { arm: 3 }, { arm: 8 }, { arm: 13 }, { arm: 26 }, { arm: 43 }, { arm: 63 }],
+  pants: [null, { arm: 3 }, { arm: 8 }, { arm: 13 }, { arm: 26 }, { arm: 43 }, { arm: 63 }],
+  boots: [null, { ddg: 3 }, { ddg: 8 }, { ddg: 13 }, { ddg: 23 }, { ddg: 36 }, { ddg: 56 }],
+};
+const GEAR_SLOTS = ["weapon", "helmet", "gloves", "chest", "pants", "boots"];
+const GEAR_AR = { weapon: "سلاح", helmet: "خوذة", gloves: "جوانتي", chest: "صدر", pants: "بنطلون", boots: "جزمة" };
+const gearSel = { weapon: 0, helmet: 0, gloves: 0, chest: 0, pants: 0, boots: 0 };
+
+function gearTierFromCode(slot, code) {
+  const m = String(code || "").match(/(\d+)$/);
+  const t = m ? Number(m[1]) : 0;
+  return Math.max(0, Math.min(6, t));
+}
+function syncGearSel() {
+  const gear = state.gear || {};
+  GEAR_SLOTS.forEach((slot) => {
+    gearSel[slot] = gear[slot] ? gearTierFromCode(slot, gear[slot].code) : 0;
+  });
+}
+function gearMods(slot) {
+  const t = gearSel[slot] || 0;
+  return GEAR_MODS[slot][t] || {};
+}
+function renderGearRow() {
+  const row = $("gearRow");
+  if (!row) return;
+  row.innerHTML = GEAR_SLOTS.map((slot) => `<div style="flex:0 0 auto"><label for="gs-${slot}">${GEAR_AR[slot]}</label>
+      <select id="gs-${slot}" data-slot="${slot}" style="width:88px">
+        ${[0, 1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}" ${t === gearSel[slot] ? "selected" : ""}>${t === 0 ? "بدون" : "مستوى " + t}</option>`).join("")}
+      </select></div>`).join("");
+  row.querySelectorAll("select").forEach((sel) => sel.addEventListener("change", () => {
+    gearSel[sel.dataset.slot] = Number(sel.value);
+  }));
+}
 
 function simContext() {
   const p = state.player, cfg = state.config;
@@ -2288,13 +2295,13 @@ function simContext() {
     tables,
     rank: Number(atk.militaryRankPercent ?? 0) / 100,
     ammo: Number(atk.ammoPercent ?? 0) / 100,
-    buff: Number(atk.buffsPercent ?? 0) / 100,
-    debuff: Number(atk.debuffsPercent ?? 0) / 100,
-    weaponAttack: Number(atk.weapon ?? 0),
-    precisionGear: Number(prc.equipment ?? 0) + Number(prc.strategic ?? 0),
+    pill: pillChoice() / 100,
+    battle: battleChoice() / 100,
+    weaponAttack: Number(gearMods("weapon").atk || 0),
+    precisionGear: Number(gearMods("gloves").prc || 0),
     precisionLimited: Number(prc.limited ?? 0),
-    weaponCrit: Number(cc.weapon ?? 0),
-    gearCritDamage: Number(cd.equipment ?? 0),
+    weaponCrit: Number(gearMods("weapon").critc || 0),
+    gearCritDamage: Number(gearMods("helmet").critd || 0),
     level: Number(p.leveling?.level ?? 1),
     mastery: {
       attack: Number(atk.mastery ?? 0), precision: Number(prc.mastery ?? 0),
@@ -2318,12 +2325,12 @@ function simEvaluate(ctx, lv) {
   const precisionRaw = ctx.value("precision", lv.precision) + ctx.precisionGear;
   const overflow = Math.max(0, precisionRaw - 100) * 4;
   const precisionTotal = Math.min(100, precisionRaw + ctx.precisionLimited);
-  const attackTotal = (attackValue + ctx.weaponAttack + overflow) * (1 + ctx.rank) * (1 + ctx.ammo) * (1 + ctx.buff) * (1 - ctx.debuff);
+  const attackTotal = (attackValue + ctx.weaponAttack + overflow) * (1 + ctx.rank) * (1 + ctx.ammo) * (1 + ctx.pill);
   const critRaw = ctx.value("criticalChance", lv.criticalChance) + ctx.weaponCrit;
   const critTotal = Math.min(100, critRaw);
   const critDamageTotal = ctx.value("criticalDamages", lv.criticalDamages) + ctx.gearCritDamage + Math.max(0, critRaw - 100) * 4;
   const landed = precisionTotal / 100;
-  const perHit = attackTotal * (0.5 + 0.5 * landed + landed * (critTotal / 100) * (critDamageTotal / 100));
+  const perHit = attackTotal * (0.5 + 0.5 * landed + landed * (critTotal / 100) * (critDamageTotal / 100)) * (1 + ctx.battle);
   const cost = DAMAGE_SKILLS.reduce((t, n) => t + ctx.cost(n, lv[n]), 0);
   return { attackValue, attackTotal, precision: precisionTotal, criticalChance: critTotal, criticalDamage: critDamageTotal, perHit, cost };
 }
@@ -2369,14 +2376,20 @@ function renderSim() {
     body.innerHTML = '<div class="hint">حمّل لاعب من تاب القاعدة الأول. المحاكاة بتستخدم قيم وتكاليف المهارات من gameConfig بتاع سيرفر المطورين.</div>';
     return;
   }
-  if (!sim.builds.length) simSeed();
+  renderGearRow();
+  if (!sim.builds.length) {
+    hint.textContent = "جاهز — اضغط محاكاة";
+    presets.innerHTML = "";
+    body.innerHTML = '<div class="hint">كل أرقام اللاعب اتسحبت من الـ API. اضغط <b>محاكاة</b> تحت وهتطلعلك 4 بيلدات جنب بعض: الحالي، وأقصى ضرر، وكريت، ومتوازن — وتقدر تعدّل مستويات أي بيلد بعد كده وتعيد التشغيل.</div>';
+    return;
+  }
   const results = sim.builds.map((b) => simEvaluate(ctx, b.lv));
   const base = results[0] ? results[0].perHit : 0;
-  const w = window8h();
-  const hits8h = w.hits;
+  const sess = raadSession();
+  const hits8h = sess.hits;
   const model = buildModel(state.player, state.config);
   const check = model ? Math.abs(model.currentOutcome.perHit - results[0].perHit) / Math.max(1, model.currentOutcome.perHit) : 0;
-  hint.innerHTML = `النافذة: <b class="mono">${fmtBig(hits8h)}</b> ضربة من ${num(w.pool, 0)} HP · ميزانية النقاط <b class="mono">${num(ctx.budget)}</b> · مطابقة موديل المحسّن <b class="mono">${(check * 100).toFixed(2)}%</b> · الأسعار مش معروضة لأن سيرفر المطورين مفيهوش سوق أو معاملات`;
+  hint.innerHTML = `النافذة: <b class="mono">${num(hits8h, 0)}</b> ضربة من ${num(sess.pool, 0)} HP · ميزانية النقاط <b class="mono">${num(ctx.budget)}</b> · مطابقة موديل المحسّن <b class="mono">${(check * 100).toFixed(2)}%</b> · الأسعار مش معروضة لأن سيرفر المطورين مفيهوش سوق أو معاملات`;
   presets.innerHTML = SIM_PRESETS.map((p) => `<button class="chip" type="button" data-preset="${p.key}">+ ${esc(p.name)}</button>`).join("") +
     '<button class="chip" type="button" data-preset="reset">إعادة التوزيع من اللاعب</button>';
   const head = sim.builds.map((b, i) => `<th>
@@ -2396,11 +2409,11 @@ function renderSim() {
           const d = base > 0 ? (r.perHit / base - 1) * 100 : 0;
           return `<span style="color:${d > 0.05 ? "var(--ok)" : d < -0.05 ? "var(--bad)" : "var(--dim)"}">${d >= 0 ? "+" : ""}${d.toFixed(1)}%</span>`;
         })}
-        ${row("ضرر نافذة 8 ساعات", (r) => `<b>${fmtBig(hits8h * r.perHit)}</b>`)}
+        ${row("ضرر نافذة الحبة", (r) => `<b>${fmtBig(hits8h * r.perHit)}</b>`)}
         ${row("نقاط المهارات", (r) => num(r.cost))}
       </tbody>
     </table></div>
-    <div class="hint" style="margin-top:8px">الأعمدة دي بيلدات مستقلة بنفس الجير والرتبة والذخيرة والحبة الحالية. عدّل أي مستوى في رأس العمود وهيتحسب فورًا. الأرقام دي قبل بونص المعركة، وبتتضاعف كلها بنفس النسبة.</div>`;
+    <div class="hint" style="margin-top:8px">الأعمدة دي بيلدات مستقلة بنفس الجير والرتبة والذخيرة والحبة اللي فوق. عدّل أي مستوى في رأس العمود واضغط محاكاة تاني. ضرر النافذة = ضربات النافذة × متوسط الضربة، زي رعد.</div>`;
   body.querySelectorAll(".sim-in").forEach((input) => input.addEventListener("change", () => {
     const i = Number(input.dataset.i), k = input.dataset.k;
     const v = Math.max(0, Math.min(10, Number(input.value) || 0));
@@ -2419,15 +2432,36 @@ function renderSim() {
 }
 
 /* ---------------- 8h window + factories ---------------------------------- */
-function window8h() {
+function pillChoice() {
+  const mode = $("cPill") ? $("cPill").value : "cycle";
+  return mode === "none" ? 0 : mode === "debuff" ? -60 : 60;
+}
+function battleChoice() {
+  return $("cBattle") ? Number($("cBattle").value || 0) : 0;
+}
+/* RAAD's bopSession damage side, verbatim: hours, HP bar growth, hunger->food HP, unrounded HP per hit */
+function raadSession() {
   const sk = state.player?.skills || {};
   const hp = Number(sk.health?.currentBarValue ?? 0);
-  const regen = Number(sk.health?.hourlyBarRegen ?? 0);
-  const armor = Number(sk.armor?.totalAfterSoftCap ?? sk.armor?.total ?? 0);
-  const dodge = Number(sk.dodge?.totalAfterSoftCap ?? sk.dodge?.total ?? 0);
-  const hpPerHit = calcHpPerHit(armor, dodge);
-  const pool = hp + regen * 8;
-  return { pool, hp, regen, hpPerHit, hits: hpPerHit > 0 ? Math.floor(pool / hpPerHit) : 0 };
+  const hg = Number(sk.hunger?.currentBarValue ?? 0);
+  const gear = state.gear || {};
+  const curArm = (gear.chest ? Number((GEAR_MODS.chest[gearTierFromCode("chest", gear.chest.code)] || {}).arm || 0) : 0) +
+    (gear.pants ? Number((GEAR_MODS.pants[gearTierFromCode("pants", gear.pants.code)] || {}).arm || 0) : 0);
+  const curDdg = gear.boots ? Number((GEAR_MODS.boots[gearTierFromCode("boots", gear.boots.code)] || {}).ddg || 0) : 0;
+  const newArm = Number(gearMods("chest").arm || 0) + Number(gearMods("pants").arm || 0);
+  const newDdg = Number(gearMods("boots").ddg || 0);
+  const armor = Math.max(0, Number(sk.armor?.totalAfterSoftCap ?? sk.armor?.total ?? 0) - curArm + newArm);
+  const dodge = Math.max(0, Number(sk.dodge?.totalAfterSoftCap ?? sk.dodge?.total ?? 0) - curDdg + newDdg);
+  const pill = pillChoice();
+  const hours = pill > 0 ? 8 : 14;
+  const hpBar = hp + (hp / 10) * hours;
+  const hgN = Math.floor(hg + (hg / 10) * hours);
+  const foodPct = 15;
+  const pool = hpBar + hgN * ((foodPct / 100) * hp);
+  const armPct = armor / (armor + 40);
+  const ddgEff = dodge / (dodge + 40);
+  const hpPerHit = 10 * (1 - armPct) * (1 - ddgEff);
+  return { hp, hg, hours, hpBar, hgN, foodPct, pool, hpPerHit, hits: hpPerHit > 0 ? pool / hpPerHit : 0, pill, armor, dodge };
 }
 
 function renderCompanies() {
@@ -2478,10 +2512,20 @@ document.querySelectorAll("#battleFilter .chip").forEach((chip) =>
     renderBattles();
   }),
 );
-["cAtk", "cPrc", "cCrit", "cCritD", "cAmmo", "cRank", "cBattle", "cHp", "cArmor", "cDodge", "cBonus"].forEach((id) =>
-  $(id).addEventListener("input", recalcCalc),
-);
-$("cPill").addEventListener("change", recalcCalc);
+["cPill", "cBattle"].forEach((id) => {
+  const el = $(id);
+  if (el)
+    el.addEventListener("change", () => {
+      renderState();
+      if (sim.builds.length) renderSim();
+    });
+});
+if ($("btnSim"))
+  $("btnSim").addEventListener("click", () => {
+    sim.builds = [];
+    simSeed();
+    renderSim();
+  });
 
 /* boot: warm the shared caches, then honour deep links -------------------- */
 (async function boot() {
@@ -2491,6 +2535,7 @@ $("cPill").addEventListener("change", recalcCalc);
     })
     .catch(() => {});
   getRegions().catch(() => {});
+  renderGearRow();
   getConfig()
     .then(() => renderOptimizer())
     .catch(() => {});
