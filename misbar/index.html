@@ -929,6 +929,92 @@ footer a {
   font-size: 11.5px;
   color: var(--dim2);
 }
+
+/* MISBAR — war room */
+.war-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(255, 196, 0, 0.13), transparent 58%),
+    radial-gradient(90% 120% at 0% 100%, rgba(76, 141, 255, 0.12), transparent 60%),
+    linear-gradient(180deg, #12181f, #0c1015);
+  overflow: hidden;
+}
+.war-hero:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold, #ffc400), transparent);
+  opacity: 0.55;
+}
+.war-num {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: clamp(30px, 5.2vw, 46px);
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  line-height: 1.05;
+  color: var(--gold, #ffc400);
+  text-shadow: 0 0 26px rgba(255, 196, 0, 0.22);
+}
+.war-num small { font-size: 12px; color: var(--dim2); margin-inline-start: 6px; letter-spacing: 0; }
+.war-cap { font-size: 11px; color: var(--dim2); letter-spacing: 0.4px; text-transform: uppercase; }
+.war-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.war-kpi {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.018);
+}
+.war-kpi small { display: block; font-size: 10px; color: var(--dim2); }
+.war-kpi b { font-family: "IBM Plex Mono", monospace; font-size: 17px; }
+.seg-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: 10px 0 6px; background: #1b232c; }
+.seg-bar i { display: block; height: 100%; }
+.seg-buff { background: linear-gradient(90deg, #35d07f, #1f9e5c); }
+.seg-debuff { background: linear-gradient(90deg, #ff6b6b, #c22f2f); }
+.seg-none { background: linear-gradient(90deg, #3f4c5a, #2a333d); }
+.seg-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 10.5px; color: var(--dim2); }
+.seg-legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; margin-inline-end: 4px; }
+.war-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1.5fr) 78px minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  font-size: 12px;
+}
+.war-row:hover { background: rgba(255, 255, 255, 0.028); }
+.war-pos { font-family: "IBM Plex Mono", monospace; font-size: 10px; color: var(--dim2); }
+.war-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.war-name span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.micro { height: 5px; border-radius: 999px; background: #1b232c; overflow: hidden; }
+.micro i { display: block; height: 100%; background: linear-gradient(90deg, #4c8dff, #2f6bd6); }
+.micro.hg i { background: linear-gradient(90deg, #ffb020, #d1861a); }
+.war-hp { display: grid; gap: 3px; }
+.war-hp small { font-family: "IBM Plex Mono", monospace; font-size: 9.5px; color: var(--dim2); }
+.war-hit { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--dim2); text-align: end; }
+.war-ready { font-family: "IBM Plex Mono", monospace; font-size: 12.5px; font-weight: 600; color: var(--gold, #ffc400); text-align: end; }
+.war-idle { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.war-idle b { font-family: "IBM Plex Mono", monospace; }
+.war-idle span.chipx {
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  background: rgba(255, 107, 107, 0.08);
+  color: #ffb3b3;
+}
+@media (max-width: 640px) {
+  .war-hero { grid-template-columns: 1fr; }
+  .war-row { grid-template-columns: 20px minmax(0, 1.4fr) 64px minmax(0, 1fr); }
+  .war-hit { display: none; }
+}
     </style>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%230a0c10%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-family=%27monospace%27 fill=%27%2339c0ed%27 text-anchor=%27middle%27%3EM%3C/text%3E%3C/svg%3E">
   </head>
@@ -1192,12 +1278,13 @@ footer a {
           </div>
           <div class="card" id="rosterCard">
             <div class="card-title">
-              <span class="t">قائمة اللاعبين والجاهزية</span><span class="hint" id="rosterHint"></span>
+              <span class="t">غرفة الحرب · جاهزية الدولة</span><span class="hint" id="rosterHint"></span>
             </div>
             <div class="row" style="margin-bottom:8px">
               <button class="btn btn-sm" id="btnRoster" type="button">اسحب اللاعبين</button>
               <button class="btn btn-sec btn-sm" id="btnRosterMore" type="button" style="display:none">المزيد</button>
             </div>
+            <div id="warHero"></div>
             <div id="rosterBody"><div class="hint">اضغط «اسحب اللاعبين» وتطلعلك قائمة بلاعبين الدولة: الصحة، الجوع، وحالة الحبة لكل واحد.</div></div>
           </div>
           <div class="card">
@@ -3112,15 +3199,30 @@ async function loadRoster(reset) {
       const hp = Number(sk.health?.currentBarValue || 0);
       const hgMax = Number(sk.hunger?.total || sk.hunger?.value || 10);
       const hg = Number(sk.hunger?.currentBarValue || 0);
+      const pt = pillTag(u);
+      const atk = Number(sk.attack?.total || 0);
+      const prc = Number(sk.precision?.total || 0);
+      const crit = Number(sk.criticalChance?.total || 0);
+      const critD = Number(sk.criticalDamages?.total || 0);
+      const ammo = Number(sk.attack?.ammoPercent || 0) / 100;
+      const rankPct = Number(sk.attack?.militaryRankPercent || 0) / 100;
+      const pillPct = pt.txt === "باف" ? 0.6 : pt.txt === "ديبف" ? -0.6 : 0;
+      const hitDmg = calcHitDamage({ atk, prc, crit, critMult: critD, ammo, rank: rankPct, pill: pillPct, battle: 0 });
+      const armor = Number(sk.armor?.totalAfterSoftCap ?? sk.armor?.total ?? 0);
+      const dodge = Number(sk.dodge?.totalAfterSoftCap ?? sk.dodge?.total ?? 0);
+      const hpPerHit = calcHpPerHit(armor, dodge);
+      const hits = hpPerHit > 0 ? Math.floor(hp / hpPerHit) : 0;
+      const last = u.dates?.lastConnectionAt || null;
+      const idleDays = last ? Math.floor((Date.now() - Date.parse(last)) / 86400000) : null;
       return {
         id: u._id, name: u.username || u._id.slice(-6), level: Number(u.leveling?.level || 0),
         hp, hpMax, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
         hg, hgMax, hgPct: hgMax ? Math.round((hg / hgMax) * 100) : 0,
-        pill: pillTag(u), last: u.dates?.lastConnectionAt || null,
+        pill: pt, last, idleDays,
+        perHit: hitDmg.avg, hits, ready: hits * hitDmg.avg,
       };
     }));
-    const pillRank = (r) => (r.pill.txt === "باف" ? 2 : r.pill.txt === "ديبف" ? 0 : 1);
-    roster.rows.sort((a, b) => pillRank(b) - pillRank(a) || b.hpPct - a.hpPct);
+    roster.rows.sort((a, b) => (b.ready || 0) - (a.ready || 0));
     renderRoster();
     const buff = roster.rows.filter((r) => r.pill.txt === "باف").length;
     const deb = roster.rows.filter((r) => r.pill.txt === "ديبف").length;
@@ -3138,21 +3240,63 @@ async function loadRoster(reset) {
 
 function renderRoster() {
   const body = $("rosterBody");
+  const hero = $("warHero");
   if (!body) return;
-  if (!roster.rows.length) { body.innerHTML = '<div class="hint">مفيش لاعبين مقروءين.</div>'; return; }
-  const rows = roster.rows.map((r) => `<div class="rank-row">
-      <span class="l" style="flex:1 1 auto">
-        <span class="pos">L${r.level}</span>
-        <span>${esc(r.name)}</span>
-        <span class="${r.pill.cls}" style="font-size:9.5px">${r.pill.txt}${r.pill.left ? " " + r.pill.left + "د" : ""}</span>
+  if (!roster.rows.length) {
+    body.innerHTML = '<div class="hint">مفيش لاعبين مقروءين.</div>';
+    if (hero) hero.innerHTML = "";
+    return;
+  }
+  const rows = roster.rows;
+  const totalReady = rows.reduce((t, r) => t + (r.ready || 0), 0);
+  const totalHits = rows.reduce((t, r) => t + (r.hits || 0), 0);
+  const buff = rows.filter((r) => r.pill.txt === "باف").length;
+  const deb = rows.filter((r) => r.pill.txt === "ديبف").length;
+  const none = rows.length - buff - deb;
+  const pct = (n) => (rows.length ? (n / rows.length) * 100 : 0);
+  const idle = rows.filter((r) => r.last === null || (r.idleDays !== null && r.idleDays >= 3))
+    .sort((a, b) => (b.idleDays === null ? 999 : b.idleDays) - (a.idleDays === null ? 999 : a.idleDays));
+  if (hero) {
+    hero.innerHTML = `<div class="war-hero">
+        <div>
+          <div class="war-cap">ضرر جاهز دلوقتي · ${num(rows.length)} لاعب مقروء${state.country?.name ? " · " + esc(state.country.name) : ""}</div>
+          <div class="war-num">${fmtBig(totalReady)}<small>ضرر</small></div>
+          <div class="seg-bar">
+            <i class="seg-buff" style="width:${pct(buff).toFixed(1)}%"></i>
+            <i class="seg-debuff" style="width:${pct(deb).toFixed(1)}%"></i>
+            <i class="seg-none" style="width:${pct(none).toFixed(1)}%"></i>
+          </div>
+          <div class="seg-legend">
+            <span><i class="seg-buff"></i>باف <b class="mono">${num(buff)}</b></span>
+            <span><i class="seg-debuff"></i>ديبف <b class="mono">${num(deb)}</b></span>
+            <span><i class="seg-none"></i>بدون <b class="mono">${num(none)}</b></span>
+          </div>
+        </div>
+        <div class="war-side">
+          <div class="war-kpi"><small>ضربات متاحة</small><b>${num(totalHits)}</b></div>
+          <div class="war-kpi"><small>متوسط الضربة</small><b>${fmtBig(totalHits > 0 ? totalReady / totalHits : 0)}</b></div>
+          <div class="war-kpi"><small>غايبين 3 أيام+</small><b>${num(idle.length)}</b></div>
+        </div>
+      </div>`;
+  }
+  const line = (r, i) => `<div class="war-row">
+      <span class="war-pos">${i + 1}</span>
+      <span class="war-name">
+        <span class="n">${esc(r.name)}</span>
+        <span class="war-pos">L${r.level}</span>
+        <span class="${r.pill.cls}" style="font-size:9px">${r.pill.txt}${r.pill.left ? " " + r.pill.left + "د" : ""}</span>
       </span>
-      <span class="v" style="display:flex;gap:10px;align-items:center">
-        <span title="الصحة">${num(r.hpPct)}%<small style="color:var(--dim2)"> HP</small></span>
-        <span title="الجوع">${num(r.hgPct)}%<small style="color:var(--dim2)"> HG</small></span>
-        <span style="color:var(--dim2);font-size:10px">${esc(timeAgo(r.last) || "—")}</span>
+      <span class="war-hp">
+        <span class="micro"><i style="width:${Math.max(0, Math.min(100, r.hpPct))}%"></i></span>
+        <span class="micro hg"><i style="width:${Math.max(0, Math.min(100, r.hgPct))}%"></i></span>
+        <small>${num(r.hpPct)}% HP · ${num(r.hgPct)}% HG</small>
       </span>
-    </div>`).join("");
-  body.innerHTML = `<div class="hint" style="margin-bottom:6px">مرتب بالأعلى صحةً · HP = الصحة · HG = الجوع · آخر عمود آخر اتصال</div>${rows}`;
+      <span class="war-hit">${num(r.hits)} ضربة × ${fmtBig(r.perHit)}<br><span style="color:var(--dim2)">${esc(timeAgo(r.last) || "مش معروف")}</span></span>
+      <span class="war-ready">${fmtBig(r.ready)}</span>
+    </div>`;
+  body.innerHTML = `<div class="hint" style="margin:8px 0 4px">الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة، بنفس موديل الحاسبة وباف/ديبف اللاعب دلوقتي. الجوع مش داخل في الرقم.</div>
+    ${rows.map(line).join("")}
+    ${idle.length ? `<div class="war-idle"><b style="font-size:11px;color:var(--dim2)">غايبين:</b>${idle.slice(0, 12).map((r) => `<span class="chipx">${esc(r.name)} · ${r.idleDays === null ? "مفيش اتصال مسجل" : r.idleDays + " يوم"}</span>`).join("")}</div>` : ""}`;
 }
 
 /* ---------------- wire up ------------------------------------------------ */
