@@ -2923,6 +2923,7 @@ function renderBattleLoot() {
       if (!el) return;
       if (!wear || !perHit || !ceiling) { el.textContent = "—"; return; }
       const net = ceiling - (wear / perHit) * 1000;
+      el.setAttribute("dir", "ltr");
       el.textContent = (net >= 0 ? "+" : "") + num(net, 4);
       el.style.color = net >= 0 ? "var(--ok)" : "var(--bad)";
     } catch (_) {}
