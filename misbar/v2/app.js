@@ -126,7 +126,12 @@ async function sendBatch(jobs) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 25000);
   try {
-    const res = await fetch(url, { headers: { accept: "application/json" }, signal: ctl.signal });
+    /* the API key (if the player saved one on this device) travels as a header to
+       the WarEra host only; it is never part of the URL, a log line or an error. */
+    const headers = { accept: "application/json" };
+    const k = apiKey();
+    if (k) headers["x-api-key"] = k;
+    const res = await fetch(url, { headers, signal: ctl.signal });
     noteRate(res);
     rl.winCount += 1;
     state.reqs += 1;
@@ -282,10 +287,12 @@ async function loadPlayer(q) {
         return;
       }
     }
-    const [u, gear] = await Promise.all([
+    const [u, gear, cfg] = await Promise.all([
       trpc("user.getUserById", { userId: id }),
       tryTrpc("inventory.fetchCurrentEquipment", { userId: id }),
+      tryTrpc("gameConfig.getGameConfig"),
     ]);
+    if (cfg) state.config = cfg;
     state.player = u;
     state.gear = gear || {};
     pillRecord(u);
@@ -710,18 +717,28 @@ function skillsCard(u) {
 }
 function gearCard() {
   const gear = state.gear || {};
-  const slots = [["weapon", "السلاح"], ["helmet", "الخوذة"], ["gloves", "الجوانتي"], ["chest", "الصدر"], ["pants", "البنطلون"], ["boots", "الجزمة"]];
+  const slots = [["weapon", "السلاح"], ["helmet", "الخوذة"], ["gloves", "الجوانتي"], ["chest", "الصدر"], ["pants", "البنطالون"], ["boots", "الجزمة"]];
   const have = slots.filter(([k]) => gear[k]);
-  if (!have.length) return `<div class="card"><div class="card-title"><span class="t">الجير المتلبّس</span></div><div class="hint">مفيش جير متلبّس على الحساب ده.</div></div>`;
+  const w = (state.player && state.player.stats && state.player.stats.wealth) || {};
+  const money = Number(w.money || 0);
+  const gearVal = Number(w.equipments || 0) + Number(w.weapons || 0);
+  const head = `<div class="card-title"><span class="t">الفلوس والجير</span><span class="hint">${num(have.length)} من ${num(slots.length)} ملبوس</span></div>
+    <div class="kpis" style="margin-bottom:12px">
+      <div class="kpi"><small>الفلوس</small><b><bdi dir="ltr">${big(money)}</bdi></b><div class="sub">stats.wealth.money</div></div>
+      <div class="kpi"><small>قيمة الجير</small><b><bdi dir="ltr">${big(gearVal)}</bdi></b><div class="sub">equipments + weapons</div></div>
+      <div class="kpi"><small>الجودة الأعلى</small><b>${have.length ? (gearSummary(gear).top ? (RARITY[gearSummary(gear).top] || {}).ar || "—" : "—") : "—"}</b><div class="sub">من rarity القطعة</div></div>
+    </div>`;
+  if (!have.length) return `<div class="card">${head}<div class="hint">مفيش جير متلبّس على الحساب ده.</div></div>`;
   const rows = have.map(([k, label]) => {
     const it = gear[k] || {};
     const sk = Object.entries(it.skills || {}).map(([kk, vv]) => `${SKILL_LABELS[kk] || kk} +${num(vv)}`).join(" · ") || "بدون بونص";
     const cond = it.maxState ? Math.round((Number(it.state || 0) / Number(it.maxState)) * 100) : null;
-    return `<div class="r"><span>${label}</span><b>${esc(it.code || "—")}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></b></div>`;
+    return `<div class="r"><span>${label} ${rarBadge(it.code)}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></span><b>${esc(it.code || "—")}<i>${rarityOf(it.code) || "بدون جودة"}</i></b></div>`;
   }).join("");
   return `<div class="card">
-    <div class="card-title"><span class="t">الجير المتلبّس</span><span class="hint">${num(have.length)} من ${num(slots.length)}</span></div>
+    ${head}
     ${rows}
+    <div class="note" style="margin-top:10px">جودة كل قطعة من <bdi dir="ltr">gameConfig.items[code].rarity</bdi> (common / uncommon / rare / epic / legendary / mythic) = <span class="rar common">أساسي</span> <span class="rar uncommon">أخضر</span> <span class="rar rare">أزرق</span> <span class="rar epic">بنفسجي</span> <span class="rar legendary">دهبي</span> <span class="rar mythic">أحمر</span>، وهي نفس سلّم buildopt (basic / green / blue / purple / gold / red).</div>
   </div>`;
 }
 async function muCountersCard(u) {
@@ -1147,11 +1164,19 @@ async function loadIntelCountry(q) {
     const ids = ((page && page.items) || []).map((x) => x._id);
     const readIds = ids.slice(0, 60);
     const cfg = await cfgP;
-    const docs = (await Promise.all(readIds.map((uid) => tryTrpc("user.getUserById", { userId: uid })))).filter(Boolean);
+    const [docsRaw, gears] = await Promise.all([
+      Promise.all(readIds.map((uid) => tryTrpc("user.getUserById", { userId: uid }))),
+      Promise.all(readIds.map((uid) => tryTrpc("inventory.fetchCurrentEquipment", { userId: uid }))),
+    ]);
+    const gearById = {};
+    readIds.forEach((uid, i) => { gearById[uid] = gears[i]; });
+    const docs = docsRaw.filter(Boolean);
     const rows = docs.map((u) => ({
       ...readyRow(cfg, u),
       weekly: Number((u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value) || 0),
       muId: u.mu || null,
+      money: Number((u.stats && u.stats.wealth && u.stats.wealth.money) || 0),
+      gear: gearById[u._id] || null,
     }));
     const muIds = [...new Set(rows.map((r) => r.muId).filter(Boolean))].slice(0, 12);
     const [mus, actIds] = await Promise.all([
@@ -1207,7 +1232,7 @@ function renderIntelCountry(d) {
     ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز دلوقتي</span></div>
-    <div class="rows">${top.map((r) => `<div class="r"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span><i>L${num(r.level)} · صحة ${num(r.hpPct)}% · ضرر الأسبوع ${big(r.weekly)} · ${ago(r.last)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
+    <div class="rows">${top.map((r) => `<div class="r"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
     <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة (نفس حساب غرفة الحرب)، والحبة والذخيرة والرتبة داخل قيم اللاعب من الـ API. الترتيب بالضرر الجاهز، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
   if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
 }
@@ -1240,13 +1265,21 @@ async function loadIntelBattle(id) {
       items.forEach((it) => entries.push({ side: s, user: it.user, value: Number(it.value || 0), rank: it.rank }));
     });
     const ids = [...new Set(entries.map((e) => e.user))];
-    const docs = await Promise.all(ids.map((uid) => tryTrpc("user.getUserById", { userId: uid })));
+    const [docs, gears] = await Promise.all([
+      Promise.all(ids.map((uid) => tryTrpc("user.getUserById", { userId: uid }))),
+      Promise.all(ids.map((uid) => tryTrpc("inventory.fetchCurrentEquipment", { userId: uid }))),
+    ]);
     const byId = {};
-    ids.forEach((uid, i) => { if (docs[i]) byId[uid] = docs[i]; });
+    const gearById = {};
+    ids.forEach((uid, i) => { if (docs[i]) byId[uid] = docs[i]; gearById[uid] = gears[i]; });
     const rows = entries.map((e) => {
       const u = byId[e.user];
       if (!u) return null;
-      return { ...readyRow(cfg, u), side: e.side, battleDmg: e.value, battleRank: e.rank };
+      return {
+        ...readyRow(cfg, u), side: e.side, battleDmg: e.value, battleRank: e.rank,
+        money: Number((u.stats && u.stats.wealth && u.stats.wealth.money) || 0),
+        gear: gearById[e.user] || null,
+      };
     }).filter(Boolean);
     const muIds = [...new Set([...((b.attacker && b.attacker.muOrders) || []), ...((b.defender && b.defender.muOrders) || [])])].slice(0, 12);
     const mus = await Promise.all(muIds.map((m) => tryTrpc("mu.getById", { muId: m })));
@@ -1312,7 +1345,7 @@ function renderIntelBattle(d) {
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضرر الجاهز</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب</span></div>
-    <div class="rows">${targets.map((x, i) => `<div class="r"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة جاهزة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
+    <div class="rows">${targets.map((x, i) => `<div class="r"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
     <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة لكل لاعب، فالأول في القايمة هو اللي لسه يقدر يضرب أكتر دلوقتي، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز.</div>`;
   if (hint) hint.textContent = `${esc(cName(atkC))} ضد ${esc(cName(defC))}`;
 }
@@ -1326,6 +1359,116 @@ if ($("btnIntelGo")) $("btnIntelGo").addEventListener("click", loadIntel);
 if ($("intelMode")) $("intelMode").addEventListener("change", (e) => intelSwitch(e.target.value));
 if ($("qIntel")) $("qIntel").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadIntel(); } });
 if ($("intelBattle")) $("intelBattle").addEventListener("change", () => { if (intel.mode === "battle") loadIntelBattle($("intelBattle").value); });
+
+/* ---------- جودة الجير + المفتاح + المعاملات ------------------------------
+   الجودة الحقيقية للقطعة في `gameConfig.items[code].rarity` (common / uncommon /
+   rare / epic / legendary / mythic) - مش مستخرجة من اسم الكود. أسماء buildopt
+   لنفس السلّم: basic / green / blue / purple / gold / red. */
+const RARITY = {
+  common: { ar: "أساسي", cls: "common", rank: 0 },
+  uncommon: { ar: "أخضر", cls: "uncommon", rank: 1 },
+  rare: { ar: "أزرق", cls: "rare", rank: 2 },
+  epic: { ar: "بنفسجي", cls: "epic", rank: 3 },
+  legendary: { ar: "دهبي", cls: "legendary", rank: 4 },
+  mythic: { ar: "أحمر", cls: "mythic", rank: 5 },
+};
+function rarityOf(code) {
+  const it = code && state.config && state.config.items && state.config.items[code];
+  return (it && it.rarity) || null;
+}
+function rarBadge(code) {
+  const r = rarityOf(code);
+  if (!r) return "";
+  const m = RARITY[r] || { ar: r, cls: "common" };
+  return `<span class="rar ${m.cls}">${esc(m.ar)}</span>`;
+}
+/* أعلى جودة على اللاعب + عدد قطع كل جودة، من جيره المتلبّس */
+function gearSummary(gear) {
+  const items = Object.values(gear || {}).filter((x) => x && x.code && (x.type === "equipment" || x.type === "weapon"));
+  const list = items.map((x) => rarityOf(x.code)).filter(Boolean);
+  const top = list.slice().sort((a, b) => (RARITY[b] ? RARITY[b].rank : -1) - (RARITY[a] ? RARITY[a].rank : -1))[0] || null;
+  return { n: items.length, top, gold: list.filter((r) => r === "legendary").length, red: list.filter((r) => r === "mythic").length };
+}
+function gearBadge(gear) {
+  const g = gearSummary(gear);
+  if (!g.n) return "";
+  const parts = [];
+  if (g.red) parts.push(`<span class="rar mythic">${num(g.red)} أحمر</span>`);
+  if (g.gold) parts.push(`<span class="rar legendary">${num(g.gold)} دهبي</span>`);
+  if (!parts.length && g.top) parts.push(rarBadge(Object.keys(state.config?.items || {}).find((c) => state.config.items[c].rarity === g.top) || ""));
+  if (!parts.length) parts.push(`<span class="rar common">${num(g.n)} قطعة</span>`);
+  return parts.join("");
+}
+
+/* المفتاح: على الجهاز بس، ومبيتبعتش غير في هيدر لسيرفر وار ايرا */
+const KEY_LS = "misbar.wareraKey";
+function apiKey() { try { return localStorage.getItem(KEY_LS) || ""; } catch (_) { return ""; } }
+function setApiKey(v) {
+  try { if (v) localStorage.setItem(KEY_LS, v); else localStorage.removeItem(KEY_LS); } catch (_) {}
+  clearApiCache();
+}
+
+const TX_LABEL = {
+  trading: "تداول", itemMarket: "سوق", craftItem: "تصنيع", dismantleItem: "تفكيك",
+  openCase: "فتح صندوق", wage: "مرتب", donation: "تبرع", articleTip: "إكرامية مقال",
+  battleLoot: "غنيمة معركة", countryMoneyTransfer: "تحويل دولة", applicationFee: "رسوم",
+};
+
+async function loadTx() {
+  const body = $("txBody");
+  const hint = $("txHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p) { body.innerHTML = '<div class="hint">حمّل لاعب الأول من فوق.</div>'; return; }
+  if (!apiKey()) {
+    body.innerHTML = '<div class="hint">محتاج مفتاح الـ API بتاعك عشان أقرا المعاملات — الصقه فوق واضغط حفظ، وهو بيتخزن على الجهاز ده بس.</div>';
+    if (hint) hint.textContent = "محتاج مفتاح";
+    return;
+  }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بقرا المعاملات…</div>';
+  try {
+    await loadConfig();
+    const page = await trpc("transaction.getPaginatedTransactions", { userId: p._id, limit: 25 });
+    const items = ((page && page.items) || []);
+    if (!items.length) { body.innerHTML = '<div class="hint">السيرفر رجّع مفيش معاملات للحساب ده.</div>'; if (hint) hint.textContent = "0"; return; }
+    const rows = items.map((t) => {
+      const money = Number(t.money || 0);
+      const qty = Number(t.quantity || 0);
+      const when = t.createdAt ? new Date(t.createdAt) : null;
+      const dir = t.buyerId === p._id ? "شراء" : (t.sellerId === p._id ? "بيع" : "");
+      return { t, money, qty, when, dir };
+    });
+    body.innerHTML = `<div class="rows">${rows.map(({ t, money, qty, when, dir }) => {
+      const label = TX_LABEL[t.transactionType] || t.transactionType || "—";
+      const item = t.itemCode ? `${esc(t.itemCode)} ${rarBadge(t.itemCode)}` : "";
+      return `<div class="r"><span>${esc(label)}${dir ? " · " + esc(dir) : ""} ${item}<i>${when ? when.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}${qty ? " · كمية " + num(qty) : ""}</i></span><b><bdi dir="ltr">${num(money, 4)}</bdi><i>فلوس</i></b></div>`;
+    }).join("")}</div>
+    <div class="note" style="margin-top:10px">المعاملات من transaction.getPaginatedTransactions بقراءة واحدة (آخر ${num(rows.length)}). الجودة على كل قطعة من gameConfig.items[code].rarity: <span class="rar legendary">دهبي</span> = legendary و<span class="rar mythic">أحمر</span> = mythic.</div>`;
+    if (hint) hint.textContent = `${num(rows.length)} معاملة`;
+  } catch (e) {
+    const raw = String((e && e.message) || "");
+    body.innerHTML = /token|401|unauthor/i.test(raw)
+      ? '<div class="hint">المفتاح مش مقبول أو مش متسجل — اتأكد منه أو امسحه وجرب تاني.</div>'
+      : `<div class="hint">${esc(humanErr(e))}</div>`;
+    if (hint) hint.textContent = "فشلت القراءة";
+  }
+}
+
+if ($("btnTx")) $("btnTx").addEventListener("click", loadTx);
+if ($("btnKeySave")) $("btnKeySave").addEventListener("click", () => {
+  const v = String(($("qKey") && $("qKey").value) || "").trim();
+  if (!v) return;
+  setApiKey(v);
+  if ($("qKey")) $("qKey").value = "";
+  if ($("txHint")) $("txHint").textContent = "المفتاح اتحفظ على الجهاز";
+  loadTx();
+});
+if ($("btnKeyClear")) $("btnKeyClear").addEventListener("click", () => {
+  setApiKey("");
+  if ($("txHint")) $("txHint").textContent = "المفتاح اتمسح";
+  const body = $("txBody");
+  if (body) body.innerHTML = '<div class="hint">المفتاح اتمسح من الجهاز.</div>';
+});
 
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "intel", "country", "battles", "market", "sim"];
