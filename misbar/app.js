@@ -7,13 +7,13 @@ const API = "https://apidev.warera.io/trpc";
 const state = { player: null, gear: null, config: null, reqs: 0 };
 
 /* ---------- api ---------------------------------------------------------- */
-let tokens = 60, tokensAt = Date.now();
+let tokens = 45, tokensAt = Date.now();
 const queue = [];
 let pumping = false;
 function refill() {
   const now = Date.now();
-  const add = ((now - tokensAt) / 60000) * 70;
-  if (add > 0) { tokens = Math.min(70, tokens + add); tokensAt = now; }
+  const add = ((now - tokensAt) / 60000) * 45;
+  if (add > 0) { tokens = Math.min(45, tokens + add); tokensAt = now; }
 }
 function pump() {
   if (pumping) return;
@@ -1320,11 +1320,22 @@ async function loadRound() {
   } finally { bt.busy = false; }
 }
 
+const nameCache = new Map();
+const userCache = new Map();
 async function namesFor(ids) {
   const map = {};
+  const todo = [];
+  for (const id of ids.slice(0, 10)) {
+    const hit = nameCache.get(id);
+    if (hit) map[id] = hit; else todo.push(id);
+  }
+  ids = todo;
+  if (!ids.length) return map;
   for (const id of ids.slice(0, 10)) {
     const u = await tryTrpc("user.getUserLite", { userId: id });
-    map[id] = (u && u.username) || String(id).slice(-6);
+    const nm = (u && u.username) || String(id).slice(-6);
+    nameCache.set(id, nm);
+    map[id] = nm;
   }
   return map;
 }
@@ -1339,7 +1350,8 @@ async function loadEnemySheet(cfg, b, enemySide) {
     const names = await namesFor(items.map((x) => x.user));
     const rows = [];
     for (const it of items) {
-      const u = await tryTrpc("user.getUserById", { userId: it.user });
+      let u = userCache.get(it.user);
+      if (!u) { u = await tryTrpc("user.getUserById", { userId: it.user }); if (u) userCache.set(it.user, u); }
       const sk = (u && u.skills) || {};
       const hp = Number((sk.health && sk.health.currentBarValue) || 0);
       const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
