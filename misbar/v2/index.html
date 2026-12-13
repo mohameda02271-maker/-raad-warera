@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238b5cf6'/%3E%3C/svg%3E">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="referrer" content="no-referrer" />
@@ -160,6 +161,48 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
   nav.bottom{display:none}
   body{padding-bottom:20px}
 }
+/* ===== presentation pass: hairline sections, one headline number ====== */
+.card{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:20px 2px;margin:0}
+main > .view > .card:first-child{border-top:0;padding-top:6px}
+.card-title{margin-bottom:16px}
+.card-title .t{font-size:11px;letter-spacing:.12em;color:var(--dim2);font-weight:600}
+.card-title .hint{font-size:10.5px}
+.hero{background:transparent;border:0;border-radius:0;padding:0;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.hero:before{display:none}
+.hero .cap{font-size:10.5px;letter-spacing:.1em;color:var(--dim2);margin-bottom:6px}
+.hero .big{font-size:clamp(38px,11vw,64px);line-height:1;letter-spacing:-.02em}
+.hero .big small{font-size:12px;letter-spacing:0;margin-inline-start:8px;color:var(--dim2)}
+.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--line);margin-top:4px}
+.kpi{border:0;background:transparent;padding:12px 12px 0 0;border-radius:0}
+.kpi + .kpi{border-inline-start:1px solid var(--line);padding-inline-start:12px}
+.kpi small{font-size:10px;letter-spacing:.08em}
+.kpi b{font-size:17px}
+.kpi .sub{font-size:10px}
+.rows .r{border-top:1px solid var(--line);padding:9px 0}
+.note{border:0;border-inline-start:2px solid rgba(139,92,246,.6);background:transparent;border-radius:0;padding:2px 12px 2px 0;color:var(--dim2)}
+.skillgrid{border:0;border-radius:0;background:transparent;gap:0}
+.skillgrid > div{background:transparent;border-top:1px solid var(--line);padding:9px 4px}
+.skillgrid .hd{background:transparent;border-top:0;padding-bottom:4px}
+.skillgrid .tot{background:transparent}
+.ready{border-top:1px solid var(--line);padding:9px 2px}
+.segbar{height:6px;margin:14px 0 8px}
+.badge{border:0;padding:0;background:transparent!important}
+.badge.ok{color:var(--ok)} .badge.bad{color:var(--bad)}
+input,select{background:transparent;border:1px solid var(--line)}
+.btn-sec{background:transparent}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi{padding:10px 8px 0 0}.kpi + .kpi{padding-inline-start:8px}}
+/* row layout inside hairline cards + inline meters */
+.card .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+.card .r:first-of-type{border-top:0}
+.card .r span{min-width:0;overflow-wrap:anywhere}
+.card .r span i{display:block;font-style:normal;margin-top:7px}
+.card .r b{font-family:var(--num);font-weight:600;color:var(--ink);text-align:end;margin-inline-start:auto;overflow-wrap:anywhere;font-size:15px}
+.mbar{display:block;width:104px;height:4px;border-radius:999px;background:#1b232c;overflow:hidden}
+.mbar i{display:block;height:100%}
+@media (max-width:400px){.mbar{width:84px}}
+
+.rows .r b i,.card .r b i{display:block;font-style:normal;font-size:10.5px;color:var(--dim2);font-weight:500;margin-top:4px;letter-spacing:0}
+.rows .r{font-size:12.5px}
 </style>
 </head>
 <body>
@@ -210,8 +253,19 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
   </section>
 
   <section class="view" id="view-battles">
-    <div class="card"><div class="card-title"><span class="t">المعارك</span><span class="hint">الشريحة الجاية</span></div>
-      <div class="hint">قلب الجولة وورقة العدو، على نفس المحرك.</div></div>
+    <div class="card">
+      <div class="card-title"><span class="t">الجولة</span><span class="hint" id="roundHint"></span>
+        <button class="btn" id="btnRound" type="button">اقرا الجولة</button></div>
+      <div id="roundBody"><div class="hint">بتقرا نشط معارك دولتك: النقط، والتكت الجاي، واللي ناقص للجولة.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="t">ورقة العدو</span><span class="hint" id="enemyHint"></span></div>
+      <div id="enemyBody"><div class="hint">بتتحمّل مع الجولة: الخصم بضرره وقيمة جيره وحالته.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="t">أعلى الضاربين والغنائم</span><span class="hint" id="topHint"></span></div>
+      <div id="topBody"><div class="hint">بتتحمّل مع الجولة: ترتيب الضرر والغنيمة اللي خدها كل مركز.</div></div>
+    </div>
   </section>
 
   <section class="view" id="view-market">
