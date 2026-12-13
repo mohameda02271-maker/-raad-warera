@@ -425,3 +425,123 @@ $("btnSim").addEventListener("click", runSim);
 $("cFood").addEventListener("change", () => { sim.food = $("cFood").value; if (state.player) runSim(); });
 $("cPill").addEventListener("change", () => { sim.pill = Number($("cPill").value); if (state.player) runSim(); });
 $("cBattle").addEventListener("change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
+
+/* ---------- الدولة: war room --------------------------------------------- */
+const war = { rows: [], country: null, busy: false };
+
+function hpPerHitOf(cfg, u) {
+  const sk = u.skills || {};
+  const armor = Number((sk.armor && (sk.armor.totalAfterSoftCap ?? sk.armor.total)) || 0);
+  const dodge = Number((sk.dodge && (sk.dodge.totalAfterSoftCap ?? sk.dodge.total)) || 0);
+  const base = Number((cfg && cfg.battle && cfg.battle.healthCost) || 10);
+  return Math.max(0.1, base * (1 - armor / (armor + 40)) * (1 - dodge / (dodge + 40)));
+}
+
+function readyRow(cfg, u) {
+  const sk = u.skills || {};
+  const hp = Number((sk.health && sk.health.currentBarValue) || 0);
+  const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
+  const hg = Number((sk.hunger && sk.hunger.currentBarValue) || 0);
+  const hgMax = Number((sk.hunger && (sk.hunger.total || sk.hunger.value)) || 10);
+  const hm = hitModel(u, 0);
+  const hph = hpPerHitOf(cfg, u);
+  const hits = hph > 0 ? Math.floor(hp / hph) : 0;
+  const pill = pillState(u);
+  const last = (u.dates && u.dates.lastConnectionAt) || null;
+  const idleDays = last ? Math.floor((Date.now() - Date.parse(last)) / 86400000) : null;
+  return {
+    id: u._id, name: u.username || String(u._id).slice(-6), level: Number((u.leveling && u.leveling.level) || 0),
+    hp, hpMax, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
+    hg, hgMax, hgPct: hgMax ? Math.round((hg / hgMax) * 100) : 0,
+    pill, last, idleDays, perHit: hm.perHit, hits, ready: hits * hm.perHit,
+  };
+}
+
+async function findCountryId(q) {
+  const query = (q || "").trim();
+  if (!query) throw new Error("اكتب اسم الدولة أو الـ ID.");
+  if (/^[a-f0-9]{24}$/i.test(query)) return query;
+  const all = await tryTrpc("country.getAllCountries");
+  const list = (all && (all.items || all.countries || all)) || [];
+  const hit = (Array.isArray(list) ? list : []).find((c) => String(c.name || "").toLowerCase() === query.toLowerCase())
+    || (Array.isArray(list) ? list : []).find((c) => String(c.name || "").toLowerCase().includes(query.toLowerCase()));
+  if (!hit) throw new Error(`مفيش دولة اسمها "${query}" على سيرفر المطورين.`);
+  return hit._id;
+}
+
+async function loadWar() {
+  const body = $("warBody");
+  const rbody = $("readyBody");
+  const hint = $("warHint");
+  if (!body || war.busy) return;
+  war.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بدور على الدولة…</div>';
+  if (rbody) rbody.innerHTML = '<div class="hint"><span class="loader"></span> بقرا اللاعبين…</div>';
+  try {
+    const cfg = await loadConfig();
+    const id = await findCountryId($("qCountry").value);
+    const country = await tryTrpc("country.getCountryById", { countryId: id });
+    const c = (country && (country.country || country)) || {};
+    war.country = c;
+    const page = await trpc("user.getUsersByCountry", { countryId: id, limit: 24 });
+    const ids = ((page && page.items) || []).map((x) => x._id);
+    war.rows = [];
+    let read = 0;
+    for (const uid of ids) {
+      const u = await tryTrpc("user.getUserById", { userId: uid });
+      if (u) { war.rows.push(readyRow(cfg, u)); read += 1; if (read % 2 === 0) renderWar(); }
+      if (hint) hint.innerHTML = `<span class="loader"></span> قرأ ${read} من ${ids.length}`;
+    }
+    war.rows.sort((a, b) => b.ready - a.ready);
+    renderWar();
+    if (hint) hint.textContent = `${num(war.rows.length)} لاعب · ${esc(c.name || "")}`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
+    if (rbody) rbody.innerHTML = '<div class="hint">—</div>';
+    if (hint) hint.textContent = "";
+  } finally { war.busy = false; }
+}
+
+function renderWar() {
+  const body = $("warBody");
+  const rbody = $("readyBody");
+  const rhint = $("readyHint");
+  if (!body) return;
+  const rows = war.rows;
+  if (!rows.length) { body.innerHTML = '<div class="hint">لسه مفيش لاعبين مقروءين.</div>'; if (rbody) rbody.innerHTML = ""; return; }
+  const total = rows.reduce((t, r) => t + r.ready, 0);
+  const hits = rows.reduce((t, r) => t + r.hits, 0);
+  const buff = rows.filter((r) => r.pill.txt === "باف").length;
+  const deb = rows.filter((r) => r.pill.txt === "ديبف").length;
+  const none = rows.length - buff - deb;
+  const pct = (n) => (rows.length ? (n / rows.length) * 100 : 0);
+  const idle = rows.filter((r) => r.last === null || (r.idleDays !== null && r.idleDays >= 3));
+  body.innerHTML = `
+    <div class="hero">
+      <div>
+        <div class="cap">ضرر جاهز دلوقتي · ${num(rows.length)} لاعب مقروء${war.country && war.country.name ? " · " + esc(war.country.name) : ""}</div>
+        <div class="big">${big(total)}<small>ضرر</small></div>
+        <div class="segbar"><i class="seg-b" style="width:${pct(buff).toFixed(1)}%"></i><i class="seg-d" style="width:${pct(deb).toFixed(1)}%"></i><i class="seg-n" style="width:${pct(none).toFixed(1)}%"></i></div>
+        <div class="segleg"><span><i class="seg-b"></i>باف <b class="mono">${num(buff)}</b></span><span><i class="seg-d"></i>ديبف <b class="mono">${num(deb)}</b></span><span><i class="seg-n"></i>بدون <b class="mono">${num(none)}</b></span></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><small>ضربات متاحة</small><b>${num(hits)}</b><div class="sub">من الصحة الحالية</div></div>
+        <div class="kpi"><small>متوسط الضربة</small><b>${big(hits > 0 ? total / hits : 0)}</b><div class="sub">من قيم الـ API</div></div>
+        <div class="kpi"><small>غايبين 3 أيام+</small><b>${num(idle.length)}</b><div class="sub">آخر اتصال من الـ API</div></div>
+      </div>
+    </div>`;
+  if (rbody) {
+    rbody.innerHTML = `<div class="hint" style="margin-bottom:6px">الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة، والحبة داخل قيم اللاعب من الـ API.</div>
+      ${rows.map((r, i) => `<div class="ready">
+        <span class="pos">${i + 1}</span>
+        <span class="nm"><span class="n">${esc(r.name)}</span><span class="pos">L${r.level}</span><span class="badge ${r.pill.cls}">${r.pill.txt}${r.pill.mins ? " " + r.pill.mins + "د" : ""}</span></span>
+        <span class="hpc"><span class="micro"><i style="width:${Math.max(0, Math.min(100, r.hpPct))}%"></i></span><span class="micro hg"><i style="width:${Math.max(0, Math.min(100, r.hgPct))}%"></i></span><small>${num(r.hpPct)}% · ${num(r.hgPct)}%</small></span>
+        <span class="hit">${num(r.hits)} ضربة × ${big(r.perHit)}<br><span style="color:var(--dim2)">${ago(r.last)}</span></span>
+        <span class="rdy">${big(r.ready)}</span>
+      </div>`).join("")}`;
+    if (rhint) rhint.innerHTML = `<b class="mono">${num(rows.length)}</b> لاعب · ${big(total)}`;
+  }
+}
+
+$("btnWar").addEventListener("click", loadWar);
+$("qCountry").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadWar(); } });
