@@ -191,6 +191,15 @@ function humanErr(e) {
   return "القراءة فشلت، جرب تاني.";
 }
 
+/* real item artwork: media.warera.io serves one PNG per tradable item code.
+   No icon exists for a code that 404s, so the <img> hides itself instead of
+   showing a broken image, and no substitute is drawn in its place. */
+const ITEM_ICON = (code) => `https://media.warera.io/images/items/${String(code || "")}.png`;
+function itemIcon(code, label) {
+  if (!code) return "";
+  return `<img class="ic" src="${ITEM_ICON(code)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">${label || ""}`;
+}
+
 function num(v, d) { const n = Number(v); return isFinite(n) ? n.toLocaleString("en-GB", { maximumFractionDigits: d == null ? 0 : d }) : "—"; }
 function big(v) {
   const n = Number(v);
@@ -492,7 +501,7 @@ async function loadMarket() {
     if (!rows.length) { body.innerHTML = '<div class="hint">مفيش أسعار راجعة من السيرفر دلوقتي.</div>'; return; }
     body.innerHTML = `<div class="rows">${rows.map((r) => {
       const tone = r.gap > 0.5 ? "var(--bad)" : r.gap < -0.5 ? "var(--ok)" : "var(--dim2)";
-      return `<div class="r"><span>${esc(r.label)}</span><b><bdi dir="ltr">${num(r.now, 4)}</bdi><i>متوسط ${r.n} يوم ${r.avg != null ? num(r.avg, 4) : "—"} · <bdi dir="ltr" style="color:${tone}">${r.gap >= 0 ? "+" : ""}${r.gap.toFixed(1)}%</bdi></i></b></div>`;
+      return `<div class="r"><span>${itemIcon(r.code, esc(r.label))}</span><b><bdi dir="ltr">${num(r.now, 4)}</bdi><i>متوسط ${r.n} يوم ${r.avg != null ? num(r.avg, 4) : "—"} · <bdi dir="ltr" style="color:${tone}">${r.gap >= 0 ? "+" : ""}${r.gap.toFixed(1)}%</bdi></i></b></div>`;
     }).join("")}</div>
     <div class="note" style="margin-top:10px">السعر الحالي من دفتر التداول في الـ API، والمتوسط من متوسطات الأيام اللي رجعها السيرفر.</div>`;
     if (hint) hint.textContent = `${rows.length} سلعة · ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
@@ -541,7 +550,7 @@ async function loadBest() {
         <div>
           <div class="cap">أعلى صافي ربح لكل نقطة إنتاج</div>
           <div class="big"><bdi dir="ltr">${num(best.perPP, 3)}</bdi><small>لكل نقطة</small></div>
-          <div class="hint" style="margin-top:8px">${esc(best.code)} · سعره <bdi dir="ltr">${num(best.price, 4)}</bdi> · مواد <bdi dir="ltr">${num(best.cost, 4)}</bdi> · ${num(best.pp)} نقطة للوحدة</div>
+          <div class="hint" style="margin-top:8px">${itemIcon(best.code, esc(best.code))} · سعره <bdi dir="ltr">${num(best.price, 4)}</bdi> · مواد <bdi dir="ltr">${num(best.cost, 4)}</bdi> · ${num(best.pp)} نقطة للوحدة</div>
         </div>
       </div>
       <div class="kpis" style="margin-top:14px">
@@ -549,7 +558,7 @@ async function loadBest() {
         <div class="kpi"><small>منتجات مقارنة</small><b>${num(rows.length)}</b><div class="sub">بسعر ووصفة</div></div>
         <div class="kpi"><small>صافي الوحدة</small><b><bdi dir="ltr">${num(best.net, 3)}</bdi></b><div class="sub">سعر − مواد</div></div>
       </div>
-      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${esc(r.code)}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
+      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${itemIcon(r.code, esc(r.code))}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
       <div class="note" style="margin-top:12px">الصافي = سعر السوق − تكلفة المواد الخام بأسعار السوق نفسها، والوصفة من إعدادات الإنتاج في الـ API.</div>`;
     if (hint) hint.textContent = `أساس السعر: السوق الحالي`;
   } catch (e) {
