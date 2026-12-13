@@ -393,9 +393,14 @@ async function runSim() {
         </div>
       </div>
       <div class="rows" style="margin-top:12px">
-        ${row("وزّع النقط", DMG.map((n) => `${SKILL_AR[n]} ${num(current[n])} <span style="color:var(--dim2)">(${num(lvl(cfg, n, current[n]).totalCost)} نقطة)</span>`).join(" · "))}
-        ${row("أقوى توزيع لقّيته", best ? `${DMG.map((n) => `${SKILL_AR[n]} ${num(best.lv[n])}`).join(" · ")} (${num(best.pts)} نقطة) → ${big(best.perHit)} متوسط ضربة` : "مش متاح")}
+        ${row("أقوى توزيع لقّيته", best ? `${big(best.perHit)} متوسط ضربة · ${num(best.pts)} نقطة من ${num(b.total)}` : "مش متاح")}
         ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo || "متلبّسة")} · +${num(ammoPct)}% هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}`)}
+      </div>
+      <div class="hint" style="margin:12px 0 4px">توزيع النقط: كل مهارة بمستواها دلوقتي، ومستواها في الخطة، ونقطها من جدول السيرفر</div>
+      <div class="skillgrid">
+        <div class="hd">المهارة</div><div class="hd" style="text-align:center">دلوقتي</div><div class="hd" style="text-align:center">الخطة</div><div class="hd" style="text-align:center">نقط الخطة</div>
+        ${DMG.map((n) => `<div class="nm">${SKILL_AR[n]}</div><div class="vl">${num(current[n])}</div><div class="vl">${best ? num(best.lv[n]) : "—"}</div><div class="pt">${best ? num(lvl(cfg, n, best.lv[n]).totalCost) : "—"}</div>`).join("")}
+        <div class="tot nm">المجموع</div><div class="tot vl">${num(cur.pts)}</div><div class="tot vl">${best ? num(best.pts) : "—"}</div><div class="tot pt">${best ? num(best.pts) : "—"}</div>
       </div>
       <div class="hint" style="margin:12px 0 4px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
       ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(r.code)} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
