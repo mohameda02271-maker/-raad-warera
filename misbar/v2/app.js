@@ -1210,6 +1210,7 @@ function renderIntelCountry(d) {
   const buff = rows.filter((r) => r.pill.txt === "باف").length;
   const idle = rows.filter((r) => r.last === null || (r.idleDays !== null && r.idleDays >= 3)).length;
   const top = [...rows].sort((a, b) => b.ready - a.ready).slice(0, 10);
+  rows.forEach((r) => intelRemember(r.id, { name: r.name, level: r.level, money: r.money, gear: r.gear, hpPct: r.hpPct, country: c._id }));
   const muRows = mus.map((m) => {
     const rk = (m.rankings && m.rankings.muWeeklyDamages) || {};
     const inside = rows.filter((r) => r.muId === m._id);
@@ -1241,7 +1242,7 @@ function renderIntelCountry(d) {
     ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز دلوقتي</span></div>
-    <div class="rows">${top.map((r) => `<div class="r"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
+    <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
     <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة (نفس حساب غرفة الحرب)، والحبة والذخيرة والرتبة داخل قيم اللاعب من الـ API. الترتيب بالضرر الجاهز، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
   if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
 }
@@ -1327,6 +1328,7 @@ function renderIntelBattle(d) {
     flip = { gap, perPoint, dmgNeeded, myPerHit, hits: myPerHit > 0 && dmgNeeded > 0 ? Math.ceil(dmgNeeded / myPerHit) : 0 };
   }
   const sideTag = (s) => (s === "attacker" ? "مهاجم" : "مدافع");
+  rows.forEach((x) => intelRemember(x.id, { name: x.name, level: x.level, money: x.money, gear: x.gear, hpPct: x.hpPct, country: x.side === "attacker" ? atkC : defC }));
   const roundNo = Number((b.currentRound && b.currentRound.number) || 0) || (Array.isArray(b.roundsHistory) ? b.roundsHistory.length + 1 : 1);
   const muRows = mus.map((m) => {
     const rk = (m.rankings && m.rankings.muWeeklyDamages) || {};
@@ -1354,7 +1356,7 @@ function renderIntelBattle(d) {
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضرر الجاهز</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب</span></div>
-    <div class="rows">${targets.map((x, i) => `<div class="r"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
+    <div class="rows">${targets.map((x, i) => `<div class="r" data-econ="${esc(x.id)}" data-econ-name="${esc(x.name)}" style="cursor:pointer"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
     <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة لكل لاعب، فالأول في القايمة هو اللي لسه يقدر يضرب أكتر دلوقتي، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز.</div>`;
   if (hint) hint.textContent = `${esc(cName(atkC))} ضد ${esc(cName(defC))}`;
 }
@@ -1477,6 +1479,96 @@ if ($("btnKeyClear")) $("btnKeyClear").addEventListener("click", () => {
   if ($("txHint")) $("txHint").textContent = "المفتاح اتمسح";
   const body = $("txBody");
   if (body) body.innerHTML = '<div class="hint">المفتاح اتمسح من الجهاز.</div>';
+});
+
+/* ---------- اقتصاد اللاعب: الأجزاء العلنية اللي متاحة فعلًا ----------------
+   مفيش سجل معاملات لأي لاعب غير صاحبه (transaction.getPaginatedTransactions
+   بيرفض من غير مفتاح صاحبه)، فالكارت ده بيعرض بس اللي السيرفر بينشره:
+   أوامره المفتوحة، غنائمه من كل معركة قاتل فيها، وظهوره في سجل الهدايا والسحوبات. */
+const econP = { id: null, busy: false };
+
+function intelRemember(id, info) {
+  intel.players = intel.players || {};
+  intel.players[id] = { ...(intel.players[id] || {}), ...info };
+}
+
+async function loadPlayerEconomy(id, name) {
+  const card = $("econCard");
+  const body = $("econBody");
+  const hint = $("econHint");
+  if (!card || !body || econP.busy) return;
+  econP.busy = true;
+  econP.id = id;
+  const info = (intel.players && intel.players[id]) || {};
+  const label = info.name || name || String(id).slice(-6);
+  card.style.display = "";
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بجمع اللي السيرفر بينشره عن اللاعب…</div>';
+  if (hint) hint.textContent = label;
+  card.scrollIntoView({ block: "start", behavior: "smooth" });
+  try {
+    const country = info.country || null;
+    const [orders, gifts, giveaways, battles] = await Promise.all([
+      tryTrpc("tradingOrder.getPublicOrdersByOwner", { userId: id }),
+      tryTrpc("assetSale.getLastSkinGifts"),
+      tryTrpc("giveaway.getManyPaginated", { limit: 50 }),
+      country ? tryTrpc("battle.getBattles", { countryId: country, isActive: false, limit: 12 }) : null,
+    ]);
+    const list = ((battles && battles.items) || []).filter((b) => b && b.isActive === false);
+    const loots = await Promise.all(list.map((b) => tryTrpc("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: id })));
+    const lootRows = [];
+    list.forEach((b, i) => {
+      const s = loots[i];
+      if (!s) return;
+      lootRows.push({
+        b,
+        dmg: Number(s.totalDmg || 0),
+        hits: Number(s.hits || 0),
+        c1: Number(s.case1Count || 0),
+        c2: Number(s.case2Count || 0),
+        bounty: Number(s.totalMoneyFromBounty || 0),
+        contract: Number(s.totalMoneyFromContract || 0),
+        loot: (s.poolLoot || []).length,
+      });
+    });
+    const buy = ((orders && orders.buyOrders) || []);
+    const sell = ((orders && orders.sellOrders) || []);
+    const giftRows = (Array.isArray(gifts) ? gifts : []).filter((g) => g && (g.buyer === id || g.giftedTo === id));
+    const gvRows = ((giveaways && giveaways.items) || []).filter((g) => (g.participants || []).includes(id));
+
+    const orderRows = [...buy.map((o) => ({ ...o, side: "شراء" })), ...sell.map((o) => ({ ...o, side: "بيع" }))];
+    const slice = (title, note, rowsHtml, empty) => `
+      <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${title}</span><span class="hint">${note}</span></div>
+      ${rowsHtml || `<div class="hint">مفيش — ${empty}</div>`}`;
+
+    body.innerHTML = `
+      <div class="hero" style="padding:0">
+        <div>
+          <div class="cap">${esc(label)} · ${info.level ? "L" + num(info.level) : ""} · ${esc(cName(country))}</div>
+          <div class="big"><bdi dir="ltr">${big(info.money || 0)}</bdi><small>فلوس</small></div>
+          <div class="hint" style="margin-top:8px">${info.gear ? gearBadge(info.gear) : ""} ${info.hpPct != null ? "· صحة " + num(info.hpPct) + "%" : ""}</div>
+        </div>
+      </div>
+      <div class="note" style="margin-top:12px"><b>اقرا ده الأول:</b> دي أجزاء علنية من اقتصاد اللاعب، مش سجل معاملات. سجل المعاملات نفسه مش متاح لأي لاعب غير صاحبه — الـ API بيرفضه من غير مفتاح صاحبه، ومفيش نسخة علنية منه.</div>
+      ${slice("أوامره المفتوحة دلوقتي", "tradingOrder.getPublicOrdersByOwner", orderRows.length ? `<div class="rows">${orderRows.map((o) => `<div class="r"><span>${itemIcon(o.itemCode, esc(o.itemCode))} <span class="badge">${esc(o.side)}</span><i>${num(o.quantity)} × ${num(o.price, 4)} · ${o.offerAt ? new Date(o.offerAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}</i></span><b><bdi dir="ltr">${num(Number(o.quantity || 0) * Number(o.price || 0), 3)}</bdi><i>إجمالي</i></b></div>`).join("")}</div>` : "", "مفيش أوامر مفتوحة على السوق دلوقتي")}
+      ${slice("غنائمه من المعارك", "battleLootSummary لكل معركة قاتل فيها", lootRows.length ? `<div class="rows">${lootRows.map((r) => `<div class="r"><span>${cChip(r.b.attacker && r.b.attacker.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(r.b.defender && r.b.defender.country)}<i>${r.b.endedAt ? new Date(r.b.endedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"} · ${big(r.dmg)} ضرر · ${num(r.hits)} ضربة · ${num(r.c1)} case1${r.c2 ? " · " + num(r.c2) + " case2" : ""}${r.loot ? " · " + num(r.loot) + " غنيمة" : ""}</i></span><b><bdi dir="ltr">${num(r.bounty + r.contract, 3)}</bdi><i>فلوس (bounty ${num(r.bounty, 2)} + عقد ${num(r.contract, 2)})</i></b></div>`).join("")}</div>` : "", "مفيش معركة منتهية ليه في آخر ١٢ معركة للدولة، أو مش ظاهر في ترتيبها")}
+      ${slice("ظهر في سجل الهدايا والسحوبات", "assetSale.getLastSkinGifts · giveaway.getManyPaginated", (giftRows.length || gvRows.length) ? `<div class="rows">
+        ${giftRows.map((g) => `<div class="r"><span>هدية سكين${g.giftedTo === id ? " · اتبعتت له" : ""}${g.buyer === id ? " · اشتراها" : ""}<i>${(g.skins || []).map((s) => esc(s.key)).join(" · ")} · ${g.createdAt ? new Date(g.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}</i></span><b>—<i>سكين</i></b></div>`).join("")}
+        ${gvRows.map((g) => `<div class="r"><span>سحب (giveaway)<i>${num((g.participants || []).length)} مشارك · جوايز ${esc(Object.keys(g.prize || {}).join(" · ") || "—")}</i></span><b>—<i>مشارك</i></b></div>`).join("")}
+      </div>` : "", "مش ظاهر في آخر هدايا ولا سحوبات")}
+      <div class="note" style="margin-top:14px"><b>اللي مش موجود ومش هيتعرف:</b> الصناعة، سجل البيع، الرواتب، فتح الصناديق، والتحويلات — مفيش أي procedure علني بيرجّعها لأي لاعب غير صاحبه، فمش بنخمنها.</div>`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { econP.busy = false; }
+}
+
+if ($("btnEconClose")) $("btnEconClose").addEventListener("click", () => {
+  const card = $("econCard");
+  if (card) card.style.display = "none";
+});
+if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
+  const el = e.target.closest("[data-econ]");
+  if (!el) return;
+  loadPlayerEconomy(el.dataset.econ, el.dataset.econName || "");
 });
 
 /* ---------- nav ---------------------------------------------------------- */
