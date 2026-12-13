@@ -10,13 +10,14 @@ Verified against the live Dev API (`https://apidev.warera.io/trpc`) and the live
 
 ## tRPC endpoints the page calls
 All are GET with `?input=<urlencoded JSON>`; `?input` is omitted for void procedures.
+Same-tick calls are sent together as one batch (see "Data layer" below).
 
 | path | input | returns / notes |
 |---|---|---|
 | `user.getUserById` | `{userId}` | full player doc: `skills.*` (value/total/equipment/overflow/militaryRankPercent/ammoPercent/buffsPercent/currentBarValue/hourlyBarRegen), `leveling` (level/totalXp/prestigeLevel), `stats.wealth`, `rankings.{userDamages,weeklyUserDamages,userBounty}`, `dates.lastConnectionAt/lastSkillsResetAt`, `militaryRank`, `mu`, `country`, `createdAt`. 404 "Users not found." for an unknown id. |
-| `user.getUserLite` | `{userId}` | small profile (username, country). **Rate-limited: 429 when called in bursts** (see below). |
-| `user.getUsersByCountry` | `{countryId, limit}` | page of `{items:[{_id}]}` — ids only, no names. |
-| `search.searchUsers` | `{searchText, limit}` | plain JSON array of **user id strings** (not objects), e.g. `["6ae38e5cc65b1d0f6aadb439"]`. Empty array when nothing matches. This is what the name field relies on: 1 id → load it, >1 → picker. |
+| `user.getUserLite` | `{userId}` | small profile (username, country). Batching and the 120 s cache keep the burst that used to return 429 out of the picture. |
+| `user.getUsersByCountry` | `{countryId, limit, cursor}` | page of `{items:[{_id}]}` — ids only, no names. |
+| `search.searchUsers` | `{searchText}` | plain JSON array of **user id strings** (not objects), e.g. `["6ae38e5cc65b1d0f6aadb439"]`. Empty array when nothing matches. This is what the name field relies on: 1 id → load it, >1 → picker. |
 | `inventory.fetchCurrentEquipment` | `{userId}` | equipped items by slot (`weapon/helmet/gloves/chest/pants/boots`) with `code`, `skills`, `state`, `maxState`. |
 | `gameConfig.getGameConfig` | none | `skills.<name>.levels` (cumulative `totalCost`), `battle.{pointsToWinRound,healthCost,roundsToWin}`, `items.<code>.{productionPoints,productionNeeds,flatStats,isTradable}`. |
 | `gameStat.getPpMoneyValue` | none | number, money value of one production point (≈0.3902). |
@@ -40,16 +41,43 @@ All are GET with `?input=<urlencoded JSON>`; `?input` is omitted for void proced
 
 Things the Dev API does **not** expose (checked by probing, not assumed): any pill/buff history (`pill.*`, `user.getPills`, `booster.*` → 404; the game client only has the `user.consumeBuff` mutation and `items.cocain.flatStats.buffDurationHours`), any per-user battle list (`battle.getUserBattles`, `user.getBattles` → 404), and a skill-reset cooldown.
 
-## Rate limit
-- `user.getUserLite` returns **429** when the page fires the enemy sheet / rankings in a burst.
-- The page keeps its own token bucket at **45 requests/minute** (burst 45) and caches player names (`nameCache`) and player docs (`userCache`) in memory for the session.
-- Do not raise the bucket back to 70/min: that produced visible 429s in the console.
+## Data layer (batched reads)
+- One HTTP request per tick of same-tick calls. A batch is
+  `GET /trpc/a,b?batch=1&input={"0":{...},"1":{...}}` and answers one array of
+  `{result:{data}}` / `{error:{...}}` in call order; the server counts it as ONE request.
+  A single call stays `/trpc/a?input=...`.
+- Void-input procedures (`gameConfig.getGameConfig`, `gameStat.getPpMoneyValue`,
+  `country.getAllCountries`, `region.getRegionsObject`, `itemTrading.getPrices`) must be
+  sent with NO input key: the server answers 400 "Expected void, received object" otherwise.
+  A void procedure inside a batch works (verified with a 3-procedure batch).
+- Pacing follows the server's own headers, not a fixed bucket: `ratelimit-limit: 100`,
+  `ratelimit-policy: 100;w=60`, `ratelimit-remaining`, `ratelimit-reset` (seconds).
+  On 429/503 the layer waits out `retry-after` / `ratelimit-reset` and retries once.
+- Per-procedure response cache above the client (short TTLs: config/countries/regions 10 min,
+  prices 60 s, player docs 30 s, MU/war/company 1-2 min). Explicit reloads clear it
+  (`clearApiCache()` in loadPlayer, the معركة/السوق/المحاكاة buttons).
+- In-flight de-duplication by procedure+input, so two tabs asking for the same doc share a call.
+- Reference: `@wareraprojects/api` 0.5.0 (tRPC client, batching, rate-limit headers) and
+  https://warera.realmarijn.nl/api-explorer. Measured with the page on the Dev server:
+  a full sweep of all five tabs is ~18 HTTP requests for ~115 procedure calls
+  (the old one-request-per-call build needed 108+ and did not finish the country tab in 25 s).
 
-## Pills calendar (local only, on purpose)
-- `localStorage` key: `misbar.pills.<playerId>` → `{"YYYY-MM-DD": {seen, pilled, buffPercent, buffEnd, reads, readAt}}`.
-- One entry per day; repeated loads that day only increment `reads`. `pilled` stays true once an active buff was seen that day.
-- `pilled` is written from `skills.attack.buffsPercent > 0` or a future `buffEndAt` at the moment of the read. A snapshot without a buff means "no buff observed at that moment", **not** "no pill taken today" — the block says this in words.
-- It is deliberately local-only. An earlier version published a daily `pills.json` on the public site; that file and the wake that wrote it were removed, and the URLs 404. **Do not reintroduce any public file that records a player's buff/pill state.**
+## Pills calendar
+- **Current state comes from the API, always**: `buffs.buffCodes` / `buffs.buffEndAt` /
+  `buffs.debuffCodes` / `buffs.debuffEndAt` on `user.getUserById`, percentages from
+  `skills.attack.buffsPercent` / `debuffsPercent`. The block renders that on every load with a
+  live countdown, so it works on a browser with empty storage. (The old code read
+  `u.buffEndAt` / `u.dates.buffEndAt`, which do not exist, so the end time never showed.)
+- `buffs` is `{}` when nothing is running, so "no buff" is a real API answer, not a failed read.
+- **There is no pill/buff history in the API.** No buff/pill procedure exists in the SDK's 149
+  procedures or the explorer (only the current-state fields above), and
+  `transaction.getPaginatedTransactions` answers 401 "API token required" without a key and has
+  no buff/pill transaction type. The calendar can only record forward.
+- History stays local on purpose: `localStorage` key `misbar.pills.<playerId>` →
+  `{"YYYY-MM-DD": {seen, pilled, buffPercent, buffEnd, reads, readAt}}`, one entry per day,
+  repeated loads only increment `reads`. A snapshot without a buff means "no buff observed at
+  that moment", **not** "no pill taken today" — the block says so in words.
+- Do not reintroduce any public file that records a player's buff/pill state.
 
 ## Build/simulation basis
 - The build plan and hit model are derived from the API's own skill tables (`gameConfig`), the player's skill totals, `battle.healthCost` and market prices. The obfuscated `buildopt` worker is the starting point for the simulation logic; its code is not shipped and is not credited publicly (public credit is the official WarEra API).
@@ -57,6 +85,29 @@ Things the Dev API does **not** expose (checked by probing, not assumed): any pi
 - The page is Dev-server only. Its health/league/population numbers differ from the main game by design and must not be "fixed".
 
 ## Do not touch
-- `/misbar/v1/` — previous full build, kept as the rollback path.
+- `/misbar/v1/` — previous full build, kept as the rollback path. `misbar/` and `misbar/v2/` are the same two files and must stay identical.
 - No secrets in the repo, no account use, no game actions: the page is read-only.
 - The page never prints raw API responses; every failure goes through one Arabic message.
+
+## Contract facts corrected against the SDK / explorer / live Dev API
+- `battle.getBattles` does accept `countryId` (undocumented in the explorer, verified live: 100 of
+  100 rows involve that country). It also accepts `isActive`, `limit` (1-100), `cursor`.
+  **Without `isActive` it returns active and finished battles together** (a `countryId, limit: 60`
+  call returned 60 rows of which 2 were active). The wars card counts `battles` from that mixed
+  list while labelling them "معركة جارية" — left as is because changing the filter changes the
+  displayed count; it needs his OK.
+- `search.searchUsers` takes `searchText` only. An extra `limit` is accepted and ignored
+  (identical results with and without it).
+- `company.getCompanies` takes `{userId, perPage, cursor}` and returns `{items: [companyIds]}`.
+- `company.getById` answers the company document.
+- `user.getUsersByCountry` takes `{countryId, limit, cursor}`; items carry only `_id, createdAt`.
+- `battleRanking.getRanking` takes `{battleId?, roundId?, warId?, dataType, type, side, limit?}`;
+  `limit` is honoured (6 -> 6 rows, 50 -> all 9 on a small battle).
+- `battleLootSummary.getByBattleAndUser` answers a document for a **running** battle the player
+  fought in (verified); it 404s when there is no summary for that player and battle.
+- `rankingSnapshot.getHistory` needs `entityId, rankingType, range` (7d/30d/90d/1y); `userBounty`
+  works.
+- `itemTrading.getItemTrading` 404s for a code with no trading record (`toolbox`).
+- `tradingOrder.getTopOrdersPerItemCode({itemCodes, limit})` is a real bulk endpoint, but it
+  returns order-book sides, not the 30-day averages السوق shows today, so it is not a
+  like-for-like swap. The market tab already reads prices + 10 item histories in ONE request.

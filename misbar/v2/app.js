@@ -258,7 +258,8 @@ async function loadPlayer(q) {
     let id = String(q || "").trim();
     if (!id) { body.innerHTML = '<div class="hint">اكتب اسم اللاعب أو الـ ID بتاعه.</div>'; return; }
     if (!/^[a-f0-9]{24}$/i.test(id)) {
-      const found = await tryTrpc("search.searchUsers", { searchText: id, limit: 8 });
+      /* searchUsers takes searchText only (an extra limit is accepted but ignored) */
+      const found = await tryTrpc("search.searchUsers", { searchText: id });
       const list = Array.isArray(found) ? found : ((found && (found.items || found.users)) || []);
       const ids = list.map((x) => (typeof x === "string" ? x : x && (x._id || x.id || x.userId))).filter(Boolean);
       if (!ids.length) { body.innerHTML = `<div class="hint">مفيش لاعب اسمه "${esc(id)}" على سيرفر المطورين.</div>`; return; }
