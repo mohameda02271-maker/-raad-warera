@@ -217,6 +217,9 @@ input,select{background:transparent;border:1px solid var(--line)}
 
 .xbtn{background:transparent;border:0;color:var(--dim2);font-size:15px;line-height:1;padding:0 0 0 8px;cursor:pointer}
 .btn-sec{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:6px 10px;font-size:11px;cursor:pointer}
+
+.flag{width:15px;height:11px;object-fit:cover;border-radius:2px;vertical-align:-1px;margin-inline-end:5px}
+.cchip{display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -272,6 +275,14 @@ input,select{background:transparent;border:1px solid var(--line)}
       <div class="card">
       <div class="card-title"><span class="t">دوري الوحدة</span><span class="hint" id="leagueHint"></span></div>
       <div id="leagueBody"><div class="hint">بيقرا دوري الوحدات الأسبوعي من الـ API.</div></div>
+    </div>
+      <div class="card">
+      <div class="card-title"><span class="t">الحروب والمعاهدات</span><span class="hint" id="warsHint"></span></div>
+      <div id="warsBody"><div class="hint">بيقرا معارك الدولة ويجمعها على الحرب.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="t">أقوى وحدات الدولة</span><span class="hint" id="musHint"></span></div>
+      <div id="musBody"><div class="hint">بيرتب الوحدات بضرر الأسبوع من الـ API.</div></div>
     </div>
   </section>
 
