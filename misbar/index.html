@@ -3012,11 +3012,14 @@ async function loadBest() {
   const hint = $("bestHint");
   if (!body) return;
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيقارن المنتجات…</div>';
-  const [cfg, prices, ppRaw] = await Promise.all([
-    getConfig().catch(() => null),
-    trpcTry("itemTrading.getPrices"),
-    trpcTry("gameStat.getPpMoneyValue"),
-  ]);
+  const [cfg, ppRaw] = await Promise.all([getConfig().catch(() => null), trpcTry("gameStat.getPpMoneyValue")]);
+  let prices = await trpcTry("itemTrading.getPrices");
+  if (!prices) { await new Promise((r) => setTimeout(r, 1200)); prices = await trpcTry("itemTrading.getPrices"); }
+  if (!prices) {
+    body.innerHTML = '<div class="hint">مقدرناش نقرا أسعار السوق دلوقتي (السيرفر رافض القراءة). جرّب «تحديث» بعد لحظة.</div>';
+    if (hint) hint.textContent = "";
+    return;
+  }
   const items = (cfg && cfg.items) || {};
   const ppVal = typeof ppRaw === "number" ? ppRaw : 0;
   const rows = [];
@@ -3028,7 +3031,7 @@ async function loadBest() {
   }
   rows.sort((a, b) => b.perPP - a.perPP);
   if (!rows.length) {
-    body.innerHTML = '<div class="hint">مفيش منتج عنده سعر ونقطة إنتاج في نفس الوقت على السيرفر.</div>';
+    body.innerHTML = '<div class="hint">لسه مقدرتش أطابق أسعار السوق مع نقاط الإنتاج — القراءة رجعت من غير أرقام. مش معناها إن مفيش منتجات؛ معناها إن المطابقة محتاجة تتصلح.</div>';
     if (hint) hint.textContent = "";
     return;
   }
