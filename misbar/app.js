@@ -1091,8 +1091,244 @@ async function loadLootCeiling() {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
+/* ---------- استخبارات: من بره لجوه ----------------------------------------
+   كل رقم هنا من الـ API: الضرر الجاهز = (صحة اللاعب ÷ صحة الضربة) × متوسط
+   ضربته، بنفس حساب غرفة الحرب. النقط والتكت من قراءة الجولة الحية، وهدف
+   الجولة من إعدادات المعركة. مفيش مقياس مخترع: لو حاجة مش قابلة للحساب
+   من الـ API بنكتب إنها ناقصة بدل ما نحط رقم. */
+const intel = { mode: "country", busy: false, battles: null };
+
+function intelSwitch(mode) {
+  intel.mode = mode === "battle" ? "battle" : "country";
+  const cw = $("intelCountryWrap"), bw = $("intelBattleWrap");
+  if (cw) cw.style.display = intel.mode === "country" ? "" : "none";
+  if (bw) bw.style.display = intel.mode === "battle" ? "" : "none";
+  if (intel.mode === "battle" && !intel.battles) fillIntelBattles();
+}
+
+async function fillIntelBattles() {
+  const sel = $("intelBattle");
+  if (!sel) return;
+  try {
+    const [, list] = await Promise.all([
+      loadCountries(),
+      tryTrpc("battle.getBattles", { isActive: true, limit: 100 }),
+    ]);
+    const items = ((list && list.items) || []).filter((b) => b && b.isActive !== false);
+    const dmg = (b, s) => Number((b && b[s] && b[s].damages) || 0);
+    items.sort((a, b) => (dmg(b, "attacker") + dmg(b, "defender")) - (dmg(a, "attacker") + dmg(a, "defender")));
+    intel.battles = items;
+    sel.innerHTML = items.slice(0, 40).map((b) => `<option value="${esc(b._id)}">${esc(cName(b.attacker && b.attacker.country))} ضد ${esc(cName(b.defender && b.defender.country))} · ${big(dmg(b, "attacker") + dmg(b, "defender"))}</option>`).join("")
+      || '<option value="">مفيش معارك جارية</option>';
+    const mine = state.player && state.player.country;
+    if (mine) {
+      const own = items.find((b) => (b.attacker && b.attacker.country === mine) || (b.defender && b.defender.country === mine));
+      if (own) sel.value = own._id;
+    }
+  } catch (_) {
+    sel.innerHTML = '<option value="">مقدرتش أقرا المعارك</option>';
+  }
+}
+
+async function loadIntelCountry(q) {
+  const body = $("intelBody");
+  if (!body || intel.busy) return;
+  intel.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بجمع الاستخبارات…</div>';
+  try {
+    const cfgP = loadConfig();
+    const id = await findCountryId(q);
+    const [, cdoc, page] = await Promise.all([
+      loadCountries(),
+      tryTrpc("country.getCountryById", { countryId: id }),
+      trpc("user.getUsersByCountry", { countryId: id, limit: 100 }),
+    ]);
+    const c = (cdoc && (cdoc.country || cdoc)) || {};
+    const ids = ((page && page.items) || []).map((x) => x._id);
+    const readIds = ids.slice(0, 60);
+    const cfg = await cfgP;
+    const docs = (await Promise.all(readIds.map((uid) => tryTrpc("user.getUserById", { userId: uid })))).filter(Boolean);
+    const rows = docs.map((u) => ({
+      ...readyRow(cfg, u),
+      weekly: Number((u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value) || 0),
+      muId: u.mu || null,
+    }));
+    const muIds = [...new Set(rows.map((r) => r.muId).filter(Boolean))].slice(0, 12);
+    const [mus, actIds] = await Promise.all([
+      Promise.all(muIds.map((m) => tryTrpc("mu.getById", { muId: m }))),
+      tryTrpc("battle.getActiveBattlesByCountry", { countryId: id }),
+    ]);
+    const acts = await Promise.all(((actIds || [])).slice(0, 8).map((bid) => tryTrpc("battle.getById", { battleId: bid })));
+    renderIntelCountry({ c, pop: Number(c.currentPopulation || 0), read: docs.length, total: ids.length, rows, mus: mus.filter(Boolean), acts: acts.filter(Boolean) });
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { intel.busy = false; }
+}
+
+function renderIntelCountry(d) {
+  const body = $("intelBody");
+  const hint = $("intelPickHint");
+  if (!body) return;
+  const { c, pop, read, total, rows, mus, acts } = d;
+  if (!rows.length) { body.innerHTML = '<div class="hint">مفيش لاعبين مقروءين للدولة دي دلوقتي.</div>'; return; }
+  const ready = rows.reduce((t, r) => t + r.ready, 0);
+  const hits = rows.reduce((t, r) => t + r.hits, 0);
+  const buff = rows.filter((r) => r.pill.txt === "باف").length;
+  const idle = rows.filter((r) => r.last === null || (r.idleDays !== null && r.idleDays >= 3)).length;
+  const top = [...rows].sort((a, b) => b.ready - a.ready).slice(0, 10);
+  const muRows = mus.map((m) => {
+    const rk = (m.rankings && m.rankings.muWeeklyDamages) || {};
+    const inside = rows.filter((r) => r.muId === m._id);
+    return { name: m.name || String(m._id).slice(-6), members: (m.members || []).length, weekly: Number(rk.value || 0), rank: rk.rank, inside: inside.length, insideReady: inside.reduce((t, r) => t + r.ready, 0) };
+  }).sort((a, b) => b.weekly - a.weekly);
+  const battleRows = acts.map((b) => {
+    const a = b.attacker || {}, df = b.defender || {};
+    return { a, df, ad: Number(a.damages || 0), dd: Number(df.damages || 0), ah: Number(a.hitCount || 0), dh: Number(df.hitCount || 0), ar: Number(a.wonRoundsCount || 0), dr: Number(df.wonRoundsCount || 0), type: b.type || "battle" };
+  }).sort((x, y) => (y.ad + y.dd) - (x.ad + x.dd));
+
+  body.innerHTML = `
+    <div class="hero" style="padding:0">
+      <div>
+        <div class="cap">ضرر جاهز دلوقتي · ${esc(c.name || "")} · ${num(read)} لاعب مقروء من ${num(pop || total)}</div>
+        <div class="big">${big(ready)}<small>ضرر</small></div>
+        <div class="hint" style="margin-top:8px">${num(hits)} ضربة متاحة · ${num(buff)} لاعب بباف شغال · من الصحة الحالية لكل لاعب في الـ API</div>
+      </div>
+    </div>
+    <div class="kpis" style="margin-top:14px">
+      <div class="kpi"><small>وحدات</small><b>${num(muRows.length)}</b><div class="sub">من اللاعبين المقروئين</div></div>
+      <div class="kpi"><small>معارك شغالة</small><b>${num(battleRows.length)}</b><div class="sub">من الـ API</div></div>
+      <div class="kpi"><small>غايبين 3 أيام+</small><b>${num(idle)}</b><div class="sub">آخر اتصال</div></div>
+    </div>
+
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الوحدات</span><span class="hint">ضرر الأسبوع من عدّاد الوحدة</span></div>
+    ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو${m.rank ? " · مركز #" + num(m.rank) : ""} · ${num(m.inside)} من المقروئين بضرر جاهز ${big(m.insideReady)}</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات في اللاعبين المقروئين.</div>'}
+
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك الشغالة</span><span class="hint">الضرر التراكمي في كل معركة</span></div>
+    ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
+
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز دلوقتي</span></div>
+    <div class="rows">${top.map((r) => `<div class="r"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span><i>L${num(r.level)} · صحة ${num(r.hpPct)}% · ضرر الأسبوع ${big(r.weekly)} · ${ago(r.last)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
+    <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة (نفس حساب غرفة الحرب)، والحبة والذخيرة والرتبة داخل قيم اللاعب من الـ API. الترتيب بالضرر الجاهز، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
+  if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
+}
+
+async function loadIntelBattle(id) {
+  const body = $("intelBody");
+  if (!body || intel.busy) return;
+  if (!id) { body.innerHTML = '<div class="hint">اختار معركة من القايمة الأول.</div>'; return; }
+  intel.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بقرا المعركة…</div>';
+  try {
+    const [cfg, b, live] = await Promise.all([
+      loadConfig(),
+      trpc("battle.getById", { battleId: id }),
+      tryTrpc("battle.getLiveBattleData", { battleId: id }),
+    ]);
+    const atkC = (b.attacker && b.attacker.country) || null;
+    const defC = (b.defender && b.defender.country) || null;
+    const mine = (state.player && state.player.country) || null;
+    const inBattle = Boolean(mine && (mine === atkC || mine === defC));
+    const mySide = inBattle ? (mine === atkC ? "attacker" : "defender") : null;
+    const enemySide = mySide ? (mySide === "attacker" ? "defender" : "attacker") : null;
+    /* both sides always: the round KPIs need each side's ready damage, and the
+       enemy sheet is filtered from the same rows. One request for the pair. */
+    const sides = ["attacker", "defender"];
+    const rks = await Promise.all(sides.map((s) => tryTrpc("battleRanking.getRanking", { battleId: id, dataType: "damage", type: "user", side: s, limit: 50 })));
+    const entries = [];
+    sides.forEach((s, i) => {
+      const items = (rks[i] && rks[i].items) || [];
+      items.forEach((it) => entries.push({ side: s, user: it.user, value: Number(it.value || 0), rank: it.rank }));
+    });
+    const ids = [...new Set(entries.map((e) => e.user))];
+    const docs = await Promise.all(ids.map((uid) => tryTrpc("user.getUserById", { userId: uid })));
+    const byId = {};
+    ids.forEach((uid, i) => { if (docs[i]) byId[uid] = docs[i]; });
+    const rows = entries.map((e) => {
+      const u = byId[e.user];
+      if (!u) return null;
+      return { ...readyRow(cfg, u), side: e.side, battleDmg: e.value, battleRank: e.rank };
+    }).filter(Boolean);
+    const muIds = [...new Set([...((b.attacker && b.attacker.muOrders) || []), ...((b.defender && b.defender.muOrders) || [])])].slice(0, 12);
+    const mus = await Promise.all(muIds.map((m) => tryTrpc("mu.getById", { muId: m })));
+    renderIntelBattle({ b, live, rows, mySide, enemySide, mus: mus.filter(Boolean), atkC, defC, cfg, inBattle });
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { intel.busy = false; }
+}
+
+function renderIntelBattle(d) {
+  const body = $("intelBody");
+  const hint = $("intelPickHint");
+  if (!body) return;
+  const { b, live, rows, mySide, enemySide, mus, atkC, defC, cfg, inBattle } = d;
+  const r = (live && live.round) || {};
+  const atkPts = Number(r.attackerPoints || 0);
+  const defPts = Number(r.defenderPoints || 0);
+  const atkDmg = Number(r.attackerDamages || 0);
+  const defDmg = Number(r.defenderDamages || 0);
+  const need = Number((cfg && cfg.battle && cfg.battle.pointsToWinRound) || 0);
+  const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
+  const lead = atkPts - defPts;
+  const readyOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.ready, 0);
+  const enemyRows = enemySide ? rows.filter((x) => x.side === enemySide) : rows;
+  const enemyReady = enemyRows.reduce((t, x) => t + x.ready, 0);
+  const targets = [...enemyRows].sort((x, y) => y.ready - x.ready);
+  const p = state.player;
+  let flip = null;
+  if (p && mySide) {
+    const myPts = mySide === "attacker" ? atkPts : defPts;
+    const myDmg = mySide === "attacker" ? atkDmg : defDmg;
+    const gap = Math.max(0, need - myPts);
+    const perPoint = myPts > 0 ? myDmg / myPts : 0;
+    const myPerHit = hitModel(p, 0).perHit;
+    const dmgNeeded = perPoint > 0 ? gap * perPoint : 0;
+    flip = { gap, perPoint, dmgNeeded, myPerHit, hits: myPerHit > 0 && dmgNeeded > 0 ? Math.ceil(dmgNeeded / myPerHit) : 0 };
+  }
+  const sideTag = (s) => (s === "attacker" ? "مهاجم" : "مدافع");
+  const roundNo = Number((b.currentRound && b.currentRound.number) || 0) || (Array.isArray(b.roundsHistory) ? b.roundsHistory.length + 1 : 1);
+  const muRows = mus.map((m) => {
+    const rk = (m.rankings && m.rankings.muWeeklyDamages) || {};
+    const side = ((b.attacker && (b.attacker.muOrders || []).includes(m._id)) ? "attacker" : "defender");
+    return { name: m.name || String(m._id).slice(-6), side, weekly: Number(rk.value || 0), members: (m.members || []).length };
+  }).sort((a, b2) => b2.weekly - a.weekly);
+
+  body.innerHTML = `
+    <div class="hero">
+      <div>
+        <div class="cap">${esc(cName(atkC))} (مهاجم) ضد ${esc(cName(defC))} (مدافع) · جولة ${num(roundNo)} · التكت الجاي ${tick}</div>
+        <div class="big" style="color:${lead >= 0 ? "var(--ok)" : "var(--bad)"}">${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))}<small>نقطة للمهاجم</small></div>
+        <div class="segbar"><i class="seg-b" style="width:${atkPts + defPts > 0 ? (atkPts / (atkPts + defPts)) * 100 : 50}%"></i><i class="seg-d" style="width:${atkPts + defPts > 0 ? (defPts / (atkPts + defPts)) * 100 : 50}%"></i></div>
+        <div class="segleg"><span><i class="seg-b"></i>مهاجم · ${num(atkPts)} نقطة · ${big(atkDmg)} ضرر</span><span><i class="seg-d"></i>مدافع · ${num(defPts)} نقطة · ${big(defDmg)} ضرر</span></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><small>ضرر جاهز · المهاجم</small><b>${big(readyOf("attacker"))}</b><div class="sub">${num(rows.filter((x) => x.side === "attacker").length)} لاعب في الترتيب</div></div>
+        <div class="kpi"><small>ضرر جاهز · المدافع</small><b>${big(readyOf("defender"))}</b><div class="sub">${num(rows.filter((x) => x.side === "defender").length)} لاعب في الترتيب</div></div>
+        <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? (flip.gap ? "ناقص " + num(flip.gap) + " نقطة" : "الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
+      </div>
+    </div>
+    ${flip ? `<div class="note" style="margin-top:12px"><b>قلب الجولة:</b> ناقص ${num(flip.gap)} نقطة × ${num(flip.perPoint, 1)} ضرر/نقطة = ${big(flip.dmgNeeded)} ضرر تقديرًا، وبضربتك ${big(flip.myPerHit)} يبقى ${num(flip.hits)} ضربة. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالمعدل مقاس من الجولة نفسها.${flip.perPoint > 0 ? "" : " لسه مفيش ضرر في الجولة من طرفك، فالمعدل مش معروف."}</div>` : ""}
+
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">وحدات مكلّفة في المعركة</span><span class="hint">من أوامر الطرفين</span></div>
+    ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
+
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضرر الجاهز</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب</span></div>
+    <div class="rows">${targets.map((x, i) => `<div class="r"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة جاهزة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
+    <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة لكل لاعب، فالأول في القايمة هو اللي لسه يقدر يضرب أكتر دلوقتي، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز.</div>`;
+  if (hint) hint.textContent = `${esc(cName(atkC))} ضد ${esc(cName(defC))}`;
+}
+
+function loadIntel() {
+  if (intel.mode === "battle") return loadIntelBattle($("intelBattle") && $("intelBattle").value);
+  return loadIntelCountry(($("qIntel") && $("qIntel").value) || (state.player && state.player.country) || "");
+}
+
+if ($("btnIntelGo")) $("btnIntelGo").addEventListener("click", loadIntel);
+if ($("intelMode")) $("intelMode").addEventListener("change", (e) => intelSwitch(e.target.value));
+if ($("qIntel")) $("qIntel").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadIntel(); } });
+if ($("intelBattle")) $("intelBattle").addEventListener("change", () => { if (intel.mode === "battle") loadIntelBattle($("intelBattle").value); });
+
 /* ---------- nav ---------------------------------------------------------- */
-const TABS = ["player", "country", "battles", "market", "sim"];
+const TABS = ["player", "intel", "country", "battles", "market", "sim"];
 function go(tab) {
   if (!TABS.includes(tab)) tab = "player";
   document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("on", s.id === "view-" + tab));
@@ -1112,6 +1348,12 @@ function autoLoad(tab) {
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); loadLootCeiling(); }
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
+  if (tab === "intel" && typeof loadIntel === "function") {
+    autoloaded[tab] = 1;
+    fillIntelBattles();
+    const mine = state.player && state.player.country;
+    if (mine) { loadCountries().then(() => { if ($("qIntel")) $("qIntel").value = cName(mine); loadIntelCountry(cName(mine)); }); }
+  }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
 $("btnLoad").addEventListener("click", () => loadPlayer($("q").value));

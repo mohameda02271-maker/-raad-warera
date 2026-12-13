@@ -244,6 +244,7 @@ input,select{background:transparent;border:1px solid var(--line)}
 
 <nav class="tabs" id="tabsTop">
   <button data-tab="player" class="on" type="button">لاعبك</button>
+  <button data-tab="intel" type="button">استخبارات</button>
   <button data-tab="country" type="button">الدولة</button>
   <button data-tab="battles" type="button">المعارك</button>
   <button data-tab="market" type="button">السوق</button>
@@ -268,6 +269,22 @@ input,select{background:transparent;border:1px solid var(--line)}
       <div class="card">
       <div class="card-title"><span class="t">المصانع والإنتاج</span><span class="hint" id="coHint"></span></div>
       <div id="coBody"><div class="hint">بيقرا مصانع الحساب وإنتاجها من الـ API.</div></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-intel">
+    <div class="card">
+      <div class="card-title"><span class="t">استخبارات</span><span class="hint" id="intelPickHint"></span>
+        <button class="btn" id="btnIntelGo" type="button">اقرا</button></div>
+      <div class="row" style="margin-bottom:10px">
+        <div style="flex:0 0 120px"><label for="intelMode">الوضع</label>
+          <select id="intelMode"><option value="country">دولة</option><option value="battle">معركة</option></select></div>
+        <div style="flex:1 1 170px" id="intelCountryWrap"><label for="qIntel">اسم الدولة بالإنجليزي أو ID</label>
+          <input id="qIntel" placeholder="Egypt" autocomplete="off" spellcheck="false" /></div>
+        <div style="flex:1 1 170px;display:none" id="intelBattleWrap"><label for="intelBattle">المعارك الجارية</label>
+          <select id="intelBattle"></select></div>
+      </div>
+      <div id="intelBody"><div class="hint">اختار دولة أو معركة: الضرر الجاهز دلوقتي، وحداتهم، معاركهم، وأخطر الضاربين — والأرقام كلها من الـ API.</div></div>
     </div>
   </section>
 
@@ -367,6 +384,7 @@ input,select{background:transparent;border:1px solid var(--line)}
 
 <nav class="bottom" id="tabsBottom">
   <button data-tab="player" class="on" type="button"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-7 2-7 4.5V21h14v-2.5C19 16 16 14 12 14z"/></svg><span>لاعبك</span></button>
+  <button data-tab="intel" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>استخبارات</span></button>
   <button data-tab="country" type="button"><svg viewBox="0 0 24 24"><path d="M6 3v18M6 4h11l-2.5 4L17 12H6"/></svg><span>الدولة</span></button>
   <button data-tab="battles" type="button"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg><span>المعارك</span></button>
   <button data-tab="market" type="button"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20V7"/></svg><span>السوق</span></button>
