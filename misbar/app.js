@@ -282,8 +282,10 @@ async function loadPlayer(q) {
         return;
       }
     }
-    const u = await trpc("user.getUserById", { userId: id });
-    const gear = await tryTrpc("inventory.fetchCurrentEquipment", { userId: id });
+    const [u, gear] = await Promise.all([
+      trpc("user.getUserById", { userId: id }),
+      tryTrpc("inventory.fetchCurrentEquipment", { userId: id }),
+    ]);
     state.player = u;
     state.gear = gear || {};
     pillRecord(u);
