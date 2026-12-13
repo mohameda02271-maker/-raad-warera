@@ -1329,6 +1329,16 @@ footer a {
             <div id="warHero"></div>
             <div id="rosterBody"><div class="hint">اضغط «اسحب اللاعبين» وتطلعلك قائمة بلاعبين الدولة: الصحة، الجوع، وحالة الحبة لكل واحد.</div></div>
           </div>
+          <div class="card" id="watchCard">
+            <div class="card-title">
+              <span class="t">قائمة المراقبة</span><span class="hint" id="watchHint"></span>
+            </div>
+            <div class="row" style="margin-bottom:8px">
+              <button class="btn btn-sm" id="btnWatchAdd" type="button">راقب اللاعب المحمّل</button>
+              <button class="btn btn-sec btn-sm" id="btnWatch" type="button">تحديث</button>
+            </div>
+            <div id="watchBody"><div class="hint">حمّل لاعب من تاب القاعدة واضغط «راقب اللاعب المحمّل»: تشوف حالته وحبة وضرره اليومي وكل مرة تفتح الصفحة بيتسجل الرقم عشان تشوف الفرق.</div></div>
+          </div>
           <div class="card">
             <div class="card-title">
               <span class="t"> أقوى اللاعبين في الدولة</span><span class="hint" id="cPlayersHint"></span>
@@ -1731,6 +1741,7 @@ function navTo(tab) {
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (tab === "battles" && !state.battles.length) loadBattles();
   if (tab === "battles") { loadFlip(); loadEnemySheet(); }
+  if (tab === "radar") loadWatch();
   if (tab === "builds") {
     recalcCalc();
     renderOptimizer();
@@ -3207,6 +3218,90 @@ function renderCompanies() {
 }
 
 
+/* ---------------- watchlist ---------------------------------------------- */
+const WATCH_KEY = "misbar_watch_v1";
+const WATCH_HIST = "misbar_watch_hist_v1";
+
+function watchList() {
+  try { return JSON.parse(localStorage.getItem(WATCH_KEY) || "[]"); } catch (_) { return []; }
+}
+function saveWatch(list) {
+  try { localStorage.setItem(WATCH_KEY, JSON.stringify(list.slice(0, 12))); } catch (_) {}
+}
+function watchHist() {
+  try { return JSON.parse(localStorage.getItem(WATCH_HIST) || "{}"); } catch (_) { return {}; }
+}
+function pushWatchHist(id, daily) {
+  const h = watchHist();
+  const arr = Array.isArray(h[id]) ? h[id] : [];
+  const now = Date.now();
+  if (!arr.length || now - arr[arr.length - 1].t > 60000) arr.push({ t: now, d: Math.round(daily) });
+  h[id] = arr.slice(-40);
+  try { localStorage.setItem(WATCH_HIST, JSON.stringify(h)); } catch (_) {}
+}
+
+async function loadWatch() {
+  const body = $("watchBody");
+  const hint = $("watchHint");
+  if (!body) return;
+  const list = watchList();
+  if (hint) hint.textContent = list.length ? `${list.length} لاعب` : "";
+  if (!list.length) {
+    body.innerHTML = '<div class="hint">القايمة فاضية. حمّل لاعب من تاب القاعدة واضغط «راقب اللاعب المحمّل».</div>';
+    return;
+  }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب اللاعبين…</div>';
+  const rows = [];
+  for (const w of list) {
+    const u = await trpcTry("user.getUserById", { userId: w.id });
+    if (!u) { rows.push({ id: w.id, name: w.name || String(w.id).slice(-6), dead: true }); continue; }
+    const sk = u.skills || {};
+    const hp = Number(sk.health?.currentBarValue || 0);
+    const hpMax = Number(sk.health?.total || 100);
+    const weekly = Number(u.rankings?.weeklyUserDamages?.value ?? 0);
+    const daily = weekly / 7;
+    pushWatchHist(w.id, daily);
+    const hist = watchHist()[w.id] || [];
+    const first = hist[0];
+    const days = first ? Math.max(0, (Date.now() - first.t) / 86400000) : 0;
+    rows.push({
+      id: w.id, name: u.username || w.name || String(w.id).slice(-6), level: Number(u.leveling?.level || 0),
+      pill: pillTag(u), hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
+      daily, prev: first && days > 0.02 ? (daily - first.d) / days : null, days,
+      last: u.dates?.lastConnectionAt || null,
+    });
+  }
+  rows.sort((a, b) => (b.daily || 0) - (a.daily || 0));
+  const stat = (k, v, s2) => `<div class="war-kpi"><small>${k}</small><b>${v}</b>${s2 ? `<div class="sub">${s2}</div>` : ""}</div>`;
+  const buff = rows.filter((r) => r.pill && r.pill.txt === "باف").length;
+  const ready = rows.filter((r) => r.pill && r.pill.txt === "باف").length;
+  const line = (r, i) => r.dead ? `<div class="war-row">
+      <span class="war-pos">${i + 1}</span>
+      <span class="war-name"><span class="n">${esc(r.name)}</span></span>
+      <span class="war-hp"><small style="color:var(--bad)">مقدرناش نقراه دلوقتي</small></span>
+      <span class="war-hit">—</span>
+      <span class="war-ready">—<button class="chip" data-unwatch="${esc(r.id)}" type="button" style="margin-inline-start:6px;padding:1px 6px;font-size:10px">×</button></span>
+    </div>` : `<div class="war-row">
+      <span class="war-pos">${i + 1}</span>
+      <span class="war-name"><span class="n">${esc(r.name)}</span>${r.level ? `<span class="war-pos">L${r.level}</span>` : ""}
+        ${r.pill ? `<span class="${r.pill.cls}" style="font-size:9px">${r.pill.txt}${r.pill.left ? " " + r.pill.left + "د" : ""}</span>` : ""}</span>
+      <span class="war-hp"><span class="micro"><i style="width:${Math.max(0, Math.min(100, r.hpPct || 0))}%"></i></span><small>${num(r.hpPct || 0)}% HP</small></span>
+      <span class="war-hit">${r.prev === null || r.prev === undefined ? "أول قراءة" : (r.prev >= 0 ? "+" : "") + fmtBig(r.prev) + "/يوم"}<br><span style="color:var(--dim2)">${esc(timeAgo(r.last) || "—")}</span></span>
+      <span class="war-ready">${fmtBig(r.daily)}<button class="chip" data-unwatch="${esc(r.id)}" type="button" style="margin-inline-start:6px;padding:1px 6px;font-size:10px">×</button></span>
+    </div>`;
+  body.innerHTML = `<div class="flip-kpi" style="margin-bottom:8px">
+      ${stat("مراقَبين", num(rows.length), "")}
+      ${stat("حبتهم شغالة دلوقتي", num(buff), "باف")}
+      ${stat("إجمالي ضررهم اليومي", fmtBig(rows.reduce((t, r) => t + (r.daily || 0), 0)), "")}
+    </div>
+    ${rows.map(line).join("")}
+    <div class="hint" style="margin-top:8px">الضرر اليومي = ضرر الأسبوع ÷ 7 زي ما السيرفر بيرجعه. الفرق اليومي بيتحسب من قراءاتك انت: كل مرة تفتح الصفحة الرقم بيتسجل، وأول قراءة بتظهر «أول قراءة» لحد ما تبقى قراءتين.</div>`;
+  body.querySelectorAll("[data-unwatch]").forEach((b) => b.addEventListener("click", () => {
+    saveWatch(watchList().filter((w) => String(w.id) !== String(b.dataset.unwatch)));
+    loadWatch();
+  }));
+}
+
 /* ---------------- enemy sheet -------------------------------------------- */
 const enemyState = { busy: false };
 
@@ -3523,6 +3618,15 @@ $("btnFlip") && $("btnFlip").addEventListener("click", () => loadFlip());
 $("btnBattles") && $("btnBattles").addEventListener("click", () => { loadEnemySheet(); });
 $("btnCountry").addEventListener("click", () => loadCountryIntel($("inCountry").value));
 $("btnRoster") && $("btnRoster").addEventListener("click", () => loadRoster(true));
+$("btnWatch") && $("btnWatch").addEventListener("click", () => loadWatch());
+$("btnWatchAdd") && $("btnWatchAdd").addEventListener("click", () => {
+  const p = state.player;
+  if (!p) return;
+  const list = watchList().filter((w) => String(w.id) !== String(p._id));
+  list.push({ id: p._id, name: p.username || String(p._id).slice(-6) });
+  saveWatch(list);
+  loadWatch();
+});
 $("btnRosterMore") && $("btnRosterMore").addEventListener("click", () => loadRoster(false));
 $("inCountry").addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
