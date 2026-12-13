@@ -269,8 +269,15 @@ input,select{background:transparent;border:1px solid var(--line)}
   </section>
 
   <section class="view" id="view-market">
-    <div class="card"><div class="card-title"><span class="t">السوق</span><span class="hint">الشريحة الجاية</span></div>
-      <div class="hint">أسعار 30 يوم وأحسن منتج، على نفس المحرك.</div></div>
+    <div class="card">
+      <div class="card-title"><span class="t">أعلى ربح للمصنع</span><span class="hint" id="bestHint"></span>
+        <button class="btn" id="btnMarket" type="button">تحديث السوق</button></div>
+      <div id="bestBody"><div class="hint">بيقرا وصفات الإنتاج وأسعار السوق من الـ API.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="t">أسعار ٣٠ يوم</span><span class="hint" id="marketHint"></span></div>
+      <div id="marketBody"><div class="hint">بيسحب آخر ٣٠ يوم تداول لكل سلعة.</div></div>
+    </div>
   </section>
 
   <section class="view" id="view-sim">
