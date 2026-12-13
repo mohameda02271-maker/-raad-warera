@@ -1031,7 +1031,14 @@ async function loadWar() {
   if (rbody) rbody.innerHTML = '<div class="hint"><span class="loader"></span> بقرا اللاعبين…</div>';
   try {
     const cfg = await loadConfig();
-    const id = await findCountryId($("qCountry").value);
+    const typed = ($("qCountry") && $("qCountry").value || "").trim();
+    const fallback = state.player && state.player.country ? String(state.player.country) : "";
+    const id = await findCountryId(typed || fallback);
+    if (!typed && $("qCountry") && state.player) {
+      const nm = await tryTrpc("country.getCountryById", { countryId: id });
+      const c2 = (nm && (nm.country || nm)) || {};
+      if (c2.name) $("qCountry").value = c2.name;
+    }
     const country = await tryTrpc("country.getCountryById", { countryId: id });
     const c = (country && (country.country || country)) || {};
     war.country = c;
