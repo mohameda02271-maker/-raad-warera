@@ -324,7 +324,7 @@ async function loadMarket() {
     if (!rows.length) { body.innerHTML = '<div class="hint">مفيش أسعار راجعة من السيرفر دلوقتي.</div>'; return; }
     body.innerHTML = `<div class="rows">${rows.map((r) => {
       const tone = r.gap > 0.5 ? "var(--bad)" : r.gap < -0.5 ? "var(--ok)" : "var(--dim2)";
-      return `<div class="r"><span>${esc(r.label)}</span><b><bdi dir="ltr">${num(r.now, 4)}</bdi><i>متوسط ${r.n} يوم ${r.avg != null ? num(r.avg, 4) : "—"} · <span style="color:${tone}">${r.gap >= 0 ? "+" : ""}${r.gap.toFixed(1)}%</span></i></b></div>`;
+      return `<div class="r"><span>${esc(r.label)}</span><b><bdi dir="ltr">${num(r.now, 4)}</bdi><i>متوسط ${r.n} يوم ${r.avg != null ? num(r.avg, 4) : "—"} · <bdi dir="ltr" style="color:${tone}">${r.gap >= 0 ? "+" : ""}${r.gap.toFixed(1)}%</bdi></i></b></div>`;
     }).join("")}</div>
     <div class="note" style="margin-top:10px">السعر الحالي من دفتر التداول في الـ API، والمتوسط من متوسطات الأيام اللي رجعها السيرفر.</div>`;
     if (hint) hint.textContent = `${rows.length} سلعة · ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
@@ -376,7 +376,7 @@ async function loadBest() {
         <div class="kpi"><small>منتجات مقارنة</small><b>${num(rows.length)}</b><div class="sub">بسعر ووصفة</div></div>
         <div class="kpi"><small>صافي الوحدة</small><b><bdi dir="ltr">${num(best.net, 3)}</bdi></b><div class="sub">سعر − مواد</div></div>
       </div>
-      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${i + 1}. ${esc(r.code)}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
+      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${esc(r.code)}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
       <div class="note" style="margin-top:12px">الصافي = سعر السوق − تكلفة المواد الخام بأسعار السوق نفسها، والوصفة من إعدادات الإنتاج في الـ API.</div>`;
     if (hint) hint.textContent = `أساس السعر: السوق الحالي`;
   } catch (e) {
