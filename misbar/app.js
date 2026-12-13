@@ -142,7 +142,9 @@ async function loadPlayer(q) {
     if (cur) autoLoad(cur.id.replace("view-", ""));
     if (document.getElementById("view-sim") && document.getElementById("view-sim").classList.contains("on")) runSim();
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
+    const raw = (e && e.message) || "";
+    const msg = /not found|404/i.test(raw) ? "مفيش لاعب بالـ ID ده على سيرفر المطورين." : (raw || "القراءة فشلت.");
+    body.innerHTML = `<div class="hint">${esc(msg)}</div>`;
   }
 }
 
@@ -830,6 +832,13 @@ async function loadLootCeiling() {
     const battles = ((list && list.items) || []).filter((b) => b && b.isActive === false).slice(0, 12);
     const rows = [];
     for (const b of battles) {
+      /* ask the battle ranking first: a summary only exists for battles he fought in,
+         so this avoids probing (and logging) a 404 for every other finished battle */
+      const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: "merged", limit: 50 });
+      const items = (rk && rk.items) || [];
+      const fought = items.some((x) => String(x.user) === String(p._id));
+      const truncated = rk && Number(rk.itemCount || 0) > items.length;
+      if (!fought && !truncated) continue;
       const s = await tryTrpc("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: p._id });
       if (!s) continue;
       const money = Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0);
