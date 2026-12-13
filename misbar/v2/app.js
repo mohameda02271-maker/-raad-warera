@@ -837,8 +837,7 @@ async function loadLootCeiling() {
       const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: "merged", limit: 50 });
       const items = (rk && rk.items) || [];
       const fought = items.some((x) => String(x.user) === String(p._id));
-      const truncated = rk && Number(rk.itemCount || 0) > items.length;
-      if (!fought && !truncated) continue;
+      if (!fought) continue;
       const s = await tryTrpc("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: p._id });
       if (!s) continue;
       const money = Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0);
@@ -862,7 +861,7 @@ async function loadLootCeiling() {
         const drops = r.loot.map((l) => `${(l.item && l.item.code) || "—"} #${num(l.rank)}`).join(" · ") || "مفيش قطع";
         return `<div class="r"><span>${esc(when)}<i>${big(r.dmg)} ضرر · ${num(r.hits)} ضربة</i></span><b><bdi dir="ltr">${num(r.money, 3)}</bdi><i>فلوس · ${num(r.c1)} case1 · ${esc(drops)}</i></b></div>`;
       }).join("")}</div>
-      <div class="note" style="margin-top:10px">مقاس من سجل معاركك: فلوس الغنيمة ÷ الضرر × 1000. السقف = أعلى معدل في معاركك، والمتوسط = مجموع الفلوس ÷ مجموع الضرر.</div>`;
+      <div class="note" style="margin-top:10px">مقاس من سجل معاركك: فلوس الغنيمة ÷ الضرر × 1000. السقف = أعلى معدل في معاركك، والمتوسط = مجموع الفلوس ÷ مجموع الضرر. المعارك اللي مش ظاهر فيها في ترتيب المعركة (تحت أعلى ٥٠ ضارب) مش داخلة في القياس.</div>`;
     if (hint) hint.textContent = `${num(rows.length)} معركة مقاسة`;
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الغنائم فشلت.")}</div>`;
