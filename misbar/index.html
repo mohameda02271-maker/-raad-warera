@@ -930,6 +930,33 @@ footer a {
   color: var(--dim2);
 }
 
+/* MISBAR — round flip */
+.flip-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: radial-gradient(120% 160% at 0% 0%, rgba(255, 107, 107, 0.1), transparent 55%), linear-gradient(180deg, #12181f, #0c1015);
+}
+.flip-gap {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: clamp(28px, 4.6vw, 40px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+.flip-sides { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim2); margin-top: 6px; }
+.flip-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: #1b232c; margin-top: 8px; }
+.flip-bar i { display: block; height: 100%; }
+.flip-me { background: linear-gradient(90deg, #4c8dff, #2f6bd6); }
+.flip-them { background: linear-gradient(90deg, #ff6b6b, #c22f2f); }
+.flip-meter { height: 6px; border-radius: 999px; background: #1b232c; overflow: hidden; margin-top: 6px; }
+.flip-meter i { display: block; height: 100%; background: linear-gradient(90deg, #35d07f, #1f9e5c); }
+.flip-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
+
 /* MISBAR — war room */
 .war-hero {
   position: relative;
@@ -1117,6 +1144,15 @@ footer a {
       </section>
       <!-- ============ BATTLES ============ -->
       <section id="view-battles" class="tab-view">
+        <div class="card" id="flipCard">
+          <div class="card-title">
+            <span class="t">حاسبة قلب الجولة</span><span class="hint" id="flipHint"></span>
+          </div>
+          <div class="row" style="margin-bottom:8px">
+            <button class="btn btn-sm" id="btnFlip" type="button">احسب الجولة</button>
+          </div>
+          <div id="flipBody"><div class="hint">بتقرأ الجولة الحالية لنشط معارك دولتك: النقط، والضرر، والتكت الجاي، وجاهزية وحدتك.</div></div>
+        </div>
         <div class="card">
           <div class="card-title">
             <span class="t"> المعارك الحية</span
@@ -1688,6 +1724,7 @@ function navTo(tab) {
   document.querySelectorAll(".nav-item").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (tab === "battles" && !state.battles.length) loadBattles();
+  if (tab === "battles") loadFlip();
   if (tab === "builds") {
     recalcCalc();
     renderOptimizer();
@@ -1858,6 +1895,8 @@ async function loadPlayer(id, via) {
       renderMuCounters();
       loadEcon();
       loadBattleLoot();
+      if (!state.countryId && state.player?.country) state.countryId = state.player.country;
+      loadFlip();
     } catch (e) {
       console.warn("builds panel:", e && e.message);
     }
@@ -3162,6 +3201,87 @@ function renderCompanies() {
 }
 
 
+/* ---------------- round flip calculator ---------------------------------- */
+const flipState = { battleId: "", busy: false };
+
+function fmtClock(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+async function loadFlip() {
+  const body = $("flipBody");
+  const hint = $("flipHint");
+  if (!body) return;
+  if (flipState.busy) return;
+  flipState.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيدور على معركة حية…</div>';
+  try {
+    if (!state.countryId && state.player?.country) state.countryId = state.player.country;
+    const myCountry = state.countryId || state.player?.country || "";
+    if (myCountry && !roster.rows.length && !roster.busy) {
+      loadRoster(true).then(() => { if (!flipState.busy) loadFlip(); }).catch(() => {});
+    }
+    const list = await trpcTry("battle.getBattles", { isActive: true, limit: 100 });
+    let items = (list?.items || []).filter((b) => b && b.isActive !== false);
+    if (myCountry) {
+      const mine = items.filter((b) => b.attacker?.country === myCountry || b.defender?.country === myCountry);
+      if (mine.length) items = mine;
+    }
+    if (!items.length) {
+      body.innerHTML = '<div class="hint">مفيش معركة حية دلوقتي.</div>';
+      if (hint) hint.textContent = "0";
+      return;
+    }
+    const b = items[0];
+    flipState.battleId = b._id;
+    const live = await trpcTry("battle.getLiveBattleData", { battleId: b._id });
+    const round = live?.round || {};
+    const mineSide = myCountry && b.attacker?.country === myCountry ? "attacker" : myCountry && b.defender?.country === myCountry ? "defender" : "attacker";
+    const other = mineSide === "attacker" ? "defender" : "attacker";
+    const myPts = Number(round[mineSide + "Points"] || 0);
+    const opPts = Number(round[other + "Points"] || 0);
+    const myDmg = Number(round[mineSide + "Damages"] || 0);
+    const opDmg = Number(round[other + "Damages"] || 0);
+    const gap = opPts - myPts;
+    const myPerPt = myPts > 0 ? myDmg / myPts : 0;
+    const need = gap > 0 && myPerPt > 0 ? gap * myPerPt : 0;
+    const muIds = new Set((state.muMembers || []).map((m) => m.user));
+    const unitRows = (roster.rows || []).filter((r) => muIds.has(r.id));
+    const unitReady = unitRows.reduce((t, r) => t + (r.ready || 0), 0);
+    const unitHits = unitRows.reduce((t, r) => t + (r.hits || 0), 0);
+    const total = myPts + opPts;
+    const myPct = total > 0 ? (myPts / total) * 100 : 50;
+    const cover = need > 0 ? Math.min(100, (unitReady / need) * 100) : unitReady > 0 ? 100 : 0;
+    const kpi = (k, v, s) => `<div class="war-kpi"><small>${k}</small><b>${v}</b>${s ? `<div class="sub">${s}</div>` : ""}</div>`;
+    body.innerHTML = `<div class="flip-hero">
+        <div>
+          <div class="war-cap">${gap > 0 ? "إحنا متأخرين" : gap < 0 ? "إحنا متقدمين" : "متعادلين"} · جولة ${num(b.currentRound?.number || 1)}${round.nextTickAt ? " · التكت الجاي " + fmtClock(round.nextTickAt) : ""}</div>
+          <div class="flip-gap" style="color:${gap > 0 ? "var(--bad)" : "var(--ok)"}">${gap > 0 ? "−" : gap < 0 ? "+" : ""}${num(Math.abs(gap))} نقطة</div>
+          <div class="flip-bar"><i class="flip-me" style="width:${myPct.toFixed(1)}%"></i><i class="flip-them" style="width:${(100 - myPct).toFixed(1)}%"></i></div>
+          <div class="flip-sides"><span>${esc(mineSide === "attacker" ? "المهاجم" : "المدافع")} · ${num(myPts)} نقطة · ${fmtBig(myDmg)} ضرر</span><span>${esc(other === "attacker" ? "المهاجم" : "المدافع")} · ${num(opPts)} نقطة · ${fmtBig(opDmg)} ضرر</span></div>
+        </div>
+        <div style="text-align:center">
+          <div class="war-cap">تغطية وحدتك للفارق</div>
+          <div class="flip-gap" style="color:${cover >= 100 ? "var(--ok)" : "var(--gold)"}">${cover.toFixed(0)}%</div>
+        </div>
+      </div>
+      <div class="flip-kpi">
+        ${kpi("ضرر مطلوب للفارق", need > 0 ? fmtBig(need) : "مفيش", myPerPt > 0 ? "بمعدل الجولة " + num(myPerPt, 0) + " ضرر/نقطة" : "لسه مفيش نقط اتسجلت")}
+        ${kpi("جاهزية وحدتك", unitReady > 0 ? fmtBig(unitReady) : "—", unitRows.length ? num(unitRows.length) + " لاعب مقروء · " + num(unitHits) + " ضربة" : (roster.rows.length ? "مفيش عضو من وحدتك في القائمة المقروءة" : "بيسحب جاهزية الوحدة…"))}
+        ${kpi("ضربات ناقصة", unitReady > 0 && need > 0 && unitHits > 0 ? num(Math.max(0, Math.ceil((need - unitReady) / (unitReady / unitHits)))) : "—", "لو الفارق لسه زي ما هو")}
+      </div>
+      <div class="flip-meter"><i style="width:${cover.toFixed(1)}%"></i></div>
+      <div class="hint" style="margin-top:8px">النقط والضرر والتكت من الجولة نفسها زي ما رجعت من السيرفر. الـ API مش بينشر قاعدة تحويل الضرر لنقط، فالضرر المطلوب محسوب بمعدل الجولة الحالية نفسها (${myPerPt > 0 ? num(myPerPt, 0) + " ضرر لكل نقطة" : "مش متاح لسه"}) — لو القاعدة اتغيرت الرقم يتغير معاها. جاهزية الوحدة من غرفة الحرب لنفس الدولة.</div>`;
+    if (hint) hint.innerHTML = `جولة ${num(b.currentRound?.number || 1)} · ${esc(b.type || "battle")}`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "مقدرناش نحسب الجولة.")}</div>`;
+  } finally {
+    flipState.busy = false;
+  }
+}
+
 /* ---------------- country roster: health, hunger, pill -------------------- */
 const roster = { rows: [], cursor: null, total: 0, loaded: 0, busy: false };
 
@@ -3308,6 +3428,7 @@ $("inPlayer").addEventListener("keydown", (e) => {
   }
 });
 $("btnBattles").addEventListener("click", () => loadBattles());
+$("btnFlip") && $("btnFlip").addEventListener("click", () => loadFlip());
 $("btnCountry").addEventListener("click", () => loadCountryIntel($("inCountry").value));
 $("btnRoster") && $("btnRoster").addEventListener("click", () => loadRoster(true));
 $("btnRosterMore") && $("btnRosterMore").addEventListener("click", () => loadRoster(false));
