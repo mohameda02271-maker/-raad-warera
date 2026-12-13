@@ -1201,7 +1201,7 @@ function renderIntelCountry(d) {
     </div>
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الوحدات</span><span class="hint">ضرر الأسبوع من عدّاد الوحدة</span></div>
-    ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو${m.rank ? " · مركز #" + num(m.rank) : ""} · ${num(m.inside)} من المقروئين بضرر جاهز ${big(m.insideReady)}</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات في اللاعبين المقروئين.</div>'}
+    ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو${m.rank ? " · #" + num(m.rank) : ""} · جاهز ${big(m.insideReady)} (${num(m.inside)} لاعب)</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات في اللاعبين المقروئين.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك الشغالة</span><span class="hint">الضرر التراكمي في كل معركة</span></div>
     ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
