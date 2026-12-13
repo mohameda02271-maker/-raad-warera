@@ -3229,12 +3229,16 @@ async function loadEnemySheet() {
       if (mine.length) items = mine;
     }
     if (!items.length) { body.innerHTML = '<div class="hint">مفيش معركة حية دلوقتي.</div>'; return; }
-    const b = items.find((x) => x._id === flipState.battleId) || items[0];
-    const mySide = myCountry && b.attacker?.country === myCountry ? "attacker" : "defender";
-    const enemySide = mySide === "attacker" ? "defender" : "attacker";
+    const sideOf = (x) => (myCountry && x.attacker?.country === myCountry ? "attacker" : "defender");
+    const pick = items.find((x) => x._id === flipState.battleId) ? [items.find((x) => x._id === flipState.battleId), ...items] : items;
+    let b = pick[0], mySide = sideOf(b), enemySide = mySide === "attacker" ? "defender" : "attacker", rk = null, rows = [];
+    for (const cand of pick.slice(0, 4)) {
+      const ms = sideOf(cand), es = ms === "attacker" ? "defender" : "attacker";
+      const r = await trpcTry("battleRanking.getRanking", { battleId: cand._id, dataType: "damage", type: "user", side: es, limit: 8 });
+      if (r && (r.items || []).length) { b = cand; mySide = ms; enemySide = es; rk = r; rows = r.items.slice(0, 8); break; }
+      if (!rk) { rk = r; b = cand; mySide = ms; enemySide = es; rows = (r?.items || []).slice(0, 8); }
+    }
     const enemyCountry = b[enemySide]?.country || "";
-    const rk = await trpcTry("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: enemySide, limit: 8 });
-    const rows = (rk?.items || []).slice(0, 8);
     for (const it of rows) {
       const u = await trpcTry("user.getUserById", { userId: it.user });
       it.__u = u;
