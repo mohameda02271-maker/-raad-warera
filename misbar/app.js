@@ -136,6 +136,7 @@ async function loadPlayer(q) {
     state.extras = await loadExtras(id, u);
     state.muHtml = await muCountersCard(u);
     loadWatch();
+    loadCompanies();
     if (state.player && state.player._id === id) renderPlayer();
     const cur = document.querySelector("section.view.on");
     if (cur) autoLoad(cur.id.replace("view-", ""));
@@ -631,6 +632,7 @@ async function loadWatch() {
   body.querySelectorAll("[data-unwatch]").forEach((b) => b.addEventListener("click", () => {
     saveWatch(watchList().filter((w) => String(w.id) !== String(b.dataset.unwatch)));
     loadWatch();
+    loadCompanies();
   }));
 }
 
@@ -724,6 +726,96 @@ async function loadTopMus() {
     body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الوحدات فشلت.")}</div>`;
   }
 }
+
+/* ---------- استخبارات الدولة + المعارك الحية + المصانع -------------------- */
+let regionMap = null;
+async function loadRegions() {
+  if (regionMap) return regionMap;
+  const r = await tryTrpc("region.getRegionsObject");
+  if (r && typeof r === "object") regionMap = r;
+  return regionMap || {};
+}
+function renderCountryIntel() {
+  const body = $("intelBody");
+  const hint = $("intelHint");
+  if (!body) return;
+  const c = (war && war.country) || null;
+  if (!c || !c._id) { body.innerHTML = '<div class="hint">استنى غرفة الحرب تحمّل الدولة.</div>'; return; }
+  const regs = Object.values(regionMap || {}).filter((r) => String(r.country) === String(c._id));
+  const stat = (k, v, sub) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b><bdi dir="ltr">${v}</bdi></b></div>`;
+  const rk = c.rankings || {};
+  body.innerHTML = `<div class="rows">
+      ${stat("السكان", num(c.currentPopulation), "")}
+      ${stat("ثروة الدولة", big(rk.countryWealth && rk.countryWealth.value), rk.countryWealth && rk.countryWealth.rank ? "مركز #" + num(rk.countryWealth.rank) + " عالميًا" : "")}
+      ${stat("متوسط التطوير", num(c.averageDevelopment, 1), "")}
+      ${stat("الاضطراب", `${num((c.unrest && c.unrest.bar) || 0)} / ${num((c.unrest && c.unrest.barMax) || 0)}`, "")}
+      ${stat("ضرر الدولة · الأسبوع", big(rk.weeklyCountryDamages && rk.weeklyCountryDamages.value), "")}
+      ${stat("ضرر الدولة · كل الوقت", big(rk.countryDamages && rk.countryDamages.value), "")}
+      ${stat("الأقاليم", num(regs.length), regs.slice(0, 3).map((r) => esc(r.name)).join(" · "))}
+      ${stat("في حرب مع", num((c.warsWith || []).length), (c.warsWith || []).map((id) => esc(cName(id))).join(" · "))}
+      ${stat("معاهدات دفاعية", num((c.defensivePacts || []).length), (c.defensivePacts || []).map((id) => esc(cName(id))).join(" · "))}
+    </div>
+    <div class="note" style="margin-top:10px">كل الأرقام من رد الدولة في الـ API، والأقاليم من خريطة الأقاليم مفلترة على الدولة.</div>`;
+  if (hint) hint.textContent = `${esc(c.name || "")} · ${esc(c.govType || "")}`;
+}
+
+async function loadLiveBattles() {
+  const body = $("liveBody");
+  const hint = $("liveHint");
+  if (!body) return;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب المعارك الجارية…</div>';
+  try {
+    await Promise.all([loadCountries(), loadRegions()]);
+    const res = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+    const items = ((res && (res.items || res)) || []).filter((b) => b && b.isActive !== false);
+    if (!items.length) { body.innerHTML = '<div class="hint">مفيش معارك جارية دلوقتي.</div>'; return; }
+    const dmg = (b, side) => Number((b && b[side] && b[side].damages) || 0);
+    const sorted = [...items].sort((a, b) => dmg(b, "attacker") + dmg(b, "defender") - (dmg(a, "attacker") + dmg(a, "defender"))).slice(0, 20);
+    body.innerHTML = `<div class="rows">${sorted.map((b) => {
+      const a = dmg(b, "attacker"), d = dmg(b, "defender");
+      const tot = Math.max(1, a + d);
+      const pct = Math.min(95, Math.max(5, Math.round((a / tot) * 100)));
+      const reg = (regionMap || {})[(b.defender && b.defender.region) || (b.attacker && b.attacker.region)] || {};
+      return `<div class="r"><span>${cChip(b.attacker && b.attacker.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.defender && b.defender.country)}<i>${esc(reg.name || "إقليم")} · جولة ${num((b.currentRound && b.currentRound.number) || 1)} · المهاجم ${num(pct)}%</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#f97316,#22d3ee)"></i></span></span><b><bdi dir="ltr">${big(a + d)}</bdi><i>إجمالي الضرر</i></b></div>`;
+    }).join("")}</div>
+    <div class="note" style="margin-top:10px">أعلى ٢٠ معركة جارية بالضرر من ${num(items.length)} معركة على السيرفر.</div>`;
+    if (hint) hint.textContent = `${num(items.length)} معركة`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة المعارك فشلت.")}</div>`;
+  }
+}
+
+async function loadCompanies() {
+  const body = $("coBody");
+  const hint = $("coHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p) { body.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب المصانع…</div>';
+  try {
+    const ids = await tryTrpc("company.getCompanies", { userId: p._id });
+    const list = Array.isArray(ids) ? ids : (ids && (ids.items || ids.companies)) || [];
+    const comps = [];
+    for (const c of list.slice(0, 10)) {
+      const id = typeof c === "string" ? c : (c && (c._id || c.id));
+      if (!id) continue;
+      const d = await tryTrpc("company.getById", { companyId: id });
+      if (d) comps.push(d.company || d);
+    }
+    if (!comps.length) { body.innerHTML = '<div class="hint">مفيش مصانع على الحساب ده.</div>'; if (hint) hint.textContent = "0"; return; }
+    const perHour = comps.reduce((t, c) => t + Number(c.production || 0), 0);
+    body.innerHTML = `<div class="kpis">
+        <div class="kpi"><small>مصانع</small><b>${num(comps.length)}</b><div class="sub">على الحساب</div></div>
+        <div class="kpi"><small>إنتاج/ساعة</small><b>${num(perHour, 1)}</b><div class="sub">مجموع المصانع</div></div>
+        <div class="kpi"><small>في ٨ ساعات</small><b>${num(perHour * 8)}</b><div class="sub">لو فضلت شغالة</div></div>
+      </div>
+      <div class="rows" style="margin-top:12px">${comps.map((c) => `<div class="r"><span>${esc(c.itemCode || c.name || "—")}<i>${esc(c.name || "مصنع")} · ${c.isFull ? "مخزن مليان" : "بيشتغل"}</i></span><b><bdi dir="ltr">${num(c.production, 1)}</bdi><i>/ساعة · قيمة ${big(c.estimatedValue)}</i></b></div>`).join("")}</div>
+      <div class="note" style="margin-top:10px">الإنتاج لكل مصنع زي ما رجع من الـ API من غير تقدير.</div>`;
+    if (hint) hint.textContent = `${num(comps.length)} مصنع`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة المصانع فشلت.")}</div>`;
+  }
+}
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "country", "battles", "market", "sim"];
 function go(tab) {
@@ -742,8 +834,8 @@ function autoLoad(tab) {
   if (autoloaded[tab]) return;
   if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
   if (!state.player) return;
-  if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); }
-  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); loadLeague(); loadWars(); loadTopMus(); }
+  if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); }
+  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
