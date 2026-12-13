@@ -135,6 +135,7 @@ async function loadPlayer(q) {
     renderPlayer();
     state.extras = await loadExtras(id, u);
     state.muHtml = await muCountersCard(u);
+    loadWatch();
     if (state.player && state.player._id === id) renderPlayer();
     const cur = document.querySelector("section.view.on");
     if (cur) autoLoad(cur.id.replace("view-", ""));
@@ -581,6 +582,56 @@ async function loadLeague() {
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الدوري فشلت.")}</div>`;
   }
+}
+
+/* ---------- قائمة المراقبة ---------------------------------------------- */
+const WATCH_KEY = "misbar.v2.watch";
+function watchList() { try { return JSON.parse(localStorage.getItem(WATCH_KEY) || "[]"); } catch (_) { return []; } }
+function saveWatch(list) { try { localStorage.setItem(WATCH_KEY, JSON.stringify(list.slice(0, 12))); } catch (_) {} }
+
+async function loadWatch() {
+  const body = $("watchBody");
+  const hint = $("watchHint");
+  if (!body) return;
+  const list = watchList();
+  if (hint) hint.textContent = list.length ? `${num(list.length)} لاعب` : "";
+  if (!list.length) {
+    body.innerHTML = '<div class="hint">القايمة فاضية. حمّل لاعب واضغط «راقب اللاعب المحمّل».</div>';
+    return;
+  }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب اللاعبين…</div>';
+  const rows = [];
+  for (const w of list) {
+    const u = await tryTrpc("user.getUserById", { userId: w.id });
+    if (!u) { rows.push({ id: w.id, name: w.name || String(w.id).slice(-6), dead: true }); continue; }
+    const sk = u.skills || {};
+    const hp = Number((sk.health && sk.health.currentBarValue) || 0);
+    const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
+    const weekly = Number((u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value) || 0);
+    const p = pillState(u);
+    rows.push({
+      id: w.id, name: u.username || w.name, level: Number((u.leveling && u.leveling.level) || 0),
+      pill: p, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
+      daily: weekly / 7, last: u.dates && u.dates.lastConnectionAt,
+    });
+  }
+  rows.sort((a, b) => (b.daily || 0) - (a.daily || 0));
+  const buffed = rows.filter((r) => r.pill && r.pill.pct > 0).length;
+  const totalDaily = rows.reduce((t, r) => t + (r.daily || 0), 0);
+  const line = (r) => r.dead
+    ? `<div class="r"><span>${esc(r.name)}<i>مقدرناش نقراه دلوقتي</i></span><b>—<button class="xbtn" data-unwatch="${esc(r.id)}" type="button">×</button></b></div>`
+    : `<div class="r"><span>${esc(r.name)}<i>L${num(r.level)} · ${num(r.hpPct)}% صحة · ${esc(r.pill ? r.pill.txt : "")} · آخر اتصال ${esc(ago(r.last))}</i></span><b><bdi dir="ltr">${big(r.daily)}</bdi><i>ضرر/يوم · الأسبوع ${big(r.daily * 7)}</i><button class="xbtn" data-unwatch="${esc(r.id)}" type="button">×</button></b></div>`;
+  body.innerHTML = `<div class="kpis">
+      <div class="kpi"><small>مراقَبين</small><b>${num(rows.length)}</b><div class="sub">حد أقصى ١٢</div></div>
+      <div class="kpi"><small>حبتهم شغالة</small><b>${num(buffed)}</b><div class="sub">باف دلوقتي</div></div>
+      <div class="kpi"><small>ضررهم اليومي</small><b>${big(totalDaily)}</b><div class="sub">مجموع القايمة</div></div>
+    </div>
+    <div class="rows" style="margin-top:12px">${rows.map(line).join("")}</div>
+    <div class="note" style="margin-top:10px">الضرر اليومي = ضرر الأسبوع ÷ ٧ زي ما السيرفر بيرجعه، مش قراءة يومية.</div>`;
+  body.querySelectorAll("[data-unwatch]").forEach((b) => b.addEventListener("click", () => {
+    saveWatch(watchList().filter((w) => String(w.id) !== String(b.dataset.unwatch)));
+    loadWatch();
+  }));
 }
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "country", "battles", "market", "sim"];
@@ -1085,4 +1136,12 @@ async function loadTopHitters(cfg, b, side) {
 }
 
 $("btnRound").addEventListener("click", loadRound);
+$("btnWatch").addEventListener("click", () => {
+  const p = state.player;
+  if (!p) return;
+  const list = watchList().filter((w) => String(w.id) !== String(p._id));
+  list.unshift({ id: p._id, name: p.username });
+  saveWatch(list);
+  loadWatch();
+});
 $("btnMarket").addEventListener("click", () => { econ.at = 0; econ.hist = {}; loadMarket(); loadBest(); });
