@@ -3253,7 +3253,7 @@ async function loadFlip() {
     const unitHits = unitRows.reduce((t, r) => t + (r.hits || 0), 0);
     const total = myPts + opPts;
     const myPct = total > 0 ? (myPts / total) * 100 : 50;
-    const cover = need > 0 ? Math.min(100, (unitReady / need) * 100) : unitReady > 0 ? 100 : 0;
+    const cover = need > 0 ? Math.min(100, (unitReady / need) * 100) : 0;
     const kpi = (k, v, s) => `<div class="war-kpi"><small>${k}</small><b>${v}</b>${s ? `<div class="sub">${s}</div>` : ""}</div>`;
     body.innerHTML = `<div class="flip-hero">
         <div>
@@ -3263,8 +3263,8 @@ async function loadFlip() {
           <div class="flip-sides"><span>${esc(mineSide === "attacker" ? "المهاجم" : "المدافع")} · ${num(myPts)} نقطة · ${fmtBig(myDmg)} ضرر</span><span>${esc(other === "attacker" ? "المهاجم" : "المدافع")} · ${num(opPts)} نقطة · ${fmtBig(opDmg)} ضرر</span></div>
         </div>
         <div style="text-align:center">
-          <div class="war-cap">تغطية وحدتك للفارق</div>
-          <div class="flip-gap" style="color:${cover >= 100 ? "var(--ok)" : "var(--gold)"}">${cover.toFixed(0)}%</div>
+          <div class="war-cap">${gap > 0 ? "تغطية وحدتك للفارق" : "مفيش فارق نلحقه"}</div>
+          <div class="flip-gap" style="color:${gap <= 0 ? "var(--ok)" : cover >= 100 ? "var(--ok)" : "var(--gold)"}">${gap > 0 ? cover.toFixed(0) + "%" : "—"}</div>
         </div>
       </div>
       <div class="flip-kpi">
