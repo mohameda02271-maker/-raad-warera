@@ -633,6 +633,97 @@ async function loadWatch() {
     loadWatch();
   }));
 }
+
+/* ---------- دول + حروب + أقوى وحدات -------------------------------------- */
+let countryMap = null;
+async function loadCountries() {
+  if (countryMap) return countryMap;
+  const list = await tryTrpc("country.getAllCountries");
+  const map = {};
+  for (const c of Array.isArray(list) ? list : []) if (c && c._id) map[c._id] = c;
+  countryMap = map;
+  return map;
+}
+function cName(id) {
+  const c = countryMap && countryMap[String(id)];
+  return c ? c.name : String(id || "").slice(-6);
+}
+function cChip(id) {
+  const c = countryMap && countryMap[String(id)];
+  const flag = c && c.code ? `<img class="flag" src="https://flagcdn.com/w20/${String(c.code).toLowerCase()}.png" alt="">` : "";
+  return `<span class="cchip">${flag}${esc(cName(id))}</span>`;
+}
+
+async function loadWars() {
+  const body = $("warsBody");
+  const hint = $("warsHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p || !p.country) { body.innerHTML = '<div class="hint">حمّل لاعب عشان أعرف دولته.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب حروب الدولة…</div>';
+  try {
+    await loadCountries();
+    const list = await tryTrpc("battle.getBattles", { countryId: p.country, limit: 60 });
+    const battles = (list && list.items) || [];
+    const byWar = {};
+    for (const b of battles) if (b && b.war) (byWar[b.war] = byWar[b.war] || []).push(b);
+    const ids = Object.keys(byWar);
+    if (!ids.length) { body.innerHTML = '<div class="hint">مفيش حروب نشطة على الدولة دلوقتي.</div>'; return; }
+    const wars = [];
+    for (const id of ids.slice(0, 8)) {
+      const w = await tryTrpc("war.getById", { warId: id });
+      const b0 = byWar[id][0] || {};
+      const atk = (w && w.attacker && w.attacker.country) || (b0.attacker && b0.attacker.country);
+      const dfn = (w && w.defender && w.defender.country) || (b0.defender && b0.defender.country);
+      wars.push({
+        atk, dfn,
+        a: Number((w && w.attacker && w.attacker.damages) || 0),
+        d: Number((w && w.defender && w.defender.damages) || 0),
+        aw: Number((w && w.attacker && w.attacker.wonBattlesCount) || 0),
+        dw: Number((w && w.defender && w.defender.wonBattlesCount) || 0),
+        battles: byWar[id].length,
+      });
+    }
+    wars.sort((x, y) => (y.a + y.d) - (x.a + x.d));
+    body.innerHTML = `<div class="rows">${wars.map((w) => {
+      const tot = Math.max(1, w.a + w.d);
+      const pct = Math.min(95, Math.max(5, Math.round((w.a / tot) * 100)));
+      return `<div class="r"><span>${cChip(w.atk)} <span style="color:var(--dim2)">ضد</span> ${cChip(w.dfn)}<i>${num(w.battles)} معركة جارية · فاز ${num(w.aw)} مقابل ${num(w.dw)}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#f97316,#22d3ee)"></i></span></span><b><bdi dir="ltr">${big(w.a)}</bdi><i>ضرر المهاجم · ${num(pct)}%</i></b></div>`;
+    }).join("")}</div>
+    <div class="note" style="margin-top:10px">الحروب من معارك الدولة في الـ API، والضرر من بيانات كل حرب.</div>`;
+    if (hint) hint.textContent = `${num(wars.length)} حرب`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الحروب فشلت.")}</div>`;
+  }
+}
+
+async function loadTopMus() {
+  const body = $("musBody");
+  const hint = $("musHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p || !p.country) { body.innerHTML = '<div class="hint">حمّل لاعب عشان أعرف دولته.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيدور على وحدات الدولة…</div>';
+  try {
+    const page = await tryTrpc("ranking.getRankingPage", { rankingType: "muWeeklyDamages", limit: 50 });
+    const items = (page && page.items) || [];
+    const mine = [];
+    let looked = 0;
+    for (const x of items) {
+      if (mine.length >= 8 || looked >= 18) break;
+      const m = await tryTrpc("mu.getById", { muId: x.mu });
+      looked += 1;
+      if (!m) continue;
+      if (String(m.country) === String(p.country)) mine.push({ rank: x.rank, value: x.value, name: m.name, members: (m.members || []).length });
+    }
+    if (!mine.length) { body.innerHTML = `<div class="hint">مفيش وحدات من الدولة دي في أعلى ${num(items.length)} وحدة.</div>`; if (hint) hint.textContent = `فُحص ${num(looked)}`; return; }
+    body.innerHTML = `<div class="rows">${mine.map((m, i) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو · مركز عالمي <bdi dir="ltr">#${num(m.rank)}</bdi></i></span><b><bdi dir="ltr">${big(m.value)}</bdi><i>ضرر الأسبوع</i></b></div>`).join("")}</div>
+    <div class="note" style="margin-top:10px">الترتيب عالمي، والـ API مش بيرجع دولة الوحدة في صفحة الترتيب، فبنجيب أعلى ٥٠ وحدة ونفحص منهم ١٨ عشان نفضل تحت حد النداءات.</div>`;
+    if (hint) hint.textContent = `فُحص ${num(looked)} وحدة`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الوحدات فشلت.")}</div>`;
+  }
+}
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "country", "battles", "market", "sim"];
 function go(tab) {
@@ -652,7 +743,7 @@ function autoLoad(tab) {
   if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
   if (!state.player) return;
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); }
-  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); loadLeague(); }
+  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); loadLeague(); loadWars(); loadTopMus(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
