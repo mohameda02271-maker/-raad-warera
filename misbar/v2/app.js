@@ -132,6 +132,7 @@ async function loadPlayer(q) {
     state.player = u;
     state.gear = gear || {};
     renderPlayer();
+    if (document.getElementById("view-sim") && document.getElementById("view-sim").classList.contains("on")) runSim();
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
   }
@@ -207,3 +208,215 @@ $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDe
   const who = p.get("player");
   if (who) { $("q").value = who; loadPlayer(who); }
 })();
+
+/* ---------- sim engine: config, skills, window, food, allocator ---------- */
+const DMG = ["attack", "precision", "criticalChance", "criticalDamages"];
+const SKILL_AR = { attack: "الهجوم", precision: "الدقة", criticalChance: "فرصة الكريت", criticalDamages: "ضرر الكريت" };
+const sim = { food: "steak", pill: 60, battle: 0, prices: null, alloc: null };
+
+async function loadConfig() {
+  if (state.config) return state.config;
+  const c = await tryTrpc("gameConfig.getGameConfig");
+  if (c) state.config = c;
+  return state.config;
+}
+function lvl(cfg, n, l) {
+  const row = cfg && cfg.skills && cfg.skills[n] && cfg.skills[n].levels && cfg.skills[n].levels[String(l)];
+  return row || { value: 0, totalCost: 0, cost: 0, unlockAtLevel: 1 };
+}
+function curLevel(u, n) {
+  const s = (u.skills && u.skills[n]) || {};
+  return Number(s.level || 0);
+}
+/* budget = the points his current skills already cost + the points the API says are unspent */
+function budget(cfg, u) {
+  const spent = DMG.reduce((t, n) => t + Number(lvl(cfg, n, curLevel(u, n)).totalCost || 0), 0);
+  const free = Number((u.leveling && u.leveling.availableSkillPoints) || 0);
+  return { spent, free, total: spent + free };
+}
+/* contribution of gear / everything that is not the skill table, derived from the API totals */
+function outsideContribution(cfg, u) {
+  const ap = attackParts(u);
+  const mult = (1 + ap.rank) * (1 + ap.ammo) * (1 + ap.buffs + ap.debuffs) || 1;
+  const noMult = ap.apiTotal / mult;
+  const out = {
+    attack: noMult - Number(lvl(cfg, "attack", curLevel(u, "attack")).value || 0),
+    precision: Number((u.skills.precision && u.skills.precision.total) || 0) - Number(lvl(cfg, "precision", curLevel(u, "precision")).value || 0),
+    criticalChance: Number((u.skills.criticalChance && u.skills.criticalChance.total) || 0) - Number(lvl(cfg, "criticalChance", curLevel(u, "criticalChance")).value || 0),
+    criticalDamages: Number((u.skills.criticalDamages && u.skills.criticalDamages.total) || 0) - Number(lvl(cfg, "criticalDamages", curLevel(u, "criticalDamages")).value || 0),
+  };
+  return out;
+}
+function evaluate(cfg, u, out, lv) {
+  const ap = attackParts(u);
+  const pill = Number(sim.pill) / 100;
+  const attackNoMult = Number(lvl(cfg, "attack", lv.attack).value || 0) + out.attack;
+  const attackTotal = attackNoMult * (1 + ap.rank) * (1 + ap.ammo) * (1 + pill);
+  const prcRaw = Number(lvl(cfg, "precision", lv.precision).value || 0) + out.precision;
+  const precision = Math.min(100, prcRaw);
+  const critRaw = Number(lvl(cfg, "criticalChance", lv.criticalChance).value || 0) + out.criticalChance;
+  const crit = Math.min(100, critRaw);
+  const critD = Number(lvl(cfg, "criticalDamages", lv.criticalDamages).value || 0) + out.criticalDamages + Math.max(0, critRaw - 100) * 4;
+  const landed = Math.max(0, Math.min(1, precision / 100));
+  const battle = 1 + Number(sim.battle || 0) / 100;
+  const perHit = attackTotal * (0.5 + 0.5 * landed + landed * (crit / 100) * (critD / 100)) * battle;
+  const pts = DMG.reduce((t, n) => t + Number(lvl(cfg, n, lv[n]).totalCost || 0), 0);
+  return { attackTotal, precision, crit, critD, perHit, pts };
+}
+/* the window: health bar + hunger bars refilled with the chosen food, hits until the bar runs out */
+function session(cfg, u, foodPct) {
+  const sk = u.skills || {};
+  const hp = Number((sk.health && sk.health.currentBarValue) || 0);
+  const hg = Number((sk.hunger && sk.hunger.currentBarValue) || 0);
+  const hours = Number(sim.pill) > 0 ? 8 : 14;
+  const hpBar = hp + (hp / 10) * hours;
+  const hgN = Math.floor(hg + (hg / 10) * hours);
+  const pool = hpBar + hgN * ((foodPct / 100) * hp);
+  const healthCost = Number((cfg && cfg.battle && cfg.battle.healthCost) || 10);
+  const armor = Number((sk.armor && (sk.armor.totalAfterSoftCap ?? sk.armor.total)) || 0);
+  const dodge = Number((sk.dodge && (sk.dodge.totalAfterSoftCap ?? sk.dodge.total)) || 0);
+  const hpPerHit = Math.max(0.1, healthCost * (1 - armor / (armor + 40)) * (1 - dodge / (dodge + 40)));
+  const hits = hpPerHit > 0 ? Math.floor(pool / hpPerHit) : 0;
+  return { hp, hg, hours, hpBar, hgN, pool, hpPerHit, hits, healthCost, armor, dodge };
+}
+function foods(cfg) {
+  const items = (cfg && cfg.items) || {};
+  const out = [];
+  for (const [code, it] of Object.entries(items)) {
+    const pct = Number((it.flatStats && it.flatStats.healthRegenPercent) || 0);
+    if (pct > 0) out.push({ code, pct });
+  }
+  return out.sort((a, b) => b.pct - a.pct);
+}
+function ammoList(cfg) {
+  const items = (cfg && cfg.items) || {};
+  return Object.entries(items)
+    .filter(([, it]) => it && it.usage === "ammo")
+    .map(([code, it]) => ({ code, pct: Number((it.flatStats && it.flatStats.percentAttack) || 0) }))
+    .sort((a, b) => b.pct - a.pct);
+}
+async function foodPrices(cfg) {
+  const list = foods(cfg).map((f) => f.code);
+  const out = {};
+  const bulk = await tryTrpc("itemTrading.getPrices");
+  for (const code of list) {
+    if (bulk && bulk[code]) { out[code] = Number(bulk[code]); continue; }
+    const d = await tryTrpc("itemTrading.getItemTrading", { itemCode: code });
+    const vals = ((d && d.values) || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
+    if (vals.length) out[code] = vals[vals.length - 1];
+  }
+  return out;
+}
+/* exhaustive allocation search under the real cost table */
+function bestAllocation(cfg, u, out, playerLevel) {
+  const b = budget(cfg, u);
+  let best = null;
+  const lv = { attack: 0, precision: 0, criticalChance: 0, criticalDamages: 0 };
+  for (lv.attack = 0; lv.attack <= 10; lv.attack += 1) {
+    if (Number(lvl(cfg, "attack", lv.attack).unlockAtLevel || 1) > playerLevel) break;
+    for (lv.precision = 0; lv.precision <= 10; lv.precision += 1) {
+      if (Number(lvl(cfg, "precision", lv.precision).unlockAtLevel || 1) > playerLevel) break;
+      for (lv.criticalChance = 0; lv.criticalChance <= 10; lv.criticalChance += 1) {
+        if (Number(lvl(cfg, "criticalChance", lv.criticalChance).unlockAtLevel || 1) > playerLevel) break;
+        for (lv.criticalDamages = 0; lv.criticalDamages <= 10; lv.criticalDamages += 1) {
+          if (Number(lvl(cfg, "criticalDamages", lv.criticalDamages).unlockAtLevel || 1) > playerLevel) break;
+          const res = evaluate(cfg, u, out, lv);
+          if (res.pts > b.total) continue;
+          if (!best || res.perHit > best.perHit) best = { lv: { ...lv }, perHit: res.perHit, pts: res.pts, res };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/* ---------- sim render --------------------------------------------------- */
+function fillFoodSelect(cfg) {
+  const sel = $("cFood");
+  if (!sel) return;
+  const list = foods(cfg);
+  if (!list.some((f) => f.code === sim.food)) sim.food = list[0] ? list[0].code : "steak";
+  sel.innerHTML = list.map((f) => `<option value="${esc(f.code)}" ${f.code === sim.food ? "selected" : ""}>${esc(f.code)} · ${num(f.pct)}% صحة</option>`).join("");
+}
+
+async function runSim() {
+  const body = $("planBody");
+  const hint = $("planHint");
+  const sbody = $("simBody");
+  const shint = $("simHint");
+  const u = state.player;
+  if (!body) return;
+  if (!u) { body.innerHTML = '<div class="hint">حمّل لاعب من تاب لاعبك الأول.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بحسب الخطة…</div>';
+  if (sbody) sbody.innerHTML = '<div class="hint"><span class="loader"></span> بسحب الأسعار…</div>';
+  try {
+    const cfg = await loadConfig();
+    if (!cfg) throw new Error("مقدرتش أقرا إعدادات السيرفر.");
+    fillFoodSelect(cfg);
+    const out = outsideContribution(cfg, u);
+    const b = budget(cfg, u);
+    const prices = await foodPrices(cfg);
+    const foodList = foods(cfg);
+    const current = { attack: curLevel(u, "attack"), precision: curLevel(u, "precision"), criticalChance: curLevel(u, "criticalChance"), criticalDamages: curLevel(u, "criticalDamages") };
+    const cur = evaluate(cfg, u, out, current);
+    const best = bestAllocation(cfg, u, out, Number((u.leveling && u.leveling.level) || 1));
+    sim.alloc = best;
+
+    /* food race */
+    const race = foodList.map((f) => {
+      const s = session(cfg, u, f.pct);
+      const dmg = s.hits * cur.perHit;
+      const price = Number(prices[f.code] || 0);
+      const cost = price > 0 ? price * Math.max(0, s.hgN) : 0;
+      return { ...f, hits: s.hits, dmg, price, cost, perCost: cost > 0 ? dmg / cost : 0 };
+    });
+    const priced = race.filter((r) => r.cost > 0);
+    const pick = priced.length ? priced.reduce((a, x) => (x.perCost > a.perCost ? x : a)) : race.reduce((a, x) => (x.dmg > a.dmg ? x : a));
+    const sess = session(cfg, u, (foodList.find((f) => f.code === sim.food) || foodList[0] || { pct: 15 }).pct);
+    const windowDmg = sess.hits * cur.perHit;
+    const ammo = ammoList(cfg);
+    const wornAmmo = (state.gear && state.gear.ammo) || null;
+    const ammoPct = Number((u.skills.attack && u.skills.attack.ammoPercent) || 0);
+    const row = (k, v) => `<div class="r"><span>${k}</span><b>${v}</b></div>`;
+
+    body.innerHTML = `
+      <div class="hero">
+        <div>
+          <div class="cap">الضرر في النافذة بعد الخطة · ${esc(sim.pill > 0 ? "باف 8 ساعات" : sim.pill < 0 ? "ديبف 14 ساعة" : "بدون حبة 14 ساعة")}</div>
+          <div class="big">${big(best ? sess.hits * best.perHit : windowDmg)}<small>ضرر</small></div>
+          <div class="hint" style="margin-top:6px">${num(sess.hits)} ضربة × ${big(best ? best.perHit : cur.perHit)} متوسط الضربة${best ? ` · دلوقتي ${big(windowDmg)} بنفس النافذة` : ""}</div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><small>النقط المستخدمة</small><b>${num(cur.pts)} / ${num(b.total)}</b><div class="sub">${b.free > 0 ? "فاضل " + num(b.free) + " نقطة من الـ API" : "كل النقط مستخدمة"}</div></div>
+          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); return r && r.cost > 0 ? num(r.cost, 2) : "—"; })()}</b><div class="sub">${esc(sim.food)} · ${num((foodList.find((f) => f.code === sim.food) || {}).pct || 0)}% صحة</div></div>
+          <div class="kpi"><small>ضربات النافذة</small><b>${num(sess.hits)}</b><div class="sub">${num(sess.hpPerHit, 2)} صحة لكل ضربة</div></div>
+        </div>
+      </div>
+      <div class="rows" style="margin-top:12px">
+        ${row("وزّع النقط", DMG.map((n) => `${SKILL_AR[n]} ${num(current[n])} <span style="color:var(--dim2)">(${num(lvl(cfg, n, current[n]).totalCost)} نقطة)</span>`).join(" · "))}
+        ${row("أقوى توزيع لقّيته", best ? `${DMG.map((n) => `${SKILL_AR[n]} ${num(best.lv[n])}`).join(" · ")} (${num(best.pts)} نقطة) → ${big(best.perHit)} متوسط ضربة` : "مش متاح")}
+        ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo || "متلبّسة")} · +${num(ammoPct)}% هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}`)}
+      </div>
+      <div class="hint" style="margin:12px 0 4px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
+      ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(r.code)} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
+      <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> متوسط الضربة ${big(cur.perHit)} مبني على هجوم ${num(cur.attackTotal)} (قيمة المهارة من جدول السيرفر + فرق الجير من الـ API) × رتبة ${num((attackParts(u).rank) * 100)}% × ذخيرة ${num((attackParts(u).ammo) * 100)}% × حبة ${num(sim.pill)}%، والدقة ${num(cur.precision)}% والكريت ${num(cur.crit)}% وضرر الكريت ${num(cur.critD)}%. عدد الضربات من ${num(sess.hpPerHit, 2)} صحة لكل ضربة، وبدايتها ${num(sess.healthCost)} من إعدادات المعركة في السيرفر.</div>`;
+    if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    if (sbody) {
+      sbody.innerHTML = `<div class="rows">
+        ${row("سعر الأكل المستخدم", prices[sim.food] ? num(prices[sim.food], 4) + " (السوق)" : "مفيش سعر راجع")}
+        ${row("صحة لكل ضربة", num(sess.hpPerHit, 2) + " · درع " + num(sess.armor) + " · مراوغة " + num(sess.dodge))}
+        ${row("بار الصحة في النافذة", num(sess.hpBar, 1) + " · جوع " + num(sess.hgN) + " بار")}
+        ${row("مجموع الصحة المتاح", num(sess.pool, 1))}
+      </div>
+      <div class="hint" style="margin-top:8px">كل الأرقام من الـ API: المهارات من ملف اللاعب، وسعر الصحة لكل ضربة من إعدادات المعركة، وسعر الأكل من السوق.</div>`;
+    }
+    if (shint) shint.textContent = "جاهز";
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "المحاكاة فشلت.")}</div>`;
+  }
+}
+
+$("btnSim").addEventListener("click", runSim);
+$("cFood").addEventListener("change", () => { sim.food = $("cFood").value; if (state.player) runSim(); });
+$("cPill").addEventListener("change", () => { sim.pill = Number($("cPill").value); if (state.player) runSim(); });
+$("cBattle").addEventListener("change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
