@@ -152,11 +152,11 @@ async function loadPlayer(q) {
         return;
       }
     }
-    await loadPillLog();
     const u = await trpc("user.getUserById", { userId: id });
     const gear = await tryTrpc("inventory.fetchCurrentEquipment", { userId: id });
     state.player = u;
     state.gear = gear || {};
+    pillRecord(u);
     renderPlayer();
     state.extras = await loadExtras(id, u);
     state.muHtml = await muCountersCard(u);
@@ -412,46 +412,55 @@ async function loadBest() {
 }
 
 
-/* ---------- سجل الحبات: بنسجّله بنفسنا من حالة الباف كل يوم --------------- */
-const PILL_LOG_URL = "pills.json";
-let pillLog = null;
-
+/* ---------- الحبات: قراءة لحظية على الجهاز نفسه (مفيش نشر) ------------- */
 function dayKey(d) {
   const t = d ? new Date(d) : new Date();
-  return t.toISOString().slice(0, 10);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
 function buffState(u) {
   const sk = (u && u.skills) || {};
   const pct = Number((sk.attack && sk.attack.buffsPercent) || 0);
-  const end = (u && (u.buffEndAt || u.dates?.buffEndAt)) || null;
+  const end = (u && (u.buffEndAt || (u.dates && u.dates.buffEndAt))) || null;
   const active = pct > 0 || (end ? new Date(end).getTime() > Date.now() : false);
   return { pct, end, active };
 }
-async function loadPillLog() {
-  if (pillLog) return pillLog;
-  try {
-    const res = await fetch(PILL_LOG_URL + "?t=" + Date.now(), { cache: "no-store" });
-    const body = await res.json();
-    if (body && body.days) pillLog = body;
-  } catch (_) { pillLog = null; }
-  return pillLog;
+const PILL_KEY = (id) => "misbar.pills." + String(id || "");
+function pillStore(id) {
+  try { return JSON.parse(localStorage.getItem(PILL_KEY(id)) || "{}") || {}; } catch (_) { return {}; }
+}
+function pillSave(id, days) {
+  try { localStorage.setItem(PILL_KEY(id), JSON.stringify(days)); } catch (_) {}
+}
+/* one snapshot per day: pilled = we saw an active buff; seen = a snapshot exists at all */
+function pillRecord(u) {
+  if (!u || !u._id) return;
+  const st = buffState(u);
+  const days = pillStore(u._id);
+  const key = dayKey();
+  const prev = days[key] || {};
+  days[key] = {
+    seen: true,
+    pilled: Boolean(prev.pilled || st.active),
+    buffPercent: st.active ? st.pct : Number(prev.buffPercent || 0),
+    buffEnd: st.end || prev.buffEnd || null,
+    reads: Number(prev.reads || 0) + 1,
+    readAt: new Date().toISOString(),
+  };
+  pillSave(u._id, days);
 }
 function pillsCard(u) {
   const st = buffState(u);
-  const log = pillLog;
-  const days = (log && log.days) || {};
+  const days = pillStore(u && u._id);
   const keys = Object.keys(days).sort();
   const pilled = keys.filter((k) => days[k] && days[k].pilled).length;
   const today = dayKey();
   const todayEntry = days[today];
-  const since = log && log.since ? log.since : (keys[0] || today);
+  const since = keys[0] || today;
 
-  /* month grid for the month of the most recent recorded day */
-  const ref = keys.length ? new Date(keys[keys.length - 1] + "T00:00:00Z") : new Date();
-  const y = ref.getUTCFullYear(), m = ref.getUTCMonth();
-  const first = new Date(Date.UTC(y, m, 1));
-  const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const pad = first.getUTCDay(); /* 0 = Sunday */
+  const ref = keys.length ? new Date(keys[keys.length - 1] + "T12:00:00") : new Date();
+  const y = ref.getFullYear(), m = ref.getMonth();
+  const pad = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
   const cells = [];
   for (let i = 0; i < pad; i += 1) cells.push('<span class="pcell empty"></span>');
   for (let d = 1; d <= daysInMonth; d += 1) {
@@ -461,25 +470,27 @@ function pillsCard(u) {
     if (rec) cls = rec.pilled ? "on" : "off";
     cells.push(`<span class="pcell ${cls}" title="${key}">${d}</span>`);
   }
-  const monthName = ref.toLocaleDateString("ar-EG", { month: "long", year: "numeric", timeZone: "UTC" });
+  const monthName = ref.toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
   const recorded = keys.length;
   const todayLine = st.active
-    ? `فيه حبة شغالة دلوقتي · باف ${num(st.pct)}%${st.end ? " · لحد " + new Date(st.end).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}`
-    : (todayEntry && todayEntry.pilled ? "اتسجلت حبة النهاردة" : "مفيش حبة النهاردة");
+    ? `حبة شغالة دلوقتي · باف ${num(st.pct)}%${st.end ? " · لحد " + new Date(st.end).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}`
+    : (todayEntry && todayEntry.pilled
+      ? "شوفنا حبة النهاردة في قراءة قبل كده"
+      : "آخر قراءة النهاردة: مفيش باف شغال وقت القراءة");
 
   return `
     <div class="card">
       <div class="card-title"><span class="t">الحبات</span><span class="hint">${esc(monthName)}</span></div>
       <div class="hero" style="padding:0">
         <div>
-          <div class="cap">أيام فيها حبة · من ${esc(since)}</div>
-          <div class="big"><bdi dir="ltr">${num(pilled)}/${num(recorded)}</bdi><small>يوم مسجّل</small></div>
+          <div class="cap">أيام شوفنا فيها حبة · من ${esc(since)}</div>
+          <div class="big"><bdi dir="ltr">${num(pilled)}/${num(recorded)}</bdi><small>يوم متسجّل</small></div>
           <div class="hint" style="margin-top:8px">${esc(todayLine)}</div>
         </div>
       </div>
       <div class="pgrid">${cells.join("")}</div>
-      <div class="plegend"><span><i class="sw on"></i> فيها حبة</span><span><i class="sw off"></i> بدون</span><span><i class="sw up"></i> لسه ما اتسجلش</span></div>
-      <div class="note" style="margin-top:10px">السيرفر التجريبي مبيرجعش سجل حبات، فمسبار بيسجّل حالة الحبة مرة كل يوم من ${esc(since)}. التقويم بيبدأ من اليوم ده، مش تاريخ اللعبة كله.</div>
+      <div class="plegend"><span><i class="sw on"></i> شوفنا حبة</span><span><i class="sw off"></i> قراءة من غير باف</span><span><i class="sw up"></i> لسه ما اتقراش</span></div>
+      <div class="note" style="margin-top:10px">ده سجل قراءات من المتصفح ده بس، مش سجل اللعبة. قراءة واحدة من غير باف معناها إننا مشوفناش حبة وقت القراءة — مش إنه ماخدش حبة النهاردة. التقويم بيبدأ من ${esc(since)}.</div>
     </div>`;
 }
 
