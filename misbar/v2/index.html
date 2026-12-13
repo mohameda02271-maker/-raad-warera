@@ -184,8 +184,25 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
   </section>
 
   <section class="view" id="view-sim">
-    <div class="card"><div class="card-title"><span class="t">المحاكاة</span><span class="hint">الشريحة الجاية</span></div>
-      <div class="hint">الخطة والمحاكاة على محرك buildopt، بتنزل هنا في الشريحة اللي بعد لاعبك.</div></div>
+    <div class="card" id="planCard">
+      <div class="card-title"><span class="t">خطة البيلد</span><span class="hint" id="planHint"></span>
+        <button class="btn" id="btnSim" type="button">محاكاة</button></div>
+      <div id="planBody"><div class="hint">حمّل لاعب من تاب لاعبك، واضغط محاكاة: الخطة تطلعلك بالنقط والأكل والذخيرة والضرر.</div></div>
+    </div>
+    <div class="card" id="simCard">
+      <div class="card-title"><span class="t">إعدادات المحاكاة</span><span class="hint" id="simHint"></span></div>
+      <div class="row" style="gap:10px">
+        <div style="flex:1 1 150px"><label for="cFood">الأكل</label><select id="cFood"></select></div>
+        <div style="flex:1 1 150px"><label for="cPill">نافذة الحبة</label>
+          <select id="cPill">
+            <option value="60">باف +60% (8 ساعات)</option>
+            <option value="0">بدون حبة (14 ساعة)</option>
+            <option value="-60">ديبف −60% (14 ساعة)</option>
+          </select></div>
+        <div style="flex:1 1 150px"><label for="cBattle">بونص المعركة %</label><input id="cBattle" type="number" min="0" max="100" step="1" value="0" /></div>
+      </div>
+      <div id="simBody" style="margin-top:12px"><div class="hint">أرقام المحاكاة بتتحسب من قيم الـ API: مهارات اللاعب، وسعر الأكل من السوق، وسعر النقطة من السيرفر.</div></div>
+    </div>
   </section>
 </main>
 
