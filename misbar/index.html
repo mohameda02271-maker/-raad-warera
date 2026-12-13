@@ -3032,7 +3032,7 @@ function bestAllocation(ctx) {
         for (lv.criticalDamages = 0; lv.criticalDamages <= LIM; lv.criticalDamages += 1) {
           if (!ctx.allowed("criticalDamages", lv.criticalDamages)) break;
           let pts = 0;
-          for (const n of DAMAGE_SKILLS) for (let l = 1; l <= lv[n]; l += 1) pts += Number(ctx.cost(n, l) || 0);
+          for (const n of DAMAGE_SKILLS) pts += Number(ctx.cost(n, lv[n]) || 0);
           if (pts > ctx.budget) continue;
           const out = simEvaluate(ctx, lv);
           if (!best || out.perHit > best.perHit) best = { lv: { ...lv }, perHit: out.perHit, pts };
@@ -3104,9 +3104,12 @@ function renderPlan() {
   const sess = raadSession();
   const hits = Math.floor(sess.hits);
   const total = hits * r.perHit;
-  const skillRows = DAMAGE_SKILLS.map((n) => ({ n, lvl: Number(b.lv[n] || 0) }));
-  const sum = skillRows.reduce((t, r) => t + r.lvl, 0);
-  const pts = skillRows.map((r) => `${SKILL_LABEL[r.n]} <b class="mono">${num(r.lvl)}</b>`).join(" · ");
+  const skillRows = DAMAGE_SKILLS.map((n) => {
+    const lvl = Number(b.lv[n] || 0);
+    return { n, lvl, pts: Number(ctx.cost(n, lvl) || 0) };
+  });
+  const sum = skillRows.reduce((t, r) => t + r.pts, 0);
+  const pts = skillRows.map((r) => `${SKILL_LABEL[r.n]} <b class="mono">${num(r.lvl)}</b> <span style="color:var(--dim2)">(${num(r.pts)} نقطة)</span>`).join(" · ");
   const foods = foodOptions();
   const bestFood = foods[0];
   const ammo = ammoOptions();
@@ -3145,7 +3148,7 @@ function renderPlan() {
         <div class="hint" style="margin-top:6px">${num(hits)} ضربة × ${fmtBig(r.perHit)} متوسط الضربة</div>
       </div>
       <div class="war-side">
-        <div class="war-kpi"><small>المستويات المستخدمة</small><b>${num(sum)} / ${num(ctx.budget)}</b><div class="sub">${sum < ctx.budget ? "فاضل " + num(ctx.budget - sum) : "مستخدمة كلها"}</div></div>
+        <div class="war-kpi"><small>النقط المستخدمة</small><b>${num(sum)} / ${num(ctx.budget)}</b><div class="sub">${sum < ctx.budget ? "فاضل " + num(ctx.budget - sum) + " نقطة" : "كل النقط مستخدمة"}</div></div>
         <div class="war-kpi"><small>الأكل</small><b>${num(sess.foodPct)}%</b><div class="sub">${esc(foodCode)}${bestFood && bestFood.code !== foodCode ? " · أعلى " + esc(bestFood.code) + " " + num(bestFood.pct) + "%" : ""}</div></div>
         <div class="war-kpi"><small>الحبة</small><b>${sess.pill > 0 ? "+60%" : sess.pill < 0 ? "−60%" : "بدون"}</b><div class="sub">${num(sess.hours)} ساعة</div></div>
       </div>
