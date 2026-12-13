@@ -52,6 +52,16 @@ async function tryTrpc(proc, input) { try { return await trpc(proc, input); } ca
 /* ---------- format ------------------------------------------------------- */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* one short Arabic line for any failure - never a raw API body */
+function humanErr(e) {
+  const raw = String((e && e.message) || e || "");
+  if (/invalid_type|Required|expected .*received|userId/i.test(raw)) return "اكتب اسم اللاعب أو الـ ID بتاعه.";
+  if (/not found|404|NotFound/i.test(raw)) return "مفيش حاجة بالـ ID ده على سيرفر المطورين.";
+  if (/429|rate|too many/i.test(raw)) return "السيرفر مشغول شوية، استنى لحظة وجرب تاني.";
+  if (/abort|Failed to fetch|NetworkError|network/i.test(raw)) return "مش قادر أوصل للسيرفر، جرب تاني.";
+  return "القراءة فشلت، جرب تاني.";
+}
+
 function num(v, d) { const n = Number(v); return isFinite(n) ? n.toLocaleString("en-GB", { maximumFractionDigits: d == null ? 0 : d }) : "—"; }
 function big(v) {
   const n = Number(v);
@@ -119,13 +129,28 @@ async function loadPlayer(q) {
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيدور على اللاعب…</div>';
   if (hint) hint.textContent = "";
   try {
-    let id = q.trim();
+    let id = String(q || "").trim();
+    if (!id) { body.innerHTML = '<div class="hint">اكتب اسم اللاعب أو الـ ID بتاعه.</div>'; return; }
     if (!/^[a-f0-9]{24}$/i.test(id)) {
-      const found = await tryTrpc("search.searchUsers", { searchText: id, limit: 1 });
-      const first = (found && (found.items || found.users || found)) || null;
-      const hit = Array.isArray(first) ? first[0] : first;
-      if (!hit) throw new Error("مفيش لاعب بالاسم ده على سيرفر المطورين.");
-      id = hit._id || hit.id || hit.userId;
+      const found = await tryTrpc("search.searchUsers", { searchText: id, limit: 8 });
+      const list = Array.isArray(found) ? found : ((found && (found.items || found.users)) || []);
+      const ids = list.map((x) => (typeof x === "string" ? x : x && (x._id || x.id || x.userId))).filter(Boolean);
+      if (!ids.length) { body.innerHTML = `<div class="hint">مفيش لاعب اسمه "${esc(id)}" على سيرفر المطورين.</div>`; return; }
+      if (ids.length === 1) { id = ids[0]; }
+      else {
+        await loadCountries();
+        const rows = [];
+        for (const pid of ids.slice(0, 8)) {
+          const u = await tryTrpc("user.getUserLite", { userId: pid });
+          const nm = (u && u.username) || "—";
+          const cn = u && u.country ? esc(cName(u.country)) : "—";
+          rows.push(`<button class="pickrow" data-pick="${esc(pid)}" type="button"><span>${esc(nm)}<i>${cn}</i></span><b><bdi dir="ltr">${esc(pid.slice(-6))}</bdi><i>اضغط للتحميل</i></b></button>`);
+        }
+        body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(ids.length)} لاعبين بالاسم ده — اختار واحد:</div>${rows.join("")}`;
+        body.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => loadPlayer(b.dataset.pick)));
+        if (hint) hint.textContent = "";
+        return;
+      }
     }
     await loadPillLog();
     const u = await trpc("user.getUserById", { userId: id });
@@ -331,7 +356,7 @@ async function loadMarket() {
     <div class="note" style="margin-top:10px">السعر الحالي من دفتر التداول في الـ API، والمتوسط من متوسطات الأيام اللي رجعها السيرفر.</div>`;
     if (hint) hint.textContent = `${rows.length} سلعة · ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة السوق فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -382,7 +407,7 @@ async function loadBest() {
       <div class="note" style="margin-top:12px">الصافي = سعر السوق − تكلفة المواد الخام بأسعار السوق نفسها، والوصفة من إعدادات الإنتاج في الـ API.</div>`;
     if (hint) hint.textContent = `أساس السعر: السوق الحالي`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "حساب المصنع فشل.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -583,7 +608,7 @@ async function loadLeague() {
       <div class="note" style="margin-top:12px">الترتيب والنقط والقسم من دوري الوحدات الأسبوعي في الـ API، والأسبوع بيخلص ${d.weekEndsAt ? new Date(d.weekEndsAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}.</div>`;
     if (hint) hint.textContent = `${num(rows.length)} وحدة في القسم`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الدوري فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -697,7 +722,7 @@ async function loadWars() {
     <div class="note" style="margin-top:10px">الحروب من معارك الدولة في الـ API، والضرر من بيانات كل حرب.</div>`;
     if (hint) hint.textContent = `${num(wars.length)} حرب`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الحروب فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -725,7 +750,7 @@ async function loadTopMus() {
     <div class="note" style="margin-top:10px">الترتيب عالمي، والـ API مش بيرجع دولة الوحدة في صفحة الترتيب، فبنجيب أعلى ٥٠ وحدة ونفحص منهم ١٨ عشان نفضل تحت حد النداءات.</div>`;
     if (hint) hint.textContent = `فُحص ${num(looked)} وحدة`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الوحدات فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -783,7 +808,7 @@ async function loadLiveBattles() {
     <div class="note" style="margin-top:10px">أعلى ٢٠ معركة جارية بالضرر من ${num(items.length)} معركة على السيرفر.</div>`;
     if (hint) hint.textContent = `${num(items.length)} معركة`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة المعارك فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -815,7 +840,7 @@ async function loadCompanies() {
       <div class="note" style="margin-top:10px">الإنتاج لكل مصنع زي ما رجع من الـ API من غير تقدير.</div>`;
     if (hint) hint.textContent = `${num(comps.length)} مصنع`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة المصانع فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -864,7 +889,7 @@ async function loadLootCeiling() {
       <div class="note" style="margin-top:10px">مقاس من سجل معاركك: فلوس الغنيمة ÷ الضرر × 1000. السقف = أعلى معدل في معاركك، والمتوسط = مجموع الفلوس ÷ مجموع الضرر. المعارك اللي مش ظاهر فيها في ترتيب المعركة (تحت أعلى ٥٠ ضارب) مش داخلة في القياس.</div>`;
     if (hint) hint.textContent = `${num(rows.length)} معركة مقاسة`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الغنائم فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 /* ---------- nav ---------------------------------------------------------- */
@@ -1112,7 +1137,7 @@ async function runSim() {
     }
     if (shint) shint.textContent = "جاهز";
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "المحاكاة فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -1198,7 +1223,7 @@ async function loadWar() {
     renderWar();
     if (hint) hint.textContent = `${num(war.rows.length)} لاعب · ${esc(c.name || "")}`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
     if (rbody) rbody.innerHTML = '<div class="hint">—</div>';
     if (hint) hint.textContent = "";
   } finally { war.busy = false; }
@@ -1315,7 +1340,7 @@ async function loadRound() {
     loadEnemySheet(cfg, b, other);
     loadTopHitters(cfg, b, side);
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { bt.busy = false; }
 }
 
@@ -1363,7 +1388,7 @@ async function loadEnemySheet(cfg, b, enemySide) {
       <div class="note" style="margin-top:10px">الضرر من ترتيب المعركة، والصحة والجير من ملف كل لاعب في الـ API.</div>`;
     if (hint) hint.textContent = `${num(rows.length)} من ${num((rk && rk.itemCount) || rows.length)} · ${big(total)} ضرر`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "مقدرناش نقرا الخصم.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
@@ -1384,7 +1409,7 @@ async function loadTopHitters(cfg, b, side) {
     <div class="note" style="margin-top:10px">الضرر والغنيمة من ترتيب المعركة في الـ API، وكل مركز بيجي معاه القطعة اللي خدها.</div>`;
     if (hint) hint.textContent = `${num(items.length)} من ${num((rk && rk.itemCount) || items.length)}`;
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "مقدرناش نقرا الترتيب.")}</div>`;
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
 }
 
