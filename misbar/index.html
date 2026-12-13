@@ -2900,7 +2900,8 @@ function simSeed() {
 
 /* ---------------- the plan: points, food, ammo, damage ------------------- */
 let planIdx = -1;
-let planPriceTried = false;
+let planPriceTries = 0;
+let planPriceBusy = false;
 
 function fillFoodSelect() {
   const sel = $("cFood");
@@ -2958,19 +2959,18 @@ function renderPlan() {
   const ammoPct = Number(state.player?.skills?.attack?.ammoPercent ?? 0);
   const row = (k, v) => `<div class="bc-row"><span>${k}</span><b>${v}</b></div>`;
   const race = foodRace(sess, r.perHit);
-  if (!planPriceTried) {
-    planPriceTried = true;
+  if (race.rows.some((r) => !r.price) && planPriceTries < 3 && !planPriceBusy) {
+    planPriceBusy = true;
+    planPriceTries += 1;
     const missing = race.rows.filter((r) => !r.price).map((r) => r.code);
-    const jobs = [];
-    if (!marketState.prices) jobs.push(pricesAll());
-    for (const code of missing) {
-      if (econPriceCache[code] !== undefined) continue;
-      jobs.push(trpcTry("itemTrading.getItemTrading", { itemCode: code }).then((d) => {
+    (async () => {
+      for (const code of missing) {
+        if (econPriceCache[code] && econPriceCache[code].today > 0) continue;
+        const d = await trpcTry("itemTrading.getItemTrading", { itemCode: code });
         const vals = (d?.values || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
-        econPriceCache[code] = vals.length ? { today: vals[vals.length - 1], avg: vals.reduce((x, y) => x + y, 0) / vals.length, n: vals.length } : null;
-      }));
-    }
-    if (jobs.length) Promise.all(jobs).then(() => renderPlan()).catch(() => {});
+        if (vals.length) econPriceCache[code] = { today: vals[vals.length - 1], avg: vals.reduce((x, y) => x + y, 0) / vals.length, n: vals.length };
+      }
+    })().catch(() => {}).finally(() => { planPriceBusy = false; renderPlan(); });
   }
   const foodTable = race.rows.map((f) => `<div class="bc-row"><span>${race.best && race.best.code === f.code ? "★ " : ""}${esc(f.code)} · ${num(f.pct)}% صحة</span><b>${fmtBig(f.dmg)} ضرر · ${f.cost > 0 ? num(f.cost, 2) + " تكلفة" : "مفيش سعر"}${f.perCost > 0 ? " · " + fmtBig(f.perCost) + " لكل فلوس" : ""}</b></div>`).join("");
   const ammoLine = ammoPct > 0
