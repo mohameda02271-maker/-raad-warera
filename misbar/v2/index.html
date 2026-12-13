@@ -115,6 +115,25 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
 .rows .r span{min-width:0;overflow-wrap:anywhere}
 .rows .r b{font-family:var(--num);font-weight:600;color:var(--ink);text-align:end;margin-inline-start:auto;overflow-wrap:anywhere}
 .hint{color:var(--dim2);font-size:11.5px;line-height:1.6}
+.segbar{display:flex;height:9px;border-radius:999px;overflow:hidden;background:#1b232c;margin:10px 0 6px}
+.segbar i{display:block;height:100%}
+.seg-b{background:linear-gradient(90deg,#35d07f,#1f9e5c)}
+.seg-d{background:linear-gradient(90deg,#ff6b6b,#c22f2f)}
+.seg-n{background:linear-gradient(90deg,#3f4c5a,#2a333d)}
+.segleg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--dim2)}
+.segleg i{width:8px;height:8px;border-radius:3px;display:inline-block;margin-inline-end:4px}
+.ready{display:grid;grid-template-columns:26px minmax(0,1.5fr) 82px minmax(0,1fr) 78px;gap:8px;align-items:center;padding:6px 4px;border-top:1px solid var(--line);font-size:12px}
+.ready .pos{font-family:var(--num);font-size:10px;color:var(--dim2)}
+.ready .nm{display:flex;gap:6px;align-items:center;min-width:0}
+.ready .nm span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ready .rdy{font-family:var(--num);font-weight:600;color:var(--gold);text-align:end}
+.ready .hit{font-family:var(--num);font-size:11px;color:var(--dim2);text-align:end}
+.micro{height:5px;border-radius:999px;background:#1b232c;overflow:hidden}
+.micro i{display:block;height:100%;background:linear-gradient(90deg,#4c8dff,#2f6bd6)}
+.micro.hg i{background:linear-gradient(90deg,#ffb020,#d1861a)}
+.hpc{display:grid;gap:3px}
+.hpc small{font-family:var(--num);font-size:9.5px;color:var(--dim2)}
+@media (max-width:640px){.ready{grid-template-columns:20px minmax(0,1.4fr) 64px minmax(0,1fr)}.ready .hit{display:none}}
 .skillgrid{display:grid;grid-template-columns:1.4fr .7fr .7fr .8fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
 .skillgrid > div{background:#0b0f15;padding:7px 9px;font-size:12px}
 .skillgrid .hd{background:#0f141c;color:var(--dim2);font-size:10.5px;font-weight:600}
@@ -176,8 +195,18 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
   </section>
 
   <section class="view" id="view-country">
-    <div class="card"><div class="card-title"><span class="t">الدولة</span><span class="hint">الشريحة الجاية</span></div>
-      <div class="hint">غرفة الحرب وقايمة اللاعبين بتتبني على نفس المحرك، وبتنزل هنا في شريحة لوحدها.</div></div>
+    <div class="card">
+      <div class="card-title"><span class="t">غرفة الحرب</span><span class="hint" id="warHint"></span>
+        <button class="btn" id="btnWar" type="button">اسحب الدولة</button></div>
+      <div class="row" style="margin-bottom:10px">
+        <input id="qCountry" placeholder="اسم الدولة بالإنجليزي (Egypt) أو ID" autocomplete="off" spellcheck="false" />
+      </div>
+      <div id="warBody"><div class="hint">اكتب اسم الدولة واضغط اسحب الدولة: الضرر الجاهز دلوقتي، والباف والديبف، واللي غايب من أيام.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="t">جاهزية اللاعبين</span><span class="hint" id="readyHint"></span></div>
+      <div id="readyBody"><div class="hint">بتتحمّل مع الدولة.</div></div>
+    </div>
   </section>
 
   <section class="view" id="view-battles">
