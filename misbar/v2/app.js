@@ -134,6 +134,7 @@ async function loadPlayer(q) {
     state.gear = gear || {};
     renderPlayer();
     state.extras = await loadExtras(id, u);
+    state.muHtml = await muCountersCard(u);
     if (state.player && state.player._id === id) renderPlayer();
     const cur = document.querySelector("section.view.on");
     if (cur) autoLoad(cur.id.replace("view-", ""));
@@ -235,6 +236,8 @@ function renderPlayer() {
       ])}
     </div>
 
+    ${skillsCard(u)}
+
     <div class="card">
       <div class="card-title"><span class="t">الضرر</span></div>
       <div class="kpis">
@@ -254,6 +257,9 @@ function renderPlayer() {
     </div>
 
 ${pillsCard(u)}
+
+    ${gearCard()}
+    ${state.muHtml || ""}
 
     <div class="card">
       <div class="card-title"><span class="t">الحساب</span></div>
@@ -447,6 +453,135 @@ function pillsCard(u) {
       <div class="note" style="margin-top:10px">السيرفر التجريبي مبيرجعش سجل حبات، فمسبار بيسجّل حالة الحبة مرة كل يوم من ${esc(since)}. التقويم بيبدأ من اليوم ده، مش تاريخ اللعبة كله.</div>
     </div>`;
 }
+
+/* ---------- مهارات + جير + عدّادات الوحدة (منقولة لشكل v2) --------------- */
+const SKILL_LABELS = {
+  attack: "الهجوم", precision: "الدقة", criticalChance: "فرصة الكريت",
+  criticalDamages: "ضرر الكريت", armor: "الدرع", dodge: "المراوغة",
+  lootChance: "فرصة الغنيمة", energy: "الطاقة", stamina: "الستامينا",
+  health: "الصحة", hunger: "الأكل", production: "الإنتاج",
+  companies: "المصانع", management: "الإدارة",
+};
+function skillsCard(u) {
+  const sk = (u && u.skills) || {};
+  const list = [["attack", 400], ["precision", 100], ["criticalChance", 100], ["criticalDamages", 300], ["armor", 120], ["dodge", 120], ["lootChance", 60]];
+  const rows = list.map(([key, cap]) => {
+    const o = sk[key];
+    if (!o) return "";
+    const total = Number(o.total || 0);
+    const parts = [`أساسي ${num(o.value, 1)}`];
+    if (Number(o.equipment || 0)) parts.push(`جير +${num(o.equipment, 1)}`);
+    if (Number(o.overflow || 0)) parts.push(`زيادة +${num(o.overflow, 1)}`);
+    if (Number(o.limited || 0)) parts.push(`محدود ${Number(o.limited) > 0 ? "+" : "−"}${num(Math.abs(o.limited), 1)}`);
+    if (Number(o.mastery || 0)) parts.push(`ماستري ${num(o.mastery)}`);
+    if (Number(o.militaryRankPercent || 0)) parts.push(`رتبة +${num(o.militaryRankPercent)}%`);
+    if (Number(o.ammoPercent || 0)) parts.push(`ذخيرة +${num(o.ammoPercent)}%`);
+    if (Number(o.buffsPercent || 0)) parts.push(`باف +${num(o.buffsPercent)}%`);
+    if (Number(o.debuffsPercent || 0)) parts.push(`ديبف −${num(o.debuffsPercent)}%`);
+    const pct = Math.max(0, Math.min(100, (total / cap) * 100));
+    return `<div class="r"><span>${esc(SKILL_LABELS[key] || key)}<i>ليفل ${num(o.level)} · ${parts.join(" · ")}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,var(--violet),#22d3ee)"></i></span></span><b><bdi dir="ltr">${num(total, 1)}</bdi></b></div>`;
+  }).join("");
+  return `<div class="card">
+    <div class="card-title"><span class="t">المهارات</span><span class="hint">الرقم من ملف اللاعب</span></div>
+    ${rows || '<div class="hint">مفيش مهارات في القراءة.</div>'}
+  </div>`;
+}
+function gearCard() {
+  const gear = state.gear || {};
+  const slots = [["weapon", "السلاح"], ["helmet", "الخوذة"], ["gloves", "الجوانتي"], ["chest", "الصدر"], ["pants", "البنطلون"], ["boots", "الجزمة"]];
+  const have = slots.filter(([k]) => gear[k]);
+  if (!have.length) return `<div class="card"><div class="card-title"><span class="t">الجير المتلبّس</span></div><div class="hint">مفيش جير متلبّس على الحساب ده.</div></div>`;
+  const rows = have.map(([k, label]) => {
+    const it = gear[k] || {};
+    const sk = Object.entries(it.skills || {}).map(([kk, vv]) => `${SKILL_LABELS[kk] || kk} +${num(vv)}`).join(" · ") || "بدون بونص";
+    const cond = it.maxState ? Math.round((Number(it.state || 0) / Number(it.maxState)) * 100) : null;
+    return `<div class="r"><span>${label}</span><b>${esc(it.code || "—")}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></b></div>`;
+  }).join("");
+  return `<div class="card">
+    <div class="card-title"><span class="t">الجير المتلبّس</span><span class="hint">${num(have.length)} من ${num(slots.length)}</span></div>
+    ${rows}
+  </div>`;
+}
+async function muCountersCard(u) {
+  if (!u || !u.mu) return "";
+  const mu = state.extras && state.extras.mu;
+  const mem = state.extras && state.extras.member;
+  if (!mu) return "";
+  const total = Number((mem && mem.totalDamagesCount) || 0);
+  const month = Number((mem && mem.monthlyDamagesCount) || 0);
+  const week = Number((mem && mem.weeklyDamagesCount) || 0);
+  const help = Number((mem && mem.totalHelpCount) || 0);
+  const rows = [
+    ["ضرر داخل الوحدة · كل الوقت", big(total), ""],
+    ["ضرر داخل الوحدة · الشهر", big(month), ""],
+    ["ضرر داخل الوحدة · الأسبوع", big(week), ""],
+    ["مساعدات للوحدة", num(help), ""],
+  ].map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b><bdi dir="ltr">${v}</bdi></b></div>`).join("");
+  return `<div class="card">
+    <div class="card-title"><span class="t">عدّادات الوحدة</span><span class="hint">${esc(mu.name || "")}</span></div>
+    ${rows}
+    <div class="note" style="margin-top:10px">العدّادات دي محسوبة داخل الوحدة نفسها (muMember) وممكن تختلف عن إجمالي اللاعب لأنها بتعد من تاريخ انضمامه للوحدة.</div>
+  </div>`;
+}
+
+/* ---------- قلب الجولة + دوري الوحدة ------------------------------------- */
+function renderFlip(cfg, r, side, gapToWin, perPoint) {
+  const body = $("flipBody");
+  const hint = $("flipHint");
+  if (!body) return;
+  const dmgToWin = perPoint > 0 ? gapToWin * perPoint : 0;
+  const p = state.player;
+  const perHit = p ? hitModel(p, 0).perHit : 0;
+  const healthCost = Number((cfg && cfg.battle && cfg.battle.healthCost) || 0);
+  const hits = perHit > 0 ? Math.ceil(dmgToWin / perHit) : 0;
+  const hpCost = hits * healthCost;
+  const hpNow = p ? Number((p.skills && p.skills.health && p.skills.health.currentBarValue) || 0) : 0;
+  const hitsPossible = healthCost > 0 ? Math.floor(hpNow / healthCost) : 0;
+  const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
+  body.innerHTML = `<div class="kpis">
+      ${kpi("ضربات ناقصة", hits ? num(hits) : "—", perHit > 0 ? "بضربة " + num(perHit, 0) : "حمّل لاعب")}
+      ${kpi("صحة هتتصرف", hpCost ? num(hpCost) : "—", healthCost ? num(healthCost) + " صحة/ضربة" : "")}
+      ${kpi("ضربات معاك دلوقتي", num(hitsPossible), hpNow ? "من صحة " + num(hpNow, 1) : "مفيش صحة")}
+    </div>
+    <div class="note" style="margin-top:12px">الضربات = الضرر المطلوب ÷ ضربتك الحالية، وسعر الصحة لكل ضربة من إعدادات المعركة. لو ضرباتك أقل من المطلوب، الجولة محتاجة ناس تانية.</div>`;
+  if (hint) hint.textContent = hits && hitsPossible >= hits ? "ممكن لوحدك" : "محتاج مساعدة";
+}
+
+async function loadLeague() {
+  const body = $("leagueBody");
+  const hint = $("leagueHint");
+  if (!body) return;
+  const p = state.player;
+  const muId = (p && p.mu) || (state.extras && state.extras.mu && state.extras.mu._id) || null;
+  if (!muId) { body.innerHTML = '<div class="hint">حمّل لاعب عشان أعرف وحدته.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيقرا الدوري…</div>';
+  try {
+    const d = await tryTrpc("muLeague.getMuLeague", { muId });
+    const rows = (d && d.rows) || [];
+    const mine = rows.find((x) => x.mu === muId);
+    if (!mine) { body.innerHTML = '<div class="hint">الوحدة مش في دوري هذا الأسبوع.</div>'; return; }
+    const names = {};
+    for (const r of rows.slice(0, 8)) {
+      const m = await tryTrpc("mu.getById", { muId: r.mu });
+      names[r.mu] = (m && m.name) || String(r.mu).slice(-6);
+    }
+    const divs = ["برونز ٣", "برونز ٢", "برونز ١", "فضي ٣", "فضي ٢", "فضي ١", "ذهبي ٣", "ذهبي ٢", "ذهبي ١", "بلاتين ٣", "بلاتين ٢", "بلاتين ١", "ماستر ٣", "ماستر ٢", "ماستر ١", "ماستر"];
+    const move = { up: "بيطلع", down: "بينزل", stay: "ثابت" }[mine.move] || mine.move;
+    body.innerHTML = `
+      <div class="hero" style="padding:0">
+        <div>
+          <div class="cap">ترتيب ${esc(names[muId] || "وحدتك")} · ${esc(d.yearWeek || "")}</div>
+          <div class="big"><bdi dir="ltr">#${num(mine.rank)}</bdi><small>${esc(divs[mine.division] || "")}</small></div>
+          <div class="hint" style="margin-top:8px">${num(mine.points)} نقطة · ${esc(move)} · ${mine.isEligible ? "مؤهل" : "مش مؤهل"}</div>
+        </div>
+      </div>
+      <div class="rows" style="margin-top:14px">${rows.slice(0, 6).map((r) => `<div class="r"><span>#${num(r.rank)} · ${esc(names[r.mu] || "")}</span><b><bdi dir="ltr">${num(r.points)}</bdi><i>${esc(divs[r.division] || "")} · ${num(r.seats)} عضو${r.mu === muId ? " · وحدتك" : ""}</i></b></div>`).join("")}</div>
+      <div class="note" style="margin-top:12px">الترتيب والنقط والقسم من دوري الوحدات الأسبوعي في الـ API، والأسبوع بيخلص ${d.weekEndsAt ? new Date(d.weekEndsAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}.</div>`;
+    if (hint) hint.textContent = `${num(rows.length)} وحدة في القسم`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الدوري فشلت.")}</div>`;
+  }
+}
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "country", "battles", "market", "sim"];
 function go(tab) {
@@ -466,7 +601,7 @@ function autoLoad(tab) {
   if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
   if (!state.player) return;
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); }
-  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); }
+  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); loadLeague(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
@@ -884,6 +1019,7 @@ async function loadRound() {
       </div>
       <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> النقط والضرر والتكت من قراءة الجولة الحية للـ API (attackerPoints / defenderPoints / nextTickAt)، وهدف الجولة ${num(need)} نقطة من إعدادات المعركة (battle.pointsToWinRound). الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالضرر المطلوب محسوب بمعدل الجولة نفسها (${num(perPoint, 0)} ضرر لكل نقطة) ومكتوب جنبه إنه تقدير.</div>`;
     if (hint) hint.textContent = `${esc(b.type || "battle")} · ${num((live && live.round && live.round.actualTickPoints) || 0)} نقطة/تكت`;
+    renderFlip(cfg, r, side, gapToWin, perPoint);
     loadEnemySheet(cfg, b, other);
     loadTopHitters(cfg, b, side);
   } catch (e) {
