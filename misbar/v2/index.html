@@ -115,6 +115,13 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
 .rows .r span{min-width:0;overflow-wrap:anywhere}
 .rows .r b{font-family:var(--num);font-weight:600;color:var(--ink);text-align:end;margin-inline-start:auto;overflow-wrap:anywhere}
 .hint{color:var(--dim2);font-size:11.5px;line-height:1.6}
+.skillgrid{display:grid;grid-template-columns:1.4fr .7fr .7fr .8fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
+.skillgrid > div{background:#0b0f15;padding:7px 9px;font-size:12px}
+.skillgrid .hd{background:#0f141c;color:var(--dim2);font-size:10.5px;font-weight:600}
+.skillgrid .nm{color:var(--dim)}
+.skillgrid .vl{font-family:var(--num);text-align:center;color:var(--ink)}
+.skillgrid .pt{font-family:var(--num);text-align:center;color:var(--gold)}
+.skillgrid .tot{background:#0f141c;font-weight:600}
 .note{border:1px solid var(--line);border-inline-start:2px solid var(--violet);border-radius:8px;padding:9px 11px;color:var(--dim);font-size:11.5px;line-height:1.7;background:rgba(139,92,246,.06)}
 .loader{display:inline-block;width:11px;height:11px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--cyan);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
 @keyframes spin{to{transform:rotate(360deg)}}
