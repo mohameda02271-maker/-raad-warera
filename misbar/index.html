@@ -343,9 +343,11 @@ select:focus {
 }
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
   align-items: center;
 }
+.row > .btn { flex: 0 0 auto; }
 .row input {
   flex: 1;
   min-width: 0;
@@ -1470,7 +1472,8 @@ nav.bottom-nav .nav-item.active svg { filter: drop-shadow(0 0 6px rgba(34, 211, 
       <!-- ============ SIM ============ -->
       <section id="view-sim" class="tab-view">
         <div class="card" id="planCard">
-          <div class="card-title"><span class="t">خطة البيلد</span><span class="hint" id="planHint"></span></div>
+          <div class="card-title"><span class="t">خطة البيلد</span><span class="hint" id="planHint"></span>
+            <button class="btn btn-sm" id="btnSimTop" type="button">محاكاة</button></div>
           <div id="planBody"><div class="hint">حمّل لاعب واضغط محاكاة، والخطة تطلعلك: النقط على كل مهارة، والأكل، والذخيرة، والضرر اللي هتعمله.</div></div>
         </div>
         <div class="card" id="simCard">
@@ -4056,6 +4059,14 @@ if ($("cFood"))
   $("cFood").addEventListener("change", () => {
     foodCode = $("cFood").value;
     if (sim.builds.length) renderSim();
+  });
+if ($("btnSimTop"))
+  $("btnSimTop").addEventListener("click", () => {
+    sim.builds = [];
+    simSeed();
+    renderSim();
+    const c = $("planBody");
+    if (c) c.scrollIntoView({ block: "start", behavior: "smooth" });
   });
 if ($("btnSim"))
   $("btnSim").addEventListener("click", () => {
