@@ -132,10 +132,48 @@ async function loadPlayer(q) {
     state.player = u;
     state.gear = gear || {};
     renderPlayer();
+    state.extras = await loadExtras(id, u);
+    if (state.player && state.player._id === id) renderPlayer();
+    const cur = document.querySelector("section.view.on");
+    if (cur) autoLoad(cur.id.replace("view-", ""));
     if (document.getElementById("view-sim") && document.getElementById("view-sim").classList.contains("on")) runSim();
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
   }
+}
+
+/* extras: daily ranking history (best day / week deltas) + military unit */
+async function loadExtras(id, u) {
+  const out = { hist: null, bounty: null, mu: null, member: null };
+  const [hd, hb, mu] = await Promise.all([
+    tryTrpc("rankingSnapshot.getHistory", { entityId: id, rankingType: "userDamages", range: "90d" }),
+    tryTrpc("rankingSnapshot.getHistory", { entityId: id, rankingType: "userBounty", range: "90d" }),
+    u && u.mu ? tryTrpc("mu.getById", { muId: u.mu }) : null,
+  ]);
+  out.hist = Array.isArray(hd) ? hd : null;
+  out.bounty = Array.isArray(hb) ? hb : null;
+  out.mu = mu || null;
+  if (mu && Array.isArray(mu.members) && mu.members.length && mu.members.length > 1) {
+    const mem = await tryTrpc("muMember.getByMu", { muId: u.mu });
+    if (Array.isArray(mem)) out.member = mem.find((m) => m.user === id) || null;
+  }
+  return out;
+}
+function deltas(rows) {
+  const out = [];
+  if (!Array.isArray(rows)) return out;
+  for (let i = 1; i < rows.length; i += 1) {
+    const d = Number(rows[i].value) - Number(rows[i - 1].value);
+    if (isFinite(d) && d >= 0) out.push({ day: rows[i].day, v: d });
+  }
+  return out;
+}
+function bestDay(rows) { const d = deltas(rows); return d.length ? d.reduce((a, b) => (b.v > a.v ? b : a)) : null; }
+function lastNDays(rows, n) {
+  if (!Array.isArray(rows) || rows.length < 2) return null;
+  const last = rows[rows.length - 1];
+  const idx = Math.max(0, rows.length - 1 - n);
+  return Number(last.value) - Number(rows[idx].value);
 }
 
 function renderPlayer() {
@@ -144,44 +182,102 @@ function renderPlayer() {
   const hint = $("playerHint");
   if (!u) return;
   const sk = u.skills || {};
-  const hp = Number((sk.health && sk.health.currentBarValue) || 0);
-  const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
-  const hg = Number((sk.hunger && sk.hunger.currentBarValue) || 0);
-  const hgMax = Number((sk.hunger && (sk.hunger.total || sk.hunger.value)) || 10);
+  const ex = state.extras || {};
+  const pair = (k, fallbackMax) => {
+    const o = sk[k] || {};
+    const cur = Number(o.currentBarValue);
+    const max = Number(o.total || o.value || fallbackMax);
+    return { cur: isFinite(cur) ? cur : null, max: isFinite(max) ? max : fallbackMax, regen: Number(o.hourlyBarRegen || 0) };
+  };
+  const health = pair("health", 100);
+  const hunger = pair("hunger", 10);
+  const energy = pair("energy", 100);
+  const stamina = pair("stamina", 100);
   const wealth = (u.stats && u.stats.wealth) || {};
+  const lv = u.leveling || {};
   const pill = pillState(u);
   const hm = hitModel(u, 0);
   const match = Math.abs(hm.ap.recomputed - hm.ap.apiTotal) / Math.max(1, hm.ap.apiTotal);
-  const rows = (list) => list.map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}</b></div>`).join("");
-  const bar = (pct, cls) => `<span style="display:block;height:5px;border-radius:999px;background:#1b232c;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
+  const rows = (list) => list.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("");
+  const bar = (pct, cls) => `<span class="mbar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
+
+  const dmgTotal = Number((u.rankings && u.rankings.userDamages && u.rankings.userDamages.value) || (u.stats && u.stats.damagesCount) || 0);
+  const dmgWeek = Number((u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value) || 0);
+  const dmgBest = bestDay(ex.hist);
+  const bTotal = Number((u.rankings && u.rankings.userBounty && u.rankings.userBounty.value) || 0);
+  const bWeek = lastNDays(ex.bounty, 7);
+  const bBest = bestDay(ex.bounty);
+
+  const muName = ex.mu ? ex.mu.name : null;
+  const muRole = ex.mu ? (ex.mu.user === u._id ? "قائد الوحدة" : "عضو") : null;
+  const joined = u.createdAt ? new Date(u.createdAt) : null;
+  const daysPlayed = joined ? Math.floor((Date.now() - joined.getTime()) / 86400000) : null;
+  const reset = u.dates && u.dates.lastSkillsResetAt ? new Date(u.dates.lastSkillsResetAt) : null;
+  const buffs = Number((sk.attack && sk.attack.buffsPercent) || 0);
+
   body.innerHTML = `
     <div class="hero">
       <div>
-        <div class="cap">متوسط الضربة · محسوب من قيم الـ API</div>
+        <div class="cap">متوسط الضربة · من قيم الـ API</div>
         <div class="big">${big(hm.perHit)}<small>ضرر / ضربة</small></div>
-        <div class="hint" style="margin-top:6px">الهجوم ${num(hm.ap.apiTotal)} (الـ API) · الدقة ${num(hm.prc)}% · كريت ${num(hm.crit)}% · ضرر الكريت ${num(hm.critD)}%</div>
-      </div>
-      <div class="kpis">
-        <div class="kpi"><small>اللاعب</small><b style="font-size:14px">${esc(u.username || "—")}</b><div class="sub">L${num(u.leveling && u.leveling.level)} · ${esc(u.militaryRank || "—")}</div></div>
-        <div class="kpi"><small>الحبة</small><b style="font-size:14px"><span class="badge ${pill.cls}">${pill.txt}${pill.mins ? " " + pill.mins + "د" : ""}</span></b><div class="sub">${pill.pct ? (pill.pct > 0 ? "+60%" : "−60%") + " على الضربة" : "مفيش تأثير دلوقتي"}</div></div>
-        <div class="kpi"><small>آخر اتصال</small><b style="font-size:14px">${ago(u.dates && u.dates.lastConnectionAt)}</b><div class="sub">${esc(u.dates && u.dates.lastConnectionAt ? "من الـ API" : "مش متسجل")}</div></div>
+        <div class="hint" style="margin-top:8px">${esc(u.username || "")} · L${num(lv.level)} · رتبة عسكرية ${num(u.militaryRank)}</div>
       </div>
     </div>
-    <div class="rows" style="margin-top:12px">
+
+    <div class="card">
+      <div class="card-title"><span class="t">الحالة</span><span class="hint">دلوقتي / الأقصى</span></div>
       ${rows([
-        ["الصحة", `${num(hp, 1)} / ${num(hpMax)} <span style="color:var(--dim2)">(${num(hpMax ? (hp / hpMax) * 100 : 0)}%)</span>`],
-        ["الجوع", `${num(hg, 1)} / ${num(hgMax)} <span style="color:var(--dim2)">(${num(hgMax ? (hg / hgMax) * 100 : 0)}%)</span>`],
-        ["الفلوس", big(wealth.money)],
-        ["إجمالي الثروة", big(wealth.total)],
-        ["قيمة الجير", big(Number(wealth.equipments || 0) + Number(wealth.weapons || 0))],
-        ["ضرر الأسبوع", big(u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value)],
-        ["إجمالي الضرر", big(u.stats && u.stats.damagesCount)],
+        ["الصحة", `<bdi dir="ltr">${num(health.cur, 1)} / ${num(health.max)}</bdi>`, bar(health.max ? (health.cur / health.max) * 100 : 0, "linear-gradient(90deg,#ef4444,#f97316)")],
+        ["الأكل", `<bdi dir="ltr">${num(hunger.cur, 1)} / ${num(hunger.max)}</bdi>`, bar(hunger.max ? (hunger.cur / hunger.max) * 100 : 0, "linear-gradient(90deg,#22c55e,#84cc16)")],
+        ["الطاقة", `<bdi dir="ltr">${num(energy.cur)} / ${num(energy.max)}</bdi>`, bar(energy.max ? (energy.cur / energy.max) * 100 : 0, "linear-gradient(90deg,#3b82f6,#22d3ee)")],
+        ["الستامينا", `<bdi dir="ltr">${num(stamina.cur)} / ${num(stamina.max)}</bdi>`, bar(stamina.max ? (stamina.cur / stamina.max) * 100 : 0, "linear-gradient(90deg,#a855f7,#6366f1)")],
       ])}
     </div>
-    <div class="note" style="margin-top:10px">
-      <b>فحص الأرقام:</b> الهجوم اللي بيرجعه الـ API = ${num(hm.ap.apiTotal)}، وأنا أعدت حسابه من ${num(hm.ap.value)} قيمة + ${num(hm.ap.overflow)} زيادة × رتبة ${num(hm.ap.rank * 100)}% × ذخيرة ${num(hm.ap.ammo * 100)}% = <b>${num(hm.ap.recomputed, 2)}</b>
-      ${match < 0.005 ? '— مطابق لقيمة الـ API.' : `— فرق ${(match * 100).toFixed(1)}%، ومحتاج مراجعة قبل ما أعتمد الرقم.`}
-    </div>`;
+
+    <div class="card">
+      <div class="card-title"><span class="t">الضرر</span></div>
+      <div class="kpis">
+        <div class="kpi"><small>أفضل يوم</small><b>${dmgBest ? big(dmgBest.v) : "—"}</b><div class="sub">${dmgBest ? esc(dmgBest.day) : "مفيش سجل"}</div></div>
+        <div class="kpi"><small>الأسبوع</small><b>${big(dmgWeek)}</b><div class="sub">من رتبة الأسبوع</div></div>
+        <div class="kpi"><small>كل الوقت</small><b>${big(dmgTotal)}</b><div class="sub">إجمالي</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="t">الغنيمة</span></div>
+      <div class="kpis">
+        <div class="kpi"><small>أفضل يوم</small><b>${bBest ? big(bBest.v) : "—"}</b><div class="sub">${bBest ? esc(bBest.day) : "مفيش سجل"}</div></div>
+        <div class="kpi"><small>آخر ٧ أيام</small><b>${bWeek != null ? big(bWeek) : "—"}</b><div class="sub">من سجل الترتيب</div></div>
+        <div class="kpi"><small>كل الوقت</small><b>${big(bTotal)}</b><div class="sub">إجمالي</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="t">الحبات</span><span class="hint">أيام الحبة</span></div>
+      <div class="hero" style="padding:0">
+        <div>
+          <div class="big">${num(buffs)}%<small>باف دلوقتي</small></div>
+          <div class="hint" style="margin-top:8px">${pill.txt}${pill.mins ? " · باقي " + pill.mins + "د" : ""}</div>
+        </div>
+      </div>
+      <div class="note" style="margin-top:12px">السيرفر التجريبي بيرجع باف الحبة الحالي بس، مفيش سجل يومي للحبات — فمفيش عدّاد ولا تقويم للأيام.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="t">الحساب</span></div>
+      ${rows([
+        ["الخبرة", `${num(lv.totalXp)} XP`, `مستوى ${num(lv.level)} · برستيج ${num(lv.prestigeLevel)}`],
+        ["أيام اللعب", `${num(daysPlayed)} يوم`, joined ? "من " + `<bdi dir="ltr">${joined.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</bdi>` : ""],
+        ["الوحدة", muName ? esc(muName) : "مفيش", muRole || ""],
+        ["آخر تصفير مهارات", reset ? `<bdi dir="ltr">${reset.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" })}</bdi>` : "—", ""],
+        ["الفلوس", big(wealth.money), ""],
+        ["إجمالي الثروة", big(wealth.total), ""],
+        ["قيمة الجير", big(Number(wealth.equipments || 0) + Number(wealth.weapons || 0)), ""],
+        ["آخر اتصال", ago(u.dates && u.dates.lastConnectionAt), ""],
+      ])}
+    </div>
+
+    <div class="note" style="margin-top:12px">فحص: الهجوم ${num(hm.ap.apiTotal)} من الـ API ${match < 0.005 ? "مطابق" : `مختلف بـ ${(match * 100).toFixed(1)}% عن`} إعادة الحساب من قيم اللاعب.</div>`;
   if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
@@ -195,6 +291,15 @@ function go(tab) {
   const url = new URL(location.href);
   url.searchParams.set("tab", tab);
   history.replaceState(null, "", url);
+  autoLoad(tab);
+}
+/* load a tab's data when it is opened directly (deep link) */
+const autoloaded = {};
+function autoLoad(tab) {
+  if (!state.player || autoloaded[tab]) return;
+  if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); }
+  if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); }
+  if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
 $("btnLoad").addEventListener("click", () => loadPlayer($("q").value));
@@ -545,3 +650,132 @@ function renderWar() {
 
 $("btnWar").addEventListener("click", loadWar);
 $("qCountry").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadWar(); } });
+
+/* ---------- المعارك: round, enemy sheet, top hitters --------------------- */
+const bt = { battle: null, round: null, busy: false };
+
+async function pickBattle(cfg) {
+  const list = await trpc("battle.getBattles", { isActive: true, limit: 100 });
+  const items = ((list && list.items) || []).filter((b) => b && b.isActive !== false);
+  if (!items.length) throw new Error("مفيش معركة حية دلوقتي على السيرفر.");
+  const myCountry = (state.player && state.player.country) || (war.country && war.country._id) || "";
+  if (myCountry) {
+    const mine = items.filter((b) => (b.attacker && b.attacker.country === myCountry) || (b.defender && b.defender.country === myCountry));
+    if (mine.length) return mine[0];
+  }
+  return items[0];
+}
+function sideOf(b) {
+  const myCountry = (state.player && state.player.country) || (war.country && war.country._id) || "";
+  return myCountry && b.attacker && b.attacker.country === myCountry ? "attacker" : "defender";
+}
+
+async function loadRound() {
+  if (bt.busy) return;
+  bt.busy = true;
+  const body = $("roundBody");
+  const hint = $("roundHint");
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بدور على معركة حية…</div>';
+  $("enemyBody").innerHTML = '<div class="hint"><span class="loader"></span> بستنى الجولة…</div>';
+  $("topBody").innerHTML = '<div class="hint"><span class="loader"></span> بستنى الجولة…</div>';
+  try {
+    const cfg = await loadConfig();
+    const b = await pickBattle(cfg);
+    bt.battle = b;
+    const live = await tryTrpc("battle.getLiveBattleData", { battleId: b._id });
+    const r = (live && live.round) || {};
+    bt.round = r;
+    const side = sideOf(b);
+    const other = side === "attacker" ? "defender" : "attacker";
+    const mine = Number(r[side + "Points"] || 0);
+    const theirs = Number(r[other + "Points"] || 0);
+    const myDmg = Number(r[side + "Damages"] || 0);
+    const theirDmg = Number(r[other + "Damages"] || 0);
+    const need = Number((cfg && cfg.battle && cfg.battle.pointsToWinRound) || 0);
+    const gapToWin = Math.max(0, need - mine);
+    const lead = mine - theirs;
+    const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
+    const perPoint = mine > 0 ? myDmg / mine : 0;
+    const dmgToWin = perPoint > 0 ? gapToWin * perPoint : 0;
+    const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b>${v}</b><div class="sub">${sub}</div></div>`;
+    body.innerHTML = `
+      <div class="hero">
+        <div>
+          <div class="cap">${lead >= 0 ? "إحنا متقدمين" : "إحنا متأخرين"} · جولة ${num((b.currentRound && b.currentRound.number) || 1)} · التكت الجاي ${tick}</div>
+          <div class="big" style="color:${lead >= 0 ? "var(--ok)" : "var(--bad)"}">${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))}<small>نقطة</small></div>
+          <div class="segbar"><i class="seg-b" style="width:${mine + theirs > 0 ? (mine / (mine + theirs)) * 100 : 50}%"></i><i class="seg-d" style="width:${mine + theirs > 0 ? (theirs / (mine + theirs)) * 100 : 50}%"></i></div>
+          <div class="segleg"><span><i class="seg-b"></i>${side === "attacker" ? "المهاجم" : "المدافع"} · ${num(mine)} نقطة · ${big(myDmg)} ضرر</span><span><i class="seg-d"></i>${other === "attacker" ? "المهاجم" : "المدافع"} · ${num(theirs)} نقطة · ${big(theirDmg)} ضرر</span></div>
+        </div>
+        <div class="kpis">
+          ${kpi("نقط الجولة اللي تكسبها", num(need), "من إعدادات المعركة في السيرفر")}
+          ${kpi("ناقص ليك للجولة", num(gapToWin), gapToWin ? "بمعدل " + num(perPoint, 0) + " ضرر/نقطة" : "واصل")}
+          ${kpi("ضرر مطلوب تقديرًا", dmgToWin > 0 ? big(dmgToWin) : "—", perPoint > 0 ? "بمعدل الجولة نفسها" : "لسه مفيش نقط")}
+        </div>
+      </div>
+      <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> النقط والضرر والتكت من قراءة الجولة الحية للـ API (attackerPoints / defenderPoints / nextTickAt)، وهدف الجولة ${num(need)} نقطة من إعدادات المعركة (battle.pointsToWinRound). الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالضرر المطلوب محسوب بمعدل الجولة نفسها (${num(perPoint, 0)} ضرر لكل نقطة) ومكتوب جنبه إنه تقدير.</div>`;
+    if (hint) hint.textContent = `${esc(b.type || "battle")} · ${num((live && live.round && live.round.actualTickPoints) || 0)} نقطة/تكت`;
+    loadEnemySheet(cfg, b, other);
+    loadTopHitters(cfg, b, side);
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "القراءة فشلت.")}</div>`;
+  } finally { bt.busy = false; }
+}
+
+async function namesFor(ids) {
+  const map = {};
+  for (const id of ids.slice(0, 10)) {
+    const u = await tryTrpc("user.getUserLite", { userId: id });
+    map[id] = (u && u.username) || String(id).slice(-6);
+  }
+  return map;
+}
+
+async function loadEnemySheet(cfg, b, enemySide) {
+  const body = $("enemyBody");
+  const hint = $("enemyHint");
+  try {
+    const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: enemySide, limit: 6 });
+    const items = ((rk && rk.items) || []).slice(0, 6);
+    if (!items.length) { body.innerHTML = '<div class="hint">لسه مفيش حد من الخصم اتسجل في ترتيب المعركة دي.</div>'; return; }
+    const names = await namesFor(items.map((x) => x.user));
+    const rows = [];
+    for (const it of items) {
+      const u = await tryTrpc("user.getUserById", { userId: it.user });
+      const sk = (u && u.skills) || {};
+      const hp = Number((sk.health && sk.health.currentBarValue) || 0);
+      const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
+      const w = (u && u.stats && u.stats.wealth) || {};
+      const pill = pillState(u || {});
+      rows.push({ name: names[it.user], rank: it.rank, dmg: it.value, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0, gear: Number(w.equipments || 0) + Number(w.weapons || 0), pill });
+    }
+    const total = rows.reduce((t, r) => t + Number(r.dmg || 0), 0);
+    body.innerHTML = `<div class="rows">${rows.map((r) => `<div class="r"><span>#${num(r.rank)} · ${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span></span><b>${big(r.dmg)}<i>ضرر · صحة ${num(r.hpPct)}% · جير ${big(r.gear)}</i></b></div>`).join("")}</div>
+      <div class="note" style="margin-top:10px">الضرر من ترتيب المعركة، والصحة والجير من ملف كل لاعب في الـ API.</div>`;
+    if (hint) hint.textContent = `${num(rows.length)} من ${num((rk && rk.itemCount) || rows.length)} · ${big(total)} ضرر`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "مقدرناش نقرا الخصم.")}</div>`;
+  }
+}
+
+async function loadTopHitters(cfg, b, side) {
+  const body = $("topBody");
+  const hint = $("topHint");
+  try {
+    const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: "merged", limit: 6 });
+    const items = ((rk && rk.items) || []).slice(0, 6);
+    if (!items.length) { body.innerHTML = '<div class="hint">مفيش ترتيب ضرر على المعركة دي.</div>'; return; }
+    const names = await namesFor(items.map((x) => x.user));
+    body.innerHTML = `<div class="rows">${items.map((it) => {
+      const li = it.lootItem || null;
+      const sk = (li && li.skills) || {};
+      const loot = li ? `${esc(li.code)}${Object.keys(sk).length ? " (" + esc(Object.keys(sk).map((k) => k + " " + sk[k]).join(" · ")) + ")" : ""}` : "مفيش";
+      return `<div class="r"><span>#${num(it.rank)} · ${esc(names[it.user])}</span><b>${big(it.value)}<i>ضرر · غنيمة ${loot}</i></b></div>`;
+    }).join("")}</div>
+    <div class="note" style="margin-top:10px">الضرر والغنيمة من ترتيب المعركة في الـ API، وكل مركز بيجي معاه القطعة اللي خدها.</div>`;
+    if (hint) hint.textContent = `${num(items.length)} من ${num((rk && rk.itemCount) || items.length)}`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "مقدرناش نقرا الترتيب.")}</div>`;
+  }
+}
+
+$("btnRound").addEventListener("click", loadRound);
