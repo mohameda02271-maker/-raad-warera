@@ -1340,6 +1340,10 @@ footer a {
 
       <!-- ============ SIM ============ -->
       <section id="view-sim" class="tab-view">
+        <div class="card" id="planCard">
+          <div class="card-title"><span class="t">خطة البيلد</span><span class="hint" id="planHint"></span></div>
+          <div id="planBody"><div class="hint">حمّل لاعب واضغط محاكاة، والخطة تطلعلك: النقط على كل مهارة، والأكل، والذخيرة، والضرر اللي هتعمله.</div></div>
+        </div>
         <div class="card" id="simCard">
           <div class="card-title">
             <span class="t">محاكاة بيلدات</span><span class="hint" id="simHint">حمّل لاعب الأول</span>
@@ -1351,6 +1355,12 @@ footer a {
             <div style="flex:1 1 260px">
               <label for="wareraKey">مفتاح WarEra (اختياري) — بيفتح محاولة قراءة آخر صفقات الجير</label>
               <input id="wareraKey" type="password" autocomplete="off" spellcheck="false" placeholder="من غير مفتاح: السعر = متوسط الـ API الرسمي. وعلى سيرفر المطورين الصفقات ممكن ترجع فاضية، وساعتها السعر يفضل المتوسط" />
+            </div>
+          </div>
+          <div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap">
+            <div style="flex:0 0 190px">
+              <label for="cFood">الأكل</label>
+              <select id="cFood"></select>
             </div>
           </div>
           <div class="row" style="margin:8px 0 10px">
@@ -2888,6 +2898,96 @@ function simSeed() {
   });
 }
 
+/* ---------------- the plan: points, food, ammo, damage ------------------- */
+let planIdx = -1;
+let planPriceTried = false;
+
+function fillFoodSelect() {
+  const sel = $("cFood");
+  if (!sel) return;
+  const opts = foodOptions();
+  if (!opts.some((o) => o.code === foodCode)) foodCode = opts[0].code;
+  sel.innerHTML = opts.map((o) => `<option value="${esc(o.code)}" ${o.code === foodCode ? "selected" : ""}>${esc(o.code)} · ${num(o.pct)}% صحة</option>`).join("");
+}
+
+function foodRace(sess, perHit) {
+  const foods = foodOptions();
+  const prices = marketState.prices || {};
+  const rows = foods.map((f) => {
+    const share = f.pct / 100;
+    const pool = sess.hpBar + sess.hgN * (share * sess.hp);
+    const hits = sess.hpPerHit > 0 ? Math.floor(pool / sess.hpPerHit) : 0;
+    const dmg = hits * perHit;
+    const price = Number(prices[f.code] || 0);
+    const cost = price > 0 ? price * Math.max(0, sess.hgN) : 0;
+    return { code: f.code, pct: f.pct, hits, dmg, price, cost, perCost: cost > 0 ? dmg / cost : 0 };
+  });
+  const priced = rows.filter((r) => r.cost > 0);
+  const best = priced.length ? priced.reduce((a, b) => (b.perCost > a.perCost ? b : a)) : null;
+  return { rows, best, priced: priced.length > 0 };
+}
+
+function renderPlan() {
+  const body = $("planBody");
+  const hint = $("planHint");
+  if (!body) return;
+  const ctx = simContext();
+  if (!ctx || !sim.builds.length) {
+    body.innerHTML = '<div class="hint">حمّل لاعب واضغط محاكاة، والخطة تطلعلك: النقط على كل مهارة، والأكل، والذخيرة، والضرر.</div>';
+    if (hint) hint.textContent = "";
+    return;
+  }
+  const results = sim.builds.map((b) => simEvaluate(ctx, b.lv));
+  let idx = planIdx;
+  if (idx < 0 || idx >= sim.builds.length) {
+    idx = 0;
+    results.forEach((r, i) => { if (r.perHit > results[idx].perHit) idx = i; });
+  }
+  const b = sim.builds[idx];
+  const r = results[idx];
+  const sess = raadSession();
+  const hits = Math.floor(sess.hits);
+  const total = hits * r.perHit;
+  const skillRows = DAMAGE_SKILLS.map((n) => ({ n, lvl: Number(b.lv[n] || 0) }));
+  const sum = skillRows.reduce((t, r) => t + r.lvl, 0);
+  const pts = skillRows.map((r) => `${SKILL_LABEL[r.n]} <b class="mono">${num(r.lvl)}</b>`).join(" · ");
+  const foods = foodOptions();
+  const bestFood = foods[0];
+  const ammo = ammoOptions();
+  const wornAmmo = (state.gear && state.gear.ammo) || null;
+  const ammoPct = Number(state.player?.skills?.attack?.ammoPercent ?? 0);
+  const row = (k, v) => `<div class="bc-row"><span>${k}</span><b>${v}</b></div>`;
+  const race = foodRace(sess, r.perHit);
+  if (!marketState.prices && !planPriceTried) {
+    planPriceTried = true;
+    pricesAll().then((p) => { if (p) renderPlan(); }).catch(() => {});
+  }
+  const foodTable = race.rows.map((f) => `<div class="bc-row"><span>${race.best && race.best.code === f.code ? "★ " : ""}${esc(f.code)} · ${num(f.pct)}% صحة</span><b>${fmtBig(f.dmg)} ضرر · ${f.cost > 0 ? num(f.cost, 2) + " تكلفة" : "مفيش سعر"}${f.perCost > 0 ? " · " + fmtBig(f.perCost) + " لكل فلوس" : ""}</b></div>`).join("");
+  const ammoLine = ammoPct > 0
+    ? row("الذخيرة", `${esc(wornAmmo || "متلبّسة")} · +${num(ammoPct)}% هجوم، محسوبة جوّه الأرقام${ammo.length ? ` · أعلى ذخيرة ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}`)
+    : row("الذخيرة", `مفيش ذخيرة متلبّسة على الحساب (0% هجوم)${ammo.length ? ` · أعلى ذخيرة ${esc(ammo[0].code)} +${num(ammo[0].pct)}% لو لبستها` : ""}`);
+  body.innerHTML = `<div class="war-hero">
+      <div>
+        <div class="war-cap">الضرر اللي هتعمله في النافذة · ${esc(b.name)}</div>
+        <div class="war-num">${fmtBig(total)}<small>ضرر</small></div>
+        <div class="hint" style="margin-top:6px">${num(hits)} ضربة × ${fmtBig(r.perHit)} متوسط الضربة</div>
+      </div>
+      <div class="war-side">
+        <div class="war-kpi"><small>المستويات المستخدمة</small><b>${num(sum)} / ${num(ctx.budget)}</b><div class="sub">${sum < ctx.budget ? "فاضل " + num(ctx.budget - sum) : "مستخدمة كلها"}</div></div>
+        <div class="war-kpi"><small>الأكل</small><b>${num(sess.foodPct)}%</b><div class="sub">${esc(foodCode)}${bestFood && bestFood.code !== foodCode ? " · أعلى " + esc(bestFood.code) + " " + num(bestFood.pct) + "%" : ""}</div></div>
+        <div class="war-kpi"><small>الحبة</small><b>${sess.pill > 0 ? "+60%" : sess.pill < 0 ? "−60%" : "بدون"}</b><div class="sub">${num(sess.hours)} ساعة</div></div>
+      </div>
+    </div>
+    <div style="margin-top:10px">
+      ${row("وزّع النقط", pts)}
+      ${ammoLine}
+    </div>
+    <div class="hint" style="margin:10px 0 2px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
+    ${foodTable}
+    <div class="bc-row"><span>اختار</span><b>${race.best ? esc(race.best.code) + " · " + num(race.best.pct) + "% · " + fmtBig(race.best.perCost) + " ضرر لكل فلوس" : (race.rows.length ? "مفيش أسعار أكل متاحة دلوقتي" : "مفيش أكل في إعدادات السيرفر")}</b></div>`;
+  if (hint) hint.innerHTML = "اضغط على أي بيلد تحت تشوف خطته";
+}
+
 function renderSim() {
   const body = $("simBody");
   const hint = $("simHint");
@@ -2898,6 +2998,7 @@ function renderSim() {
     hint.textContent = "مستني لاعب و gameConfig";
     presets.innerHTML = "";
     body.innerHTML = '<div class="hint">حمّل لاعب من تاب القاعدة الأول. المحاكاة بتستخدم قيم وتكاليف المهارات من gameConfig بتاع سيرفر المطورين.</div>';
+    renderPlan();
     return;
   }
   renderGearRow();
@@ -2905,6 +3006,7 @@ function renderSim() {
     hint.textContent = "جاهز — اضغط محاكاة";
     presets.innerHTML = "";
     body.innerHTML = '<div class="hint">كل أرقام اللاعب اتسحبت من الـ API. اضغط <b>محاكاة</b> تحت وهتطلعلك 4 بيلدات جنب بعض: الحالي، وأقصى ضرر، وكريت، ومتوازن — وتقدر تعدّل مستويات أي بيلد بعد كده وتعيد التشغيل.</div>';
+    renderPlan();
     return;
   }
   const results = sim.builds.map((b) => simEvaluate(ctx, b.lv));
@@ -2921,7 +3023,7 @@ function renderSim() {
     const d = base > 0 ? (r.perHit / base - 1) * 100 : 0;
     const tone = i === 0 ? "var(--dim)" : d > 0.05 ? "var(--ok)" : d < -0.05 ? "var(--bad)" : "var(--dim)";
     return `<div class="build-card">
-      <div class="bc-head"><span>${esc(b.name)}</span><span class="bc-delta" style="color:${tone}">${i === 0 ? "الحالي" : (d >= 0 ? "+" : "") + d.toFixed(1) + "%"}</span></div>
+      <div class="bc-head" data-plan="${i}" style="cursor:pointer" title="اعرض خطة البيلد ده"><span>${esc(b.name)}${planIdx === i ? " ✓" : ""}</span><span class="bc-delta" style="color:${tone}">${i === 0 ? "الحالي" : (d >= 0 ? "+" : "") + d.toFixed(1) + "%"}</span></div>
       <div class="bc-big">${fmtBig(r.perHit)}</div>
       <div class="bc-sub">متوسط الضربة</div>
       <div class="bc-row"><span>النافذة</span><b>${fmtBig(hits8h * r.perHit)}</b></div>
@@ -2950,10 +3052,15 @@ function renderSim() {
       ? `<b>سعر طقم الجير المختار: ${num(total, 1)}</b> · ${esc(parts.join(" · "))}`
       : "الجير المختار بدون أسعار متاحة.";
   });
+  renderPlan();
   body.querySelectorAll(".sim-in").forEach((input) => input.addEventListener("change", () => {
     const i = Number(input.dataset.i), k = input.dataset.k;
     const v = Math.max(0, Math.min(10, Number(input.value) || 0));
     sim.builds[i].lv[k] = v;
+    renderSim();
+  }));
+  body.querySelectorAll("[data-plan]").forEach((el) => el.addEventListener("click", () => {
+    planIdx = Number(el.dataset.plan);
     renderSim();
   }));
   body.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
@@ -3251,6 +3358,37 @@ function pillChoice() {
 function battleChoice() {
   return $("cBattle") ? Number($("cBattle").value || 0) : 0;
 }
+/* food: the game config gives each consumable a health regen percent; the window pool uses it */
+let foodCode = "steak";
+const FOOD_FALLBACK = [
+  { code: "bread", pct: 10 },
+  { code: "steak", pct: 15 },
+  { code: "cookedFish", pct: 20 },
+];
+function foodOptions() {
+  const items = (state.config && state.config.items) || {};
+  const out = [];
+  for (const [code, it] of Object.entries(items)) {
+    const pct = Number(it?.flatStats?.healthRegenPercent || 0);
+    if (pct > 0) out.push({ code, pct });
+  }
+  return out.length ? out.sort((a, b) => b.pct - a.pct) : FOOD_FALLBACK;
+}
+function foodPct() {
+  const f = foodOptions().find((x) => x.code === foodCode);
+  return f ? f.pct : 15;
+}
+function ammoOptions() {
+  const items = (state.config && state.config.items) || {};
+  const out = [];
+  for (const [code, it] of Object.entries(items)) {
+    if (it?.usage !== "ammo") continue;
+    const pct = Number(it?.flatStats?.percentAttack || 0);
+    out.push({ code, pct });
+  }
+  return out.sort((a, b) => b.pct - a.pct);
+}
+
 /* RAAD's bopSession damage side, verbatim: hours, HP bar growth, hunger->food HP, unrounded HP per hit */
 function raadSession() {
   const sk = state.player?.skills || {};
@@ -3268,12 +3406,12 @@ function raadSession() {
   const hours = pill > 0 ? 8 : 14;
   const hpBar = hp + (hp / 10) * hours;
   const hgN = Math.floor(hg + (hg / 10) * hours);
-  const foodPct = 15;
-  const pool = hpBar + hgN * ((foodPct / 100) * hp);
+  const food = foodPct();
+  const pool = hpBar + hgN * ((food / 100) * hp);
   const armPct = armor / (armor + 40);
   const ddgEff = dodge / (dodge + 40);
   const hpPerHit = 10 * (1 - armPct) * (1 - ddgEff);
-  return { hp, hg, hours, hpBar, hgN, foodPct, pool, hpPerHit, hits: hpPerHit > 0 ? pool / hpPerHit : 0, pill, armor, dodge };
+  return { hp, hg, hours, hpBar, hgN, foodPct: food, pool, hpPerHit, hits: hpPerHit > 0 ? pool / hpPerHit : 0, pill, armor, dodge };
 }
 
 function renderCompanies() {
@@ -3738,6 +3876,11 @@ document.querySelectorAll("#battleFilter .chip").forEach((chip) =>
       if (sim.builds.length) renderSim();
     });
 });
+if ($("cFood"))
+  $("cFood").addEventListener("change", () => {
+    foodCode = $("cFood").value;
+    if (sim.builds.length) renderSim();
+  });
 if ($("btnSim"))
   $("btnSim").addEventListener("click", () => {
     sim.builds = [];
@@ -3755,7 +3898,7 @@ if ($("btnSim"))
   getRegions().catch(() => {});
   renderGearRow();
   getConfig()
-    .then(() => renderOptimizer())
+    .then(() => { fillFoodSelect(); renderOptimizer(); })
     .catch(() => {});
   const params = new URLSearchParams(location.search);
   const tab = params.get("tab");
