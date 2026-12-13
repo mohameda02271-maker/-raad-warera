@@ -2888,6 +2888,32 @@ function simAlloc(ctx, weights) {
   return lv;
 }
 
+/* strongest allocation: enumerate every legal distribution under the same caps the simulator
+   uses (levels 0..10, skill unlocks, budget) and keep the one with the highest average hit. */
+function bestAllocation(ctx) {
+  const LIM = 10;
+  let best = null;
+  const lv = { attack: 0, precision: 0, criticalChance: 0, criticalDamages: 0 };
+  for (lv.attack = 0; lv.attack <= LIM; lv.attack += 1) {
+    if (!ctx.allowed("attack", lv.attack)) break;
+    for (lv.precision = 0; lv.precision <= LIM; lv.precision += 1) {
+      if (!ctx.allowed("precision", lv.precision)) break;
+      for (lv.criticalChance = 0; lv.criticalChance <= LIM; lv.criticalChance += 1) {
+        if (!ctx.allowed("criticalChance", lv.criticalChance)) break;
+        for (lv.criticalDamages = 0; lv.criticalDamages <= LIM; lv.criticalDamages += 1) {
+          if (!ctx.allowed("criticalDamages", lv.criticalDamages)) break;
+          let pts = 0;
+          for (const n of DAMAGE_SKILLS) for (let l = 1; l <= lv[n]; l += 1) pts += Number(ctx.cost(n, l) || 0);
+          if (pts > ctx.budget) continue;
+          const out = simEvaluate(ctx, lv);
+          if (!best || out.perHit > best.perHit) best = { lv: { ...lv }, perHit: out.perHit, pts };
+        }
+      }
+    }
+  }
+  return best;
+}
+
 function simSeed() {
   const ctx = simContext();
   if (!ctx) { sim.builds = []; return; }
@@ -2959,6 +2985,13 @@ function renderPlan() {
   const ammoPct = Number(state.player?.skills?.attack?.ammoPercent ?? 0);
   const row = (k, v) => `<div class="bc-row"><span>${k}</span><b>${v}</b></div>`;
   const race = foodRace(sess, r.perHit);
+  const best = bestAllocation(ctx);
+  const bestLine = best
+    ? (best.perHit > r.perHit + 0.5
+        ? `أقوى توزيع لـ${num(ctx.budget)} نقطة: ${DAMAGE_SKILLS.map((n) => `${SKILL_LABEL[n]} ${num(best.lv[n])}`).join(" · ")} (${num(best.pts)} نقطة) → ${fmtBig(best.perHit)} متوسط ضربة (أعلى ${((best.perHit / Math.max(1, r.perHit) - 1) * 100).toFixed(1)}%)`
+        : "البيلد المعروض هو أقوى توزيع لقّيته لنفس النقط")
+    : "مش قادر أحسب التوزيع";
+  const planBestLine = row("أقوى توزيع", esc(bestLine));
   if (race.rows.some((r) => !r.price) && planPriceTries < 3 && !planPriceBusy) {
     planPriceBusy = true;
     planPriceTries += 1;
@@ -2990,6 +3023,7 @@ function renderPlan() {
     </div>
     <div style="margin-top:10px">
       ${row("وزّع النقط", pts)}
+      ${planBestLine}
       ${ammoLine}
     </div>
     <div class="hint" style="margin:10px 0 2px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
