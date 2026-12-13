@@ -879,15 +879,26 @@ footer a {
 .bc-row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 11px;
   color: var(--dim2);
   padding: 3px 0;
   border-top: 1px solid var(--line);
 }
-.bc-row b {
+.bc-row > span,
+.bc-row > b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bc-row > b {
   color: var(--ink);
   font: 600 11px var(--num);
+  text-align: end;
+  margin-inline-start: auto;
 }
+.war-num, .flip-gap { overflow-wrap: anywhere; }
 .bc-skills {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1747,7 +1758,7 @@ function navTo(tab) {
   document.querySelectorAll(".nav-item").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (tab === "battles") { if (!state.battles.length) loadBattles(); loadFlip(); loadEnemySheet(); }
-  if (tab === "market") { loadMarket(); loadBest(); }
+  if (tab === "market") { loadMarket().then(() => loadBest()).catch(() => loadBest()); }
   if (tab === "sim") { recalcCalc(); renderOptimizer(); renderSim(); }
   if (tab === "country") loadWatch();
 }
@@ -2980,13 +2991,32 @@ async function loadLeague() {
   if (hint) hint.textContent = "قراءة " + whenCairo(Date.now());
 }
 
+const marketState = { prices: null, at: 0 };
+let ppValueCache = null;
+async function ppValue() {
+  if (ppValueCache !== null) return ppValueCache;
+  let v = await trpcTry("gameStat.getPpMoneyValue");
+  if (typeof v !== "number") { await new Promise((r) => setTimeout(r, 1200)); v = await trpcTry("gameStat.getPpMoneyValue"); }
+  if (typeof v === "number") ppValueCache = v;
+  return ppValueCache;
+}
+async function pricesAll() {
+  if (marketState.prices && Date.now() - marketState.at < 120000) return marketState.prices;
+  let p = null;
+  for (let i = 0; i < 3 && !p; i += 1) {
+    if (i) await new Promise((r) => setTimeout(r, 1800));
+    p = await trpcTry("itemTrading.getPrices");
+  }
+  if (p) { marketState.prices = p; marketState.at = Date.now(); }
+  return p || null;
+}
+
 async function loadMarket() {
   const body = $("marketBody");
   const hint = $("marketHint");
   if (!body) return;
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب الأسعار…</div>';
-  const pp = await trpcTry("gameStat.getPpMoneyValue");
-  const ppVal = typeof pp === "number" ? pp : 0;
+  const ppVal = Number(await ppValue()) || 0;
   const prices = [];
   for (const [code, label] of PRICE_ITEMS) {
     if (econPriceCache[code] === undefined) {
@@ -3012,13 +3042,18 @@ async function loadBest() {
   const hint = $("bestHint");
   if (!body) return;
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيقارن المنتجات…</div>';
-  const [cfg, ppRaw] = await Promise.all([getConfig().catch(() => null), trpcTry("gameStat.getPpMoneyValue")]);
-  let prices = await trpcTry("itemTrading.getPrices");
-  if (!prices) { await new Promise((r) => setTimeout(r, 1200)); prices = await trpcTry("itemTrading.getPrices"); }
+  const [cfg, ppRaw] = await Promise.all([getConfig().catch(() => null), ppValue()]);
+  let prices = await pricesAll();
+  let basis = "السوق الحالي";
   if (!prices) {
-    body.innerHTML = '<div class="hint">مقدرناش نقرا أسعار السوق دلوقتي (السيرفر رافض القراءة). جرّب «تحديث» بعد لحظة.</div>';
-    if (hint) hint.textContent = "";
-    return;
+    prices = {};
+    for (const [code] of PRICE_ITEMS) if (econPriceCache[code]) prices[code] = econPriceCache[code].today;
+    basis = "متوسط 30 يوم";
+    if (!Object.keys(prices).length) {
+      body.innerHTML = '<div class="hint">مش قادر أقرا أسعار السوق دلوقتي، فمش هحسب ربح من غير سعر حقيقي.</div>';
+      if (hint) hint.textContent = "";
+      return;
+    }
   }
   const items = (cfg && cfg.items) || {};
   const ppVal = typeof ppRaw === "number" ? ppRaw : 0;
@@ -3031,7 +3066,7 @@ async function loadBest() {
   }
   rows.sort((a, b) => b.perPP - a.perPP);
   if (!rows.length) {
-    body.innerHTML = '<div class="hint">لسه مقدرتش أطابق أسعار السوق مع نقاط الإنتاج — القراءة رجعت من غير أرقام. مش معناها إن مفيش منتجات؛ معناها إن المطابقة محتاجة تتصلح.</div>';
+    body.innerHTML = '<div class="hint">مش قادر أطابق الأسعار مع نقاط الإنتاج دلوقتي.</div>';
     if (hint) hint.textContent = "";
     return;
   }
@@ -3053,7 +3088,7 @@ async function loadBest() {
     </div>
     <div style="margin-top:10px">${rows.slice(0, 8).map(line).join("")}</div>
     <div class="hint" style="margin-top:8px">الربح لكل نقطة = سعر السوق الحالي ÷ نقاط إنتاج الوحدة، والاتنين من السيرفر نفسه. الـ API مش بيرجّع تكلفة المواد الخام لكل وصفة، فالتكلفة الحقيقية للمواد مش محسوبة هنا — الرقم ده إيراد لكل نقطة، مش صافي ربح.</div>`;
-  if (hint) hint.innerHTML = `أساس السعر: السوق الحالي · ${num(rows.length)} منتج`;
+  if (hint) hint.innerHTML = `أساس السعر: ${basis} · ${num(rows.length)} منتج`;
 }
 
 /* ---------------- battle loot: measured ceiling + top hitters + MU ------ */
