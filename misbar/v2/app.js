@@ -4,47 +4,171 @@
    and each derived number names the API value it was checked against. */
 
 const API = "https://apidev.warera.io/trpc";
-const state = { player: null, gear: null, config: null, reqs: 0 };
+const state = { player: null, gear: null, config: null, reqs: 0, procs: 0 };
 
-/* ---------- api ---------------------------------------------------------- */
-let tokens = 45, tokensAt = Date.now();
-const queue = [];
-let pumping = false;
-function refill() {
+/* ---------- api: one batched request per tick ----------------------------
+   Contract checked against @wareraprojects/api 0.5.0 and the endpoint explorer
+   (warera.realmarijn.nl/api-explorer), then against the live Dev server:
+   - every read is a GET; a batch is /trpc/a,b?batch=1&input={"0":..,"1":..}
+     and answers one array of {result:{data}} / {error:{...}} in call order;
+   - a void-input procedure is sent with no input key at all (the server answers
+     400 "Expected void, received object" if it gets one);
+   - the server reports its window in ratelimit-limit / ratelimit-policy (w=60) /
+     ratelimit-remaining / ratelimit-reset, and counts a batch as one request;
+     this layer follows those headers instead of a fixed local bucket. */
+const VOID_PROCS = new Set([
+  "gameConfig.getGameConfig", "gameStat.getPpMoneyValue", "country.getAllCountries",
+  "region.getRegionsObject", "itemTrading.getPrices",
+]);
+const rl = { limit: 100, windowSec: 60, remaining: 100, resetAt: 0, holdUntil: 0, winStart: Date.now(), winCount: 0 };
+const BATCH_WAIT_MS = 14;
+const MAX_BATCH = 20;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* Per-procedure response cache, kept above the client the way the SDK's own
+   usage guide recommends when batches differ between reads: keyed by procedure
+   and input, with a short TTL per procedure. Player and battle reads stay short
+   so a reload is still a fresh read; explicit reloads clear the cache. */
+const CACHE_TTL = {
+  "gameConfig.getGameConfig": 600000,
+  "country.getAllCountries": 600000,
+  "region.getRegionsObject": 600000,
+  "gameStat.getPpMoneyValue": 300000,
+  "itemTrading.getItemTrading": 300000,
+  "itemTrading.getPrices": 60000,
+  "user.getUserLite": 120000,
+  "user.getUserById": 30000,
+  "mu.getById": 120000,
+  "muMember.getByMu": 60000,
+  "muLeague.getMuLeague": 60000,
+  "ranking.getRankingPage": 60000,
+  "war.getById": 60000,
+  "company.getCompanies": 120000,
+  "company.getById": 120000,
+  "country.getCountryById": 120000,
+};
+const apiCache = new Map();
+function clearApiCache(prefix) {
+  if (!prefix) { apiCache.clear(); return; }
+  for (const k of [...apiCache.keys()]) if (k.startsWith(prefix)) apiCache.delete(k);
+}
+
+let pendingCalls = [];
+let flushTimer = null;
+const inflight = new Map();
+
+function paintReq() {
+  const pill = document.getElementById("reqPill");
+  if (pill) {
+    pill.textContent = "REQ " + state.reqs;
+    pill.title = `${state.procs} نداء في ${state.reqs} طلب`;
+  }
+}
+
+function trpc(proc, input) {
+  const clean = VOID_PROCS.has(proc) ? undefined : (input === undefined ? {} : input);
+  const key = proc + "|" + (clean === undefined ? "" : JSON.stringify(clean));
+  const ttl = CACHE_TTL[proc] || 0;
+  if (ttl) {
+    const hit = apiCache.get(key);
+    if (hit && hit.at + ttl > Date.now()) {
+      const copy = typeof structuredClone === "function" ? structuredClone(hit.data) : hit.data;
+      return Promise.resolve(copy);
+    }
+  }
+  const hit = inflight.get(key);
+  if (hit) return hit;
+  const p = new Promise((resolve, reject) => {
+    pendingCalls.push({
+      proc,
+      input: clean,
+      resolve: (data) => { if (ttl) apiCache.set(key, { at: Date.now(), data }); resolve(data); },
+      reject,
+    });
+    if (pendingCalls.length >= MAX_BATCH) flush();
+    else if (!flushTimer) flushTimer = setTimeout(flush, BATCH_WAIT_MS);
+  });
+  inflight.set(key, p);
+  p.then(() => inflight.delete(key), () => inflight.delete(key));
+  return p;
+}
+
+function noteRate(res) {
+  const n = (h) => { const v = Number(res.headers.get(h)); return isFinite(v) ? v : null; };
+  const lim = n("ratelimit-limit"); if (lim) rl.limit = lim;
+  const pol = res.headers.get("ratelimit-policy");
+  const w = pol && /w=(\d+)/.exec(pol); if (w) rl.windowSec = Number(w[1]);
+  const rem = n("ratelimit-remaining"); if (rem != null) rl.remaining = rem;
+  const reset = n("ratelimit-reset"); if (reset != null) rl.resetAt = Date.now() + reset * 1000;
+}
+
+function windowWait() {
   const now = Date.now();
-  const add = ((now - tokensAt) / 60000) * 45;
-  if (add > 0) { tokens = Math.min(45, tokens + add); tokensAt = now; }
+  if (now - rl.winStart > rl.windowSec * 1000) { rl.winStart = now; rl.winCount = 0; }
+  const hold = Math.max(rl.holdUntil, rl.remaining <= 0 ? rl.resetAt + 200 : 0);
+  if (hold > now) return hold - now;
+  if (rl.winCount >= rl.limit - 2) return rl.windowSec * 1000 - (now - rl.winStart) + 150;
+  return 0;
 }
-function pump() {
-  if (pumping) return;
-  pumping = true;
-  const step = () => {
-    refill();
-    if (!queue.length) { pumping = false; return; }
-    if (tokens < 1) { setTimeout(step, 350); return; }
-    const job = queue.shift();
-    tokens -= 1;
-    job.run().then(job.resolve, job.reject).finally(() => setTimeout(step, 40));
-  };
-  step();
+
+async function sendBatch(jobs) {
+  const wait = windowWait();
+  if (wait > 0) await sleep(wait);
+  const procs = jobs.map((j) => j.proc);
+  let url;
+  if (jobs.length === 1) {
+    url = jobs[0].input === undefined ? `${API}/${procs[0]}` : `${API}/${procs[0]}?input=${encodeURIComponent(JSON.stringify(jobs[0].input))}`;
+  } else {
+    const inputs = {};
+    jobs.forEach((j, i) => { if (j.input !== undefined) inputs[i] = j.input; });
+    url = `${API}/${procs.join(",")}?batch=1&input=${encodeURIComponent(JSON.stringify(inputs))}`;
+  }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const res = await fetch(url, { headers: { accept: "application/json" }, signal: ctl.signal });
+    noteRate(res);
+    rl.winCount += 1;
+    state.reqs += 1;
+    state.procs += jobs.length;
+    paintReq();
+    const body = await res.json().catch(() => null);
+    return { res, body };
+  } finally { clearTimeout(timer); }
 }
-function gate(run) {
-  return new Promise((resolve, reject) => { queue.push({ run, resolve, reject }); pump(); });
-}
-async function trpc(proc, input) {
-  const url = input === undefined ? `${API}/${proc}` : `${API}/${proc}?input=${encodeURIComponent(JSON.stringify(input))}`;
-  return gate(async () => {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 25000);
-    try {
-      const res = await fetch(url, { headers: { accept: "application/json" }, signal: ctl.signal });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || body?.error) throw new Error(body?.error?.message || `Request failed (${res.status}).`);
-      state.reqs += 1;
-      const pill = document.getElementById("reqPill");
-      if (pill) pill.textContent = "REQ " + state.reqs;
-      return body.result.data;
-    } finally { clearTimeout(timer); }
+
+async function flush() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  const jobs = pendingCalls;
+  pendingCalls = [];
+  if (!jobs.length) return;
+  let out;
+  try { out = await sendBatch(jobs); }
+  catch (e) { jobs.forEach((j) => j.reject(e)); return; }
+  if (out.res.status === 429 || out.res.status === 503) {
+    const reset = Number(out.res.headers.get("ratelimit-reset"));
+    const retry = Number(out.res.headers.get("retry-after"));
+    const wait = retry > 0 ? retry * 1000 : (reset > 0 ? reset * 1000 + 200 : 2000);
+    rl.holdUntil = Date.now() + wait;
+    await sleep(wait);
+    try { out = await sendBatch(jobs); }
+    catch (e) { jobs.forEach((j) => j.reject(e)); return; }
+  }
+  const items = Array.isArray(out.body) ? out.body : [out.body];
+  jobs.forEach((job, i) => {
+    const item = items[i] || items[0];
+    if (item && item.error) {
+      const path = item.error.data && item.error.data.path;
+      const err = new Error((path ? path + ": " : "") + (item.error.message || "API error"));
+      err.code = item.error.data && item.error.data.code;
+      err.status = item.error.data && item.error.data.httpStatus;
+      job.reject(err);
+      return;
+    }
+    if (item && item.result) { job.resolve(item.result.data); return; }
+    const err = new Error(`Request failed (${out.res.status}).`);
+    err.status = out.res.status;
+    job.reject(err);
   });
 }
 async function tryTrpc(proc, input) { try { return await trpc(proc, input); } catch (_) { return null; } }
@@ -84,13 +208,14 @@ function ago(iso) {
 }
 
 /* ---------- pill / buff state ------------------------------------------- */
+/* The badge state comes from the player document itself: buffs.buffEndAt /
+   buffs.debuffEndAt and skills.attack.buffsPercent / debuffsPercent. Nothing
+   here reads the local calendar. */
 function pillState(u) {
-  const b = (u && u.buffs) || {};
+  const st = buffState(u);
   const now = Date.now();
-  const buffEnd = b.buffEndAt ? Date.parse(b.buffEndAt) : 0;
-  const debEnd = b.debuffEndAt ? Date.parse(b.debuffEndAt) : 0;
-  if (buffEnd && buffEnd > now) return { txt: "باف", cls: "ok", mins: Math.round((buffEnd - now) / 60000), pct: 60 };
-  if (debEnd && debEnd > now) return { txt: "ديبف", cls: "bad", mins: Math.round((debEnd - now) / 60000), pct: -60 };
+  if (st.buff) return { txt: "باف", cls: "ok", mins: Math.round((st.buffEnd - now) / 60000), pct: st.buffPct };
+  if (st.debuff) return { txt: "ديبف", cls: "bad", mins: Math.round((st.debEnd - now) / 60000), pct: -st.debPct };
   return { txt: "بدون", cls: "", mins: 0, pct: 0 };
 }
 
@@ -126,6 +251,7 @@ async function loadPlayer(q) {
   const body = $("playerBody");
   const hint = $("playerHint");
   if (!body) return;
+  clearApiCache();
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيدور على اللاعب…</div>';
   if (hint) hint.textContent = "";
   try {
@@ -138,14 +264,17 @@ async function loadPlayer(q) {
       if (!ids.length) { body.innerHTML = `<div class="hint">مفيش لاعب اسمه "${esc(id)}" على سيرفر المطورين.</div>`; return; }
       if (ids.length === 1) { id = ids[0]; }
       else {
-        await loadCountries();
-        const rows = [];
-        for (const pid of ids.slice(0, 8)) {
-          const u = await tryTrpc("user.getUserLite", { userId: pid });
+        const picked = ids.slice(0, 8);
+        const [, lites] = await Promise.all([
+          loadCountries(),
+          Promise.all(picked.map((pid) => tryTrpc("user.getUserLite", { userId: pid }))),
+        ]);
+        const rows = picked.map((pid, i) => {
+          const u = lites[i];
           const nm = (u && u.username) || "—";
           const cn = u && u.country ? esc(cName(u.country)) : "—";
-          rows.push(`<button class="pickrow" data-pick="${esc(pid)}" type="button"><span>${esc(nm)}<i>${cn}</i></span><b><bdi dir="ltr">${esc(pid.slice(-6))}</bdi><i>اضغط للتحميل</i></b></button>`);
-        }
+          return `<button class="pickrow" data-pick="${esc(pid)}" type="button"><span>${esc(nm)}<i>${cn}</i></span><b><bdi dir="ltr">${esc(pid.slice(-6))}</bdi><i>اضغط للتحميل</i></b></button>`;
+        });
         body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(ids.length)} لاعبين بالاسم ده — اختار واحد:</div>${rows.join("")}`;
         body.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => loadPlayer(b.dataset.pick)));
         if (hint) hint.textContent = "";
@@ -176,18 +305,16 @@ async function loadPlayer(q) {
 /* extras: daily ranking history (best day / week deltas) + military unit */
 async function loadExtras(id, u) {
   const out = { hist: null, bounty: null, mu: null, member: null };
-  const [hd, hb, mu] = await Promise.all([
+  const [hd, hb, mu, mem] = await Promise.all([
     tryTrpc("rankingSnapshot.getHistory", { entityId: id, rankingType: "userDamages", range: "90d" }),
     tryTrpc("rankingSnapshot.getHistory", { entityId: id, rankingType: "userBounty", range: "90d" }),
     u && u.mu ? tryTrpc("mu.getById", { muId: u.mu }) : null,
+    u && u.mu ? tryTrpc("muMember.getByMu", { muId: u.mu }) : null,
   ]);
   out.hist = Array.isArray(hd) ? hd : null;
   out.bounty = Array.isArray(hb) ? hb : null;
   out.mu = mu || null;
-  if (mu && Array.isArray(mu.members) && mu.members.length && mu.members.length > 1) {
-    const mem = await tryTrpc("muMember.getByMu", { muId: u.mu });
-    if (Array.isArray(mem)) out.member = mem.find((m) => m.user === id) || null;
-  }
+  if (mu && Array.isArray(mu.members) && mu.members.length > 1 && Array.isArray(mem)) out.member = mem.find((m) => m.user === id) || null;
   return out;
 }
 function deltas(rows) {
@@ -339,15 +466,19 @@ async function loadMarket() {
   if (!body) return;
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب الأسعار…</div>';
   try {
-    const prices = (await marketPrices()) || {};
+    const [pricesRaw, hist] = await Promise.all([
+      marketPrices(),
+      Promise.all(PRICE_ITEMS.map(([code]) => itemHistory(code))),
+    ]);
+    const prices = pricesRaw || {};
     const rows = [];
-    for (const [code, label] of PRICE_ITEMS) {
-      const h = await itemHistory(code);
+    PRICE_ITEMS.forEach(([code, label], i) => {
+      const h = hist[i];
       const now = Number(prices[code] || (h && h.last) || 0);
-      if (!now && !h) continue;
+      if (!now && !h) return;
       const avg = h ? h.avg : null;
       rows.push({ label, code, now, avg, n: h ? h.n : 0, qty: h ? h.qty : 0, gap: avg ? (now / avg - 1) * 100 : 0 });
-    }
+    });
     if (!rows.length) { body.innerHTML = '<div class="hint">مفيش أسعار راجعة من السيرفر دلوقتي.</div>'; return; }
     body.innerHTML = `<div class="rows">${rows.map((r) => {
       const tone = r.gap > 0.5 ? "var(--bad)" : r.gap < -0.5 ? "var(--ok)" : "var(--dim2)";
@@ -366,9 +497,14 @@ async function loadBest() {
   if (!body) return;
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيقارن وصفات الإنتاج…</div>';
   try {
-    const cfg = state.config || (state.config = await trpc("gameConfig.getGameConfig"));
-    const prices = (await marketPrices()) || {};
-    const ppVal = Number(await tryTrpc("gameStat.getPpMoneyValue") || 0);
+    const [cfg, pricesRaw, ppRaw] = await Promise.all([
+      state.config || trpc("gameConfig.getGameConfig"),
+      marketPrices(),
+      tryTrpc("gameStat.getPpMoneyValue"),
+    ]);
+    state.config = cfg;
+    const prices = pricesRaw || {};
+    const ppVal = Number(ppRaw || 0);
     const items = (cfg && cfg.items) || {};
     const rows = [];
     for (const [code, it] of Object.entries(items)) {
@@ -418,11 +554,20 @@ function dayKey(d) {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
 function buffState(u) {
+  const b = (u && u.buffs) || {};
   const sk = (u && u.skills) || {};
-  const pct = Number((sk.attack && sk.attack.buffsPercent) || 0);
-  const end = (u && (u.buffEndAt || (u.dates && u.dates.buffEndAt))) || null;
-  const active = pct > 0 || (end ? new Date(end).getTime() > Date.now() : false);
-  return { pct, end, active };
+  const now = Date.now();
+  const buffEnd = b.buffEndAt ? Date.parse(b.buffEndAt) : 0;
+  const debEnd = b.debuffEndAt ? Date.parse(b.debuffEndAt) : 0;
+  const buffPct = Number((sk.attack && sk.attack.buffsPercent) || 0);
+  const debPct = Number((sk.attack && sk.attack.debuffsPercent) || 0);
+  const buff = buffEnd ? buffEnd > now : (Array.isArray(b.buffCodes) && b.buffCodes.length > 0);
+  const debuff = debEnd ? debEnd > now : (Array.isArray(b.debuffCodes) && b.debuffCodes.length > 0);
+  return {
+    buff, debuff, buffPct, debPct,
+    buffEnd: buffEnd || 0, debEnd: debEnd || 0,
+    active: buff, pct: buff ? buffPct : (debuff ? -debPct : 0), end: buffEnd || 0,
+  };
 }
 const PILL_KEY = (id) => "misbar.pills." + String(id || "");
 function pillStore(id) {
@@ -448,13 +593,50 @@ function pillRecord(u) {
   };
   pillSave(u._id, days);
 }
+function hms(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(sec).padStart(2, "0");
+}
+function tickCountdowns() {
+  const now = Date.now();
+  document.querySelectorAll("[data-countdown]").forEach((el) => {
+    const end = Number(el.dataset.countdown);
+    const left = end - now;
+    el.textContent = left > 0 ? hms(left) : "خلص";
+  });
+}
+setInterval(tickCountdowns, 1000);
+
 function pillsCard(u) {
+  /* current state: read from the player document, never from the local log */
   const st = buffState(u);
+  const readAt = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  let bigTxt, smallTxt, stateLine;
+  if (st.buff) {
+    bigTxt = `باف +${num(st.buffPct)}%`;
+    smallTxt = "شغالة دلوقتي";
+    stateLine = st.buffEnd
+      ? `باقي <bdi dir="ltr" data-countdown="${st.buffEnd}">${hms(st.buffEnd - Date.now())}</bdi> · بتخلص ${new Date(st.buffEnd).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
+      : "شغالة، ومفيش وقت نهاية في رد الـ API";
+  } else if (st.debuff) {
+    bigTxt = `ديبف −${num(st.debPct)}%`;
+    smallTxt = "شغال دلوقتي";
+    stateLine = st.debEnd
+      ? `باقي <bdi dir="ltr" data-countdown="${st.debEnd}">${hms(st.debEnd - Date.now())}</bdi> · بيخلص ${new Date(st.debEnd).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
+      : "شغال، ومفيش وقت نهاية في رد الـ API";
+  } else {
+    bigTxt = "بدون حبة";
+    smallTxt = "مفيش باف شغال";
+    stateLine = `قراءة الـ API الساعة ${readAt} · مفيش باف ولا ديبف على الحساب`;
+  }
+
   const days = pillStore(u && u._id);
   const keys = Object.keys(days).sort();
   const pilled = keys.filter((k) => days[k] && days[k].pilled).length;
   const today = dayKey();
-  const todayEntry = days[today];
   const since = keys[0] || today;
 
   const ref = keys.length ? new Date(keys[keys.length - 1] + "T12:00:00") : new Date();
@@ -472,25 +654,22 @@ function pillsCard(u) {
   }
   const monthName = ref.toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
   const recorded = keys.length;
-  const todayLine = st.active
-    ? `حبة شغالة دلوقتي · باف ${num(st.pct)}%${st.end ? " · لحد " + new Date(st.end).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}`
-    : (todayEntry && todayEntry.pilled
-      ? "شوفنا حبة النهاردة في قراءة قبل كده"
-      : "آخر قراءة النهاردة: مفيش باف شغال وقت القراءة");
 
   return `
     <div class="card">
-      <div class="card-title"><span class="t">الحبات</span><span class="hint">${esc(monthName)}</span></div>
+      <div class="card-title"><span class="t">الحبات</span><span class="hint">دلوقتي · من الـ API</span></div>
       <div class="hero" style="padding:0">
         <div>
-          <div class="cap">أيام شوفنا فيها حبة · من ${esc(since)}</div>
-          <div class="big"><bdi dir="ltr">${num(pilled)}/${num(recorded)}</bdi><small>يوم متسجّل</small></div>
-          <div class="hint" style="margin-top:8px">${esc(todayLine)}</div>
+          <div class="cap">حالة الحبة الحالية على الحساب</div>
+          <div class="big"><bdi dir="ltr">${bigTxt}</bdi><small>${smallTxt}</small></div>
+          <div class="hint" style="margin-top:8px">${stateLine}</div>
         </div>
       </div>
+      <div class="r" style="margin-top:12px"><span>سجل التقويم<i>من المتصفح ده · من ${esc(since)}</i></span><b><bdi dir="ltr">${num(pilled)}/${num(recorded)}</bdi><i>يوم فيه حبة</i></b></div>
+      <div class="card-title" style="margin-top:14px"><span class="t" style="font-size:12px">التقويم</span><span class="hint">${esc(monthName)}</span></div>
       <div class="pgrid">${cells.join("")}</div>
       <div class="plegend"><span><i class="sw on"></i> شوفنا حبة</span><span><i class="sw off"></i> قراءة من غير باف</span><span><i class="sw up"></i> لسه ما اتقراش</span></div>
-      <div class="note" style="margin-top:10px">ده سجل قراءات من المتصفح ده بس، مش سجل اللعبة. قراءة واحدة من غير باف معناها إننا مشوفناش حبة وقت القراءة — مش إنه ماخدش حبة النهاردة. التقويم بيبدأ من ${esc(since)}.</div>
+      <div class="note" style="margin-top:10px">الحالة فوق من ملف اللاعب في الـ API كل مرة تفتح الصفحة. التقويم تحت سجل قراءات من المتصفح ده بس، مش سجل اللعبة: قراءة من غير باف معناها إننا مشوفناش حبة وقت القراءة — مش إنه ماخدش حبة النهاردة.</div>
     </div>`;
 }
 
@@ -601,10 +780,9 @@ async function loadLeague() {
     const mine = rows.find((x) => x.mu === muId);
     if (!mine) { body.innerHTML = '<div class="hint">الوحدة مش في دوري هذا الأسبوع.</div>'; return; }
     const names = {};
-    for (const r of rows.slice(0, 8)) {
-      const m = await tryTrpc("mu.getById", { muId: r.mu });
-      names[r.mu] = (m && m.name) || String(r.mu).slice(-6);
-    }
+    const top = rows.slice(0, 8);
+    const mus = await Promise.all(top.map((r) => tryTrpc("mu.getById", { muId: r.mu })));
+    top.forEach((r, i) => { names[r.mu] = (mus[i] && mus[i].name) || String(r.mu).slice(-6); });
     const divs = ["برونز ٣", "برونز ٢", "برونز ١", "فضي ٣", "فضي ٢", "فضي ١", "ذهبي ٣", "ذهبي ٢", "ذهبي ١", "بلاتين ٣", "بلاتين ٢", "بلاتين ١", "ماستر ٣", "ماستر ٢", "ماستر ١", "ماستر"];
     const move = { up: "بيطلع", down: "بينزل", stay: "ثابت" }[mine.move] || mine.move;
     body.innerHTML = `
@@ -640,9 +818,10 @@ async function loadWatch() {
   }
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب اللاعبين…</div>';
   const rows = [];
-  for (const w of list) {
-    const u = await tryTrpc("user.getUserById", { userId: w.id });
-    if (!u) { rows.push({ id: w.id, name: w.name || String(w.id).slice(-6), dead: true }); continue; }
+  const docs = await Promise.all(list.map((w) => tryTrpc("user.getUserById", { userId: w.id })));
+  list.forEach((w, i) => {
+    const u = docs[i];
+    if (!u) { rows.push({ id: w.id, name: w.name || String(w.id).slice(-6), dead: true }); return; }
     const sk = u.skills || {};
     const hp = Number((sk.health && sk.health.currentBarValue) || 0);
     const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
@@ -653,7 +832,7 @@ async function loadWatch() {
       pill: p, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
       daily: weekly / 7, last: u.dates && u.dates.lastConnectionAt,
     });
-  }
+  });
   rows.sort((a, b) => (b.daily || 0) - (a.daily || 0));
   const buffed = rows.filter((r) => r.pill && r.pill.pct > 0).length;
   const totalDaily = rows.reduce((t, r) => t + (r.daily || 0), 0);
@@ -702,16 +881,20 @@ async function loadWars() {
   if (!p || !p.country) { body.innerHTML = '<div class="hint">حمّل لاعب عشان أعرف دولته.</div>'; return; }
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب حروب الدولة…</div>';
   try {
-    await loadCountries();
-    const list = await tryTrpc("battle.getBattles", { countryId: p.country, limit: 60 });
+    const [, list] = await Promise.all([
+      loadCountries(),
+      tryTrpc("battle.getBattles", { countryId: p.country, limit: 60 }),
+    ]);
     const battles = (list && list.items) || [];
     const byWar = {};
     for (const b of battles) if (b && b.war) (byWar[b.war] = byWar[b.war] || []).push(b);
     const ids = Object.keys(byWar);
     if (!ids.length) { body.innerHTML = '<div class="hint">مفيش حروب نشطة على الدولة دلوقتي.</div>'; return; }
     const wars = [];
-    for (const id of ids.slice(0, 8)) {
-      const w = await tryTrpc("war.getById", { warId: id });
+    const warIds = ids.slice(0, 8);
+    const wdocs = await Promise.all(warIds.map((id) => tryTrpc("war.getById", { warId: id })));
+    warIds.forEach((id, i) => {
+      const w = wdocs[i];
       const b0 = byWar[id][0] || {};
       const atk = (w && w.attacker && w.attacker.country) || (b0.attacker && b0.attacker.country);
       const dfn = (w && w.defender && w.defender.country) || (b0.defender && b0.defender.country);
@@ -723,7 +906,7 @@ async function loadWars() {
         dw: Number((w && w.defender && w.defender.wonBattlesCount) || 0),
         battles: byWar[id].length,
       });
-    }
+    });
     wars.sort((x, y) => (y.a + y.d) - (x.a + x.d));
     body.innerHTML = `<div class="rows">${wars.map((w) => {
       const tot = Math.max(1, w.a + w.d);
@@ -749,12 +932,14 @@ async function loadTopMus() {
     const items = (page && page.items) || [];
     const mine = [];
     let looked = 0;
-    for (const x of items) {
+    const probe = items.slice(0, 18);
+    const mus = await Promise.all(probe.map((x) => tryTrpc("mu.getById", { muId: x.mu })));
+    for (let i = 0; i < probe.length; i += 1) {
       if (mine.length >= 8 || looked >= 18) break;
-      const m = await tryTrpc("mu.getById", { muId: x.mu });
+      const m = mus[i];
       looked += 1;
       if (!m) continue;
-      if (String(m.country) === String(p.country)) mine.push({ rank: x.rank, value: x.value, name: m.name, members: (m.members || []).length });
+      if (String(m.country) === String(p.country)) mine.push({ rank: probe[i].rank, value: probe[i].value, name: m.name, members: (m.members || []).length });
     }
     if (!mine.length) { body.innerHTML = `<div class="hint">مفيش وحدات من الدولة دي في أعلى ${num(items.length)} وحدة.</div>`; if (hint) hint.textContent = `فُحص ${num(looked)}`; return; }
     body.innerHTML = `<div class="rows">${mine.map((m, i) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو · مركز عالمي <bdi dir="ltr">#${num(m.rank)}</bdi></i></span><b><bdi dir="ltr">${big(m.value)}</bdi><i>ضرر الأسبوع</i></b></div>`).join("")}</div>
@@ -803,8 +988,11 @@ async function loadLiveBattles() {
   if (!body) return;
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب المعارك الجارية…</div>';
   try {
-    await Promise.all([loadCountries(), loadRegions()]);
-    const res = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+    const [, , res] = await Promise.all([
+      loadCountries(),
+      loadRegions(),
+      tryTrpc("battle.getBattles", { isActive: true, limit: 100 }),
+    ]);
     const items = ((res && (res.items || res)) || []).filter((b) => b && b.isActive !== false);
     if (!items.length) { body.innerHTML = '<div class="hint">مفيش معارك جارية دلوقتي.</div>'; return; }
     const dmg = (b, side) => Number((b && b[side] && b[side].damages) || 0);
@@ -834,12 +1022,9 @@ async function loadCompanies() {
     const ids = await tryTrpc("company.getCompanies", { userId: p._id });
     const list = Array.isArray(ids) ? ids : (ids && (ids.items || ids.companies)) || [];
     const comps = [];
-    for (const c of list.slice(0, 10)) {
-      const id = typeof c === "string" ? c : (c && (c._id || c.id));
-      if (!id) continue;
-      const d = await tryTrpc("company.getById", { companyId: id });
-      if (d) comps.push(d.company || d);
-    }
+    const wanted = list.slice(0, 10).map((c) => (typeof c === "string" ? c : (c && (c._id || c.id)))).filter(Boolean);
+    const docs = await Promise.all(wanted.map((id) => tryTrpc("company.getById", { companyId: id })));
+    docs.forEach((d) => { if (d) comps.push(d.company || d); });
     if (!comps.length) { body.innerHTML = '<div class="hint">مفيش مصانع على الحساب ده.</div>'; if (hint) hint.textContent = "0"; return; }
     const perHour = comps.reduce((t, c) => t + Number(c.production || 0), 0);
     body.innerHTML = `<div class="kpis">
@@ -867,18 +1052,18 @@ async function loadLootCeiling() {
     const list = await tryTrpc("battle.getBattles", { countryId: p.country, limit: 40 });
     const battles = ((list && list.items) || []).filter((b) => b && b.isActive === false).slice(0, 12);
     const rows = [];
-    for (const b of battles) {
-      /* ask the battle ranking first: a summary only exists for battles he fought in,
-         so this avoids probing (and logging) a 404 for every other finished battle */
-      const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: "merged", limit: 50 });
-      const items = (rk && rk.items) || [];
-      const fought = items.some((x) => String(x.user) === String(p._id));
-      if (!fought) continue;
-      const s = await tryTrpc("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: p._id });
-      if (!s) continue;
+    /* ask the battle ranking first: a summary only exists for battles he fought in,
+       so this avoids probing (and logging) a 404 for every other finished battle.
+       The rankings go out as one request, the summaries as a second one. */
+    const rks = await Promise.all(battles.map((b) => tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: "merged", limit: 50 })));
+    const fought = battles.filter((b, i) => ((rks[i] && rks[i].items) || []).some((x) => String(x.user) === String(p._id)));
+    const sums = await Promise.all(fought.map((b) => tryTrpc("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: p._id })));
+    fought.forEach((b, i) => {
+      const s = sums[i];
+      if (!s) return;
       const money = Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0);
       rows.push({ ended: b.endedAt, dmg: Number(s.totalDmg || 0), hits: Number(s.hits || 0), money, c1: Number(s.case1Count || 0), c2: Number(s.case2Count || 0), loot: s.poolLoot || [] });
-    }
+    });
     if (!rows.length) { body.innerHTML = '<div class="hint">مفيش معركة منتهية للاعب في آخر قايمة الدولة، فمفيش غنائم مقاسة.</div>'; if (hint) hint.textContent = "0"; return; }
     const rates = rows.filter((r) => r.dmg > 0).map((r) => (r.money / r.dmg) * 1000);
     const ceiling = rates.length ? Math.max(...rates) : 0;
@@ -1030,12 +1215,13 @@ async function foodPrices(cfg) {
   const list = foods(cfg).map((f) => f.code);
   const out = {};
   const bulk = await tryTrpc("itemTrading.getPrices");
-  for (const code of list) {
-    if (bulk && bulk[code]) { out[code] = Number(bulk[code]); continue; }
-    const d = await tryTrpc("itemTrading.getItemTrading", { itemCode: code });
-    const vals = ((d && d.values) || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
+  const missing = list.filter((code) => !(bulk && bulk[code]));
+  const docs = await Promise.all(missing.map((code) => tryTrpc("itemTrading.getItemTrading", { itemCode: code })));
+  list.forEach((code) => { if (bulk && bulk[code]) out[code] = Number(bulk[code]); });
+  missing.forEach((code, i) => {
+    const vals = ((docs[i] && docs[i].values) || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
     if (vals.length) out[code] = vals[vals.length - 1];
-  }
+  });
   return out;
 }
 /* exhaustive allocation search under the real cost table */
@@ -1152,7 +1338,7 @@ async function runSim() {
   }
 }
 
-$("btnSim").addEventListener("click", runSim);
+$("btnSim").addEventListener("click", () => { clearApiCache("itemTrading"); runSim(); });
 $("cFood").addEventListener("change", () => { sim.food = $("cFood").value; if (state.player) runSim(); });
 $("cPill").addEventListener("change", () => { sim.pill = Number($("cPill").value); if (state.player) runSim(); });
 $("cBattle").addEventListener("change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
@@ -1225,10 +1411,12 @@ async function loadWar() {
     const ids = ((page && page.items) || []).map((x) => x._id);
     war.rows = [];
     let read = 0;
-    for (const uid of ids) {
-      const u = await tryTrpc("user.getUserById", { userId: uid });
-      if (u) { war.rows.push(readyRow(cfg, u)); read += 1; if (read % 2 === 0) renderWar(); }
+    for (let i = 0; i < ids.length; i += 8) {
+      const chunk = ids.slice(i, i + 8);
+      const docs = await Promise.all(chunk.map((uid) => tryTrpc("user.getUserById", { userId: uid })));
+      docs.forEach((u) => { if (u) { war.rows.push(readyRow(cfg, u)); read += 1; } });
       if (hint) hint.innerHTML = `<span class="loader"></span> قرأ ${read} من ${ids.length}`;
+      renderWar();
     }
     war.rows.sort((a, b) => b.ready - a.ready);
     renderWar();
@@ -1287,8 +1475,7 @@ $("qCountry").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.pr
 /* ---------- المعارك: round, enemy sheet, top hitters --------------------- */
 const bt = { battle: null, round: null, busy: false };
 
-async function pickBattle(cfg) {
-  const list = await trpc("battle.getBattles", { isActive: true, limit: 100 });
+function pickBattle(list) {
   const items = ((list && list.items) || []).filter((b) => b && b.isActive !== false);
   if (!items.length) throw new Error("مفيش معركة حية دلوقتي على السيرفر.");
   const myCountry = (state.player && state.player.country) || (war.country && war.country._id) || "";
@@ -1312,8 +1499,11 @@ async function loadRound() {
   $("enemyBody").innerHTML = '<div class="hint"><span class="loader"></span> بستنى الجولة…</div>';
   $("topBody").innerHTML = '<div class="hint"><span class="loader"></span> بستنى الجولة…</div>';
   try {
-    const cfg = await loadConfig();
-    const b = await pickBattle(cfg);
+    const [cfg, list] = await Promise.all([
+      loadConfig(),
+      trpc("battle.getBattles", { isActive: true, limit: 100 }),
+    ]);
+    const b = pickBattle(list);
     bt.battle = b;
     const live = await tryTrpc("battle.getLiveBattleData", { battleId: b._id });
     const r = (live && live.round) || {};
@@ -1366,12 +1556,14 @@ async function namesFor(ids) {
   }
   ids = todo;
   if (!ids.length) return map;
-  for (const id of ids.slice(0, 10)) {
-    const u = await tryTrpc("user.getUserLite", { userId: id });
+  const want = ids.slice(0, 10);
+  const lites = await Promise.all(want.map((id) => tryTrpc("user.getUserLite", { userId: id })));
+  want.forEach((id, i) => {
+    const u = lites[i];
     const nm = (u && u.username) || String(id).slice(-6);
     nameCache.set(id, nm);
     map[id] = nm;
-  }
+  });
   return map;
 }
 
@@ -1382,18 +1574,22 @@ async function loadEnemySheet(cfg, b, enemySide) {
     const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: enemySide, limit: 6 });
     const items = ((rk && rk.items) || []).slice(0, 6);
     if (!items.length) { body.innerHTML = '<div class="hint">لسه مفيش حد من الخصم اتسجل في ترتيب المعركة دي.</div>'; return; }
-    const names = await namesFor(items.map((x) => x.user));
+    const missing = [...new Set(items.map((x) => x.user).filter((id) => !userCache.get(id)))];
+    const [names, docs] = await Promise.all([
+      namesFor(items.map((x) => x.user)),
+      Promise.all(missing.map((id) => tryTrpc("user.getUserById", { userId: id }))),
+    ]);
+    missing.forEach((id, i) => { if (docs[i]) userCache.set(id, docs[i]); });
     const rows = [];
-    for (const it of items) {
-      let u = userCache.get(it.user);
-      if (!u) { u = await tryTrpc("user.getUserById", { userId: it.user }); if (u) userCache.set(it.user, u); }
+    items.forEach((it) => {
+      const u = userCache.get(it.user);
       const sk = (u && u.skills) || {};
       const hp = Number((sk.health && sk.health.currentBarValue) || 0);
       const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
       const w = (u && u.stats && u.stats.wealth) || {};
       const pill = pillState(u || {});
       rows.push({ name: names[it.user], rank: it.rank, dmg: it.value, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0, gear: Number(w.equipments || 0) + Number(w.weapons || 0), pill });
-    }
+    });
     const total = rows.reduce((t, r) => t + Number(r.dmg || 0), 0);
     body.innerHTML = `<div class="rows">${rows.map((r) => `<div class="r"><span>#${num(r.rank)} · ${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span></span><b>${big(r.dmg)}<i>ضرر · صحة ${num(r.hpPct)}% · جير ${big(r.gear)}</i></b></div>`).join("")}</div>
       <div class="note" style="margin-top:10px">الضرر من ترتيب المعركة، والصحة والجير من ملف كل لاعب في الـ API.</div>`;
@@ -1424,7 +1620,7 @@ async function loadTopHitters(cfg, b, side) {
   }
 }
 
-$("btnRound").addEventListener("click", loadRound);
+$("btnRound").addEventListener("click", () => { clearApiCache(); loadRound(); });
 $("btnWatch").addEventListener("click", () => {
   const p = state.player;
   if (!p) return;
@@ -1433,4 +1629,4 @@ $("btnWatch").addEventListener("click", () => {
   saveWatch(list);
   loadWatch();
 });
-$("btnMarket").addEventListener("click", () => { econ.at = 0; econ.hist = {}; loadMarket(); loadBest(); });
+$("btnMarket").addEventListener("click", () => { clearApiCache("itemTrading"); econ.at = 0; econ.hist = {}; loadMarket(); loadBest(); });
