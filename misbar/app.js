@@ -816,6 +816,49 @@ async function loadCompanies() {
     body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة المصانع فشلت.")}</div>`;
   }
 }
+
+/* ---------- سقف الغنيمة المقاس من معاركك المنتهية ------------------------ */
+async function loadLootCeiling() {
+  const body = $("lootBody");
+  const hint = $("lootHint");
+  if (!body) return;
+  const p = state.player;
+  if (!p) { body.innerHTML = '<div class="hint">حمّل لاعب الأول.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيقرا غنائم معاركك المنتهية…</div>';
+  try {
+    const list = await tryTrpc("battle.getBattles", { countryId: p.country, limit: 40 });
+    const battles = ((list && list.items) || []).filter((b) => b && b.isActive === false).slice(0, 12);
+    const rows = [];
+    for (const b of battles) {
+      const s = await tryTrpc("battleLootSummary.getByBattleAndUser", { battleId: b._id, userId: p._id });
+      if (!s) continue;
+      const money = Number(s.totalMoneyFromBounty || 0) + Number(s.totalMoneyFromContract || 0);
+      rows.push({ ended: b.endedAt, dmg: Number(s.totalDmg || 0), hits: Number(s.hits || 0), money, c1: Number(s.case1Count || 0), c2: Number(s.case2Count || 0), loot: s.poolLoot || [] });
+    }
+    if (!rows.length) { body.innerHTML = '<div class="hint">مفيش معركة منتهية للاعب في آخر قايمة الدولة، فمفيش غنائم مقاسة.</div>'; if (hint) hint.textContent = "0"; return; }
+    const rates = rows.filter((r) => r.dmg > 0).map((r) => (r.money / r.dmg) * 1000);
+    const ceiling = rates.length ? Math.max(...rates) : 0;
+    const dmgSum = rows.reduce((t, r) => t + r.dmg, 0);
+    const moneySum = rows.reduce((t, r) => t + r.money, 0);
+    const avg = dmgSum > 0 ? (moneySum / dmgSum) * 1000 : 0;
+    const c1 = rows.reduce((t, r) => t + r.c1, 0);
+    const c2 = rows.reduce((t, r) => t + r.c2, 0);
+    body.innerHTML = `<div class="kpis">
+        <div class="kpi"><small>سقف الغنيمة</small><b><bdi dir="ltr">${num(ceiling, 4)}</bdi></b><div class="sub">لكل 1000 ضرر · أعلى معركة</div></div>
+        <div class="kpi"><small>المتوسط المقاس</small><b><bdi dir="ltr">${num(avg, 4)}</bdi></b><div class="sub">من ${num(rows.length)} معركة</div></div>
+        <div class="kpi"><small>صناديق</small><b>${num(c1)}</b><div class="sub">${c2 ? num(c2) + " case2 · " : ""}${big(dmgSum)} ضرر</div></div>
+      </div>
+      <div class="rows" style="margin-top:12px">${rows.map((r) => {
+        const when = r.ended ? new Date(r.ended).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—";
+        const drops = r.loot.map((l) => `${(l.item && l.item.code) || "—"} #${num(l.rank)}`).join(" · ") || "مفيش قطع";
+        return `<div class="r"><span>${esc(when)}<i>${big(r.dmg)} ضرر · ${num(r.hits)} ضربة</i></span><b><bdi dir="ltr">${num(r.money, 3)}</bdi><i>فلوس · ${num(r.c1)} case1 · ${esc(drops)}</i></b></div>`;
+      }).join("")}</div>
+      <div class="note" style="margin-top:10px">مقاس من سجل معاركك: فلوس الغنيمة ÷ الضرر × 1000. السقف = أعلى معدل في معاركك، والمتوسط = مجموع الفلوس ÷ مجموع الضرر.</div>`;
+    if (hint) hint.textContent = `${num(rows.length)} معركة مقاسة`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة الغنائم فشلت.")}</div>`;
+  }
+}
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "country", "battles", "market", "sim"];
 function go(tab) {
@@ -834,7 +877,7 @@ function autoLoad(tab) {
   if (autoloaded[tab]) return;
   if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
   if (!state.player) return;
-  if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); }
+  if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); loadLootCeiling(); }
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
 }
