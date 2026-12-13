@@ -214,6 +214,9 @@ input,select{background:transparent;border:1px solid var(--line)}
 .plegend{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;color:var(--dim2)}
 .plegend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
 .plegend .sw.on{background:var(--violet)} .plegend .sw.off{background:transparent;border:1px solid #2a3441} .plegend .sw.up{border:1px dashed #2a3441}
+
+.xbtn{background:transparent;border:0;color:var(--dim2);font-size:15px;line-height:1;padding:0 0 0 8px;cursor:pointer}
+.btn-sec{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:6px 10px;font-size:11px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -245,6 +248,11 @@ input,select{background:transparent;border:1px solid var(--line)}
         <button class="btn" id="btnLoad" type="button">حمّل</button>
       </div>
       <div id="playerBody"><div class="hint">اكتب اسم اللاعب أو حط الـ ID، وكل رقم هنا جاي من الـ API مباشرة.</div></div>
+    </div>
+      <div class="card">
+      <div class="card-title"><span class="t">قائمة المراقبة</span><span class="hint" id="watchHint"></span>
+        <button class="btn-sec" id="btnWatch" type="button">راقب اللاعب المحمّل</button></div>
+      <div id="watchBody"><div class="hint">ضيف لاعبين تتابعهم، وأنا أسجل ضررهم اليومي كل مرة تفتح الصفحة.</div></div>
     </div>
   </section>
 
