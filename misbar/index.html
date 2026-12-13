@@ -1153,6 +1153,12 @@ footer a {
           </div>
           <div id="flipBody"><div class="hint">بتقرأ الجولة الحالية لنشط معارك دولتك: النقط، والضرر، والتكت الجاي، وجاهزية وحدتك.</div></div>
         </div>
+        <div class="card" id="enemyCard">
+          <div class="card-title">
+            <span class="t">ورقة العدو</span><span class="hint" id="enemyHint"></span>
+          </div>
+          <div id="enemyBody"><div class="hint">بتقرأ الخصم في نشط معارك دولتك: ضرره، وحالة حبته، وقيمة جيره، وصحته — مرتب بالضرر.</div></div>
+        </div>
         <div class="card">
           <div class="card-title">
             <span class="t"> المعارك الحية</span
@@ -1724,7 +1730,7 @@ function navTo(tab) {
   document.querySelectorAll(".nav-item").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (tab === "battles" && !state.battles.length) loadBattles();
-  if (tab === "battles") loadFlip();
+  if (tab === "battles") { loadFlip(); loadEnemySheet(); }
   if (tab === "builds") {
     recalcCalc();
     renderOptimizer();
@@ -3201,6 +3207,85 @@ function renderCompanies() {
 }
 
 
+/* ---------------- enemy sheet -------------------------------------------- */
+const enemyState = { busy: false };
+
+function pillOf(u) { return pillTag(u || {}); }
+
+async function loadEnemySheet() {
+  const body = $("enemyBody");
+  const hint = $("enemyHint");
+  if (!body || enemyState.busy) return;
+  enemyState.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب ورقة الخصم…</div>';
+  try {
+    const myCountry = state.countryId || state.player?.country || "";
+    let list = null;
+    try { list = await trpc("battle.getBattles", { isActive: true, limit: 100 }); }
+    catch (e) { body.innerHTML = `<div class="hint">مقدرناش نقرا المعارك: ${esc(e && e.message ? e.message : "خطأ غير معروف")}</div>`; return; }
+    let items = (list?.items || []).filter((x) => x && x.isActive !== false);
+    if (myCountry) {
+      const mine = items.filter((x) => x.attacker?.country === myCountry || x.defender?.country === myCountry);
+      if (mine.length) items = mine;
+    }
+    if (!items.length) { body.innerHTML = '<div class="hint">مفيش معركة حية دلوقتي.</div>'; return; }
+    const b = items.find((x) => x._id === flipState.battleId) || items[0];
+    const mySide = myCountry && b.attacker?.country === myCountry ? "attacker" : "defender";
+    const enemySide = mySide === "attacker" ? "defender" : "attacker";
+    const enemyCountry = b[enemySide]?.country || "";
+    const rk = await trpcTry("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: enemySide, limit: 8 });
+    const rows = (rk?.items || []).slice(0, 8);
+    for (const it of rows) {
+      const u = await trpcTry("user.getUserById", { userId: it.user });
+      it.__u = u;
+      it.__name = u?.username || String(it.user).slice(-6);
+    }
+    const live = await trpcTry("battle.getLiveBattleData", { battleId: b._id });
+    const rd = live?.round || {};
+    const enemyDmg = Number(b[enemySide]?.damages || 0) || Number(rd[enemySide + "Damages"] || 0);
+    const top = rows[0]?.value || 0;
+    const stat = (k, v, s2) => `<div class="war-kpi"><small>${k}</small><b>${v}</b>${s2 ? `<div class="sub">${s2}</div>` : ""}</div>`;
+    const line = (it, i) => {
+      const u = it.__u || {};
+      const sk = u.skills || {};
+      const hpMax = Number(sk.health?.total || sk.health?.value || 100);
+      const hp = Number(sk.health?.currentBarValue || 0);
+      const hpPct = hpMax ? Math.round((hp / hpMax) * 100) : 0;
+      const w = (u.stats || {}).wealth || {};
+      const gearVal = Number(w.equipments || 0) + Number(w.weapons || 0);
+      const pt = pillOf(u);
+      const share = top > 0 ? (Number(it.value || 0) / top) * 100 : 0;
+      return `<div class="war-row">
+          <span class="war-pos">${i + 1}</span>
+          <span class="war-name"><span class="n">${esc(it.__name)}</span><span class="war-pos">L${num(u.leveling?.level || 0)}</span>
+            <span class="${pt.cls}" style="font-size:9px">${pt.txt}${pt.left ? " " + pt.left + "د" : ""}</span></span>
+          <span class="war-hp"><span class="micro"><i style="width:${Math.max(0, Math.min(100, hpPct))}%"></i></span><small>${num(hpPct)}% HP</small></span>
+          <span class="war-hit">جير ${fmtBig(gearVal)}<br><span style="color:var(--dim2)">${num(share)}% من الأول</span></span>
+          <span class="war-ready">${fmtBig(it.value)}</span>
+        </div>`;
+    };
+    body.innerHTML = `<div class="war-hero">
+        <div>
+          <div class="war-cap">ضرر الخصم في المعركة${enemyCountry ? " · " + esc(countryName(enemyCountry)) : ""}</div>
+          <div class="war-num" style="color:var(--bad)">${fmtBig(enemyDmg)}<small>ضرر</small></div>
+          <div class="hint" style="margin-top:6px">${esc(b.type || "battle")} · جولة ${num(b.currentRound?.number || 1)} · ${num(rk?.itemCount || rows.length)} ضارب في الترتيب</div>
+        </div>
+        <div class="war-side">
+          <div class="war-kpi"><small>أعلى ضارب عندهم</small><b>${fmtBig(top)}</b><div class="sub">${esc(rows[0]?.__name || "—")}</div></div>
+          <div class="war-kpi"><small>باف / ديبف</small><b>${num(rows.filter((r) => pillOf(r.__u).txt === "باف").length)} / ${num(rows.filter((r) => pillOf(r.__u).txt === "ديبف").length)}</b><div class="sub">من ${num(rows.length)} في القايمة</div></div>
+          <div class="war-kpi"><small>ضررنا في المعركة</small><b>${fmtBig(Number(b[mySide]?.damages || 0) || Number(rd[mySide + "Damages"] || 0))}</b><div class="sub">${esc(mySide === "attacker" ? "المهاجم" : "المدافع")}</div></div>
+        </div>
+      </div>
+      <div style="margin-top:10px">${rows.map(line).join("")}</div>
+      <div class="hint" style="margin-top:8px">الترتيب والضرر من ترتيب المعركة، والحبة والصحة وقيمة الجير من ملف كل لاعب. قيمة الجير = قيمة اللي لابسه + سلاحه زي ما السيرفر بيرجعها.</div>`;
+    if (hint) hint.innerHTML = `${num(rows.length)} من ${num(rk?.itemCount || rows.length)}`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "مقدرناش نقرا الخصم.")}</div>`;
+  } finally {
+    enemyState.busy = false;
+  }
+}
+
 /* ---------------- round flip calculator ---------------------------------- */
 const flipState = { battleId: "", busy: false };
 
@@ -3223,7 +3308,9 @@ async function loadFlip() {
     if (myCountry && !roster.rows.length && !roster.busy) {
       loadRoster(true).then(() => { if (!flipState.busy) loadFlip(); }).catch(() => {});
     }
-    const list = await trpcTry("battle.getBattles", { isActive: true, limit: 100 });
+    let list = null;
+    try { list = await trpc("battle.getBattles", { isActive: true, limit: 100 }); }
+    catch (e) { body.innerHTML = `<div class="hint">مقدرناش نقرا المعارك: ${esc(e && e.message ? e.message : "خطأ غير معروف")}</div>`; return; }
     let items = (list?.items || []).filter((b) => b && b.isActive !== false);
     if (myCountry) {
       const mine = items.filter((b) => b.attacker?.country === myCountry || b.defender?.country === myCountry);
@@ -3429,6 +3516,7 @@ $("inPlayer").addEventListener("keydown", (e) => {
 });
 $("btnBattles").addEventListener("click", () => loadBattles());
 $("btnFlip") && $("btnFlip").addEventListener("click", () => loadFlip());
+$("btnBattles") && $("btnBattles").addEventListener("click", () => { loadEnemySheet(); });
 $("btnCountry").addEventListener("click", () => loadCountryIntel($("inCountry").value));
 $("btnRoster") && $("btnRoster").addEventListener("click", () => loadRoster(true));
 $("btnRosterMore") && $("btnRosterMore").addEventListener("click", () => loadRoster(false));
