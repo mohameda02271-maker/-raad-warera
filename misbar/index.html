@@ -1349,8 +1349,8 @@ footer a {
           <div class="row" id="gearRow" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
           <div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap">
             <div style="flex:1 1 260px">
-              <label for="wareraKey">مفتاح WarEra (اختياري — لأسعار الترانزاكشنز زي رعد)</label>
-              <input id="wareraKey" type="password" autocomplete="off" spellcheck="false" placeholder="لو سيبته فاضي، السعر يبقى متوسط الـ API الرسمي" />
+              <label for="wareraKey">مفتاح WarEra (اختياري) — بيفتح محاولة قراءة آخر صفقات الجير</label>
+              <input id="wareraKey" type="password" autocomplete="off" spellcheck="false" placeholder="من غير مفتاح: السعر = متوسط الـ API الرسمي. وعلى سيرفر المطورين الصفقات ممكن ترجع فاضية، وساعتها السعر يفضل المتوسط" />
             </div>
           </div>
           <div class="row" style="margin:8px 0 10px">
@@ -1376,7 +1376,7 @@ footer a {
       </section>
       <div class="card">
         <div class="card-title"><span class="t">ملاحظة</span></div>
-        <div class="note-box">قراءة مباشرة من WarEra API، من غير تسجيل دخول ومن غير أي كتابة أو أوامر في اللعبة. أسعار الجير تيجي من الترانزاكشنز لما تحط مفتاحك، وغير كده من متوسط الـ API الرسمي.</div>
+        <div class="note-box">قراءة مباشرة من WarEra API، من غير تسجيل دخول ومن غير أي كتابة أو أوامر في اللعبة. لو حطيت مفتاح، الصفحة بتحاول تقرا آخر صفقات الجير؛ ولو السيرفر رجّع مفيش صفقات، السعر يبقى متوسط الـ API الرسمي ومكتوب جنبه إنه متوسط.</div>
       </div>
     </main>
     <nav class="bottom-nav">
@@ -3050,7 +3050,7 @@ async function loadBest() {
     for (const [code] of PRICE_ITEMS) if (econPriceCache[code]) prices[code] = econPriceCache[code].today;
     basis = "متوسط 30 يوم";
     if (!Object.keys(prices).length) {
-      body.innerHTML = '<div class="hint">مش قادر أقرا أسعار السوق دلوقتي، فمش هحسب ربح من غير سعر حقيقي.</div>';
+      body.innerHTML = '<div class="hint">مش قادر أقرا أسعار السوق دلوقتي، فمش هحسب إيراد من غير سعر حقيقي.</div>';
       if (hint) hint.textContent = "";
       return;
     }
@@ -3076,18 +3076,18 @@ async function loadBest() {
   const line = (r, i) => `<div class="bc-row"><span>${i + 1}. ${esc(r.code)} · ${num(r.ppCost)} نقطة/وحدة</span><b>${num(r.price, 4)} سعر · <span style="color:var(--gold)">${num(r.perPP, 4)}</span> لكل نقطة</b></div>`;
   body.innerHTML = `<div class="war-hero">
       <div>
-        <div class="war-cap">أعلى ربح لكل نقطة إنتاج دلوقتي</div>
+        <div class="war-cap">أعلى إيراد لكل نقطة إنتاج دلوقتي</div>
         <div class="war-num">${num(best.perPP, 4)}<small>$ / نقطة</small></div>
         <div class="hint" style="margin-top:6px">${esc(best.code)} · سعره ${num(best.price, 4)} ويكلف ${num(best.ppCost)} نقطة للوحدة</div>
       </div>
       <div class="war-side">
-        <div class="war-kpi"><small>لو بتنتج للسوق</small><b>${perHour > 0 ? num(perHour, 2) + "$/س" : "—"}</b><div class="sub">${companyPP > 0 ? num(companyPP, 1) + " PP/س في مصانعك" : "حمّل لاعب عشان أحسب بمصانعه"}</div></div>
+        <div class="war-kpi"><small>إيراد مصانعك/ساعة</small><b>${perHour > 0 ? num(perHour, 2) + "$/س" : "—"}</b><div class="sub">${companyPP > 0 ? num(companyPP, 1) + " PP/س في مصانعك" : "حمّل لاعب عشان أحسب بمصانعه"}</div></div>
         <div class="war-kpi"><small>قيمة النقطة</small><b>${num(ppVal, 4)}</b><div class="sub">${best.perPP > ppVal ? "المنتج أعلى من الأساس" : "المنتج أقل من الأساس"}</div></div>
         <div class="war-kpi"><small>منتجات مقارَنة</small><b>${num(rows.length)}</b><div class="sub">عليها سعر ونقطة إنتاج</div></div>
       </div>
     </div>
     <div style="margin-top:10px">${rows.slice(0, 8).map(line).join("")}</div>
-    <div class="hint" style="margin-top:8px">الربح لكل نقطة = سعر السوق الحالي ÷ نقاط إنتاج الوحدة، والاتنين من السيرفر نفسه. الـ API مش بيرجّع تكلفة المواد الخام لكل وصفة، فالتكلفة الحقيقية للمواد مش محسوبة هنا — الرقم ده إيراد لكل نقطة، مش صافي ربح.</div>`;
+    <div class="hint" style="margin-top:8px">الإيراد لكل نقطة = سعر السوق الحالي ÷ نقاط إنتاج الوحدة، والاتنين من السيرفر نفسه. الـ API مش بيرجّع تكلفة المواد الخام لكل وصفة، فالتكلفة الحقيقية للمواد مش محسوبة هنا — الرقم ده إيراد لكل نقطة، مش صافي ربح.</div>`;
   if (hint) hint.innerHTML = `أساس السعر: ${basis} · ${num(rows.length)} منتج`;
 }
 
