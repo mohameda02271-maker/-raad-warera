@@ -281,6 +281,109 @@ function renderPlayer() {
   if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
+
+/* ---------- السوق: أسعار 30 يوم + أعلى ربح للمصنع ------------------------- */
+const PRICE_ITEMS = [
+  ["bread", "خبز"], ["steak", "ستيك"], ["cookedFish", "سمك مطبوخ"],
+  ["grain", "قمح"], ["iron", "حديد"], ["steel", "صلب"],
+  ["wood", "خشب"], ["concrete", "أسمنت"], ["lightAmmo", "ذخيرة خفيفة"], ["petroleum", "بترول"],
+];
+const econ = { prices: null, hist: {}, at: 0 };
+
+async function marketPrices() {
+  if (econ.prices && Date.now() - econ.at < 120000) return econ.prices;
+  const p = await tryTrpc("itemTrading.getPrices");
+  if (p && typeof p === "object") { econ.prices = p; econ.at = Date.now(); }
+  return econ.prices;
+}
+async function itemHistory(code) {
+  if (econ.hist[code]) return econ.hist[code];
+  const d = await tryTrpc("itemTrading.getItemTrading", { itemCode: code });
+  const vals = ((d && d.values) || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
+  const qty = ((d && d.values) || []).reduce((t, v) => t + Number(v.totalQuantity || 0), 0);
+  const out = vals.length ? { avg: vals.reduce((a, b) => a + b, 0) / vals.length, last: vals[vals.length - 1], n: vals.length, qty } : null;
+  econ.hist[code] = out;
+  return out;
+}
+
+async function loadMarket() {
+  const body = $("marketBody");
+  const hint = $("marketHint");
+  if (!body) return;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيسحب الأسعار…</div>';
+  try {
+    const prices = (await marketPrices()) || {};
+    const rows = [];
+    for (const [code, label] of PRICE_ITEMS) {
+      const h = await itemHistory(code);
+      const now = Number(prices[code] || (h && h.last) || 0);
+      if (!now && !h) continue;
+      const avg = h ? h.avg : null;
+      rows.push({ label, code, now, avg, n: h ? h.n : 0, qty: h ? h.qty : 0, gap: avg ? (now / avg - 1) * 100 : 0 });
+    }
+    if (!rows.length) { body.innerHTML = '<div class="hint">مفيش أسعار راجعة من السيرفر دلوقتي.</div>'; return; }
+    body.innerHTML = `<div class="rows">${rows.map((r) => {
+      const tone = r.gap > 0.5 ? "var(--bad)" : r.gap < -0.5 ? "var(--ok)" : "var(--dim2)";
+      return `<div class="r"><span>${esc(r.label)}</span><b><bdi dir="ltr">${num(r.now, 4)}</bdi><i>متوسط ${r.n} يوم ${r.avg != null ? num(r.avg, 4) : "—"} · <span style="color:${tone}">${r.gap >= 0 ? "+" : ""}${r.gap.toFixed(1)}%</span></i></b></div>`;
+    }).join("")}</div>
+    <div class="note" style="margin-top:10px">السعر الحالي من دفتر التداول في الـ API، والمتوسط من متوسطات الأيام اللي رجعها السيرفر.</div>`;
+    if (hint) hint.textContent = `${rows.length} سلعة · ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "قراءة السوق فشلت.")}</div>`;
+  }
+}
+
+async function loadBest() {
+  const body = $("bestBody");
+  const hint = $("bestHint");
+  if (!body) return;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بيقارن وصفات الإنتاج…</div>';
+  try {
+    const cfg = state.config || (state.config = await trpc("gameConfig.getGameConfig"));
+    const prices = (await marketPrices()) || {};
+    const ppVal = Number(await tryTrpc("gameStat.getPpMoneyValue") || 0);
+    const items = (cfg && cfg.items) || {};
+    const rows = [];
+    for (const [code, it] of Object.entries(items)) {
+      const pp = Number(it.productionPoints || 0);
+      const price = Number(prices[code] || 0);
+      if (!pp || !price) continue;
+      const needs = it.productionNeeds || {};
+      let cost = 0, missing = 0;
+      for (const [ncode, qty] of Object.entries(needs)) {
+        const p = Number(prices[ncode] || 0);
+        if (!p) { missing += 1; continue; }
+        cost += Number(qty || 0) * p;
+      }
+      if (missing) continue;
+      const net = price - cost;
+      rows.push({ code, pp, price, cost, net, perPP: net / pp, hasNeeds: Object.keys(needs).length > 0 });
+    }
+    rows.sort((a, b) => b.perPP - a.perPP);
+    if (!rows.length) { body.innerHTML = '<div class="hint">مش قادر أطابق الأسعار مع وصفات الإنتاج دلوقتي.</div>'; return; }
+    const best = rows[0];
+    const top = rows.slice(0, 6);
+    body.innerHTML = `
+      <div class="hero" style="padding:0">
+        <div>
+          <div class="cap">أعلى صافي ربح لكل نقطة إنتاج</div>
+          <div class="big"><bdi dir="ltr">${num(best.perPP, 3)}</bdi><small>لكل نقطة</small></div>
+          <div class="hint" style="margin-top:8px">${esc(best.code)} · سعره <bdi dir="ltr">${num(best.price, 4)}</bdi> · مواد <bdi dir="ltr">${num(best.cost, 4)}</bdi> · ${num(best.pp)} نقطة للوحدة</div>
+        </div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><small>قيمة النقطة</small><b><bdi dir="ltr">${num(ppVal, 4)}</bdi></b><div class="sub">من السيرفر</div></div>
+        <div class="kpi"><small>منتجات مقارنة</small><b>${num(rows.length)}</b><div class="sub">بسعر ووصفة</div></div>
+        <div class="kpi"><small>صافي الوحدة</small><b><bdi dir="ltr">${num(best.net, 3)}</bdi></b><div class="sub">سعر − مواد</div></div>
+      </div>
+      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${i + 1}. ${esc(r.code)}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
+      <div class="note" style="margin-top:12px">الصافي = سعر السوق − تكلفة المواد الخام بأسعار السوق نفسها، والوصفة من إعدادات الإنتاج في الـ API.</div>`;
+    if (hint) hint.textContent = `أساس السعر: السوق الحالي`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(e && e.message ? e.message : "حساب المصنع فشل.")}</div>`;
+  }
+}
+
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "country", "battles", "market", "sim"];
 function go(tab) {
@@ -296,7 +399,9 @@ function go(tab) {
 /* load a tab's data when it is opened directly (deep link) */
 const autoloaded = {};
 function autoLoad(tab) {
-  if (!state.player || autoloaded[tab]) return;
+  if (autoloaded[tab]) return;
+  if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
+  if (!state.player) return;
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); }
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
@@ -312,6 +417,8 @@ $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDe
   if (tab) go(tab);
   const who = p.get("player");
   if (who) { $("q").value = who; loadPlayer(who); }
+  const cur = document.querySelector("section.view.on");
+  if (cur && cur.id === "view-market") autoLoad("market");
 })();
 
 /* ---------- sim engine: config, skills, window, food, allocator ---------- */
@@ -779,3 +886,4 @@ async function loadTopHitters(cfg, b, side) {
 }
 
 $("btnRound").addEventListener("click", loadRound);
+$("btnMarket").addEventListener("click", () => { econ.at = 0; econ.hist = {}; loadMarket(); loadBest(); });
