@@ -3218,8 +3218,8 @@ async function loadRound() {
   const body = $("roundBody");
   const hint = $("roundHint");
   body.innerHTML = '<div class="hint"><span class="loader"></span> بدور على معركة حية…</div>';
-  $("enemyBody").innerHTML = '<div class="hint"><span class="loader"></span> بستنى الجولة…</div>';
-  $("topBody").innerHTML = '<div class="hint"><span class="loader"></span> بستنى الجولة…</div>';
+  $("enemyBody").innerHTML = '<div class="hint"><span class="loader"></span> بقرا ترتيب الخصم…</div>';
+  $("topBody").innerHTML = '<div class="hint"><span class="loader"></span> بقرا ترتيب الضاربين…</div>';
   try {
     const [cfg, list] = await Promise.all([
       loadConfig(),
@@ -3227,6 +3227,12 @@ async function loadRound() {
     ]);
     const b = pickBattle(list);
     bt.battle = b;
+    /* both sheets read battleRanking by battle id alone, so they start here and
+       paint while the round document is still in flight - nothing waits on it */
+    const sideNow = sideOf(b);
+    const otherNow = sideNow === "attacker" ? "defender" : "attacker";
+    loadEnemySheet(cfg, b, otherNow);
+    loadTopHitters(cfg, b, sideNow);
     const live = await tryTrpc("battle.getLiveBattleData", { battleId: b._id });
     const r = (live && live.round) || {};
     bt.round = r;
@@ -3261,8 +3267,6 @@ async function loadRound() {
       <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> النقط والضرر والتكت من قراءة الجولة الحية للـ API (attackerPoints / defenderPoints / nextTickAt)، وهدف الجولة ${num(need)} نقطة من إعدادات المعركة (battle.pointsToWinRound). الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالضرر المطلوب محسوب بمعدل الجولة نفسها (${num(perPoint, 0)} ضرر لكل نقطة) ومكتوب جنبه إنه تقدير.</div>`;
     if (hint) hint.textContent = `${esc(b.type || "battle")} · ${num((live && live.round && live.round.actualTickPoints) || 0)} نقطة/تكت`;
     renderFlip(cfg, r, side, gapToWin, perPoint);
-    loadEnemySheet(cfg, b, other);
-    loadTopHitters(cfg, b, side);
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { bt.busy = false; }
@@ -3293,30 +3297,40 @@ async function namesFor(ids) {
 async function loadEnemySheet(cfg, b, enemySide) {
   const body = $("enemyBody");
   const hint = $("enemyHint");
+  /* two phases: the ranking carries rank + damage, and that paints at once;
+     the per-player documents only add health and gear, so they fill in after
+     instead of holding the whole card behind a spinner */
+  const paint = (rows, note) => {
+    const total = rows.reduce((t, r) => t + Number(r.dmg || 0), 0);
+    body.innerHTML = `<div class="rows">${rows.map((r) => `<div class="r"><span>#${num(r.rank)} · ${esc(r.name)}${r.pill ? ` <span class="badge ${r.pill.cls}">${r.pill.txt}</span>` : ""}</span><b>${big(r.dmg)}<i>ضرر${r.hpPct == null ? " · بيقرا صحته وجيره…" : ` · صحة ${num(r.hpPct)}% · جير ${big(r.gear)}`}</i></b></div>`).join("")}</div>
+      <div class="note" style="margin-top:10px">${note || "الضرر من ترتيب المعركة، والصحة والجير من ملف كل لاعب في الـ API."}</div>`;
+    return total;
+  };
   try {
     const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: enemySide, limit: 6 });
+    if (rk == null) { body.innerHTML = `<div class="hint">مقدرتش أقرا ترتيب الخصم — دي قراءة فشلت، مش إن مفيش حد. جرّب «اقرا الجولة» تاني.</div>`; return; }
     const items = ((rk && rk.items) || []).slice(0, 6);
     if (!items.length) { body.innerHTML = '<div class="hint">لسه مفيش حد من الخصم اتسجل في ترتيب المعركة دي.</div>'; return; }
+    const names = await namesFor(items.map((x) => x.user));
+    const rows = items.map((it) => ({ name: names[it.user], rank: it.rank, dmg: it.value, hpPct: null, gear: 0, pill: null }));
+    const total = paint(rows);
+    if (hint) hint.textContent = `${num(rows.length)} من ${num((rk && rk.itemCount) || rows.length)} · ${big(total)} ضرر`;
     const missing = [...new Set(items.map((x) => x.user).filter((id) => !userCache.get(id)))];
-    const [names, docs] = await Promise.all([
-      namesFor(items.map((x) => x.user)),
-      Promise.all(missing.map((id) => tryTrpc("user.getUserById", { userId: id }))),
-    ]);
+    const docs = await Promise.all(missing.map((id) => tryTrpc("user.getUserById", { userId: id })));
     missing.forEach((id, i) => { if (docs[i]) userCache.set(id, docs[i]); });
-    const rows = [];
-    items.forEach((it) => {
-      const u = userCache.get(it.user);
-      const sk = (u && u.skills) || {};
+    let failed = 0;
+    rows.forEach((r, i) => {
+      const u = userCache.get(items[i].user);
+      if (!u) { failed += 1; return; }
+      const sk = u.skills || {};
       const hp = Number((sk.health && sk.health.currentBarValue) || 0);
       const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 100);
-      const w = (u && u.stats && u.stats.wealth) || {};
-      const pill = pillState(u || {});
-      rows.push({ name: names[it.user], rank: it.rank, dmg: it.value, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0, gear: Number(w.equipments || 0) + Number(w.weapons || 0), pill });
+      const w = (u.stats && u.stats.wealth) || {};
+      r.hpPct = hpMax ? Math.round((hp / hpMax) * 100) : 0;
+      r.gear = Number(w.equipments || 0) + Number(w.weapons || 0);
+      r.pill = pillState(u || {});
     });
-    const total = rows.reduce((t, r) => t + Number(r.dmg || 0), 0);
-    body.innerHTML = `<div class="rows">${rows.map((r) => `<div class="r"><span>#${num(r.rank)} · ${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span></span><b>${big(r.dmg)}<i>ضرر · صحة ${num(r.hpPct)}% · جير ${big(r.gear)}</i></b></div>`).join("")}</div>
-      <div class="note" style="margin-top:10px">الضرر من ترتيب المعركة، والصحة والجير من ملف كل لاعب في الـ API.</div>`;
-    if (hint) hint.textContent = `${num(rows.length)} من ${num((rk && rk.itemCount) || rows.length)} · ${big(total)} ضرر`;
+    paint(rows, failed ? `الضرر من ترتيب المعركة. ملفات ${num(failed)} لاعب ما اتقراتش دلوقتي، فصحتهم وجيرهم مش معروضين — مش إنهم من غير جير.` : null);
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
@@ -3327,6 +3341,7 @@ async function loadTopHitters(cfg, b, side) {
   const hint = $("topHint");
   try {
     const rk = await tryTrpc("battleRanking.getRanking", { battleId: b._id, dataType: "damage", type: "user", side: "merged", limit: 6 });
+    if (rk == null) { body.innerHTML = '<div class="hint">مقدرتش أقرا ترتيب الضاربين — دي قراءة فشلت، مش إن مفيش ترتيب. جرّب «اقرا الجولة» تاني.</div>'; return; }
     const items = ((rk && rk.items) || []).slice(0, 6);
     if (!items.length) { body.innerHTML = '<div class="hint">مفيش ترتيب ضرر على المعركة دي.</div>'; return; }
     const names = await namesFor(items.map((x) => x.user));
