@@ -1861,6 +1861,244 @@ if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
   loadPlayerEconomy(el.dataset.econ, el.dataset.econName || "");
 });
 
+/* ---------- كارت الحلف ----------------------------------------------------
+   Every number on this card is read, not assumed:
+   - the live battles and their sides: battle.getBattles({isActive:true})
+   - the round points/damages and the round id: battle.getLiveBattleData
+     (battle.getById().currentRound comes back in more than one shape, so it is
+     not used here)
+   - the last hits of the round: round.getLastHits — the server caps it at five
+     per side, so "who has a buff and has not hit" is a lower bound and the card
+     says so
+   - members: user.getUsersByCountry per alliance country, then user.getUserById
+     for the buff window and the health bar
+   - the alliance itself: country.getAllCountries -> eg -> allianceId ->
+     alliance.getById, the same read the gate does
+   The importance score is four published facts with the reason written next to
+   it; the cheapest-flip order is a separate ordering he can switch to. Pinned
+   battles and countries stay on top, because he knows more than the score. */
+const ALC_PIN_KEY = "misbar.pins.v1";
+const alc = { busy: false, sort: "importance", data: null, timer: null };
+function alcPins() { try { return JSON.parse(localStorage.getItem(ALC_PIN_KEY) || "{}") || {}; } catch (_) { return {}; } }
+function alcPinsSave(p) { try { localStorage.setItem(ALC_PIN_KEY, JSON.stringify(p)); } catch (_) {} }
+function alcPinned(kind, id) { const p = alcPins(); return (Array.isArray(p[kind]) ? p[kind] : []).indexOf(id) >= 0; }
+function alcPinToggle(kind, id) {
+  const p = alcPins();
+  const list = Array.isArray(p[kind]) ? p[kind] : [];
+  const i = list.indexOf(id);
+  if (i >= 0) list.splice(i, 1); else list.push(id);
+  p[kind] = list; alcPinsSave(p);
+  if (alc.data) alcRender();
+}
+const alcLink = () => location.origin + location.pathname;
+const alcHHMM = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const alcHours = (h) => (h == null ? "—" : h < 1 ? `${num(Math.round(h * 60))} د` : `${num(Math.round(h * 10) / 10)} س`);
+
+async function loadAllianceCard(force) {
+  const body = $("alcBody");
+  const hint = $("alcHint");
+  if (!body || alc.busy) return;
+  if (alc.data && !force) { alcRender(); return; }
+  alc.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بقرا الحلف والمعارك والأعضاء…</div>';
+  try {
+    const cfg = await loadConfig();
+    const need = Number((cfg && cfg.battle && cfg.battle.pointsToWinRound) || 0);
+    await loadCountries();
+    const al = state.alliance || (await allianceOfEgypt());
+    state.alliance = al;
+    const members = (al.members || []).slice();
+    const blist = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+    const allB = ((blist && blist.items) || []);
+    const rel = allB.filter((b) => members.includes(String((b.attacker && b.attacker.country) || "")) || members.includes(String((b.defender && b.defender.country) || ""))).slice(0, 12);
+    const lives = await Promise.all(rel.map((b) => tryTrpc("battle.getLiveBattleData", { battleId: b._id })));
+    const hits = await Promise.all(rel.map((b, i) => {
+      const rid = lives[i] && lives[i].round && lives[i].round.roundId;
+      return rid ? tryTrpc("round.getLastHits", { roundId: rid, limit: 5 }) : null;
+    }));
+    const hitUsers = new Set();
+    const rows = [];
+    rel.forEach((b, i) => {
+      const lv = lives[i] || {};
+      const r = lv.round || {};
+      const aC = String((b.attacker && b.attacker.country) || "");
+      const dC = String((b.defender && b.defender.country) || "");
+      const weAttack = members.includes(aC) && !members.includes(dC);
+      const side = weAttack ? "attacker" : "defender";
+      const other = weAttack ? "defender" : "attacker";
+      const mine = Number(r[side + "Points"] || 0), theirs = Number(r[other + "Points"] || 0);
+      const myRound = Number(r[side + "Damages"] || 0), theirRound = Number(r[other + "Damages"] || 0);
+      const perPoint = mine > 0 ? myRound / mine : 0;
+      const gapPoints = Math.max(0, need - mine);
+      const gapDmg = perPoint > 0 ? gapPoints * perPoint : null;
+      const elapsedH = Math.max(0.05, (Date.now() - Date.parse(b.createdAt || Date.now())) / 3600000);
+      const battleMine = Number((b[side] && b[side].damages) || 0);
+      const battleTheirs = Number((b[other] && b[other].damages) || 0);
+      const rateH = battleMine / elapsedH;
+      const hours = gapDmg != null && rateH > 0 ? gapDmg / rateH : null;
+      const share = battleMine + battleTheirs > 0 ? battleMine / (battleMine + battleTheirs) : 0;
+      const oppCountry = weAttack ? dC : aC;
+      const opp = countryMap && countryMap[oppCountry];
+      const oppAlliance = opp && opp.allianceId ? String(opp.allianceId) : null;
+      const h = hits[i];
+      for (const hh of ((h && h[side]) || [])) hitUsers.add(String(hh.user));
+      /* four published facts, each worth a fixed weight, reason spelled out */
+      const reasons = [];
+      let score = 0;
+      if (!weAttack) { score += 40; reasons.push("بندافع عن أرضنا"); } else { score += 20; reasons.push("بنهجم"); }
+      const near = need > 0 ? Math.min(1, Math.max(mine, theirs) / need) : 0;
+      score += Math.round(30 * near);
+      reasons.push(`الجولة ${num(Math.max(mine, theirs))}/${num(need)}`);
+      score += Math.round(20 * share);
+      reasons.push(`نصيبنا ${num(Math.round(share * 100))}% من الضرر`);
+      if (oppAlliance && oppAlliance !== String(al.id)) { score += 10; reasons.push(`الخصم في حلف (${esc((opp && opp.name) || "")})`); }
+      else reasons.push("الخصم مش في حلف");
+      rows.push({
+        id: b._id, vs: `${cName(aC)} ضد ${cName(dC)}`, weAttack, aC, dC, oppCountry,
+        mine, theirs, need, gapPoints, gapDmg, perPoint, hours, rateH, share, battleMine, battleTheirs,
+        decided: need > 0 && (mine >= need || theirs >= need), score, reasons,
+        tickAt: r.nextTickAt ? Date.parse(r.nextTickAt) : 0,
+      });
+    });
+    /* opponent alliance names, so the reason can name the enemy alliance */
+    const oppIds = [...new Set(rows.map((r) => (countryMap && countryMap[r.oppCountry] && countryMap[r.oppCountry].allianceId) || null).filter(Boolean).map(String))];
+    let oppNames = {};
+    if (oppIds.length) {
+      const ads = await tryTrpc("alliance.getByIds", { ids: oppIds });
+      for (const a of (Array.isArray(ads) ? ads : ((ads && ads.items) || []))) if (a && a._id) oppNames[String(a._id)] = a.name || "";
+    }
+    rows.forEach((r) => {
+      const c = countryMap && countryMap[r.oppCountry];
+      const aid = c && c.allianceId ? String(c.allianceId) : null;
+      r.oppAllianceName = aid && aid !== String(al.id) ? (oppNames[aid] || "") : null;
+      if (r.oppAllianceName) {
+        const i = r.reasons.findIndex((x) => x.indexOf("الخصم") === 0);
+        if (i >= 0) r.reasons[i] = `الخصم في حلف (${r.oppAllianceName})`;
+      }
+    });
+    /* members: buff window, health, and what each can carry */
+    const lists = await Promise.all(members.map((id) => tryTrpc("user.getUsersByCountry", { countryId: id, limit: 100 })));
+    const ids = [...new Set(lists.flatMap((p) => ((p && p.items) || []).map((x) => x._id)))];
+    const docs = await Promise.all(ids.map((id) => tryTrpc("user.getUserById", { userId: id })));
+    const mem = [];
+    docs.forEach((u) => {
+      if (!u || !u._id) return;
+      const r = readyRow(cfg, u);
+      const bs = buffState(u);
+      mem.push({ id: u._id, name: u.username || String(u._id).slice(-6), level: r.level, ready: r.ready, perHit: r.perHit, hits: r.hits, buff: bs.buff, buffEnd: bs.buffEnd, buffPct: bs.buffPct, country: u.country });
+    });
+    mem.sort((x, y) => y.ready - x.ready);
+    const active = mem.filter((m) => m.buff);
+    const buffNoHit = active.filter((m) => !hitUsers.has(String(m.id)));
+    alc.data = { at: Date.now(), need, alliance: al, members, battles: rows, mem, active, buffNoHit, hitUsers, readBattles: rel.length, totalLive: allB.length };
+    alcRender();
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { alc.busy = false; }
+}
+
+function alcRender() {
+  const body = $("alcBody");
+  const hint = $("alcHint");
+  if (!body || !alc.data) return;
+  const d = alc.data;
+  const pinnedB = alcPins().battles || [];
+  const pinnedC = alcPins().countries || [];
+  const rows = d.battles.slice().sort((x, y) => {
+    const px = pinnedB.indexOf(x.id) >= 0 ? 1 : 0, py = pinnedB.indexOf(y.id) >= 0 ? 1 : 0;
+    if (px !== py) return py - px;
+    const cx = pinnedC.indexOf(x.oppCountry) >= 0 ? 1 : 0, cy = pinnedC.indexOf(y.oppCountry) >= 0 ? 1 : 0;
+    if (cx !== cy) return cy - cx;
+    if (alc.sort === "cheap") return (x.hours == null ? 1e9 : x.hours) - (y.hours == null ? 1e9 : y.hours);
+    return y.score - x.score;
+  });
+  const top = rows[0];
+  const avg = d.active.length ? d.active.reduce((t, m) => t + m.ready, 0) / d.active.length : (d.mem.length ? d.mem.reduce((t, m) => t + m.ready, 0) / d.mem.length : 0);
+  const needPlayers = top && top.gapDmg != null && avg > 0 ? Math.max(1, Math.ceil((top.gapDmg / avg) * 1.2)) : null;
+  const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
+  const battleLine = (r) => {
+    const pinB = pinnedB.indexOf(r.id) >= 0, pinC = pinnedC.indexOf(r.oppCountry) >= 0;
+    const gapTxt = r.gapDmg == null ? "لسه مفيش ضرر في الجولة دي" : `${big(r.gapDmg)} ضرر`;
+    return `<div class="r" style="align-items:flex-start">
+      <span>${esc(r.vs)} ${pinB || pinC ? '<span class="rar rare">مثبّت</span>' : ""}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}
+        <i>${r.weAttack ? "بنهجم" : "بندافع"} · الجولة ${num(r.mine)}/${num(r.need)} مقابل ${num(r.theirs)} · ناقص ${num(r.gapPoints)} نقطة ≈ ${gapTxt}</i>
+        <i>${alcHours(r.hours)} للقلب بمعدل ${big(r.rateH)}/ساعة · نصيبنا ${num(Math.round(r.share * 100))}% · وزن ${num(r.score)}</i>
+        <i>${r.reasons.join(" · ")}</i>
+        <span class="row" style="margin-top:6px">
+          <button class="btn-sec" data-alcpin="battle" data-id="${esc(r.id)}" type="button">${pinB ? "شيل التثبيت" : "ثبّت المعركة"}</button>
+          <button class="btn-sec" data-alcpin="country" data-id="${esc(r.oppCountry)}" type="button">${pinC ? "شيل تثبيت الدولة" : "ثبّت الدولة"}</button>
+        </span>
+      </span>
+      <b>${num(r.score)}<i>وزن</i></b>
+    </div>`;
+  };
+  /* waves: 3 x 8h, or 2 when the battle has to be decided inside one window */
+  const pool = (d.active.length ? d.active : d.mem).slice();
+  const fast = top && top.hours != null && top.hours <= 8;
+  const waves = [];
+  if (pool.length) {
+    const asc = pool.slice().sort((x, y) => x.ready - y.ready);
+    if (fast) {
+      const cut = Math.ceil(asc.length / 2);
+      waves.push({ label: "الموجة 1", list: asc.slice(0, cut) }, { label: "الموجة 2 · الضربة", list: asc.slice(cut) });
+    } else {
+      const third = Math.ceil(asc.length / 3);
+      waves.push({ label: "الموجة 1", list: asc.slice(0, third) }, { label: "الموجة 2", list: asc.slice(third, third * 2) }, { label: "الموجة 3 · الحاسمة", list: asc.slice(third * 2) });
+    }
+  }
+  const waveHtml = waves.map((w, i) => {
+    const dmg = w.list.reduce((t, m) => t + m.ready, 0);
+    const openAt = alcHHMM(Date.now() + i * 8 * 3600000);
+    return `<div class="r" style="align-items:flex-start"><span>${esc(w.label)}
+        <i>${num(w.list.length)} لاعب · ${big(dmg)} ضرر جاهز · افتحوا الباف ${openAt}</i>
+        <i>${w.list.slice(0, 8).map((m) => esc(m.name)).join(" · ")}${w.list.length > 8 ? " …" : ""}</i></span>
+      <b>${big(dmg)}<i>الموجة</i></b></div>`;
+  }).join("");
+  const rally = (m, target) => {
+    const t = target || top;
+    if (!t) return "";
+    const gap = t.gapDmg == null ? `${num(t.gapPoints)} نقطة` : `${big(t.gapDmg)} ضرر (${num(t.gapPoints)} نقطة)`;
+    return `«@${m.name}» الهدف: ${t.vs} — ناقص ${gap} · التكت الجاي ${t.tickAt ? alcHHMM(t.tickAt) : "—"} · ${alcLink()}`;
+  };
+  const buffRows = d.buffNoHit.slice(0, 12).map((m) => `<div class="r"><span>${esc(m.name)} <span class="rar rare">باف</span>
+      <i>فاضل ${alcHours(Math.max(0, (m.buffEnd - Date.now()) / 3600000))} · جاهز ${big(m.ready)} · ${esc(cName(m.country))}</i></span>
+      <b><button class="btn-sec" data-rally="${esc(m.id)}" type="button">انسخ النداء</button></b></div>`).join("");
+  const shareRows = d.battles.slice().sort((x, y) => y.share - x.share).map((r) => `<div class="r"><span>${esc(r.vs)}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}<i>ضررنا ${big(r.battleMine)} من ${big(r.battleMine + r.battleTheirs)}${r.decided ? " · المعركة محسومة، الضرر اللي رايح فيها مش هيقلبها" : ""}</i></span><b>${num(Math.round(r.share * 100))}%<i>نصيبنا</i></b></div>`).join("");
+  body.innerHTML = `
+    ${top ? `<div class="hero" style="padding:0">
+      <div>
+        <div class="cap">هدف الساعة ${alc.sort === "cheap" ? "· الترتيب بالأرخص" : "· الترتيب بالأهمية"}</div>
+        <div class="big" style="font-size:clamp(18px,5vw,24px)">${esc(top.vs)}</div>
+        <div class="hint" style="margin-top:8px">${top.weAttack ? "بنهجم" : "بندافع"} · ناقص ${num(top.gapPoints)} نقطة${top.gapDmg != null ? " ≈ " + big(top.gapDmg) + " ضرر" : " (لسه مفيش ضرر في الجولة دي)"} · ${alcHours(top.hours)} للقلب</div>
+        <div class="kpis" style="margin-top:14px">
+          ${kpi("لاعبين محتاجين", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > d.mem.length ? `أكتر من الأعضاء المقروءين (${num(d.mem.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : "ضرر ناقص ÷ متوسط الجاهز + 20% احتياطي")}
+          ${kpi("متوسط الجاهز", avg > 0 ? big(avg) : "—", d.active.length ? `${num(d.active.length)} عضو بباف شغال` : "مفيش باف شغال — حسبت على كل الأعضاء")}
+          ${kpi("أعضاء مقروءين", num(d.mem.length), `${num(d.members.length)} دولة في الحلف`)}
+        </div>
+      </div>
+    </div>` : '<div class="hint">مفيش معارك شغالة فيها دولة من الحلف دلوقتي.</div>'}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك</span><span class="hint">${num(d.battles.length)} من ${num(d.totalLive)} معركة شغالة</span></div>
+    ${rows.map(battleLine).join("") || '<div class="hint">مفيش معارك.</div>'}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">مين لسه معاه باف ومضربش</span><span class="hint">${num(d.buffNoHit.length)} من ${num(d.active.length)} بباف شغال</span></div>
+    ${buffRows || '<div class="hint">مفيش عضو بباف شغال مش ظاهر في آخر ضربات الجولة.</div>'}
+    <div class="note" style="margin-top:8px">الـAPI بيرجع آخر ٥ ضربات لكل جانب في الجولة بس، فالقايمة دي حد أدنى — ممكن يكون ضرب وبرّه الخمسة.</div>
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">ضرر الحلف رايح فين</span><span class="hint">نصيبنا من ضرر كل معركة</span></div>
+    ${shareRows || '<div class="hint">مفيش معارك.</div>'}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — المعركة محتاجة قرار سريع" : "٣ موجات × ٨ ساعات"}</span></div>
+    ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
+    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية.</div>`;
+  if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "الأرخص" : "الأهمية"}`;
+  body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
+  body.querySelectorAll("[data-rally]").forEach((b) => b.addEventListener("click", async () => {
+    const m = d.mem.find((x) => String(x.id) === b.dataset.rally);
+    if (!m) return;
+    const txt = rally(m, top);
+    try { await navigator.clipboard.writeText(txt); b.textContent = "اتنسخ"; }
+    catch (_) { b.textContent = "النداء تحت"; body.insertAdjacentHTML("afterbegin", `<div class="note" id="alcRally" style="margin-bottom:10px"><bdi dir="auto">${esc(txt)}</bdi></div>`); }
+    setTimeout(() => { b.textContent = "انسخ النداء"; }, 2200);
+  }));
+}
+
 /* ---------- رادار لاعب ----------------------------------------------------
    Everything here is published: user.getUserById gives the buff window
    (buffs.buffEndAt + skills.attack.buffsPercent), the health bar and the last
@@ -2874,6 +3112,12 @@ async function loadTopHitters(cfg, b, side) {
 $("btnCmp").addEventListener("click", () => { runCompare(); });
 /* share the tool, not his profile: the link carries no player id, so whoever
    opens it is asked for their own and sees their own numbers */
+if ($("btnAlliance")) $("btnAlliance").addEventListener("click", () => { loadAllianceCard(true); });
+if ($("btnAlcSort")) $("btnAlcSort").addEventListener("click", () => {
+  alc.sort = alc.sort === "cheap" ? "importance" : "cheap";
+  $("btnAlcSort").textContent = alc.sort === "cheap" ? "الأهمية" : "الأرخص";
+  alcRender();
+});
 if ($("btnShare")) $("btnShare").addEventListener("click", async () => {
   const btn = $("btnShare");
   const link = location.origin + location.pathname;
