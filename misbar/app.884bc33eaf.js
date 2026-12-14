@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261214-2136";
+const BUILD = "20261214-2146";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -1217,9 +1217,17 @@ function cName(id) {
   const c = countryMap && countryMap[String(id)];
   return c ? c.name : String(id || "").slice(-6);
 }
+/* flagcdn serves ISO codes; the API ships uk for the United Kingdom, so that one
+   code is aliased. Any other code the CDN cannot serve just drops the image
+   instead of showing a broken icon. */
+const FLAG_ALIAS = { uk: "gb" };
+const flagUrl = (code) => {
+  const k = String(code || "").toLowerCase();
+  return `https://flagcdn.com/w20/${FLAG_ALIAS[k] || k}.png`;
+};
 function cChip(id) {
   const c = countryMap && countryMap[String(id)];
-  const flag = c && c.code ? `<img class="flag" src="https://flagcdn.com/w20/${String(c.code).toLowerCase()}.png" alt="">` : "";
+  const flag = c && c.code ? `<img class="flag" src="${flagUrl(c.code)}" alt="" onerror="this.style.display='none'">` : "";
   return `<span class="cchip">${flag}${esc(cName(id))}</span>`;
 }
 
