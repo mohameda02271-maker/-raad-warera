@@ -1891,6 +1891,11 @@ function alcPinToggle(kind, id) {
   if (alc.data) alcRender();
 }
 const alcLink = () => location.origin + location.pathname;
+/* one battle name, built from the API's own attacker/defender fields, attacker
+   first, and rendered inside a fixed rtl run so the order cannot flip between
+   the hero, the rows, the pinned list and the rally text */
+const vsText = (aC, dC) => `${cName(aC)} ضد ${cName(dC)}`;
+const vsHtml = (aC, dC) => `<span dir="rtl"><bdi>${esc(cName(aC))}</bdi> ضد <bdi>${esc(cName(dC))}</bdi></span>`;
 const alcHHMM = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const alcHours = (h) => (h == null ? "—" : h < 1 ? `${num(Math.round(h * 60))} د` : `${num(Math.round(h * 10) / 10)} س`);
 
@@ -1961,7 +1966,7 @@ async function loadAllianceCard(force) {
       if (oppAlliance && oppAlliance !== String(al.id)) { score += 10; reasons.push(`الخصم في حلف (${esc((opp && opp.name) || "")})`); }
       else reasons.push("الخصم مش في حلف");
       rows.push({
-        id: b._id, vs: `${cName(aC)} ضد ${cName(dC)}`, weAttack, aC, dC, oppCountry, allianceBattle,
+        id: b._id, vs: vsText(aC, dC), vsH: vsHtml(aC, dC), weAttack, aC, dC, oppCountry, allianceBattle,
         mine, theirs, need, gapPoints, gapDmg, perPoint, hours, rateH, share, battleMine, battleTheirs,
         decided: need > 0 && (mine >= need || theirs >= need), score, reasons,
         tickAt: r.nextTickAt ? Date.parse(r.nextTickAt) : 0,
@@ -2033,7 +2038,7 @@ function alcRender() {
     const soon = imminent(r);
     const gapTxt = r.gapDmg == null ? "لسه مفيش ضرر في الجولة دي" : `${big(r.gapDmg)} ضرر`;
     return `<div class="r" style="align-items:flex-start">
-      <span>${esc(r.vs)} ${pinB || pinC ? '<span class="rar rare">مثبّت</span>' : ""}${soon ? ' <span class="rar legendary">على وش الحسم</span>' : ""}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}
+      <span>${r.vsH} ${pinB || pinC ? '<span class="rar rare">مثبّت</span>' : ""}${soon ? ' <span class="rar legendary">على وش الحسم</span>' : ""}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}
         <i>${r.weAttack ? "بنهجم" : "بندافع"} · الجولة ${num(r.mine)}/${num(r.need)} مقابل ${num(r.theirs)} · ناقص ${num(r.gapPoints)} نقطة ≈ ${gapTxt}</i>
         <i>${alcHours(r.hours)} للقلب بمعدل ${big(r.rateH)}/ساعة · نصيبنا ${num(Math.round(r.share * 100))}% · وزن ${num(r.score)}</i>
         <i>${r.reasons.join(" · ")}</i>
@@ -2076,12 +2081,12 @@ function alcRender() {
   const buffRows = d.buffNoHit.slice(0, 12).map((m) => `<div class="r"><span>${esc(m.name)} <span class="rar rare">باف</span>
       <i>فاضل ${alcHours(Math.max(0, (m.buffEnd - Date.now()) / 3600000))} · جاهز ${big(m.ready)} · ${esc(cName(m.country))}</i></span>
       <b><button class="btn-sec" data-rally="${esc(m.id)}" type="button">انسخ النداء</button></b></div>`).join("");
-  const shareRows = d.battles.slice().sort((x, y) => y.share - x.share).map((r) => `<div class="r"><span>${esc(r.vs)}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}<i>ضررنا ${big(r.battleMine)} من ${big(r.battleMine + r.battleTheirs)}${r.decided ? " · المعركة محسومة، الضرر اللي رايح فيها مش هيقلبها" : ""}</i></span><b>${num(Math.round(r.share * 100))}%<i>نصيبنا</i></b></div>`).join("");
+  const shareRows = d.battles.slice().sort((x, y) => y.share - x.share).map((r) => `<div class="r"><span>${r.vsH}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}<i>ضررنا ${big(r.battleMine)} من ${big(r.battleMine + r.battleTheirs)}${r.decided ? " · المعركة محسومة، الضرر اللي رايح فيها مش هيقلبها" : ""}</i></span><b>${num(Math.round(r.share * 100))}%<i>نصيبنا</i></b></div>`).join("");
   body.innerHTML = `
     ${top ? `<div class="hero" style="padding:0">
       <div>
         <div class="cap">هدف الساعة ${alc.sort === "cheap" ? "· الترتيب بالأرخص" : "· الترتيب بالأهمية"}</div>
-        <div class="big" style="font-size:clamp(18px,5vw,24px)">${esc(top.vs)}</div>
+        <div class="big" style="font-size:clamp(18px,5vw,24px)">${top.vsH}</div>
         <div class="hint" style="margin-top:8px">${top.weAttack ? "بنهجم" : "بندافع"} · ناقص ${num(top.gapPoints)} نقطة${top.gapDmg != null ? " ≈ " + big(top.gapDmg) + " ضرر" : " (لسه مفيش ضرر في الجولة دي)"} · ${alcHours(top.hours)} للقلب</div>
         <div class="kpis" style="margin-top:14px">
           ${kpi("لاعبين محتاجين", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > d.mem.length ? `أكتر من الأعضاء المقروءين (${num(d.mem.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : "ضرر ناقص ÷ متوسط الجاهز + 20% احتياطي")}
@@ -2093,7 +2098,7 @@ function alcRender() {
     ${(pinnedC.length ? `<div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">دول مثبّتة</span><span class="hint">${num(pinnedC.length)}</span></div>
       ${pinnedC.map((id) => {
         const live = d.battles.filter((r) => r.aC === id || r.dC === id);
-        return `<div class="r"><span>${esc(cName(id))}<i>${live.length ? live.map((r) => `${esc(r.vs)} (${alcHours(r.hours)})`).join(" · ") : "مفيش معركة شغالة فيها"}</i></span><b><button class="btn-sec" data-alcpin="country" data-id="${esc(id)}" type="button">شيل التثبيت</button></b></div>`;
+        return `<div class="r"><span>${esc(cName(id))}<i>${live.length ? live.map((r) => `${r.vsH} (${alcHours(r.hours)})`).join(" · ") : "مفيش معركة شغالة فيها"}</i></span><b><button class="btn-sec" data-alcpin="country" data-id="${esc(id)}" type="button">شيل التثبيت</button></b></div>`;
       }).join("")}` : "")}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك</span><span class="hint">${num(d.battles.length)} من ${num(d.totalLive)} معركة شغالة</span></div>
     ${rows.map(battleLine).join("") || '<div class="hint">مفيش معارك.</div>'}
