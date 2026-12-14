@@ -2062,6 +2062,13 @@ function alxMatch(q) {
 }
 
 const ALX_CAP = 400;
+/* a fill bar that reads at a glance: red when it is nearly empty, gold in the
+   middle, green when full. The numbers stay written next to it. */
+const alxBar = (cur, max) => {
+  const pct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+  const col = pct <= 25 ? "var(--bad)" : pct <= 60 ? "var(--gold)" : "var(--ok)";
+  return `<span class="hbar"><i style="width:${pct.toFixed(1)}%;background:${col}"></i></span>`;
+};
 async function loadAllianceRollup(a) {
   const body = $("alxBody");
   const hint = $("alxHint");
@@ -2113,12 +2120,15 @@ async function loadAllianceRollup(a) {
         ${alxKpi("عليهم باف", num(buffCount), "buffs.buffEndAt لسه مفتوح")}
         ${alxKpi("عليهم ديبف", num(debuffCount), "buffs.debuffEndAt لسه مفتوح")}
         ${alxKpi("إجمالي الضرر", big(sumDmg), "rankings.userDamages لكل عضو")}
-        ${alxKpi("إجمالي الصحة", `${big(sumHp)} / ${big(sumHpMax)}`, "skills.health · دلوقتي / الأقصى")}
-        ${alxKpi("إجمالي الجوع", `${num(sumHg)} / ${num(sumHgMax)}`, "skills.hunger · دلوقتي / الأقصى")}
+        <div class="kpi"><small>إجمالي الصحة</small><b><bdi dir="ltr">${big(sumHp)} / ${big(sumHpMax)}</bdi></b>${alxBar(sumHp, sumHpMax)}<div class="sub">skills.health · دلوقتي / الأقصى</div></div>
+        <div class="kpi"><small>إجمالي الجوع</small><b><bdi dir="ltr">${num(sumHg)} / ${num(sumHgMax)}</bdi></b>${alxBar(sumHg, sumHgMax)}<div class="sub">skills.hunger · دلوقتي / الأقصى</div></div>
       </div>
       <div class="rows" style="margin-top:12px">
         ${rows.map((r) => `<div class="r stack">
-          <span>${esc(r.name)} <i>${esc(cName(r.country))}${r.hpKnown ? ` · صحة ${num(r.hp)}/${num(r.hpMax)}` : " · صحة مش منشورة"}${r.hgKnown ? ` · جوع ${num(r.hg)}/${num(r.hgMax)}` : " · جوع مش منشور"}</i></span>
+          <span>${esc(r.name)} <i>${esc(cName(r.country))}</i>
+            ${r.hpKnown ? `<i>صحة <bdi dir="ltr">${num(r.hp)} / ${num(r.hpMax)}</bdi></i>${alxBar(r.hp, r.hpMax)}` : '<i>صحة مش منشورة</i>'}
+            ${r.hgKnown ? `<i>جوع <bdi dir="ltr">${num(r.hg)} / ${num(r.hgMax)}</bdi></i>${alxBar(r.hg, r.hgMax)}` : '<i>جوع مش منشور</i>'}
+          </span>
           <b>${big(r.dmg)}<i>ضرر · ${pillCell(r)}</i></b>
         </div>`).join("") || '<div class="hint">مفيش لاعبين مقروءين للحلف ده.</div>'}
       </div>
