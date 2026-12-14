@@ -2871,6 +2871,22 @@ async function loadTopHitters(cfg, b, side) {
 }
 
 $("btnCmp").addEventListener("click", () => { runCompare(); });
+/* share the tool, not his profile: the link carries no player id, so whoever
+   opens it is asked for their own and sees their own numbers */
+if ($("btnShare")) $("btnShare").addEventListener("click", async () => {
+  const btn = $("btnShare");
+  const link = location.origin + location.pathname;
+  const done = () => { if (btn) { btn.textContent = "اتنسخ"; setTimeout(() => { btn.textContent = "شارك"; }, 2200); } };
+  try { await navigator.clipboard.writeText(link); done(); }
+  catch (_) {
+    const main = document.querySelector("main");
+    const box = document.getElementById("shareFallback");
+    const html = `<div class="note" id="shareFallback" style="margin:10px 0"><bdi dir="ltr">${esc(link)}</bdi></div>`;
+    if (box) box.outerHTML = html;
+    else if (main) main.insertAdjacentHTML("afterbegin", html);
+    if (btn) btn.textContent = "اللينك تحت";
+  }
+});
 if ($("btnRadar")) $("btnRadar").addEventListener("click", () => loadRadar($("qRadar").value));
 if ($("qRadar")) $("qRadar").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRadar($("qRadar").value); } });
 $("btnRound").addEventListener("click", () => { clearApiCache(); loadRound(); });
