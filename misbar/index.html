@@ -257,6 +257,9 @@ input,select{background:transparent;border:1px solid var(--line)}
 .gic{width:17px;height:17px;vertical-align:-4px;margin-inline-end:7px;color:var(--dim2);flex:0 0 auto}
 .slot-empty{opacity:.55}
 .slothd{display:inline-flex;align-items:center;gap:7px}
+/* the countdown to the next round tick: local, and it says so when the read goes stale */
+.cd{font-family:var(--num);font-size:12px;color:var(--ink);white-space:nowrap}
+.cd.stale{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -376,6 +379,7 @@ input,select{background:transparent;border:1px solid var(--line)}
   <section class="view" id="view-battles">
     <div class="card">
       <div class="card-title"><span class="t">الجولة</span><span class="hint" id="roundHint"></span>
+        <button class="btn-sec" id="btnRoundCopy" type="button">انسخ الملخص</button>
         <button class="btn" id="btnRound" type="button">اقرا الجولة</button></div>
       <div id="roundBody"><div class="hint">بتقرا نشط معارك دولتك: النقط، والتكت الجاي، واللي ناقص للجولة.</div></div>
     </div>
@@ -432,6 +436,13 @@ input,select{background:transparent;border:1px solid var(--line)}
         <div style="flex:1 1 150px"><label for="cBattle">بونص المعركة %</label><input id="cBattle" type="number" min="0" max="100" step="1" value="0" /></div>
       </div>
       <div id="simBody" style="margin-top:12px"><div class="hint">أرقام المحاكاة بتتحسب من قيم الـ API: مهارات اللاعب، وسعر الأكل من السوق، وسعر النقطة من السيرفر.</div></div>
+    </div>
+    <div class="card" id="cmpCard">
+      <div class="card-title"><span class="t">حاسبة المقارنة</span><span class="hint" id="cmpHint"></span>
+        <button class="btn" id="btnCmp" type="button">قارن</button></div>
+      <div class="row" id="cmpPicks" style="margin-bottom:8px"></div>
+      <div class="hint" id="cmpWorn" style="margin-bottom:10px"></div>
+      <div id="cmpBody"><div class="hint">اختار قطعة في أي خانة وشوف الفرق في المهارات وفي الضربة قبل ما تشتري — بنفس معادلة الأداة، وبنفس إعدادات المحاكاة اللي فوق.</div></div>
     </div>
   </section>
 </main>

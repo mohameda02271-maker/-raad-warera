@@ -1980,6 +1980,7 @@ async function gate(who) {
 const TABS = ["player", "intel", "country", "battles", "market", "sim"];
 function go(tab) {
   if (!TABS.includes(tab)) tab = "player";
+  if (tab !== "battles" && typeof tickTimer !== "undefined" && tickTimer) { clearInterval(tickTimer); tickTimer = null; }
   document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("on", s.id === "view-" + tab));
   document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1996,7 +1997,7 @@ function autoLoad(tab) {
   if (!state.player) return;
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); loadLootCeiling(); }
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
-  if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); }
+  if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); fillCompare(); }
   if (tab === "intel" && typeof loadIntel === "function") {
     autoloaded[tab] = 1;
     fillIntelBattles();
@@ -2150,6 +2151,173 @@ function bestAllocation(cfg, u, out, playerLevel) {
     }
   }
   return best;
+}
+
+/* ---------- حاسبة المقارنة: gear set مقابل اللي متلبّس ----------------------
+   Nothing new is modelled here. outsideContribution() already reads what the API
+   publishes about the worn set, evaluate() is the same hit model the rest of the
+   tool shows, and a swap moves one stat at a time:
+     weapon -> attack + criticalChance (skills.attack.weapon / skills.criticalChance.weapon)
+     gloves -> precision (skills.precision.equipment)
+     helmet -> criticalDamages (skills.criticalDamages.equipment)
+   A piece he does not wear has no published roll, so its delta is the item's own
+   range from gameConfig.items[code].dynamicStats and the number carries the
+   تقدير badge. Armour and dodge stay out of the hit formula, so they are shown as
+   a raw stat delta and named as defence. */
+const CMP_OFF = [["weapon", "السلاح"], ["gloves", "الجوانتي"], ["helmet", "الخوذة"]];
+const CMP_DEF = [["chest", "الصدر"], ["pants", "البنطالون"], ["boots", "الجزمة"]];
+const CMP_ALL = CMP_OFF.concat(CMP_DEF);
+
+function cmpCodes(slot) {
+  const items = (state.config && state.config.items) || {};
+  const kind = slot === "weapon" ? "weapon" : "equipment";
+  return Object.entries(items).filter(([, v]) => v && v.type === kind && v.usage === slot).map(([c]) => c);
+}
+function cmpRange(code, mode) {
+  const it = (state.config && state.config.items && state.config.items[code]) || {};
+  const ds = it.dynamicStats || {};
+  const out = {};
+  for (const [k, v] of Object.entries(ds)) {
+    if (!Array.isArray(v) || v.length !== 2) continue;
+    out[k] = Number(mode === "hi" ? v[1] : v[0]);
+  }
+  return out;
+}
+function cmpOutAfter(outNow, sel, mode) {
+  const out = { ...outNow };
+  const worn = state.gear || {};
+  for (const [slot] of CMP_ALL) {
+    const code = sel[slot];
+    if (!code) continue;
+    const w = worn[slot];
+    const wStats = (w && w.skills) || {};
+    const nStats = w && w.code === code ? wStats : cmpRange(code, mode);
+    const keys = new Set(Object.keys(wStats).concat(Object.keys(nStats)));
+    for (const k of keys) {
+      if (!(k in out)) continue;               /* only the four hit-model stats live in out */
+      out[k] = Number(out[k] || 0) - Number(wStats[k] || 0) + Number(nStats[k] || 0);
+    }
+  }
+  return out;
+}
+function cmpDefRows(sel) {
+  const worn = state.gear || {};
+  const rows = [];
+  for (const [slot, label] of CMP_DEF) {
+    const code = sel[slot];
+    if (!code) continue;
+    const w = worn[slot];
+    if (w && w.code === code) continue;
+    const wStats = (w && w.skills) || {};
+    const lo = cmpRange(code, "lo"), hi = cmpRange(code, "hi");
+    for (const k of new Set(Object.keys(wStats).concat(Object.keys(lo)))) {
+      rows.push(`${label}: ${esc(k)} ${num(Number(wStats[k] || 0))} → ${num(lo[k] || 0)}–${num(hi[k] || 0)}`);
+    }
+  }
+  return rows;
+}
+function fillCompare() {
+  const box = $("cmpPicks");
+  if (!box) return;
+  if (!state.player) { box.innerHTML = ""; return; }
+  const worn = state.gear || {};
+  box.innerHTML = CMP_ALL.map(([slot, label]) => {
+    const cur = worn[slot] && worn[slot].code;
+    const opts = [`<option value="">${cur ? "زي ما هو" : "فاضي"}</option>`]
+      .concat(cmpCodes(slot).map((c) => {
+        const r = rarityOf(c);
+        const ar = r ? (RARITY[r] || {}).ar || r : "";
+        return `<option value="${esc(c)}">${esc(c)} · ${esc(ar)}</option>`;
+      }));
+    return `<div style="flex:1 1 150px"><label for="cmp_${slot}">${label}</label><select id="cmp_${slot}" data-cmp="${slot}">${opts.join("")}</select></div>`;
+  }).join("");
+  box.querySelectorAll("select").forEach((el) => el.addEventListener("change", () => runCompare()));
+  const wornLine = $("cmpWorn");
+  if (wornLine) {
+    const parts = CMP_ALL.map(([slot, label]) => {
+      const w = worn[slot];
+      const code = w && w.code ? w.code : null;
+      const stats = w && w.skills ? Object.entries(w.skills).map(([k, v]) => `${k} ${num(v)}`).join(" · ") : "";
+      return `${label}: ${code ? esc(code) + (stats ? " (" + esc(stats) + ")" : "") : "فاضي"}`;
+    });
+    wornLine.innerHTML = `متلبّس دلوقتي — ${parts.join(" · ")}`;
+  }
+}
+function cmpSel() {
+  const sel = {};
+  for (const [slot] of CMP_ALL) { const el = $("cmp_" + slot); sel[slot] = el ? el.value : ""; }
+  return sel;
+}
+
+let cmpSeq = 0;
+async function runCompare() {
+  const body = $("cmpBody");
+  const hint = $("cmpHint");
+  if (!body) return;
+  /* every run takes a number: a slower earlier run must never paint over a
+     newer choice, which is exactly what two quick changes would cause */
+  const seq = ++cmpSeq;
+  const u = state.player;
+  const cfg = state.config || (await loadConfig());
+  if (seq !== cmpSeq) return;
+  if (!u) { body.innerHTML = '<div class="hint">حمّل لاعب من تاب لاعبك الأول.</div>'; return; }
+  if (!cfg) { body.innerHTML = '<div class="hint">مقدرتش أقرا إعدادات السيرفر.</div>'; return; }
+  if (!$("cmp_weapon")) fillCompare();
+  const sel = cmpSel();
+  const worn = state.gear || {};
+  const changed = CMP_ALL.filter(([slot]) => sel[slot] && !(worn[slot] && worn[slot].code === sel[slot]));
+  const lv = { attack: curLevel(u, "attack"), precision: curLevel(u, "precision"), criticalChance: curLevel(u, "criticalChance"), criticalDamages: curLevel(u, "criticalDamages") };
+  const outNow = outsideContribution(cfg, u);
+  const now = evaluate(cfg, u, outNow, lv);
+  const lo = evaluate(cfg, u, cmpOutAfter(outNow, sel, "lo"), lv);
+  const hi = evaluate(cfg, u, cmpOutAfter(outNow, sel, "hi"), lv);
+  const exact = Math.abs(lo.perHit - hi.perHit) < 1e-9;
+  const dmgLo = lo.perHit - now.perHit, dmgHi = hi.perHit - now.perHit;
+  const dmgTxt = exact
+    ? (dmgLo >= 0 ? "+" : "−") + num(Math.abs(dmgLo), 0)
+    : `${dmgLo >= 0 ? "+" : "−"}${num(Math.abs(dmgLo), 0)}–${num(Math.abs(dmgHi), 0)}`;
+  const pctLo = now.perHit > 0 ? (dmgLo / now.perHit) * 100 : 0;
+  const pctHi = now.perHit > 0 ? (dmgHi / now.perHit) * 100 : 0;
+  const pctTxt = exact ? `${pctLo >= 0 ? "+" : "−"}${num(Math.abs(pctLo), 1)}%` : `${pctLo >= 0 ? "+" : "−"}${num(Math.abs(pctLo), 1)}%–${num(Math.abs(pctHi), 1)}%`;
+  const pillTxt = Number(sim.pill) === 0 ? "بدون حبة" : Number(sim.pill) > 0 ? `حبة +${num(sim.pill)}%` : `ديبف ${num(sim.pill)}%`;
+  const pair = (a, b) => (Math.abs(a - b) < 1e-9 ? num(a, 0) : `${num(a, 0)}–${num(b, 0)}`);
+  const row = (k, a, b, sub) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b><bdi dir="ltr">${a}${b !== a ? " → " + b : ""}</bdi></b></div>`;
+
+  /* the market price of what he would add, and only that: worn pieces cost nothing */
+  const orders = await Promise.all(changed.map(([slot]) => tryTrpc("tradingOrder.getTopOrders", { itemCode: sel[slot] })));
+  if (seq !== cmpSeq) return;
+  const prices = changed.map(([slot], i) => {
+    const code = sel[slot];
+    const sells = ((orders[i] && orders[i].sellOrders) || []).slice().sort((x, y) => Number(x.price) - Number(y.price));
+    const best = sells[0];
+    return { slot, code, price: best ? Number(best.price) : null, qty: best ? Number(best.quantity || 0) : 0 };
+  });
+  const known = prices.filter((p) => p.price != null);
+  const cost = known.reduce((t, p) => t + p.price, 0);
+  const missing = prices.filter((p) => p.price == null);
+  const defRows = cmpDefRows(sel);
+  const slotLabel = (sl) => (CMP_ALL.find(([k]) => k === sl) || [])[1] || sl;
+
+  body.innerHTML = `
+    <div class="hero" style="padding:0">
+      <div>
+        <div class="cap">ضرر الضربة ${changed.length ? "بعد التغيير" : "زي ما هو"} ${changed.length && !exact ? estTag("رول القطعة الجديدة مش منشور — النطاق من gameConfig") : ""}</div>
+        <div class="big">${changed.length ? (exact ? big(lo.perHit) : `${big(lo.perHit)}–${big(hi.perHit)}`) : big(now.perHit)}<small>ضرر / ضربة</small></div>
+        <div class="hint" style="margin-top:8px">دلوقتي ${big(now.perHit)}${changed.length ? ` · الفرق <bdi dir="ltr">${dmgTxt}</bdi> (<bdi dir="ltr">${pctTxt}</bdi>)` : " · مفيش تغيير مختار"}</div>
+      </div>
+    </div>
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المهارات</span><span class="hint">بنفس حساب المحاكاة</span></div>
+    ${row("الهجوم الكلي", num(now.attackTotal, 0), pair(lo.attackTotal, hi.attackTotal), "بعد الرتبة والذخيرة والحبة")}
+    ${row("الدقة", num(now.precision, 0), pair(lo.precision, hi.precision), lo.precision >= 100 && now.precision >= 100 ? "عند السقف ١٠٠ — جلوف أقوى مش هتزودها" : "")}
+    ${row("فرصة الكريت", num(now.crit, 0), pair(lo.crit, hi.crit), "")}
+    ${row("ضرر الكريت", num(now.critD, 0), pair(lo.critD, hi.critD), "")}
+    ${defRows.length ? `<div class="note" style="margin-top:10px">قطع دفاعية: ${defRows.join(" · ")} — دي armor/dodge، بتقلل الصحة المطلوبة لكل ضربة ومش داخلة في معادلة الضربة.</div>` : ""}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">التكلفة من السوق</span><span class="hint">القطع اللي هتتضاف بس</span></div>
+    ${changed.length ? prices.map((p) => `<div class="r"><span>${esc(p.code)}${rarBadge(p.code)}<i>${esc(slotLabel(p.slot))}</i></span><b>${p.price == null ? "مفيش أوامر بيع" : big(p.price)}<i>${p.price == null ? "السعر مش منشور" : "أرخص عرض · " + num(p.qty) + " متاح"}</i></b></div>`).join("") : '<div class="hint">مفيش قطعة مختارة — اختار قطعة في أي خانة فوق.</div>'}
+    ${known.length ? `<div class="r"><span>إجمالي اللي هتدفعه<i>أرخص عرض لكل قطعة</i></span><b>${big(cost)}<i>${missing.length ? `ناقص ${num(missing.length)} بدون سعر` : "كل القطع مسعّرة"}</i></b></div>` : ""}
+    ${known.length && !missing.length && dmgLo > 0 ? `<div class="r"><span>ضرر إضافي لكل ١٠٠٠ فلوس<i>${exact ? "من فرق الضربة" : "من منتصف النطاق"}</i></span><b>${num((((dmgLo + dmgHi) / 2) / cost) * 1000, 1)}</b></div>` : ""}
+    <div class="note" style="margin-top:12px">الضرر بنفس معادلة buildopt زي باقي الأداة، بإعدادات المحاكاة الحالية: ${esc(pillTxt)} · بونص معركة ${num(sim.battle || 0)}%. جير اللاعب المتلبّس مقروء من الـ API (skills.*.weapon و skills.*.equipment)، والقطعة اللي مش متلبّسة رولها مش منشور فبناخد نطاقها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>. وسوق الـ API مفيهوش جير أصلًا: <bdi dir="ltr">itemTrading.getPrices</bdi> بيرجع ٢٤ منتج ومفيش فيهم أي قطعة، و<bdi dir="ltr">tradingOrder.getTopOrders</bdi> بيرجع صفر أوامر لكل كود جير، و<bdi dir="ltr">itemTrading.getItemTrading</bdi> بيرجع NOT_FOUND للجير — فلو مفيش أوامر بيع بنقولها صريحة ومش بنخترع سعر.</div>`;
+  if (hint) hint.textContent = changed.length ? `${num(changed.length)} تغيير` : "زي ما هو";
 }
 
 /* ---------- sim render --------------------------------------------------- */
@@ -2395,6 +2563,50 @@ function sideOf(b) {
   return myCountry && b.attacker && b.attacker.country === myCountry ? "attacker" : "defender";
 }
 
+/* a local countdown to nextTickAt: the round data is a snapshot, so when the
+   tick passes the line says the read is old instead of counting past zero */
+let tickTimer = null;
+function startTickCountdown(iso) {
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  const el = () => document.getElementById("tickCd");
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!isFinite(ms)) { const e = el(); if (e) e.textContent = ""; return; }
+  const paint = () => {
+    const e = el();
+    if (!e) { if (tickTimer) { clearInterval(tickTimer); tickTimer = null; } return; }
+    const left = ms - Date.now();
+    if (left <= 0) {
+      e.textContent = "· التكت عدّى — اقرا الجولة";
+      e.className = "cd stale";
+      if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+      return;
+    }
+    const s = Math.floor(left / 1000);
+    const mm = Math.floor(s / 60), ss = s % 60;
+    e.textContent = `· فاضل ${mm}:${String(ss).padStart(2, "0")}`;
+    e.className = "cd";
+  };
+  paint();
+  tickTimer = setInterval(paint, 1000);
+}
+
+/* one line he can paste into the alliance chat, built only from the last read */
+function roundSummary() {
+  const r = bt.round || {};
+  const b = bt.battle || {};
+  if (!r.roundId) return "";
+  const side = sideOf(b);
+  const other = side === "attacker" ? "defender" : "attacker";
+  const mine = Number(r[side + "Points"] || 0);
+  const theirs = Number(r[other + "Points"] || 0);
+  const lead = mine - theirs;
+  const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
+  const read = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${cName((b.attacker && b.attacker.country) || "")} ضد ${cName((b.defender && b.defender.country) || "")} · جولة ${num((b.currentRound && b.currentRound.number) || 1)}: `
+    + `${lead >= 0 ? "إحنا متقدمين" : "إحنا متأخرين"} ${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))} نقطة `
+    + `(${num(mine)} مقابل ${num(theirs)}) · التكت الجاي ${tick} · قراءة ${read}`;
+}
+
 async function loadRound() {
   if (bt.busy) return;
   bt.busy = true;
@@ -2423,13 +2635,14 @@ async function loadRound() {
     const gapToWin = Math.max(0, need - mine);
     const lead = mine - theirs;
     const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
+    startTickCountdown(r.nextTickAt);
     const perPoint = mine > 0 ? myDmg / mine : 0;
     const dmgToWin = perPoint > 0 ? gapToWin * perPoint : 0;
     const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b>${v}</b><div class="sub">${sub}</div></div>`;
     body.innerHTML = `
       <div class="hero">
         <div>
-          <div class="cap">${lead >= 0 ? "إحنا متقدمين" : "إحنا متأخرين"} · جولة ${num((b.currentRound && b.currentRound.number) || 1)} · التكت الجاي ${tick}</div>
+          <div class="cap">${lead >= 0 ? "إحنا متقدمين" : "إحنا متأخرين"} · جولة ${num((b.currentRound && b.currentRound.number) || 1)} · التكت الجاي ${tick} <span class="cd" id="tickCd"></span></div>
           <div class="big" style="color:${lead >= 0 ? "var(--ok)" : "var(--bad)"}">${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))}<small>نقطة</small></div>
           <div class="segbar"><i class="seg-b" style="width:${mine + theirs > 0 ? (mine / (mine + theirs)) * 100 : 50}%"></i><i class="seg-d" style="width:${mine + theirs > 0 ? (theirs / (mine + theirs)) * 100 : 50}%"></i></div>
           <div class="segleg"><span><i class="seg-b"></i>${side === "attacker" ? "المهاجم" : "المدافع"} · ${num(mine)} نقطة · ${big(myDmg)} ضرر</span><span><i class="seg-d"></i>${other === "attacker" ? "المهاجم" : "المدافع"} · ${num(theirs)} نقطة · ${big(theirDmg)} ضرر</span></div>
@@ -2525,7 +2738,25 @@ async function loadTopHitters(cfg, b, side) {
   }
 }
 
+$("btnCmp").addEventListener("click", () => { runCompare(); });
 $("btnRound").addEventListener("click", () => { clearApiCache(); loadRound(); });
+if ($("btnRoundCopy")) $("btnRoundCopy").addEventListener("click", async () => {
+  const txt = roundSummary();
+  const btn = $("btnRoundCopy");
+  if (!txt) { if (btn) btn.textContent = "اقرا الجولة الأول"; return; }
+  try {
+    await navigator.clipboard.writeText(txt);
+    if (btn) { btn.textContent = "اتنسخ"; setTimeout(() => { btn.textContent = "انسخ الملخص"; }, 2000); }
+  } catch (_) {
+    /* no clipboard permission: show the line so he can select it himself */
+    const body = $("roundBody");
+    const line = `<div class="note" style="margin-bottom:10px" id="roundCopyFallback"><bdi dir="auto">${esc(txt)}</bdi></div>`;
+    const had = document.getElementById("roundCopyFallback");
+    if (had) had.outerHTML = line;
+    else if (body) body.insertAdjacentHTML("afterbegin", line);
+    if (btn) btn.textContent = "اتعرض تحت";
+  }
+});
 $("btnWatch").addEventListener("click", () => {
   const p = state.player;
   if (!p) return;
