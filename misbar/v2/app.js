@@ -3349,7 +3349,8 @@ async function loadTopHitters(cfg, b, side) {
       const li = it.lootItem || null;
       const sk = (li && li.skills) || {};
       const loot = li ? `${esc(li.code)}${Object.keys(sk).length ? " (" + esc(Object.keys(sk).map((k) => k + " " + sk[k]).join(" · ")) + ")" : ""}` : "مفيش";
-      return `<div class="r"><span>#${num(it.rank)} · ${esc(names[it.user])}</span><b>${big(it.value)}<i>ضرر · غنيمة ${loot}</i></b></div>`;
+      /* the loot text is long enough to squeeze the name at 360, so the row stacks */
+      return `<div class="r stack"><span>#${num(it.rank)} · ${esc(names[it.user])}</span><b>${big(it.value)}<i>ضرر · غنيمة ${loot}</i></b></div>`;
     }).join("")}</div>
     <div class="note" style="margin-top:10px">الضرر والغنيمة من ترتيب المعركة في الـ API، وكل مركز بيجي معاه القطعة اللي خدها.</div>`;
     if (hint) hint.textContent = `${num(items.length)} من ${num((rk && rk.itemCount) || items.length)}`;
