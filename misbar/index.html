@@ -253,6 +253,10 @@ input,select{background:transparent;border:1px solid var(--line)}
 .sugrow .meta{font-size:10.5px;color:var(--dim2);white-space:nowrap}
 .sugrow .sid{font-family:var(--num);font-size:10.5px;color:var(--dim2)}
 #sugRows.stale{opacity:.4}
+/* gear slots: one small drawing per slot, empty slots dimmed */
+.gic{width:17px;height:17px;vertical-align:-4px;margin-inline-end:7px;color:var(--dim2);flex:0 0 auto}
+.slot-empty{opacity:.55}
+.slothd{display:inline-flex;align-items:center;gap:7px}
 </style>
 </head>
 <body>
@@ -332,6 +336,7 @@ input,select{background:transparent;border:1px solid var(--line)}
     </div>
     <div class="card" id="econCard" style="display:none">
       <div class="card-title"><span class="t">اقتصاد اللاعب</span><span class="hint" id="econHint"></span>
+        <button class="btn-sec" id="btnEconOpen" type="button">افتح ملفه</button>
         <button class="btn-sec" id="btnEconClose" type="button">اقفل</button></div>
       <div id="econBody"></div>
     </div>

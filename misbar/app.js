@@ -989,9 +989,23 @@ function skillsCard(u) {
     ${rows || '<div class="hint">مفيش مهارات في القراءة.</div>'}
   </div>`;
 }
+/* one small line drawing per slot: the API publishes no per-item art, so a slot
+   reads as a slot rather than as a word */
+const SLOT_ICONS = {
+  weapon: '<path d="M12 2.8 9.8 6.2v7.3h4.4V6.2z"/><path d="M7.2 13.5h9.6"/><path d="M12 13.5v5.2"/><path d="M10.6 21h2.8"/>',
+  helmet: '<path d="M4 14.5a8 8 0 0 1 16 0"/><path d="M3 14.5h18"/><path d="M12 6.5v8"/>',
+  gloves: '<path d="M7.5 20.5v-6.2a4.2 4.2 0 0 1 8.4 0v6.2z"/><path d="M15.9 16.2c1.9-.5 2.9-1.6 2.9-3 0-1.1-.9-1.7-2-1.5"/><path d="M9.6 20.5v-3.6"/>',
+  chest: '<path d="M12 3.5 5.5 6v6.5L8 20.5h8l2.5-8V6z"/><path d="M12 6.5v14"/>',
+  pants: '<path d="M8 3.5h8v17h-3l-1-9-1 9H8z"/>',
+  boots: '<path d="M8 3.5v11l-3 2V20h10a4 4 0 0 0 4-4l-7-1.5V3.5z"/>',
+};
+function slotIcon(kind) {
+  const d = SLOT_ICONS[kind] || "";
+  return `<svg class="gic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+}
 function gearCard() {
   const gear = state.gear || {};
-  const slots = [["weapon", "السلاح"], ["helmet", "الخوذة"], ["gloves", "الجوانتي"], ["chest", "الصدر"], ["pants", "البنطالون"], ["boots", "الجزمة"]];
+  const slots = [["weapon", "السلاح", "weapon"], ["helmet", "الخوذة", "helmet"], ["gloves", "الجوانتي", "gloves"], ["chest", "الصدر", "chest"], ["pants", "البنطالون", "pants"], ["boots", "الجزمة", "boots"]];
   const have = slots.filter(([k]) => gear[k]);
   const w = (state.player && state.player.stats && state.player.stats.wealth) || {};
   const money = Number(w.money || 0);
@@ -1002,12 +1016,13 @@ function gearCard() {
       <div class="kpi"><small>قيمة الجير</small><b><bdi dir="ltr">${big(gearVal)}</bdi></b><div class="sub">equipments + weapons</div></div>
       <div class="kpi"><small>الجودة الأعلى</small><b>${have.length ? (gearSummary(gear).top ? (RARITY[gearSummary(gear).top] || {}).ar || "—" : "—") : "—"}</b><div class="sub">من rarity القطعة</div></div>
     </div>`;
-  if (!have.length) return `<div class="card">${head}<div class="hint">مفيش جير متلبّس على الحساب ده.</div></div>`;
-  const rows = have.map(([k, label]) => {
-    const it = gear[k] || {};
+  const rows = slots.map(([k, label, icon]) => {
+    const it = gear[k];
+    const head = (extra) => `<span class="slothd">${slotIcon(icon)}${label}${extra || ""}</span>`;
+    if (!it) return `<div class="r slot-empty"><span>${head()}<i>فاضي — مفيش قطعة متلبّسة</i></span><b><i>مش ملبوس</i></b></div>`;
     const sk = Object.entries(it.skills || {}).map(([kk, vv]) => `${SKILL_LABELS[kk] || kk} +${num(vv)}`).join(" · ") || "بدون بونص";
     const cond = it.maxState ? Math.round((Number(it.state || 0) / Number(it.maxState)) * 100) : null;
-    return `<div class="r"><span>${label} ${rarBadge(it.code)}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></span><b>${esc(it.code || "—")}<i>${rarityOf(it.code) || "بدون جودة"}</i></b></div>`;
+    return `<div class="r"><span>${head(" " + rarBadge(it.code))}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></span><b>${esc(it.code || "—")}<i>${rarityOf(it.code) || "بدون جودة"}</i></b></div>`;
   }).join("");
   return `<div class="card">
     ${head}
@@ -1199,16 +1214,19 @@ async function loadWars() {
         aw: Number((w && w.attacker && w.attacker.wonBattlesCount) || 0),
         dw: Number((w && w.defender && w.defender.wonBattlesCount) || 0),
         battles: byWar[id].length,
+        active: byWar[id].filter((b) => b && b.isActive === true).length,
       });
     });
     wars.sort((x, y) => (y.a + y.d) - (x.a + x.d));
+    const liveTotal = wars.reduce((t, w) => t + w.active, 0);
     body.innerHTML = `<div class="rows">${wars.map((w) => {
       const tot = Math.max(1, w.a + w.d);
       const pct = Math.min(95, Math.max(5, Math.round((w.a / tot) * 100)));
-      return `<div class="r"><span>${cChip(w.atk)} <span style="color:var(--dim2)">ضد</span> ${cChip(w.dfn)}<i>${num(w.battles)} معركة جارية · فاز ${num(w.aw)} مقابل ${num(w.dw)}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#f97316,#22d3ee)"></i></span></span><b><bdi dir="ltr">${big(w.a)}</bdi><i>ضرر المهاجم · ${num(pct)}%</i></b></div>`;
+      const live = w.active ? `${num(w.active)} شغالة من ${num(w.battles)} مسجّلة` : `مفيش شغالة من ${num(w.battles)} مسجّلة`;
+      return `<div class="r"><span>${cChip(w.atk)} <span style="color:var(--dim2)">ضد</span> ${cChip(w.dfn)}<i>${live} · فاز ${num(w.aw)}–${num(w.dw)}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#f97316,#22d3ee)"></i></span></span><b><bdi dir="ltr">${big(w.a)}</bdi><i>ضرر المهاجم · ${num(pct)}%</i></b></div>`;
     }).join("")}</div>
-    <div class="note" style="margin-top:10px">الحروب من معارك الدولة في الـ API، والضرر من بيانات كل حرب.</div>`;
-    if (hint) hint.textContent = `${num(wars.length)} حرب`;
+    <div class="note" style="margin-top:10px">العدّ من <bdi dir="ltr">battle.getBattles</bdi> لآخر ${num(battles.length)} معركة مسجّلة للدولة في الـAPI — والـAPI بيرجّع الشغالة والمنتهية مع بعض، فالسطر بيقول كام منهم شغال دلوقتي وكام مسجّل. الضرر من بيانات كل حرب.</div>`;
+    if (hint) hint.textContent = `${num(wars.length)} حرب · ${num(liveTotal)} معركة شغالة`;
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   }
@@ -1826,6 +1844,13 @@ async function loadPlayerEconomy(id, name) {
   } finally { econP.busy = false; }
 }
 
+if ($("btnEconOpen")) $("btnEconOpen").addEventListener("click", () => {
+  if (!econP.id) return;
+  const id = econP.id;
+  $("q").value = id;
+  go("player");
+  loadPlayer(id);
+});
 if ($("btnEconClose")) $("btnEconClose").addEventListener("click", () => {
   const card = $("econCard");
   if (card) card.style.display = "none";
