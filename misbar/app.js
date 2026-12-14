@@ -1861,6 +1861,75 @@ if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
   loadPlayerEconomy(el.dataset.econ, el.dataset.econName || "");
 });
 
+/* ---------- وحدتي: ضرر كل عضو ---------------------------------------------
+   The MU publishes its own counters per member (muMember.getByMu:
+   weeklyDamagesCount / monthlyDamagesCount / totalDamagesCount), so the ranking
+   is the game's own number, not a sum we invent. Names and last connection come
+   from user.getUserLite. "نشط" is defined on the card as a last connection
+   inside 24 hours, and the API's own isActive flag is shown beside it. The weekly
+   counters reset at the week boundary - that is the game's counter, not a drop. */
+const mu2 = { busy: false, data: null };
+const MU_ACTIVE_MS = 24 * 3600 * 1000;
+
+async function loadMu2(force) {
+  const body = $("mu2Body");
+  const hint = $("mu2Hint");
+  if (!body || mu2.busy) return;
+  if (mu2.data && !force) { mu2Render(); return; }
+  const p = state.player;
+  if (!p || !p.mu) { body.innerHTML = '<div class="hint">حمّل لاعب من تاب لاعبك وهو في وحدة، وبعدها اقرا الوحدة.</div>'; return; }
+  mu2.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بقرا أعضاء الوحدة…</div>';
+  try {
+    const [mu, mem] = await Promise.all([
+      tryTrpc("mu.getById", { muId: p.mu }),
+      tryTrpc("muMember.getByMu", { muId: p.mu }),
+    ]);
+    const list = (Array.isArray(mem) ? mem : ((mem && mem.items) || [])).filter((x) => x && x.user);
+    const lites = await Promise.all(list.map((x) => tryTrpc("user.getUserLite", { userId: x.user })));
+    const now = Date.now();
+    const rows = list.map((x, i) => {
+      const u = lites[i] || {};
+      const last = u.dates && u.dates.lastConnectionAt ? Date.parse(u.dates.lastConnectionAt) : 0;
+      return {
+        id: String(x.user), name: u.username || String(x.user).slice(-6),
+        level: Number((u.leveling && u.leveling.level) || 0),
+        week: Number(x.weeklyDamagesCount || 0), month: Number(x.monthlyDamagesCount || 0), total: Number(x.totalDamagesCount || 0),
+        help: Number(x.totalHelpCount || 0), last, active: last ? now - last <= MU_ACTIVE_MS : false, apiActive: Boolean(u.isActive),
+      };
+    }).sort((a, b) => b.week - a.week);
+    mu2.data = { at: Date.now(), name: (mu && mu.name) || "", rows };
+    mu2Render();
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { mu2.busy = false; }
+}
+
+function mu2Render() {
+  const body = $("mu2Body");
+  const hint = $("mu2Hint");
+  if (!body || !mu2.data) return;
+  const d = mu2.data;
+  const rows = d.rows;
+  const weekSum = rows.reduce((t, r) => t + r.week, 0);
+  const active = rows.filter((r) => r.active).length;
+  const top = rows[0];
+  const topShare = weekSum > 0 && top ? Math.round((top.week / weekSum) * 100) : 0;
+  const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
+  body.innerHTML = `
+    <div class="kpis">
+      ${kpi("أعضاء", num(rows.length), esc(d.name || "الوحدة"))}
+      ${kpi("نشط", `${num(active)} / ${num(rows.length)}`, "آخر ظهور خلال ٢٤ ساعة")}
+      ${kpi("ضرر الأسبوع", big(weekSum), top ? `أعلى عضو ${num(topShare)}% منه` : "")}
+    </div>
+    ${rows.map((r) => `<div class="r"><span>${esc(r.name)}${r.active ? "" : ' <span class="rar epic">واقف</span>'}
+        <i>L${num(r.level)} · الأسبوع ${big(r.week)} · الشهر ${big(r.month)} · الكل ${big(r.total)}${r.help ? " · مساعدات " + num(r.help) : ""}</i>
+        <i>${r.last ? "آخر ظهور " + ago(new Date(r.last).toISOString()) : "مفيش آخر ظهور في الـAPI"}${r.apiActive ? " · isActive: نعم" : ""}</i></span>
+      <b style="min-width:64px;white-space:nowrap">${big(r.week)}<i>الأسبوع</i></b></div>`).join("")}
+    <div class="note" style="margin-top:12px">الأرقام دي عدّادات الوحدة نفسها (<bdi dir="ltr">muMember.getByMu</bdi> → weeklyDamagesCount / monthlyDamagesCount / totalDamagesCount)، مش مجموع من عندنا، والترتيب بضرر الأسبوع. عدّاد الأسبوع بيرجع صفر مع بداية الأسبوع في اللعبة، فلو رقم عضو نزل فجأة ده تصفير اللعبة مش خطأ. «نشط» هنا معناها آخر ظهور خلال ٢٤ ساعة، ومكتوب جنبها علم الـAPI <bdi dir="ltr">isActive</bdi> لو موجود — والنشاط الحقيقي مش منشور.</div>`;
+  if (hint) hint.textContent = `${num(rows.length)} عضو · ${num(active)} نشط`;
+}
+
 /* ---------- كارت الحلف ----------------------------------------------------
    Every number on this card is read, not assumed:
    - the live battles and their sides: battle.getBattles({isActive:true})
@@ -3192,6 +3261,7 @@ async function loadTopHitters(cfg, b, side) {
 $("btnCmp").addEventListener("click", () => { runCompare(); });
 /* share the tool, not his profile: the link carries no player id, so whoever
    opens it is asked for their own and sees their own numbers */
+if ($("btnMu2")) $("btnMu2").addEventListener("click", () => { loadMu2(true); });
 if ($("btnAlliance")) $("btnAlliance").addEventListener("click", () => { loadAllianceCard(true); });
 if ($("btnPinCountry")) $("btnPinCountry").addEventListener("click", async () => {
   const q = String(($("qPinCountry") || {}).value || "").trim();
