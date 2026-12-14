@@ -2969,7 +2969,9 @@ async function runSim() {
     const ammo = ammoList(cfg);
     const wornAmmo = (state.gear && state.gear.ammo) || null;
     const ammoPct = Number((u.skills.attack && u.skills.attack.ammoPercent) || 0);
-    const row = (k, v) => `<div class="r"><span>${k}</span><b>${v}</b></div>`;
+    /* these two values are long enough that side-by-side at 360 squeezes the
+       label to one letter per line, so they stack instead */
+    const row = (k, v) => `<div class="r stack"><span>${k}</span><b>${v}</b></div>`;
 
     body.innerHTML = `
       <div class="hero">
