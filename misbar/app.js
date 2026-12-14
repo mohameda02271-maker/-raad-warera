@@ -1878,6 +1878,9 @@ if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
    it; the cheapest-flip order is a separate ordering he can switch to. Pinned
    battles and countries stay on top, because he knows more than the score. */
 const ALC_PIN_KEY = "misbar.pins.v1";
+/* one constant: how close a round has to be to the points it needs before the
+   card flags it «على وش الحسم». Change this number when he picks another basis. */
+const ALC_SOON_PCT = 0.9;
 const alc = { busy: false, sort: "importance", data: null, timer: null };
 function alcPins() { try { return JSON.parse(localStorage.getItem(ALC_PIN_KEY) || "{}") || {}; } catch (_) { return {}; } }
 function alcPinsSave(p) { try { localStorage.setItem(ALC_PIN_KEY, JSON.stringify(p)); } catch (_) {} }
@@ -2020,7 +2023,7 @@ function alcRender() {
      battles only, which is the rule he settled */
   /* how close a round is to decision is published as points; there is no round
      clock in the API, so the flag rests on 90% of the points needed */
-  const imminent = (r) => Boolean(r.allianceBattle && r.need > 0 && Math.max(r.mine, r.theirs) >= r.need * 0.9 && !r.decided);
+  const imminent = (r) => Boolean(r.allianceBattle && r.need > 0 && Math.max(r.mine, r.theirs) >= r.need * ALC_SOON_PCT && !r.decided);
   const isPinned = (r) => pinnedB.indexOf(r.id) >= 0 || pinnedC.indexOf(r.oppCountry) >= 0 || pinnedC.indexOf(r.aC) >= 0 || pinnedC.indexOf(r.dC) >= 0;
   const rows = d.battles.slice().sort((x, y) => {
     const px = isPinned(x) ? 1 : 0, py = isPinned(y) ? 1 : 0;
@@ -2056,7 +2059,7 @@ function alcRender() {
   /* waves: 3 x 8h, or 2 when the battle has to be decided inside one window */
   const pool = (d.active.length ? d.active : d.mem).slice();
   /* a round that is already near decision gets two waves, the second as the strike */
-  const fast = Boolean(top && top.need > 0 && Math.max(top.mine, top.theirs) >= top.need * 0.9);
+  const fast = Boolean(top && top.need > 0 && Math.max(top.mine, top.theirs) >= top.need * ALC_SOON_PCT);
   const waves = [];
   if (pool.length) {
     const asc = pool.slice().sort((x, y) => x.ready - y.ready);
@@ -2113,7 +2116,7 @@ function alcRender() {
     ${shareRows || '<div class="hint">مفيش معارك.</div>'}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — الجولة قربت تتحسم" : "٣ موجات × ٨ ساعات"}</span></div>
     ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
-    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ٩٠٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (gameConfig فيه maxRounds وpointsToWinRound وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
+    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ${num(ALC_SOON_PCT * 100)}٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (gameConfig فيه maxRounds وpointsToWinRound وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
   if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "أقل ضرر" : "الأهمية"}`;
   body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
   body.querySelectorAll("[data-rally]").forEach((b) => b.addEventListener("click", async () => {
