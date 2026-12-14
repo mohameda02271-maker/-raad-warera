@@ -2029,7 +2029,7 @@ function alcRender() {
           <button class="btn-sec" data-alcpin="country" data-id="${esc(r.oppCountry)}" type="button">${pinC ? "شيل تثبيت الدولة" : "ثبّت الدولة"}</button>
         </span>
       </span>
-      <b>${num(r.score)}<i>وزن</i></b>
+      <b style="min-width:46px;white-space:nowrap">${num(r.score)}<i>وزن</i></b>
     </div>`;
   };
   /* waves: 3 x 8h, or 2 when the battle has to be decided inside one window */
