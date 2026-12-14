@@ -2518,35 +2518,103 @@ function gateNotice(msg) {
   n.innerHTML = msg;
 }
 
+/* a name typed at the gate goes through the same server search the tool's own
+   lookup uses. WarEra names are often wrapped in underscores, so the bare form
+   and the wrapped form are both tried before giving up. */
+function gateVariants(v) {
+  const raw = String(v || "").trim();
+  const bare = raw.replace(/^[^0-9A-Za-z\u0600-\u06FF]+|[^0-9A-Za-z\u0600-\u06FF]+$/g, "");
+  const out = [raw];
+  if (bare && bare !== raw) out.push(bare);
+  if (bare) out.push("_" + bare + "_");
+  return [...new Set(out.filter(Boolean))];
+}
+async function gateResolveName(text) {
+  for (const q of gateVariants(text)) {
+    let found;
+    try { found = await trpc("search.searchUsers", { searchText: q }); }
+    catch (e) { if (isNetErr(e)) return { failed: true }; continue; }
+    const ids = (Array.isArray(found) ? found : ((found && (found.items || found.users)) || []))
+      .map((x) => (typeof x === "string" ? x : x && (x._id || x.id || x.userId))).filter(Boolean);
+    if (ids.length === 1) return { id: ids[0] };
+    if (ids.length > 1) return { ids: ids.slice(0, 8) };
+  }
+  if (netRecent()) return { failed: true };
+  return { none: true };
+}
 function gateAskPlayer(reason) {
   gateShow(`
-    <div class="hint" style="margin-bottom:10px">${esc(reason || "مسبار مفتوح لحلف مصر. اكتب ID اللاعب بتاعك عشان أتأكد إنك من الحلف.")}</div>
+    <div class="hint" style="margin-bottom:10px">${esc(reason || "مسبار مفتوح لحلف مصر. اكتب اسم اللاعب بتاعك أو الـ ID عشان أتأكد إنك من الحلف.")}</div>
     <div class="row">
-      <div style="flex:1 1 200px"><label for="gateId">ID اللاعب (٢٤ حرف)</label>
-        <input id="gateId" placeholder="مثلاً 6ae3527a5768d306032ed9dd" autocomplete="off" spellcheck="false" dir="ltr" /></div>
+      <div style="flex:1 1 200px"><label for="gateId">اسم اللاعب أو الـ ID</label>
+        <input id="gateId" placeholder="مثلاً _Ayyubi_ أو 6ae3527a5768d306032ed9dd" autocomplete="off" spellcheck="false" dir="auto" /></div>
       <button class="btn" id="gateGo" type="button">دخول</button>
     </div>
-    <div class="note" style="margin-top:12px">الـ ID بتلاقيه في رابط بروفايلك في وار ايرا، أو من مسبار نفسه لو فتحته قبل كده.</div>`);
+    <div class="hint" id="gateErr" style="display:none;color:var(--bad);margin-top:8px"></div>
+    <div id="gatePick"></div>
+    <div class="note" style="margin-top:12px">الاسم بيدور عليه في سيرفر المطورين زي خانة البحث بالظبط. لو الاسم مش لقيط، الصق الـ ID من رابط بروفايلك في وار ايرا.</div>`);
   const btn = $("gateGo");
   const input = $("gateId");
-  const go = () => {
-    const v = String((input && input.value) || "").trim();
-    if (!/^[a-f0-9]{24}$/i.test(v)) { if (input) input.focus(); return; }
+  const err = $("gateErr");
+  const pick = $("gatePick");
+  const setErr = (msg) => { if (err) { err.textContent = msg || ""; err.style.display = msg ? "" : "none"; } };
+  const busy = (on) => { if (btn) { btn.disabled = !!on; btn.textContent = on ? "بيدور…" : "دخول"; } };
+  const openId = (id) => {
     const url = new URL(location.href);
-    url.searchParams.set("player", v);
+    url.searchParams.set("player", id);
     location.href = url.toString();
   };
+  const pickList = async (ids) => {
+    if (!pick) return;
+    pick.innerHTML = '<div class="hint"><span class="loader"></span> بيقرا أسامي اللي طلعوا…</div>';
+    const rows = await Promise.all(ids.map(async (id) => {
+      const u = await tryTrpc("user.getUserLite", { userId: id });
+      return { id, name: (u && u.username) || String(id).slice(-6) };
+    }));
+    pick.innerHTML = `<div class="hint" style="margin-top:10px">أكتر من لاعب بالاسم ده — اختار واحد:</div>
+      <div class="rows">${rows.map((r) => `<div class="r stack"><span>${esc(r.name)}</span><b><button class="btn-sec" data-gatepick="${esc(r.id)}" type="button">افتح ده</button></b></div>`).join("")}</div>`;
+    pick.querySelectorAll("[data-gatepick]").forEach((b) => b.addEventListener("click", () => openId(b.dataset.gatepick)));
+  };
+  const go = async () => {
+    const v = String((input && input.value) || "").trim();
+    setErr("");
+    if (pick) pick.innerHTML = "";
+    if (!v) { setErr("اكتب اسم اللاعب أو الـ ID بتاعه الأول."); if (input) input.focus(); return; }
+    if (/^[a-f0-9]{24}$/i.test(v)) { openId(v); return; }
+    busy(true);
+    const r = await gateResolveName(v);
+    busy(false);
+    if (r.id) { openId(r.id); return; }
+    if (r.ids) { pickList(r.ids); return; }
+    if (r.failed) { setErr("مش قادر أوصل للسيرفر، فالقراءة ما تمتش — مش إن مفيش لاعب بالاسم ده. جرّب تاني."); return; }
+    setErr("مفيش لاعب بالاسم ده — جرّب جزء من الاسم أو الصق الـID.");
+  };
   if (btn) btn.addEventListener("click", go);
-  if (input) input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  if (input) {
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    input.focus();
+  }
 }
 
 async function gate(who) {
   if (!who) { gateAskPlayer(); return false; }
+  if (!/^[a-f0-9]{24}$/i.test(String(who))) {
+    const r = await gateResolveName(who);
+    if (r.id) who = r.id;
+    else {
+      gateAskPlayer(r.failed
+        ? "مش قادر أوصل للسيرفر دلوقتي، فالقراءة ما تمتش. جرّب تاني."
+        : `مفيش لاعب بالاسم "${String(who).slice(0, 30)}" على سيرفر المطورين — جرّب جزء من الاسم أو الصق الـID.`);
+      return false;
+    }
+  }
   let viewer = null;
   try {
     viewer = await trpc("user.getUserById", { userId: who });
   } catch (e) {
-    gateAskPlayer("مش قادر أقرا اللاعب بالـ ID ده على سيرفر المطورين. اتأكد من الـ ID وجرب تاني.");
+    gateAskPlayer(isNetErr(e)
+      ? "مش قادر أوصل للسيرفر، فالقراءة ما تمتش — مش إن مفيش لاعب بالـ ID ده. جرّب تاني."
+      : "مفيش لاعب بالـ ID ده على سيرفر المطورين. اتأكد من الـ ID أو اكتب اسمه.");
     return false;
   }
   state.viewerCountry = String((viewer && viewer.country) || "");
