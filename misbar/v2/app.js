@@ -2005,11 +2005,55 @@ async function loadAllianceCard(force) {
     mem.sort((x, y) => y.ready - x.ready);
     const active = mem.filter((m) => m.buff);
     const buffNoHit = active.filter((m) => !hitUsers.has(String(m.id)));
-    alc.data = { at: Date.now(), need, alliance: al, members, battles: rows, mem, active, buffNoHit, hitUsers, readBattles: rel.length, totalLive: allB.length };
+    const enemy = await enemyBuilds(rows);
+    alc.data = { at: Date.now(), need, alliance: al, members, battles: rows, mem, active, buffNoHit, hitUsers, readBattles: rel.length, totalLive: allB.length, enemy };
     alcRender();
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { alc.busy = false; }
+}
+
+/* enemy build distribution: for the alliance battles we read, take the enemy
+   side's ranked players (battleRanking.getRanking), read their worn gear
+   (inventory.fetchCurrentEquipment) and count how they are built. Armour and
+   dodge are summed from the pieces' own published rolls; the percentage is the
+   game's own x/(x+40) (buildopt computes armor/(armor+40) and dodge/(dodge+40)),
+   and both stats cut the health each hit costs, so a side leaning one way
+   sustains more swings - that is what the numbers say, no counter rule invented. */
+async function enemyBuilds(battleRows) {
+  const out = [];
+  const picks = battleRows.filter((r) => r.allianceBattle).slice(0, 5);
+  for (const r of picks) {
+    const enemySide = r.weAttack ? "defender" : "attacker";
+    const rk = await tryTrpc("battleRanking.getRanking", { battleId: r.id, dataType: "damage", type: "user", side: enemySide, limit: 25 });
+    const items = ((rk && rk.items) || []).filter((x) => x && x.user);
+    if (!items.length) { out.push({ vs: r.vsH, side: enemySide, players: 0 }); continue; }
+    const ids = items.map((x) => String(x.user)).slice(0, 25);
+    const gears = await Promise.all(ids.map((id) => tryTrpc("inventory.fetchCurrentEquipment", { userId: id })));
+    const players = [];
+    gears.forEach((g, i) => {
+      if (!g) return;
+      const armor = Number((g.chest && g.chest.skills && g.chest.skills.armor) || 0) + Number((g.pants && g.pants.skills && g.pants.skills.armor) || 0);
+      const dodge = Number((g.boots && g.boots.skills && g.boots.skills.dodge) || 0);
+      players.push({ id: ids[i], armor, dodge, weapon: (g.weapon && g.weapon.code) || null, dmg: Number(items[i].value || 0) });
+    });
+    if (!players.length) { out.push({ vs: r.vsH, side: enemySide, players: 0 }); continue; }
+    const armorLean = players.filter((p) => p.armor > p.dodge).length;
+    const dodgeLean = players.filter((p) => p.dodge > p.armor).length;
+    const even = players.length - armorLean - dodgeLean;
+    const avg = (f) => players.reduce((t, p) => t + f(p), 0) / players.length;
+    const pct = (x) => Math.round((x / (x + 40)) * 100);
+    const weapons = {};
+    for (const p of players) if (p.weapon) weapons[p.weapon] = (weapons[p.weapon] || 0) + 1;
+    const topWeapon = Object.entries(weapons).sort((a, b) => b[1] - a[1])[0];
+    out.push({
+      vs: r.vsH, side: enemySide, players: players.length, armorLean, dodgeLean, even,
+      armorAvg: Math.round(avg((p) => p.armor)), dodgeAvg: Math.round(avg((p) => p.dodge)),
+      armorPct: pct(avg((p) => p.armor)), dodgePct: pct(avg((p) => p.dodge)),
+      weapon: topWeapon ? `${topWeapon[0]} (${topWeapon[1]})` : null,
+    });
+  }
+  return out;
 }
 
 function alcRender() {
@@ -2114,6 +2158,12 @@ function alcRender() {
     <div class="note" style="margin-top:8px">الـAPI بيرجع آخر ٥ ضربات لكل جانب في الجولة بس، فالقايمة دي حد أدنى — ممكن يكون ضرب وبرّه الخمسة.</div>
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">ضرر الحلف رايح فين</span><span class="hint">نصيبنا من ضرر كل معركة</span></div>
     ${shareRows || '<div class="hint">مفيش معارك.</div>'}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">بناء الخصم</span><span class="hint">${num((d.enemy || []).length)} معركة مقروءة</span></div>
+    ${(d.enemy || []).map((e) => e.players ? `<div class="r" style="align-items:flex-start"><span>${e.vs}
+        <i>${num(e.players)} لاعب من جانبهم · <bdi dir="ltr">${num(e.armorLean)}</bdi> على armor و<bdi dir="ltr">${num(e.dodgeLean)}</bdi> على dodge${e.even ? ` و${num(e.even)} متساويين` : ""}</i>
+        <i>متوسط armor ${num(e.armorAvg)} (${num(e.armorPct)}%) · متوسط dodge ${num(e.dodgeAvg)} (${num(e.dodgePct)}%)${e.weapon ? ` · أكتر سلاح ${esc(e.weapon)}` : ""}</i></span>
+      <b><bdi dir="ltr">${num(e.armorLean)} / ${num(e.dodgeLean)}</bdi><i>armor / dodge</i></b></div>` : `<div class="r"><span>${e.vs}<i>مفيش لاعبين مرتّبين على جانبهم في الـAPI — مش هنخترع توزيع</i></span><b>—<i>&nbsp;</i></b></div>`).join("") || '<div class="hint">مفيش معارك للحلف لسه.</div>'}
+    <div class="note" style="margin-top:8px">الجير هنا من <bdi dir="ltr">inventory.fetchCurrentEquipment</bdi> لأعلى ٢٥ لاعب بضرر على جانب الخصم (<bdi dir="ltr">battleRanking.getRanking</bdi>)، والـarmor مجموع قطع الصدر والبنطالون والـdodge من الجزمة برولاتها المنشورة. النسبة بحساب اللعبة نفسه x/(x+40) — وده مش معناها إنهم بياخدوا ضرر أقل: الـarmor والـdodge بيقللوا الصحة اللي الضربة بتستهلكها، يعني بيستحملوا ضربات أكتر. الأرقام دي قراءة، مش قاعدة مضادة مخترعة.</div>
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — الجولة قربت تتحسم" : "٣ موجات × ٨ ساعات"}</span></div>
     ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
     <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ${num(ALC_SOON_PCT * 100)}٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (gameConfig فيه maxRounds وpointsToWinRound وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
