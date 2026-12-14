@@ -37,6 +37,9 @@ const CACHE_TTL = {
   "itemTrading.getItemTrading": 300000,
   "itemTrading.getPrices": 60000,
   "user.getUserLite": 120000,
+  "inventory.fetchCurrentEquipment": 600000,
+  "battleRanking.getRanking": 60000,
+  "battle.getBattles": 30000,
   "user.getUserById": 30000,
   "mu.getById": 120000,
   "muMember.getByMu": 60000,
@@ -65,6 +68,16 @@ function paintReq() {
   }
 }
 
+/* a failed read must not look like an empty answer: this stamps the last time
+   the API itself could not be reached, so a card can say "مش قادر أوصل" instead
+   of a confident "مفيش" for a read that never happened. */
+let netErrAt = 0;
+const netRecent = () => Date.now() - netErrAt < 20000;
+const isNetErr = (e) => {
+  const m = String((e && e.message) || e || "");
+  if (/Failed to fetch|NetworkError|network|abort|Load failed/i.test(m)) return true;
+  return Number(e && e.status) >= 500;
+};
 function trpc(proc, input) {
   const clean = VOID_PROCS.has(proc) ? undefined : (input === undefined ? {} : input);
   const key = proc + "|" + (clean === undefined ? "" : JSON.stringify(clean));
@@ -89,7 +102,7 @@ function trpc(proc, input) {
     else if (!flushTimer) flushTimer = setTimeout(flush, BATCH_WAIT_MS);
   });
   inflight.set(key, p);
-  p.then(() => inflight.delete(key), () => inflight.delete(key));
+  p.then(() => inflight.delete(key), (e) => { inflight.delete(key); if (isNetErr(e)) netErrAt = Date.now(); });
   return p;
 }
 
@@ -184,6 +197,8 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 /* one short Arabic line for any failure - never a raw API body */
 function humanErr(e) {
   const raw = String((e && e.message) || e || "");
+  /* a message we threw ourselves is already written for the user - keep it */
+  if (/[\u0600-\u06FF]/.test(raw) && !/^[a-zA-Z_.]+:/.test(raw)) return raw.replace(/\s+/g, " ").trim();
   if (/invalid_type|Required|expected .*received|userId/i.test(raw)) return "اكتب اسم اللاعب أو الـ ID بتاعه.";
   if (/not found|404|NotFound/i.test(raw)) return "مفيش حاجة بالـ ID ده على سيرفر المطورين.";
   if (/429|rate|too many/i.test(raw)) return "السيرفر مشغول شوية، استنى لحظة وجرب تاني.";
@@ -763,7 +778,12 @@ async function loadMarket() {
       const avg = h ? h.avg : null;
       rows.push({ label, code, now, avg, n: h ? h.n : 0, qty: h ? h.qty : 0, gap: avg ? (now / avg - 1) * 100 : 0 });
     });
-    if (!rows.length) { body.innerHTML = '<div class="hint">مفيش أسعار راجعة من السيرفر دلوقتي.</div>'; return; }
+    if (!rows.length) {
+      body.innerHTML = netRecent()
+        ? '<div class="hint">مقدرتش أسحب الأسعار دلوقتي — قراءة فشلت، مش إن السوق فاضي. جرّب تاني.</div>'
+        : '<div class="hint">السيرفر رجع من غير أسعار للسلع دي دلوقتي.</div>';
+      return;
+    }
     body.innerHTML = `<div class="rows">${rows.map((r) => {
       const tone = r.gap > 0.5 ? "var(--bad)" : r.gap < -0.5 ? "var(--ok)" : "var(--dim2)";
       return `<div class="r"><span>${itemIcon(r.code, esc(r.label))}</span><b><bdi dir="ltr">${num(r.now, 4)}</bdi><i>متوسط ${r.n} يوم ${r.avg != null ? num(r.avg, 4) : "—"} · <bdi dir="ltr" style="color:${tone}">${r.gap >= 0 ? "+" : ""}${r.gap.toFixed(1)}%</bdi></i></b></div>`;
@@ -1813,6 +1833,8 @@ async function loadPlayerEconomy(id, name) {
         loot: (s.poolLoot || []).length,
       });
     });
+    const failLine = (what) => `<div class="hint">مقدرتش أقرا ${what} دلوقتي — دي قراءة فشلت، مش إن مفيش. جرّب تاني.</div>`;
+    const badOrders = orders == null, badBattles = battles == null, badGifts = gifts == null && giveaways == null;
     const buy = ((orders && orders.buyOrders) || []);
     const sell = ((orders && orders.sellOrders) || []);
     const giftRows = (Array.isArray(gifts) ? gifts : []).filter((g) => g && (g.buyer === id || g.giftedTo === id));
@@ -1832,9 +1854,9 @@ async function loadPlayerEconomy(id, name) {
         </div>
       </div>
       <div class="note" style="margin-top:12px"><b>اقرا ده الأول:</b> دي أجزاء علنية من اقتصاد اللاعب، مش سجل معاملات. سجل المعاملات نفسه مش متاح لأي لاعب غير صاحبه — الـ API بيرفضه من غير مفتاح صاحبه، ومفيش نسخة علنية منه.</div>
-      ${slice("أوامره المفتوحة دلوقتي", "tradingOrder.getPublicOrdersByOwner", orderRows.length ? `<div class="rows">${orderRows.map((o) => `<div class="r"><span>${itemIcon(o.itemCode, esc(o.itemCode))} <span class="badge">${esc(o.side)}</span><i>${num(o.quantity)} × ${num(o.price, 4)} · ${o.offerAt ? new Date(o.offerAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}</i></span><b><bdi dir="ltr">${num(Number(o.quantity || 0) * Number(o.price || 0), 3)}</bdi><i>إجمالي</i></b></div>`).join("")}</div>` : "", "مفيش أوامر مفتوحة على السوق دلوقتي")}
-      ${slice("غنائمه من المعارك", "battleLootSummary لكل معركة قاتل فيها", lootRows.length ? `<div class="rows">${lootRows.map((r) => `<div class="r"><span>${cChip(r.b.attacker && r.b.attacker.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(r.b.defender && r.b.defender.country)}<i>${r.b.endedAt ? new Date(r.b.endedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"} · ${big(r.dmg)} ضرر · ${num(r.hits)} ضربة · ${num(r.c1)} case1${r.c2 ? " · " + num(r.c2) + " case2" : ""}${r.loot ? " · " + num(r.loot) + " غنيمة" : ""}</i></span><b><bdi dir="ltr">${num(r.bounty + r.contract, 3)}</bdi><i>فلوس (bounty ${num(r.bounty, 2)} + عقد ${num(r.contract, 2)})</i></b></div>`).join("")}</div>` : "", "مفيش معركة منتهية ليه في آخر ١٢ معركة للدولة، أو مش ظاهر في ترتيبها")}
-      ${slice("ظهر في سجل الهدايا والسحوبات", "assetSale.getLastSkinGifts · giveaway.getManyPaginated", (giftRows.length || gvRows.length) ? `<div class="rows">
+      ${slice("أوامره المفتوحة دلوقتي", "tradingOrder.getPublicOrdersByOwner", badOrders ? failLine("أوامره") : orderRows.length ? `<div class="rows">${orderRows.map((o) => `<div class="r"><span>${itemIcon(o.itemCode, esc(o.itemCode))} <span class="badge">${esc(o.side)}</span><i>${num(o.quantity)} × ${num(o.price, 4)} · ${o.offerAt ? new Date(o.offerAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}</i></span><b><bdi dir="ltr">${num(Number(o.quantity || 0) * Number(o.price || 0), 3)}</bdi><i>إجمالي</i></b></div>`).join("")}</div>` : "", "مفيش أوامر مفتوحة على السوق دلوقتي")}
+      ${slice("غنائمه من المعارك", "battleLootSummary لكل معركة قاتل فيها", badBattles ? failLine("معاركه القديمة") : lootRows.length ? `<div class="rows">${lootRows.map((r) => `<div class="r"><span>${cChip(r.b.attacker && r.b.attacker.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(r.b.defender && r.b.defender.country)}<i>${r.b.endedAt ? new Date(r.b.endedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"} · ${big(r.dmg)} ضرر · ${num(r.hits)} ضربة · ${num(r.c1)} case1${r.c2 ? " · " + num(r.c2) + " case2" : ""}${r.loot ? " · " + num(r.loot) + " غنيمة" : ""}</i></span><b><bdi dir="ltr">${num(r.bounty + r.contract, 3)}</bdi><i>فلوس (bounty ${num(r.bounty, 2)} + عقد ${num(r.contract, 2)})</i></b></div>`).join("")}</div>` : "", "مفيش معركة منتهية ليه في آخر ١٢ معركة للدولة، أو مش ظاهر في ترتيبها")}
+      ${slice("ظهر في سجل الهدايا والسحوبات", "assetSale.getLastSkinGifts · giveaway.getManyPaginated", badGifts ? failLine("سجل الهدايا والسحوبات") : (giftRows.length || gvRows.length) ? `<div class="rows">
         ${giftRows.map((g) => `<div class="r"><span>هدية سكين${g.giftedTo === id ? " · اتبعتت له" : ""}${g.buyer === id ? " · اشتراها" : ""}<i>${(g.skins || []).map((s) => esc(s.key)).join(" · ")} · ${g.createdAt ? new Date(g.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) : "—"}</i></span><b>—<i>سكين</i></b></div>`).join("")}
         ${gvRows.map((g) => `<div class="r"><span>سحب (giveaway)<i>${num((g.participants || []).length)} مشارك · جوايز ${esc(Object.keys(g.prize || {}).join(" · ") || "—")}</i></span><b>—<i>مشارك</i></b></div>`).join("")}
       </div>` : "", "مش ظاهر في آخر هدايا ولا سحوبات")}
@@ -1845,7 +1867,12 @@ async function loadPlayerEconomy(id, name) {
 }
 
 if ($("btnEconOpen")) $("btnEconOpen").addEventListener("click", () => {
-  if (!econP.id) return;
+  if (!econP.id) {
+    const c = $("econCard"), b = $("econBody");
+    if (c) c.style.display = "";
+    if (b) b.innerHTML = '<div class="hint">اختار لاعب الأول — من تاب «استخبارات» دوس على اسمه في القايمة، وبعدها «افتح ملفه».</div>';
+    return;
+  }
   const id = econP.id;
   $("q").value = id;
   go("player");
@@ -1986,6 +2013,8 @@ async function loadAllianceCard(force) {
     state.alliance = al;
     const members = (al.members || []).slice();
     const blist = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+    /* a null here is a failed read, not an empty battlefield */
+    const battlesFailed = blist == null;
     const allB = ((blist && blist.items) || []);
     const pins0 = alcPins();
     const pinCountries = (pins0.countries || []).map(String);
@@ -2060,7 +2089,13 @@ async function loadAllianceCard(force) {
         if (i >= 0) r.reasons[i] = `الخصم في حلف (${r.oppAllianceName})`;
       }
     });
-    /* members: buff window, health, and what each can carry */
+    /* paint what is already known: the hero and the battle list do not wait for
+       the per-player reads below */
+    alc.data = { at: Date.now(), need, alliance: al, members, battles: rows, battlesFailed, mem: null, active: [], buffNoHit: [], hitUsers, readBattles: rel.length, totalLive: allB.length, enemy: null, phase: 1 };
+    alcRender();
+    if (hint) hint.textContent = "المعارك جاهزة · بيقرا الأعضاء…";
+
+    /* phase 2: members (buff window, health, what each can carry) */
     const lists = await Promise.all(members.map((id) => tryTrpc("user.getUsersByCountry", { countryId: id, limit: 100 })));
     const ids = [...new Set(lists.flatMap((p) => ((p && p.items) || []).map((x) => x._id)))];
     const docs = await Promise.all(ids.map((id) => tryTrpc("user.getUserById", { userId: id })));
@@ -2074,11 +2109,26 @@ async function loadAllianceCard(force) {
     mem.sort((x, y) => y.ready - x.ready);
     const active = mem.filter((m) => m.buff);
     const buffNoHit = active.filter((m) => !hitUsers.has(String(m.id)));
-    const enemy = await enemyBuilds(rows);
-    alc.data = { at: Date.now(), need, alliance: al, members, battles: rows, mem, active, buffNoHit, hitUsers, readBattles: rel.length, totalLive: allB.length, enemy };
+    Object.assign(alc.data, { mem, active, buffNoHit, phase: 2 });
+    alcRender();
+    if (hint) hint.textContent = "بيقرا جير الخصم…";
+    let enemy = [];
+    let partialError = "";
+    try {
+      enemy = await enemyBuilds(rows);
+    } catch (e) {
+      partialError = "قسم بناء الخصم/الأهداف ما قدرش يقرا: " + ((e && e.message) || "خطأ");
+    }
+    Object.assign(alc.data, { enemy, partialError, phase: 3, at: Date.now() });
     alcRender();
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+    /* a failure before the first paint leaves nothing to keep; say which read it was */
+    if (alc.data && alc.data.battles && alc.data.battles.length) {
+      Object.assign(alc.data, { partialError: "قراءة الأعضاء ما تمتش: " + humanErr(e) });
+      alcRender();
+    } else {
+      body.innerHTML = `<div class="hint">قراءة كارت الحلف فشلت: ${esc(humanErr(e))}. جرّب «اقرا الحلف» تاني.</div>`;
+    }
   } finally { alc.busy = false; }
 }
 
@@ -2137,6 +2187,13 @@ function alcRender() {
   const hint = $("alcHint");
   if (!body || !alc.data) return;
   const d = alc.data;
+  /* the card paints in phases: members and the enemy read land later, so every
+     section has to render with them still missing */
+  const memList = Array.isArray(d.mem) ? d.mem : null;
+  const memArr = memList || [];
+  const activeArr = Array.isArray(d.active) ? d.active : [];
+  const buffArr = Array.isArray(d.buffNoHit) ? d.buffNoHit : [];
+  const enemyArr = Array.isArray(d.enemy) ? d.enemy : [];
   const pinnedB = alcPins().battles || [];
   const pinnedC = alcPins().countries || [];
   /* pinned stays on top; a battle about to flip rises on its own — alliance
@@ -2155,7 +2212,7 @@ function alcRender() {
   });
   /* the hero is the importance leader; the imminent flag reorders the list below it */
   const top = d.battles.slice().sort((x, y) => y.score - x.score)[0] || rows[0];
-  const avg = d.active.length ? d.active.reduce((t, m) => t + m.ready, 0) / d.active.length : (d.mem.length ? d.mem.reduce((t, m) => t + m.ready, 0) / d.mem.length : 0);
+  const avg = activeArr.length ? activeArr.reduce((t, m) => t + m.ready, 0) / activeArr.length : (memArr.length ? memArr.reduce((t, m) => t + m.ready, 0) / memArr.length : 0);
   const needPlayers = top && top.gapDmg != null && avg > 0 ? Math.max(1, Math.ceil((top.gapDmg / avg) * 1.2)) : null;
   const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
   const battleLine = (r) => {
@@ -2177,7 +2234,7 @@ function alcRender() {
     </div>`;
   };
   /* waves: 3 x 8h, or 2 when the battle has to be decided inside one window */
-  const pool = (d.active.length ? d.active : d.mem).slice();
+  const pool = (activeArr.length ? activeArr : memArr).slice();
   /* a round that is already near decision gets two waves, the second as the strike */
   const fast = Boolean(top && top.need > 0 && Math.max(top.mine, top.theirs) >= top.need * ALC_SOON_PCT);
   const waves = [];
@@ -2212,7 +2269,7 @@ function alcRender() {
     const gap = t.gapDmg == null ? `${num(t.gapPoints)} نقطة` : `${big(t.gapDmg)} ضرر (${num(t.gapPoints)} نقطة)`;
     return `«@${m.name}» الهدف: ${t.vs} — ناقص ${gap} · الجولة ${num(t.mine)}/${num(t.need)} · التكت الجاي ${t.tickAt ? alcHHMM(t.tickAt) : "—"} · ${alcLink()}`;
   };
-  const buffRows = d.buffNoHit.slice(0, 12).map((m) => `<div class="r"><span>${esc(m.name)} <span class="rar rare">باف</span>
+  const buffRows = buffArr.slice(0, 12).map((m) => `<div class="r"><span>${esc(m.name)} <span class="rar rare">باف</span>
       <i>فاضل ${alcHours(Math.max(0, (m.buffEnd - Date.now()) / 3600000))} · جاهز ${big(m.ready)} · ${esc(cName(m.country))}</i></span>
       <b><button class="btn-sec" data-rally="${esc(m.id)}" type="button">انسخ النداء</button></b></div>`).join("");
   const shareRows = d.battles.slice().sort((x, y) => y.share - x.share).map((r) => `<div class="r"><span>${r.vsH}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}<i>ضررنا ${big(r.battleMine)} من ${big(r.battleMine + r.battleTheirs)}${r.decided ? " · المعركة محسومة، الضرر اللي رايح فيها مش هيقلبها" : ""}</i></span><b>${num(Math.round(r.share * 100))}%<i>نصيبنا</i></b></div>`).join("");
@@ -2223,44 +2280,46 @@ function alcRender() {
         <div class="big" style="font-size:clamp(18px,5vw,24px)">${top.vsH}</div>
         <div class="hint" style="margin-top:8px">${top.weAttack ? "بنهجم" : "بندافع"} · ناقص ${num(top.gapPoints)} نقطة${top.gapDmg != null ? " ≈ " + big(top.gapDmg) + " ضرر" : " (لسه مفيش ضرر في الجولة دي)"} · معدلنا ${big(top.rateH)}/ساعة</div>
         <div class="kpis" style="margin-top:14px">
-          ${kpi("لاعبين محتاجين", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > d.mem.length ? `أكتر من الأعضاء المقروءين (${num(d.mem.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : "ضرر ناقص ÷ متوسط الجاهز + 20% احتياطي")}
-          ${kpi("متوسط الجاهز", avg > 0 ? big(avg) : "—", d.active.length ? `${num(d.active.length)} عضو بباف شغال` : "مفيش باف شغال — حسبت على كل الأعضاء")}
-          ${kpi("أعضاء مقروءين", num(d.mem.length), `${num(d.members.length)} دولة في الحلف`)}
+          ${kpi("لاعبين محتاجين", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > memArr.length ? `أكتر من الأعضاء المقروءين (${num(memArr.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : "ضرر ناقص ÷ متوسط الجاهز + 20% احتياطي")}
+          ${kpi("متوسط الجاهز", avg > 0 ? big(avg) : "—", activeArr.length ? `${num(activeArr.length)} عضو بباف شغال` : "مفيش باف شغال — حسبت على كل الأعضاء")}
+          ${kpi("أعضاء مقروءين", memList ? num(memArr.length) : "…", `${num(d.members.length)} دولة في الحلف`)}
         </div>
       </div>
-    </div>` : '<div class="hint">مفيش معارك شغالة فيها دولة من الحلف دلوقتي.</div>'}
+    </div>` : `<div class="hint">${d.battlesFailed ? "مقدرتش أقرا قايمة المعارك دلوقتي — دي قراءة فشلت، مش إن مفيش معارك. جرّب «اقرا الحلف» تاني." : "مفيش معارك شغالة فيها دولة من الحلف دلوقتي."}</div>`}
     ${(pinnedC.length ? `<div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">دول مثبّتة</span><span class="hint">${num(pinnedC.length)}</span></div>
       ${pinnedC.map((id) => {
         const live = d.battles.filter((r) => r.aC === id || r.dC === id);
         return `<div class="r"><span>${esc(cName(id))}<i>${live.length ? live.map((r) => `${r.vsH} (${num(r.mine)}/${num(r.need)})`).join(" · ") : "مفيش معركة شغالة فيها"}</i></span><b><button class="btn-sec" data-alcpin="country" data-id="${esc(id)}" type="button">شيل التثبيت</button></b></div>`;
       }).join("")}` : "")}
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك</span><span class="hint">${num(d.battles.length)} من ${num(d.totalLive)} معركة شغالة</span></div>
-    ${rows.map(battleLine).join("") || '<div class="hint">مفيش معارك.</div>'}
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">مين لسه معاه باف ومضربش</span><span class="hint">${num(d.buffNoHit.length)} من ${num(d.active.length)} بباف شغال</span></div>
-    ${buffRows || '<div class="hint">مفيش عضو بباف شغال مش ظاهر في آخر ضربات الجولة.</div>'}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك</span><span class="hint">${d.battlesFailed ? "القراءة فشلت" : `${num(d.battles.length)} من ${num(d.totalLive)} معركة شغالة`}</span></div>
+    ${rows.map(battleLine).join("") || `<div class="hint">${d.battlesFailed ? "مقدرتش أقرا المعارك — الأرقام فوق من قراءة فشلت مش من صفر معارك." : "مفيش معارك."}</div>`}
+    ${d.partialError ? `<div class="note" style="margin-top:10px;border-color:var(--bad)"><b>جزء ما اتقراش:</b> ${esc(d.partialError)} — باقي الكارت شغال بالأرقام اللي فوق.</div>` : ""}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">مين لسه معاه باف ومضربش</span><span class="hint">${memList ? `${num(buffArr.length)} من ${num(activeArr.length)} بباف شغال` : "بيقرا…"}</span></div>
+    ${memList ? (buffRows || '<div class="hint">مفيش عضو بباف شغال مش ظاهر في آخر ضربات الجولة.</div>') : '<div class="hint"><span class="loader"></span> بيقرا أعضاء الحلف…</div>'}
     <div class="note" style="margin-top:8px">الـAPI بيرجع آخر ٥ ضربات لكل جانب في الجولة بس، فالقايمة دي حد أدنى — ممكن يكون ضرب وبرّه الخمسة.</div>
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">ضرر الحلف رايح فين</span><span class="hint">نصيبنا من ضرر كل معركة</span></div>
     ${shareRows || '<div class="hint">مفيش معارك.</div>'}
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">بناء الخصم</span><span class="hint">${num((d.enemy || []).length)} معركة مقروءة</span></div>
-    ${(d.enemy || []).map((e) => e.players ? `<div class="r" style="align-items:flex-start"><span>${e.vs}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">بناء الخصم</span><span class="hint">${enemyArr.length} معركة مقروءة</span></div>
+    ${d.enemy == null ? '<div class="hint"><span class="loader"></span> بيقرا جير الخصم…</div>' : (enemyArr.length ? "" : '<div class="hint">مفيش معارك للحلف لسه.</div>')}
+    ${enemyArr.map((e) => e.players ? `<div class="r" style="align-items:flex-start"><span>${e.vs}
         <i>${num(e.players)} لاعب من جانبهم · <bdi dir="ltr">${num(e.armorLean)}</bdi> على armor و<bdi dir="ltr">${num(e.dodgeLean)}</bdi> على dodge${e.even ? ` و${num(e.even)} متساويين` : ""}</i>
         <i>متوسط armor ${num(e.armorAvg)} (${num(e.armorPct)}%) · متوسط dodge ${num(e.dodgeAvg)} (${num(e.dodgePct)}%)${e.weapon ? ` · أكتر سلاح ${esc(e.weapon)}` : ""}</i></span>
       <b><bdi dir="ltr">${num(e.armorLean)} / ${num(e.dodgeLean)}</bdi><i>armor / dodge</i></b></div>` : `<div class="r"><span>${e.vs}<i>مفيش لاعبين مرتّبين على جانبهم في الـAPI — مش هنخترع توزيع</i></span><b>—<i>&nbsp;</i></b></div>`).join("") || '<div class="hint">مفيش معارك للحلف لسه.</div>'}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الأهداف المؤلمة</span><span class="hint">نصيب كل واحد من ضرر اللاعبين المقروءين على جانبه</span></div>
-    ${(d.enemy || []).map((e) => (e.ranked && e.ranked.length) ? `<div class="r" style="align-items:flex-start"><span>${e.vs}
+    ${enemyArr.map((e) => (e.ranked && e.ranked.length) ? `<div class="r" style="align-items:flex-start"><span>${e.vs}
         <i>${e.ranked.map((p) => `${esc(p.name)} ${num(Math.round(p.share * 100))}%`).join(" · ")}</i>
         <i>لو وقفوا هم، بيروح من جانبهم ${num(Math.round(e.ranked.reduce((t, p) => t + p.share, 0) * 100))}% من ضرر اللاعبين المقروءين على جانبهم (${num(e.ranked.length)} من ${num(e.players)} لاعب رجّعهم السيرفر · ${big(e.ranked.reduce((t, p) => t + p.dmg, 0))} من ${big(e.sideTotal)})</i></span>
       <b><bdi dir="ltr">${num(Math.round(e.ranked[0].share * 100))}%</bdi><i>أكبر نصيب</i></b></div>` : "").join("")}
     <div class="note" style="margin-top:8px">الأهداف من <bdi dir="ltr">battleRanking.getRanking</bdi> لنفس جانب الخصم: نصيب اللاعب = ضرره ÷ مجموع ضرر اللاعبين اللي رجّعهم السيرفر على الجانب ده في المعركة — مش إجمالي ضرر الجانب اللي في المعركة نفسها، فالنسبة بتتقري كترتيب مش كحصة مطلقة. والترتيب ده بيقول مين بيحمل الضرر، مش مين قريب منك.</div>
     <div class="note" style="margin-top:8px">الجير هنا من <bdi dir="ltr">inventory.fetchCurrentEquipment</bdi> لأعلى ٢٥ لاعب بضرر على جانب الخصم (<bdi dir="ltr">battleRanking.getRanking</bdi>)، والـarmor مجموع قطع الصدر والبنطالون والـdodge من الجزمة برولاتها المنشورة. النسبة بحساب اللعبة نفسه x/(x+40) — وده مش معناها إنهم بياخدوا ضرر أقل: الـarmor والـdodge بيقللوا الصحة اللي الضربة بتستهلكها، يعني بيستحملوا ضربات أكتر. الأرقام دي قراءة، مش قاعدة مضادة مخترعة.</div>
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — الجولة قربت تتحسم" : "٣ موجات × ٨ ساعات"}</span></div>
-    ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
+    ${memList ? (waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>') : '<div class="hint"><span class="loader"></span> الموجات بتتحسب بعد ما الأعضاء تتقري…</div>'}
     <div class="note" style="margin-top:8px">الفواصل دي خطة لتوزيع الضربات جوه نافذة الباف (٨ ساعات) عشان الجانب التاني ميلاقيش فراغ يرد فيه — مش توقع لوقت حسم المعركة، ومفيش أي وقت متوقع في الكارت.</div>
     <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ${num(ALC_SOON_PCT * 100)}٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (gameConfig فيه maxRounds وpointsToWinRound وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
   if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "أقل ضرر" : "الأهمية"}`;
   body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
   body.querySelectorAll("[data-rally]").forEach((b) => b.addEventListener("click", async () => {
-    const m = d.mem.find((x) => String(x.id) === b.dataset.rally);
+    const m = memArr.find((x) => String(x.id) === b.dataset.rally);
     if (!m) return;
     const txt = rally(m, top);
     try { await navigator.clipboard.writeText(txt); b.textContent = "اتنسخ"; }
@@ -2302,7 +2361,7 @@ async function resolvePlayerId(q) {
     const all = Object.keys(countryMap || {});
     if (all.length > nameScopeIds().length) { await scanNameScope(all); m = matchNames(query, 8); }
   }
-  if (!m.count) return { none: true };
+  if (!m.count) return netRecent() ? { failed: true } : { none: true };
   if (m.count === 1) return { id: m.list[0].id };
   return { rows: m.list };
 }
@@ -2326,10 +2385,12 @@ async function loadRadar(q) {
   const hint = $("radarHint");
   if (!body || radar.busy) return;
   radar.busy = true;
+  if (!String(q || "").trim()) { body.innerHTML = '<div class="hint">اكتب اسم اللاعب أو الـ ID.</div>'; radar.busy = false; return; }
   body.innerHTML = '<div class="hint"><span class="loader"></span> بدور على اللاعب…</div>';
   if (hint) hint.textContent = "";
   try {
     const res = await resolvePlayerId(q);
+    if (res.failed) { body.innerHTML = '<div class="hint">مش قادر أوصل للسيرفر، فالقراءة ما تمتش — مش إن مفيش لاعب بالاسم ده. جرّب تاني.</div>'; return; }
     if (res.none) { body.innerHTML = '<div class="hint">مفيش لاعب بالاسم ده في اللي قدرت أقراه. جرّب حروف أكتر أو الـ ID.</div>'; return; }
     if (res.rows) {
       body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(res.rows.length)} لاعب — اختار واحد:</div>${pickRowsHtml(res.rows)}`;
@@ -2996,6 +3057,7 @@ async function findCountryId(q) {
   const list = (all && (all.items || all.countries || all)) || [];
   const hit = (Array.isArray(list) ? list : []).find((c) => String(c.name || "").toLowerCase() === query.toLowerCase())
     || (Array.isArray(list) ? list : []).find((c) => String(c.name || "").toLowerCase().includes(query.toLowerCase()));
+  if (!hit && (all == null || netRecent())) throw new Error("مش قادر أوصل للسيرفر، فالقراءة ما تمتش — مش إن مفيش دولة بالاسم ده. جرّب تاني.");
   if (!hit) throw new Error(`مفيش دولة اسمها "${query}" على سيرفر المطورين.`);
   return hit._id;
 }
