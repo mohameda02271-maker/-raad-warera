@@ -1929,7 +1929,8 @@ async function loadRadar(q) {
       return;
     }
     radar.id = res.id;
-    const cfg = await loadConfig();
+    const [cfg] = await Promise.all([loadConfig(), loadCountries()]);
+    if (!countryMap) await loadCountries();
     const [u, gear] = await Promise.all([
       trpc("user.getUserById", { userId: res.id }),
       tryTrpc("inventory.fetchCurrentEquipment", { userId: res.id }),
