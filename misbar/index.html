@@ -269,6 +269,14 @@ input,select{background:transparent;border:1px solid var(--line)}
 .cd{font-family:var(--num);font-size:12px;color:var(--ink);white-space:nowrap}
 .cd.stale{color:var(--bad)}
 </style>
+<style>
+details.more{margin-top:6px}
+details.more>summary{cursor:pointer;list-style:none;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:linear-gradient(180deg,var(--panel),#0a0d12);font-size:12.5px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:10px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary:after{content:"\25BE";color:var(--dim2)}
+details.more[open]>summary:after{content:"\25B4"}
+details.more .card{margin-top:10px}
+</style>
 </head>
 <body>
 <header class="app">
@@ -286,13 +294,14 @@ input,select{background:transparent;border:1px solid var(--line)}
 <nav class="tabs" id="tabsTop">
   <button data-tab="player" class="on" type="button">لاعبك</button>
   <button data-tab="intel" type="button">استخبارات</button>
-  <button data-tab="country" type="button">الدولة</button>
+  <button data-tab="country" type="button">الحلف</button>
   <button data-tab="battles" type="button">المعارك</button>
   <button data-tab="market" type="button">السوق</button>
   <button data-tab="sim" type="button">المحاكاة</button>
 </nav>
 
 <main>
+
   <div class="note" id="gateNotice" style="display:none;margin:12px 12px 0"></div>
   <section class="card" id="gateCard" style="display:none">
     <div class="card-title"><span class="t">مسبار · دخول</span><span class="hint" id="gateHint"></span></div>
@@ -310,7 +319,8 @@ input,select{background:transparent;border:1px solid var(--line)}
       </div>
       <div id="playerBody"><div class="hint">اكتب اسم اللاعب أو حط الـ ID، وكل رقم هنا جاي من الـ API مباشرة.</div></div>
     </div>
-      <div class="card">
+      <details class="more"><summary>تفاصيل أكتر · المراقبة، المعاملات، المصانع</summary>
+<div class="card">
       <div class="card-title"><span class="t">قائمة المراقبة</span><span class="hint" id="watchHint"></span>
         <button class="btn-sec" id="btnWatch" type="button">راقب اللاعب المحمّل</button></div>
       <div id="watchBody"><div class="hint">ضيف لاعبين تتابعهم، وأنا أسجل ضررهم اليومي كل مرة تفتح الصفحة.</div></div>
@@ -330,164 +340,21 @@ input,select{background:transparent;border:1px solid var(--line)}
       <div class="card-title"><span class="t">المصانع والإنتاج</span><span class="hint" id="coHint"></span></div>
       <div id="coBody"><div class="hint">بيقرا مصانع الحساب وإنتاجها من الـ API.</div></div>
     </div>
-  </section>
-
-  <section class="view" id="view-intel">
-    <div class="card">
-      <div class="card-title"><span class="t">استخبارات</span><span class="hint" id="intelPickHint"></span>
-        <button class="btn" id="btnIntelGo" type="button">اقرا</button></div>
-      <div class="row" style="margin-bottom:10px">
-        <div style="flex:0 0 120px"><label for="intelMode">الوضع</label>
-          <select id="intelMode"><option value="country">دولة</option><option value="battle">معركة</option></select></div>
-        <div style="flex:1 1 170px" id="intelCountryWrap"><label for="qIntel">اسم الدولة بالإنجليزي أو ID</label>
-          <input id="qIntel" placeholder="Egypt" autocomplete="off" spellcheck="false" /></div>
-        <div style="flex:1 1 170px;display:none" id="intelBattleWrap"><label for="intelBattle">المعارك الجارية</label>
-          <select id="intelBattle"></select></div>
-      </div>
-      <div id="intelBody"><div class="hint">اختار دولة أو معركة: الضرر الجاهز دلوقتي، وحداتهم، معاركهم، وأخطر الضاربين — والأرقام كلها من الـ API.</div></div>
-    </div>
-    <div class="card" id="radarCard">
-      <div class="card-title"><span class="t">رادار لاعب</span><span class="hint" id="radarHint"></span>
-        <button class="btn" id="btnRadar" type="button">رادار</button></div>
-      <div class="row" style="margin-bottom:10px">
-        <input id="qRadar" placeholder="اسم اللاعب أو الـ ID" autocomplete="off" spellcheck="false" />
-      </div>
-      <div id="radarBody"><div class="hint">آخر ضربة له، حالة باف الحبة، وقوته دلوقتي — كله من الـ API.</div></div>
-    </div>
-    <div class="card" id="econCard" style="display:none">
-      <div class="card-title"><span class="t">اقتصاد اللاعب</span><span class="hint" id="econHint"></span>
-        <button class="btn-sec" id="btnEconOpen" type="button">افتح ملفه</button>
-        <button class="btn-sec" id="btnEconClose" type="button">اقفل</button></div>
-      <div id="econBody"></div>
-    </div>
-  </section>
-
-  <section class="view" id="view-country">
-    <div class="card" id="allianceCard">
-      <div class="card-title"><span class="t">كارت الحلف</span><span class="hint" id="alcHint"></span>
-        <button class="btn-sec" id="btnAlcSort" type="button">أقل ضرر</button>
-        <button class="btn" id="btnAlliance" type="button">اقرا الحلف</button></div>
-      <div class="row" style="margin-bottom:10px">
-        <input id="qPinCountry" placeholder="ثبّت دولة (كود أو اسم، مثلاً SR)" autocomplete="off" spellcheck="false" />
-        <button class="btn-sec" id="btnPinCountry" type="button">ثبّت دولة</button>
-      </div>
-      <div id="alcBody"><div class="hint">هدف الساعة، أرخص معركة تتقلب، مين لسه معاه باف، ضرر الحلف رايح فين، وتوزيع الموجات — كله من الـAPI.</div></div>
-    </div>
-    <div class="card" id="muCard2">
-      <div class="card-title"><span class="t">وحدتي</span><span class="hint" id="mu2Hint"></span>
-        <button class="btn" id="btnMu2" type="button">اقرا الوحدة</button></div>
-      <div id="mu2Body"><div class="hint">ضرر كل عضو في وحدتك من عدّادات الوحدة نفسها، ونشط ولا واقف من آخر ظهور.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">غرفة الحرب</span><span class="hint" id="warHint"></span>
-        <button class="btn" id="btnWar" type="button">اسحب الدولة</button></div>
-      <div class="row" style="margin-bottom:10px">
-        <input id="qCountry" placeholder="اسم الدولة بالإنجليزي (Egypt) أو ID" autocomplete="off" spellcheck="false" />
-      </div>
-      <div id="warBody"><div class="hint">اكتب اسم الدولة واضغط اسحب الدولة: الضرر الجاهز دلوقتي، والباف والديبف، واللي غايب من أيام.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">جاهزية اللاعبين</span><span class="hint" id="readyHint"></span></div>
-      <div id="readyBody"><div class="hint">بتتحمّل مع الدولة.</div></div>
-    </div>
-      <div class="card">
-      <div class="card-title"><span class="t">دوري الوحدة</span><span class="hint" id="leagueHint"></span></div>
-      <div id="leagueBody"><div class="hint">بيقرا دوري الوحدات الأسبوعي من الـ API.</div></div>
-    </div>
-      <div class="card">
-      <div class="card-title"><span class="t">الحروب والمعاهدات</span><span class="hint" id="warsHint"></span></div>
-      <div id="warsBody"><div class="hint">بيقرا معارك الدولة ويجمعها على الحرب.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">أقوى وحدات الدولة</span><span class="hint" id="musHint"></span></div>
-      <div id="musBody"><div class="hint">بيرتب الوحدات بضرر الأسبوع من الـ API.</div></div>
-    </div>
-      <div class="card">
-      <div class="card-title"><span class="t">استخبارات الدولة</span><span class="hint" id="intelHint"></span></div>
-      <div id="intelBody"><div class="hint">بيتعبّى مع غرفة الحرب: السكان والثروة والاضطراب والأقاليم والحلفاء.</div></div>
-    </div>
-  </section>
-
-  <section class="view" id="view-battles">
-    <div class="card">
-      <div class="card-title"><span class="t">الجولة</span><span class="hint" id="roundHint"></span>
-        <button class="btn-sec" id="btnRoundCopy" type="button">انسخ الملخص</button>
-        <button class="btn" id="btnRound" type="button">اقرا الجولة</button></div>
-      <div id="roundBody"><div class="hint">بتقرا نشط معارك دولتك: النقط، والتكت الجاي، واللي ناقص للجولة.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">قلب الجولة</span><span class="hint" id="flipHint"></span></div>
-      <div id="flipBody"><div class="hint">بيتحسب مع الجولة: كام ضربة ناقصة على بيلدك الحالي.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">ورقة العدو</span><span class="hint" id="enemyHint"></span></div>
-      <div id="enemyBody"><div class="hint">بتتحمّل مع الجولة: الخصم بضرره وقيمة جيره وحالته.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">أعلى الضاربين والغنائم</span><span class="hint" id="topHint"></span></div>
-      <div id="topBody"><div class="hint">بتتحمّل مع الجولة: ترتيب الضرر والغنيمة اللي خدها كل مركز.</div></div>
-    </div>
-      <div class="card">
-      <div class="card-title"><span class="t">المعارك الجارية</span><span class="hint" id="liveHint"></span></div>
-      <div id="liveBody"><div class="hint">بيقرا كل المعارك الجارية على السيرفر ويرتبها بالضرر.</div></div>
-    </div>
-      <div class="card">
-      <div class="card-title"><span class="t">سقف الغنيمة</span><span class="hint" id="lootHint"></span></div>
-      <div id="lootBody"><div class="hint">بيقرا غنائم معاركك المنتهية ويطلع السقف والمتوسط لكل 1000 ضرر.</div></div>
-    </div>
-  </section>
-
-  <section class="view" id="view-market">
-    <div class="card">
-      <div class="card-title"><span class="t">أعلى ربح للمصنع</span><span class="hint" id="bestHint"></span>
-        <button class="btn" id="btnMarket" type="button">تحديث السوق</button></div>
-      <div id="bestBody"><div class="hint">بيقرا وصفات الإنتاج وأسعار السوق من الـ API.</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="t">أسعار ٣٠ يوم</span><span class="hint" id="marketHint"></span></div>
-      <div id="marketBody"><div class="hint">بيسحب آخر ٣٠ يوم تداول لكل سلعة.</div></div>
-    </div>
-  </section>
-
-  <section class="view" id="view-sim">
-    <div class="card" id="planCard">
-      <div class="card-title"><span class="t">خطة البيلد</span><span class="hint" id="planHint"></span>
-        <button class="btn" id="btnSim" type="button">محاكاة</button></div>
-      <div id="planBody"><div class="hint">حمّل لاعب من تاب لاعبك، واضغط محاكاة: الخطة تطلعلك بالنقط والأكل والذخيرة والضرر.</div></div>
-    </div>
-    <div class="card" id="simCard">
-      <div class="card-title"><span class="t">إعدادات المحاكاة</span><span class="hint" id="simHint"></span></div>
-      <div class="row" style="gap:10px">
-        <div style="flex:1 1 150px"><label for="cFood">الأكل</label><select id="cFood"></select></div>
-        <div style="flex:1 1 150px"><label for="cPill">نافذة الحبة</label>
-          <select id="cPill">
-            <option value="60">باف +60% (8 ساعات)</option>
-            <option value="0">بدون حبة (14 ساعة)</option>
-            <option value="-60">ديبف −60% (14 ساعة)</option>
-          </select></div>
-        <div style="flex:1 1 150px"><label for="cBattle">بونص المعركة %</label><input id="cBattle" type="number" min="0" max="100" step="1" value="0" /></div>
-      </div>
-      <div id="simBody" style="margin-top:12px"><div class="hint">أرقام المحاكاة بتتحسب من قيم الـ API: مهارات اللاعب، وسعر الأكل من السوق، وسعر النقطة من السيرفر.</div></div>
-    </div>
-    <div class="card" id="cmpCard">
-      <div class="card-title"><span class="t">حاسبة المقارنة</span><span class="hint" id="cmpHint"></span>
-        <button class="btn" id="btnCmp" type="button">قارن</button></div>
-      <div class="row" id="cmpPicks" style="margin-bottom:8px"></div>
-      <div class="hint" id="cmpWorn" style="margin-bottom:10px"></div>
-      <div id="cmpBody"><div class="hint">اختار قطعة في أي خانة وشوف الفرق في المهارات وفي الضربة قبل ما تشتري — بنفس معادلة الأداة، وبنفس إعدادات المحاكاة اللي فوق.</div></div>
-    </div>
-  </section>
+  </details>
+</section>
 </main>
+
 
 <nav class="bottom" id="tabsBottom">
   <button data-tab="player" class="on" type="button"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-7 2-7 4.5V21h14v-2.5C19 16 16 14 12 14z"/></svg><span>لاعبك</span></button>
   <button data-tab="intel" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>استخبارات</span></button>
-  <button data-tab="country" type="button"><svg viewBox="0 0 24 24"><path d="M6 3v18M6 4h11l-2.5 4L17 12H6"/></svg><span>الدولة</span></button>
+  <button data-tab="country" type="button"><svg viewBox="0 0 24 24"><path d="M6 3v18M6 4h11l-2.5 4L17 12H6"/></svg><span>الحلف</span></button>
   <button data-tab="battles" type="button"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg><span>المعارك</span></button>
   <button data-tab="market" type="button"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20V7"/></svg><span>السوق</span></button>
   <button data-tab="sim" type="button"><svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7z"/></svg><span>المحاكاة</span></button>
 </nav>
 
-<script src="app.js?v=20261214-2011"></script>
+<script>window.MULTIPAGE = true; window.PAGE = "player";</script>
+<script src="app.js?v=20261214-2102"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261214-2011";
+const BUILD = "20261214-2102";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -209,6 +209,9 @@ async function tryTrpc(proc, input) { try { return await trpc(proc, input); } ca
 
 /* ---------- format ------------------------------------------------------- */
 const $ = (id) => document.getElementById(id);
+/* every card is bound on its own page now, so a binding for a card that is not
+   on this page is a no-op instead of an error that would stop the script */
+const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* one short Arabic line for any failure - never a raw API body */
 function humanErr(e) {
@@ -559,9 +562,10 @@ function sugInput() {
 
 /* ---------- player ------------------------------------------------------- */
 async function loadPlayer(q) {
-  const body = $("playerBody");
+  /* on the split pages this card lives on player.html only, but every page
+     needs state.player filled, so a missing body renders into a detached node */
+  const body = $("playerBody") || document.createElement("div");
   const hint = $("playerHint");
-  if (!body) return;
   clearApiCache();
   body.innerHTML = '<div class="hint"><span class="loader"></span> بيدور على اللاعب…</div>';
   if (hint) hint.textContent = "";
@@ -1020,10 +1024,11 @@ function skillsCard(u) {
     const pct = Math.max(0, Math.min(100, (total / cap) * 100));
     return `<div class="r"><span>${esc(SKILL_LABELS[key] || key)}<i>ليفل ${num(o.level)} · ${parts.join(" · ")}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,var(--violet),#22d3ee)"></i></span></span><b><bdi dir="ltr">${num(total, 1)}</bdi></b></div>`;
   }).join("");
-  return `<div class="card">
+  return `<details class="more"><summary>المهارات بالتفصيل · كل مهارة وتفكيكها</summary>
+  <div class="card">
     <div class="card-title"><span class="t">المهارات</span><span class="hint">الرقم من ملف اللاعب</span></div>
     ${rows || '<div class="hint">مفيش مهارات في القراءة.</div>'}
-  </div>`;
+  </div></details>`;
 }
 /* one small line drawing per slot: the API publishes no per-item art, so a slot
    reads as a slot rather than as a word */
@@ -1685,10 +1690,10 @@ function loadIntel() {
   return loadIntelCountry(($("qIntel") && $("qIntel").value) || (state.player && state.player.country) || "");
 }
 
-if ($("btnIntelGo")) $("btnIntelGo").addEventListener("click", loadIntel);
-if ($("intelMode")) $("intelMode").addEventListener("change", (e) => intelSwitch(e.target.value));
-if ($("qIntel")) $("qIntel").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadIntel(); } });
-if ($("intelBattle")) $("intelBattle").addEventListener("change", () => { if (intel.mode === "battle") loadIntelBattle($("intelBattle").value); });
+if ($("btnIntelGo")) on("btnIntelGo", "click", loadIntel);
+if ($("intelMode")) on("intelMode", "change", (e) => intelSwitch(e.target.value));
+if ($("qIntel")) on("qIntel", "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadIntel(); } });
+if ($("intelBattle")) on("intelBattle", "change", () => { if (intel.mode === "battle") loadIntelBattle($("intelBattle").value); });
 
 /* ---------- جودة الجير + المفتاح + المعاملات ------------------------------
    الجودة الحقيقية للقطعة في `gameConfig.items[code].rarity` (common / uncommon /
@@ -1784,8 +1789,8 @@ async function loadTx() {
   }
 }
 
-if ($("btnTx")) $("btnTx").addEventListener("click", loadTx);
-if ($("btnKeySave")) $("btnKeySave").addEventListener("click", () => {
+if ($("btnTx")) on("btnTx", "click", loadTx);
+if ($("btnKeySave")) on("btnKeySave", "click", () => {
   const v = String(($("qKey") && $("qKey").value) || "").trim();
   if (!v) return;
   setApiKey(v);
@@ -1793,7 +1798,7 @@ if ($("btnKeySave")) $("btnKeySave").addEventListener("click", () => {
   if ($("txHint")) $("txHint").textContent = "المفتاح اتحفظ على الجهاز";
   loadTx();
 });
-if ($("btnKeyClear")) $("btnKeyClear").addEventListener("click", () => {
+if ($("btnKeyClear")) on("btnKeyClear", "click", () => {
   setApiKey("");
   if ($("txHint")) $("txHint").textContent = "المفتاح اتمسح";
   const body = $("txBody");
@@ -1882,7 +1887,7 @@ async function loadPlayerEconomy(id, name) {
   } finally { econP.busy = false; }
 }
 
-if ($("btnEconOpen")) $("btnEconOpen").addEventListener("click", () => {
+if ($("btnEconOpen")) on("btnEconOpen", "click", () => {
   if (!econP.id) {
     const c = $("econCard"), b = $("econBody");
     if (c) c.style.display = "";
@@ -1894,11 +1899,11 @@ if ($("btnEconOpen")) $("btnEconOpen").addEventListener("click", () => {
   go("player");
   loadPlayer(id);
 });
-if ($("btnEconClose")) $("btnEconClose").addEventListener("click", () => {
+if ($("btnEconClose")) on("btnEconClose", "click", () => {
   const card = $("econCard");
   if (card) card.style.display = "none";
 });
-if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
+if ($("intelBody")) on("intelBody", "click", (e) => {
   const el = e.target.closest("[data-econ]");
   if (!el) return;
   loadPlayerEconomy(el.dataset.econ, el.dataset.econName || "");
@@ -2005,7 +2010,7 @@ function alcPinToggle(kind, id) {
   p[kind] = list; alcPinsSave(p);
   if (alc.data) alcRender();
 }
-const alcLink = () => location.origin + location.pathname;
+const alcLink = () => location.origin + (window.MULTIPAGE ? location.pathname.replace(/[^/]*$/, "") : location.pathname);
 /* one battle name, built from the API's own attacker/defender fields, attacker
    first, and rendered inside a fixed rtl run so the order cannot flip between
    the hero, the rows, the pinned list and the rally text */
@@ -2666,6 +2671,14 @@ async function gate(who) {
 const TABS = ["player", "intel", "country", "battles", "market", "sim"];
 function go(tab) {
   if (!TABS.includes(tab)) tab = "player";
+  /* one page per job: switching areas is a navigation, not a view swap */
+  if (window.MULTIPAGE) {
+    if (tab === window.PAGE) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    const u = new URL(location.href);
+    const q = u.searchParams.get("player");
+    location.href = tab + ".html" + (q ? "?player=" + encodeURIComponent(q) : "");
+    return;
+  }
   if (tab !== "battles" && typeof tickTimer !== "undefined" && tickTimer) { clearInterval(tickTimer); tickTimer = null; }
   document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("on", s.id === "view-" + tab));
   document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
@@ -2682,6 +2695,7 @@ function autoLoad(tab) {
   if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
   if (!state.player) return;
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); loadLootCeiling(); }
+  if (tab === "country" && typeof loadAllianceCard === "function") loadAllianceCard();
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); fillCompare(); }
   if (tab === "intel" && typeof loadIntel === "function") {
@@ -2692,10 +2706,10 @@ function autoLoad(tab) {
   }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
-$("btnLoad").addEventListener("click", () => { sugHide(); loadPlayer($("q").value); });
-$("q").addEventListener("input", sugInput);
-$("q").addEventListener("focus", () => { if (String($("q").value || "").trim().length >= SUG_MIN) sugInput(); });
-$("q").addEventListener("keydown", (e) => {
+on("btnLoad", "click", () => { sugHide(); loadPlayer($("q").value); });
+on("q", "input", sugInput);
+on("q", "focus", () => { if (String($("q").value || "").trim().length >= SUG_MIN) sugInput(); });
+on("q", "keydown", (e) => {
   if (e.key === "Escape") { sugHide(); return; }
   if (e.key === "Enter") { e.preventDefault(); sugHide(); loadPlayer($("q").value); }
 });
@@ -2709,12 +2723,19 @@ document.addEventListener("click", (e) => { if (!(e.target && e.target.closest &
   const open = await gate(who);
   if (!open) return;
   const tab = p.get("tab");
-  if (tab) go(tab);
-  if (who) { $("q").value = who; loadPlayer(who); }
+  if (tab && !window.MULTIPAGE) go(tab);
+  if (who) {
+    const qEl = $("q");
+    if (qEl) qEl.value = who;
+    /* the page's own card waits for the player, otherwise it renders "load a
+       player first" a beat before the player arrives */
+    const p2 = loadPlayer(who);
+    if (p2 && p2.then) p2.then(() => { if (window.MULTIPAGE) autoLoad(window.PAGE); }).catch(() => {});
+  }
   loadNameIndex();
   setTimeout(warmNameIndex, 1500);
-  const cur = document.querySelector("section.view.on");
-  if (cur && cur.id === "view-market") autoLoad("market");
+  if (window.MULTIPAGE && !who) autoLoad(window.PAGE);
+  else { const cur = document.querySelector("section.view.on"); if (cur && cur.id === "view-market") autoLoad("market"); }
 })();
 
 /* ---------- sim engine: config, skills, window, food, allocator ---------- */
@@ -3099,10 +3120,10 @@ async function runSim() {
   }
 }
 
-$("btnSim").addEventListener("click", () => { clearApiCache("itemTrading"); runSim(); });
-$("cFood").addEventListener("change", () => { sim.food = $("cFood").value; if (state.player) runSim(); });
-$("cPill").addEventListener("change", () => { sim.pill = Number($("cPill").value); if (state.player) runSim(); });
-$("cBattle").addEventListener("change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
+on("btnSim", "click", () => { clearApiCache("itemTrading"); runSim(); });
+on("cFood", "change", () => { sim.food = $("cFood").value; if (state.player) runSim(); });
+on("cPill", "change", () => { sim.pill = Number($("cPill").value); if (state.player) runSim(); });
+on("cBattle", "change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
 
 /* ---------- الدولة: war room --------------------------------------------- */
 const war = { rows: [], country: null, busy: false };
@@ -3231,8 +3252,8 @@ function renderWar() {
   }
 }
 
-$("btnWar").addEventListener("click", loadWar);
-$("qCountry").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadWar(); } });
+on("btnWar", "click", loadWar);
+on("qCountry", "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadWar(); } });
 
 /* ---------- المعارك: round, enemy sheet, top hitters --------------------- */
 const bt = { battle: null, round: null, busy: false };
@@ -3443,12 +3464,12 @@ async function loadTopHitters(cfg, b, side) {
   }
 }
 
-$("btnCmp").addEventListener("click", () => { runCompare(); });
+on("btnCmp", "click", () => { runCompare(); });
 /* share the tool, not his profile: the link carries no player id, so whoever
    opens it is asked for their own and sees their own numbers */
-if ($("btnMu2")) $("btnMu2").addEventListener("click", () => { loadMu2(true); });
-if ($("btnAlliance")) $("btnAlliance").addEventListener("click", () => { loadAllianceCard(true); });
-if ($("btnPinCountry")) $("btnPinCountry").addEventListener("click", async () => {
+if ($("btnMu2")) on("btnMu2", "click", () => { loadMu2(true); });
+if ($("btnAlliance")) on("btnAlliance", "click", () => { loadAllianceCard(true); });
+if ($("btnPinCountry")) on("btnPinCountry", "click", async () => {
   const q = String(($("qPinCountry") || {}).value || "").trim();
   if (!q) return;
   await loadCountries();
@@ -3465,14 +3486,15 @@ if ($("btnPinCountry")) $("btnPinCountry").addEventListener("click", async () =>
   $("qPinCountry").value = "";
   await loadAllianceCard(true);
 });
-if ($("btnAlcSort")) $("btnAlcSort").addEventListener("click", () => {
+if ($("btnAlcSort")) on("btnAlcSort", "click", () => {
   alc.sort = alc.sort === "cheap" ? "importance" : "cheap";
   $("btnAlcSort").textContent = alc.sort === "cheap" ? "الأهمية" : "أقل ضرر";
   alcRender();
 });
-if ($("btnShare")) $("btnShare").addEventListener("click", async () => {
+if ($("btnShare")) on("btnShare", "click", async () => {
   const btn = $("btnShare");
-  const link = location.origin + location.pathname;
+  /* on the split pages the tool is the folder, not the current file */
+  const link = location.origin + (window.MULTIPAGE ? location.pathname.replace(/[^/]*$/, "") : location.pathname);
   const done = () => { if (btn) { btn.textContent = "اتنسخ"; setTimeout(() => { btn.textContent = "شارك"; }, 2200); } };
   try { await navigator.clipboard.writeText(link); done(); }
   catch (_) {
@@ -3484,10 +3506,10 @@ if ($("btnShare")) $("btnShare").addEventListener("click", async () => {
     if (btn) btn.textContent = "اللينك تحت";
   }
 });
-if ($("btnRadar")) $("btnRadar").addEventListener("click", () => loadRadar($("qRadar").value));
-if ($("qRadar")) $("qRadar").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRadar($("qRadar").value); } });
-$("btnRound").addEventListener("click", () => { clearApiCache(); loadRound(); });
-if ($("btnRoundCopy")) $("btnRoundCopy").addEventListener("click", async () => {
+if ($("btnRadar")) on("btnRadar", "click", () => loadRadar($("qRadar").value));
+if ($("qRadar")) on("qRadar", "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRadar($("qRadar").value); } });
+on("btnRound", "click", () => { clearApiCache(); loadRound(); });
+if ($("btnRoundCopy")) on("btnRoundCopy", "click", async () => {
   const txt = roundSummary();
   const btn = $("btnRoundCopy");
   if (!txt) { if (btn) btn.textContent = "اقرا الجولة الأول"; return; }
@@ -3504,7 +3526,7 @@ if ($("btnRoundCopy")) $("btnRoundCopy").addEventListener("click", async () => {
     if (btn) btn.textContent = "اتعرض تحت";
   }
 });
-$("btnWatch").addEventListener("click", () => {
+on("btnWatch", "click", () => {
   const p = state.player;
   if (!p) return;
   const list = watchList().filter((w) => String(w.id) !== String(p._id));
@@ -3512,4 +3534,4 @@ $("btnWatch").addEventListener("click", () => {
   saveWatch(list);
   loadWatch();
 });
-$("btnMarket").addEventListener("click", () => { clearApiCache("itemTrading"); econ.at = 0; econ.hist = {}; loadMarket(); loadBest(); });
+on("btnMarket", "click", () => { clearApiCache("itemTrading"); econ.at = 0; econ.hist = {}; loadMarket(); loadBest(); });
