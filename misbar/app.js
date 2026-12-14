@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261214-2102";
+const BUILD = "20261214-2127";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
