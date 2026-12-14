@@ -1944,8 +1944,8 @@ async function loadAllianceCard(force) {
       const elapsedH = Math.max(0.05, (Date.now() - Date.parse(b.createdAt || Date.now())) / 3600000);
       const battleMine = Number((b[side] && b[side].damages) || 0);
       const battleTheirs = Number((b[other] && b[other].damages) || 0);
+      /* a measured rate over the battle so far — a fact, not a forecast */
       const rateH = battleMine / elapsedH;
-      const hours = gapDmg != null && rateH > 0 ? gapDmg / rateH : null;
       const share = battleMine + battleTheirs > 0 ? battleMine / (battleMine + battleTheirs) : 0;
       const oppCountry = weAttack ? dC : aC;
       const opp = countryMap && countryMap[oppCountry];
@@ -1967,9 +1967,9 @@ async function loadAllianceCard(force) {
       else reasons.push("الخصم مش في حلف");
       rows.push({
         id: b._id, vs: vsText(aC, dC), vsH: vsHtml(aC, dC), weAttack, aC, dC, oppCountry, allianceBattle,
-        mine, theirs, need, gapPoints, gapDmg, perPoint, hours, rateH, share, battleMine, battleTheirs,
-        decided: need > 0 && (mine >= need || theirs >= need), score, reasons,
+        mine, theirs, need, gapPoints, gapDmg, perPoint, rateH, share, battleMine, battleTheirs, elapsedH,
         tickAt: r.nextTickAt ? Date.parse(r.nextTickAt) : 0,
+        decided: need > 0 && (mine >= need || theirs >= need), score, reasons,
       });
     });
     /* opponent alliance names, so the reason can name the enemy alliance */
@@ -2018,17 +2018,20 @@ function alcRender() {
   const pinnedC = alcPins().countries || [];
   /* pinned stays on top; a battle about to flip rises on its own — alliance
      battles only, which is the rule he settled */
-  const imminent = (r) => Boolean(r.allianceBattle && r.hours != null && r.hours * 60 <= 30);
+  /* how close a round is to decision is published as points; there is no round
+     clock in the API, so the flag rests on 90% of the points needed */
+  const imminent = (r) => Boolean(r.allianceBattle && r.need > 0 && Math.max(r.mine, r.theirs) >= r.need * 0.9 && !r.decided);
   const isPinned = (r) => pinnedB.indexOf(r.id) >= 0 || pinnedC.indexOf(r.oppCountry) >= 0 || pinnedC.indexOf(r.aC) >= 0 || pinnedC.indexOf(r.dC) >= 0;
   const rows = d.battles.slice().sort((x, y) => {
     const px = isPinned(x) ? 1 : 0, py = isPinned(y) ? 1 : 0;
     if (px !== py) return py - px;
     const ix = imminent(x) ? 1 : 0, iy = imminent(y) ? 1 : 0;
     if (ix !== iy) return iy - ix;
-    if (alc.sort === "cheap") return (x.hours == null ? 1e9 : x.hours) - (y.hours == null ? 1e9 : y.hours);
+    if (alc.sort === "cheap") return (x.gapDmg == null ? 1e18 : x.gapDmg) - (y.gapDmg == null ? 1e18 : y.gapDmg);
     return y.score - x.score;
   });
-  const top = rows[0];
+  /* the hero is the importance leader; the imminent flag reorders the list below it */
+  const top = d.battles.slice().sort((x, y) => y.score - x.score)[0] || rows[0];
   const avg = d.active.length ? d.active.reduce((t, m) => t + m.ready, 0) / d.active.length : (d.mem.length ? d.mem.reduce((t, m) => t + m.ready, 0) / d.mem.length : 0);
   const needPlayers = top && top.gapDmg != null && avg > 0 ? Math.max(1, Math.ceil((top.gapDmg / avg) * 1.2)) : null;
   const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
@@ -2040,7 +2043,7 @@ function alcRender() {
     return `<div class="r" style="align-items:flex-start">
       <span>${r.vsH} ${pinB || pinC ? '<span class="rar rare">مثبّت</span>' : ""}${soon ? ' <span class="rar legendary">على وش الحسم</span>' : ""}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}
         <i>${r.weAttack ? "بنهجم" : "بندافع"} · الجولة ${num(r.mine)}/${num(r.need)} مقابل ${num(r.theirs)} · ناقص ${num(r.gapPoints)} نقطة ≈ ${gapTxt}</i>
-        <i>${alcHours(r.hours)} للقلب بمعدل ${big(r.rateH)}/ساعة · نصيبنا ${num(Math.round(r.share * 100))}% · وزن ${num(r.score)}</i>
+        <i>معدلنا ${big(r.rateH)}/ساعة من ${alcHours(r.elapsedH)} بداية · ${r.tickAt ? "التكت الجاي " + alcHHMM(r.tickAt) : "التكت الجاي مش منشور"} · نصيبنا ${num(Math.round(r.share * 100))}% · وزن ${num(r.score)}</i>
         <i>${r.reasons.join(" · ")}</i>
         <span class="row" style="margin-top:6px">
           <button class="btn-sec" data-alcpin="battle" data-id="${esc(r.id)}" type="button">${pinB ? "شيل التثبيت" : "ثبّت المعركة"}</button>
@@ -2052,7 +2055,8 @@ function alcRender() {
   };
   /* waves: 3 x 8h, or 2 when the battle has to be decided inside one window */
   const pool = (d.active.length ? d.active : d.mem).slice();
-  const fast = top && top.hours != null && top.hours <= 8;
+  /* a round that is already near decision gets two waves, the second as the strike */
+  const fast = Boolean(top && top.need > 0 && Math.max(top.mine, top.theirs) >= top.need * 0.9);
   const waves = [];
   if (pool.length) {
     const asc = pool.slice().sort((x, y) => x.ready - y.ready);
@@ -2076,7 +2080,7 @@ function alcRender() {
     const t = target || top;
     if (!t) return "";
     const gap = t.gapDmg == null ? `${num(t.gapPoints)} نقطة` : `${big(t.gapDmg)} ضرر (${num(t.gapPoints)} نقطة)`;
-    return `«@${m.name}» الهدف: ${t.vs} — ناقص ${gap} · التكت الجاي ${t.tickAt ? alcHHMM(t.tickAt) : "—"} · ${alcLink()}`;
+    return `«@${m.name}» الهدف: ${t.vs} — ناقص ${gap} · الجولة ${num(t.mine)}/${num(t.need)} · التكت الجاي ${t.tickAt ? alcHHMM(t.tickAt) : "—"} · ${alcLink()}`;
   };
   const buffRows = d.buffNoHit.slice(0, 12).map((m) => `<div class="r"><span>${esc(m.name)} <span class="rar rare">باف</span>
       <i>فاضل ${alcHours(Math.max(0, (m.buffEnd - Date.now()) / 3600000))} · جاهز ${big(m.ready)} · ${esc(cName(m.country))}</i></span>
@@ -2085,9 +2089,9 @@ function alcRender() {
   body.innerHTML = `
     ${top ? `<div class="hero" style="padding:0">
       <div>
-        <div class="cap">هدف الساعة ${alc.sort === "cheap" ? "· الترتيب بالأرخص" : "· الترتيب بالأهمية"}</div>
+        <div class="cap">هدف الساعة ${alc.sort === "cheap" ? "· الترتيب بأقل ضرر ناقص" : "· الترتيب بالأهمية"}</div>
         <div class="big" style="font-size:clamp(18px,5vw,24px)">${top.vsH}</div>
-        <div class="hint" style="margin-top:8px">${top.weAttack ? "بنهجم" : "بندافع"} · ناقص ${num(top.gapPoints)} نقطة${top.gapDmg != null ? " ≈ " + big(top.gapDmg) + " ضرر" : " (لسه مفيش ضرر في الجولة دي)"} · ${alcHours(top.hours)} للقلب</div>
+        <div class="hint" style="margin-top:8px">${top.weAttack ? "بنهجم" : "بندافع"} · ناقص ${num(top.gapPoints)} نقطة${top.gapDmg != null ? " ≈ " + big(top.gapDmg) + " ضرر" : " (لسه مفيش ضرر في الجولة دي)"} · معدلنا ${big(top.rateH)}/ساعة</div>
         <div class="kpis" style="margin-top:14px">
           ${kpi("لاعبين محتاجين", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > d.mem.length ? `أكتر من الأعضاء المقروءين (${num(d.mem.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : "ضرر ناقص ÷ متوسط الجاهز + 20% احتياطي")}
           ${kpi("متوسط الجاهز", avg > 0 ? big(avg) : "—", d.active.length ? `${num(d.active.length)} عضو بباف شغال` : "مفيش باف شغال — حسبت على كل الأعضاء")}
@@ -2098,7 +2102,7 @@ function alcRender() {
     ${(pinnedC.length ? `<div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">دول مثبّتة</span><span class="hint">${num(pinnedC.length)}</span></div>
       ${pinnedC.map((id) => {
         const live = d.battles.filter((r) => r.aC === id || r.dC === id);
-        return `<div class="r"><span>${esc(cName(id))}<i>${live.length ? live.map((r) => `${r.vsH} (${alcHours(r.hours)})`).join(" · ") : "مفيش معركة شغالة فيها"}</i></span><b><button class="btn-sec" data-alcpin="country" data-id="${esc(id)}" type="button">شيل التثبيت</button></b></div>`;
+        return `<div class="r"><span>${esc(cName(id))}<i>${live.length ? live.map((r) => `${r.vsH} (${num(r.mine)}/${num(r.need)})`).join(" · ") : "مفيش معركة شغالة فيها"}</i></span><b><button class="btn-sec" data-alcpin="country" data-id="${esc(id)}" type="button">شيل التثبيت</button></b></div>`;
       }).join("")}` : "")}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك</span><span class="hint">${num(d.battles.length)} من ${num(d.totalLive)} معركة شغالة</span></div>
     ${rows.map(battleLine).join("") || '<div class="hint">مفيش معارك.</div>'}
@@ -2107,10 +2111,10 @@ function alcRender() {
     <div class="note" style="margin-top:8px">الـAPI بيرجع آخر ٥ ضربات لكل جانب في الجولة بس، فالقايمة دي حد أدنى — ممكن يكون ضرب وبرّه الخمسة.</div>
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">ضرر الحلف رايح فين</span><span class="hint">نصيبنا من ضرر كل معركة</span></div>
     ${shareRows || '<div class="hint">مفيش معارك.</div>'}
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — المعركة محتاجة قرار سريع" : "٣ موجات × ٨ ساعات"}</span></div>
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — الجولة قربت تتحسم" : "٣ موجات × ٨ ساعات"}</span></div>
     ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
-    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة بتاعة الحلف فاضل لها ٣٠ دقيقة أو أقل على القلب وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره.</div>`;
-  if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "الأرخص" : "الأهمية"}`;
+    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ٩٠٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (gameConfig فيه maxRounds وpointsToWinRound وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
+  if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "أقل ضرر" : "الأهمية"}`;
   body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
   body.querySelectorAll("[data-rally]").forEach((b) => b.addEventListener("click", async () => {
     const m = d.mem.find((x) => String(x.id) === b.dataset.rally);
@@ -3155,7 +3159,7 @@ if ($("btnPinCountry")) $("btnPinCountry").addEventListener("click", async () =>
 });
 if ($("btnAlcSort")) $("btnAlcSort").addEventListener("click", () => {
   alc.sort = alc.sort === "cheap" ? "importance" : "cheap";
-  $("btnAlcSort").textContent = alc.sort === "cheap" ? "الأهمية" : "الأرخص";
+  $("btnAlcSort").textContent = alc.sort === "cheap" ? "الأهمية" : "أقل ضرر";
   alcRender();
 });
 if ($("btnShare")) $("btnShare").addEventListener("click", async () => {
