@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261214-2127";
+const BUILD = "20261214-2136";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -2062,12 +2062,31 @@ function alxMatch(q) {
 }
 
 const ALX_CAP = 400;
-/* a fill bar that reads at a glance: red when it is nearly empty, gold in the
-   middle, green when full. The numbers stay written next to it. */
-const alxBar = (cur, max) => {
+/* the readiness pill: a dark rounded track, the fill inside it, the icon and the
+   now/max number riding on the fill side. White numbers with a soft shadow stay
+   readable when the fill is short and the number sits on the empty track. */
+const ALX_STAT_ICON = {
+  people: '<svg viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M2.5 20c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5"/><path d="M16 5.2A3.3 3.3 0 0 1 16 11"/><path d="M18 14.6c2 .7 3.5 2.2 3.5 4.4"/></svg>',
+  buff: '<svg viewBox="0 0 24 24"><path d="M12 3v18M5 10l7-7 7 7"/></svg>',
+  debuff: '<svg viewBox="0 0 24 24"><path d="M12 21V3M5 14l7 7 7-7"/></svg>',
+  damage: '<svg viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
+};
+const alxStat = (kind, value, label) => `<div class="rstat ${kind}">
+    <span class="ico">${ALX_STAT_ICON[kind]}</span>
+    <b>${value}</b>
+    <small>${label}</small>
+  </div>`;
+const ALX_ICON = {
+  health: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20z"/></svg>',
+  hunger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 10v11M16.5 3c1.3 1.6 2 3.7 2 6s-.7 3.4-2 3.4V21"/></svg>',
+};
+const alxBar = (kind, cur, max, small) => {
   const pct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
-  const col = pct <= 25 ? "var(--bad)" : pct <= 60 ? "var(--gold)" : "var(--ok)";
-  return `<span class="hbar"><i style="width:${pct.toFixed(1)}%;background:${col}"></i></span>`;
+  const label = `${num(cur)} / ${num(max)}`;
+  return `<div class="rbar ${kind}${small ? " sm" : ""}">
+    <span class="fill" style="width:${pct.toFixed(1)}%"></span>
+    <span class="in"><span class="ico">${ALX_ICON[kind]}</span><bdi dir="ltr">${label}</bdi></span>
+  </div>`;
 };
 async function loadAllianceRollup(a) {
   const body = $("alxBody");
@@ -2115,24 +2134,28 @@ async function loadAllianceRollup(a) {
       return '<span class="badge">بدون</span> مفيش نافذة مسجلة';
     };
     body.innerHTML = `
-      <div class="kpis">
-        ${alxKpi("أعضاء مقروءين", num(rows.length), `${num(countries.length)} دولة${total > rows.length ? ` · ${num(total)} لاعب في القايمة، قريت ${num(rows.length)}` : ""}`)}
-        ${alxKpi("عليهم باف", num(buffCount), "buffs.buffEndAt لسه مفتوح")}
-        ${alxKpi("عليهم ديبف", num(debuffCount), "buffs.debuffEndAt لسه مفتوح")}
-        ${alxKpi("إجمالي الضرر", big(sumDmg), "rankings.userDamages لكل عضو")}
-        <div class="kpi"><small>إجمالي الصحة</small><b><bdi dir="ltr">${big(sumHp)} / ${big(sumHpMax)}</bdi></b>${alxBar(sumHp, sumHpMax)}<div class="sub">skills.health · دلوقتي / الأقصى</div></div>
-        <div class="kpi"><small>إجمالي الجوع</small><b><bdi dir="ltr">${num(sumHg)} / ${num(sumHgMax)}</bdi></b>${alxBar(sumHg, sumHgMax)}<div class="sub">skills.hunger · دلوقتي / الأقصى</div></div>
+      <div class="rstats">
+        ${alxStat("people", num(rows.length), `الأعضاء المقروءين · ${num(countries.length)} دولة`)}
+        ${alxStat("buff", num(buffCount), "عليهم باف شغال")}
+        ${alxStat("debuff", num(debuffCount), "عليهم ديبف")}
+        ${alxStat("damage", big(sumDmg), "إجمالي الضرر")}
+      </div>
+      <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الجاهزية للقتال</span><span class="hint">مجموع على ${num(rows.length)} عضو مقروء</span></div>
+      <div class="rbarwrap">
+        ${alxBar("health", sumHp, sumHpMax)}
+        ${alxBar("hunger", sumHg, sumHgMax)}
       </div>
       <div class="rows" style="margin-top:12px">
         ${rows.map((r) => `<div class="r stack">
           <span>${esc(r.name)} <i>${esc(cName(r.country))}</i>
-            ${r.hpKnown ? `<i>صحة <bdi dir="ltr">${num(r.hp)} / ${num(r.hpMax)}</bdi></i>${alxBar(r.hp, r.hpMax)}` : '<i>صحة مش منشورة</i>'}
-            ${r.hgKnown ? `<i>جوع <bdi dir="ltr">${num(r.hg)} / ${num(r.hgMax)}</bdi></i>${alxBar(r.hg, r.hgMax)}` : '<i>جوع مش منشور</i>'}
+            ${r.hpKnown ? alxBar("health", r.hp, r.hpMax, true) : '<i>صحة مش منشورة</i>'}
+            ${r.hgKnown ? alxBar("hunger", r.hg, r.hgMax, true) : '<i>جوع مش منشور</i>'}
           </span>
           <b>${big(r.dmg)}<i>ضرر · ${pillCell(r)}</i></b>
         </div>`).join("") || '<div class="hint">مفيش لاعبين مقروءين للحلف ده.</div>'}
       </div>
-      <div class="note" style="margin-top:12px"><b>من فين الأرقام:</b> الضرر من <bdi dir="ltr">rankings.userDamages.value</bdi> لكل عضو، والصحة والجوع من <bdi dir="ltr">skills.health / skills.hunger</bdi>، ونافذة الحبة من <bdi dir="ltr">buffs.buffEndAt / buffs.debuffEndAt</bdi> — الوقت الفاضل طرح مباشر لوقت النهاية من دلوقتي، مش تقدير.${missDoc ? ` ملفات ${num(missDoc)} لاعب ما اتقراتش في القراءة دي.` : ""}${total > rows.length ? ` الحلف فيه ${num(total)} لاعب وقريت أول ${num(rows.length)}.` : ""}</div>`;
+      <details class="more" style="margin-top:12px"><summary>مصدر الأرقام</summary>
+      <div class="note" style="margin-top:10px"><b>من فين الأرقام:</b> الضرر من <bdi dir="ltr">rankings.userDamages.value</bdi> لكل عضو، والصحة والجوع من <bdi dir="ltr">skills.health / skills.hunger</bdi>، ونافذة الحبة من <bdi dir="ltr">buffs.buffEndAt / buffs.debuffEndAt</bdi> — الوقت الفاضل طرح مباشر لوقت النهاية من دلوقتي، مش تقدير.${missDoc ? ` ملفات ${num(missDoc)} لاعب ما اتقراتش في القراءة دي.` : ""}${total > rows.length ? ` الحلف فيه ${num(total)} لاعب وقريت أول ${num(rows.length)}.` : ""}</div></details>`;
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { alx.busy = false; }
