@@ -22,7 +22,7 @@ const VOID_PROCS = new Set([
 ]);
 const rl = { limit: 100, windowSec: 60, remaining: 100, resetAt: 0, holdUntil: 0, winStart: Date.now(), winCount: 0 };
 const BATCH_WAIT_MS = 14;
-const MAX_BATCH = 20;
+const MAX_BATCH = 50;   /* the server rejects a batch over 50 ("Batch size too large (max 50)") */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* Per-procedure response cache, kept above the client the way the SDK's own
@@ -265,6 +265,176 @@ function hitModel(u, battlePct) {
   return { ap, prc, crit, critD, landed, battle, perHit };
 }
 
+/* ---------- finding a player by part of the name --------------------------
+   search.searchUsers matches from the start of the raw username only: on the
+   live Dev server "ayyubi" answers nothing while "_Ayyubi_" answers him, and
+   search.searchAnything behaves the same (wildcards too). So when the server
+   search comes back empty we match inside the player lists the API does
+   publish: user.getUsersByCountry gives the ids of a country's players
+   (limit max 100, paginated by nextCursor) and user.getUserLite gives the name.
+   The scan is bounded and cached, never per keystroke:
+   - the alliance + the viewer's own country first (a handful of requests),
+     warmed in the background once the page is open;
+   - the whole server only when that misses, capped at NAME_INDEX_CAP names;
+   - the result lives in localStorage for six hours, so the second search of a
+     session is instant, and the page says how many names it actually read. */
+const NAME_INDEX_KEY = "misbar.nameIndex.v1";
+const NAME_INDEX_TTL = 6 * 3600 * 1000;
+const NAME_INDEX_CAP = 2500;
+let nameIndex = new Map();      /* id -> {u: username, l: level, c: countryId} */
+let nameScanned = new Set();    /* country ids whose player list is already read */
+let nameIndexAt = 0;
+let nameBusy = null;
+
+function loadNameIndex() {
+  try {
+    const raw = localStorage.getItem(NAME_INDEX_KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (!o || !o.at || Date.now() - o.at > NAME_INDEX_TTL) return;
+    nameIndex = new Map(o.entries || []);
+    nameScanned = new Set(o.scanned || []);
+    nameIndexAt = o.at;
+  } catch (_) {}
+}
+function saveNameIndex() {
+  try {
+    const entries = [...nameIndex].slice(0, NAME_INDEX_CAP);
+    localStorage.setItem(NAME_INDEX_KEY, JSON.stringify({ at: nameIndexAt || Date.now(), scanned: [...nameScanned], entries }));
+  } catch (_) {}
+}
+function normName(v) { return String(v || "").toLowerCase().replace(/^[\s_]+/, "").trim(); }
+
+async function scanCountryNames(countryId) {
+  const id = String(countryId || "");
+  if (!id || nameScanned.has(id) || nameIndex.size >= NAME_INDEX_CAP) return;
+  let cursor = null, pages = 0;
+  const ids = [];
+  do {
+    const page = await tryTrpc("user.getUsersByCountry", cursor ? { countryId: id, limit: 100, cursor } : { countryId: id, limit: 100 });
+    for (const it of (page && page.items) || []) if (it && it._id) ids.push(it._id);
+    cursor = page && page.nextCursor;
+    pages += 1;
+  } while (cursor && pages < 3 && ids.length < 300);
+  const fresh = ids.filter((x) => !nameIndex.has(x));
+  let failed = 0;
+  if (fresh.length) {
+    const lites = await Promise.all(fresh.map((x) => tryTrpc("user.getUserLite", { userId: x })));
+    lites.forEach((u, i) => {
+      if (!u || !u.username) { failed += 1; return; }
+      nameIndex.set(fresh[i], { u: u.username, l: Number((u.leveling && u.leveling.level) || 0), c: String(u.country || "") });
+    });
+  }
+  /* a country whose names partly failed is left unscanned so a later search can retry it */
+  if (!failed) nameScanned.add(id);
+  nameIndexAt = Date.now();
+}
+
+async function scanNameScope(countryIds, onTick) {
+  const list = [...new Set((countryIds || []).filter(Boolean))];
+  const todo = list.filter((c) => !nameScanned.has(c));
+  for (let i = 0; i < todo.length; i += MAX_BATCH) {
+    if (nameIndex.size >= NAME_INDEX_CAP) break;
+    const chunk = todo.slice(i, i + MAX_BATCH);
+    await Promise.all(chunk.map((c) => scanCountryNames(c)));
+    if (onTick) onTick(Math.min(i + MAX_BATCH, todo.length), todo.length, nameIndex.size);
+  }
+  saveNameIndex();
+  return nameIndex.size;
+}
+
+function matchNames(q, limit) {
+  const n = normName(q);
+  const out = { count: 0, list: [] };
+  if (n.length < 2) return out;
+  const exact = [], starts = [], inner = [];
+  for (const [id, e] of nameIndex) {
+    const nm = normName(e.u);
+    if (nm === n) exact.push([id, e]);
+    else if (nm.startsWith(n)) starts.push([id, e]);
+    else if (nm.includes(n)) inner.push([id, e]);
+  }
+  const byLevel = (a, b) => (b[1].l || 0) - (a[1].l || 0);
+  const all = [...exact.sort(byLevel), ...starts.sort(byLevel), ...inner.sort(byLevel)];
+  out.count = all.length;
+  out.list = all.slice(0, limit || 12).map(([id, e]) => ({ id, username: e.u, level: e.l, country: e.c }));
+  return out;
+}
+
+function pickRowsHtml(rows) {
+  return rows.map((r) => {
+    const cn = r.country ? cName(r.country) : "—";
+    const lv = r.level ? ` · L${num(r.level)}` : "";
+    return `<button class="pickrow" data-pick="${esc(r.id)}" type="button"><span>${esc(r.username)}<i>${esc(cn)}${lv}</i></span><b><bdi dir="ltr">${esc(String(r.id).slice(-6))}</bdi><i>اضغط للتحميل</i></b></button>`;
+  }).join("");
+}
+function bindPicks(body) {
+  body.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => loadPlayer(b.dataset.pick)));
+}
+
+/* the countries the tool can already see: Egypt's alliance + the viewer's own */
+function nameScopeIds() {
+  const out = [];
+  const al = state.alliance;
+  if (al && Array.isArray(al.members)) out.push(...al.members);
+  if (state.viewerCountry) out.push(state.viewerCountry);
+  if (state.player && state.player.country) out.push(state.player.country);
+  return [...new Set(out.filter(Boolean))];
+}
+function nameScopeLabel() {
+  const al = state.alliance;
+  if (al && al.members && al.members.length) return `حلف ${al.name || "مصر"}`;
+  return "دولتك";
+}
+
+/* warm the alliance index in the background, so a partial search is instant */
+function warmNameIndex() {
+  const scope = nameScopeIds();
+  if (!scope.length) return;
+  if (nameIndex.size && Date.now() - nameIndexAt < NAME_INDEX_TTL / 2) return;
+  if (nameBusy) return;
+  nameBusy = scanNameScope(scope).catch(() => {}).then(() => { nameBusy = null; });
+}
+
+/* a pick list is not a player: clear the cards that belong to the last loaded
+   one, so nothing on screen reads as if it were about the player we list */
+function clearPlayerCards() {
+  const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+  set("watchBody", '<div class="hint">ضيف لاعبين تتابعهم، وأنا أسجل ضررهم اليومي كل مرة تفتح الصفحة.</div>');
+  set("txBody", '<div class="hint">المعاملات محتاجة مفتاح الـ API بتاعك (من إعدادات حسابك في وار ايرا). المفتاح بيتخزن في المتصفح ده بس، ومبيتبعتش لأي حد غير سيرفر وار ايرا.</div>');
+  set("coBody", '<div class="hint">بيقرا مصانع الحساب وإنتاجها من الـ API.</div>');
+  ["playerHint", "watchHint", "txHint", "coHint"].forEach((id) => { const el = $(id); if (el) el.textContent = ""; });
+}
+
+async function findByPartOfName(q, body) {
+  clearPlayerCards();
+  const scope = nameScopeIds();
+  const scopeLabel = nameScopeLabel();
+  body.innerHTML = `<div class="hint"><span class="loader"></span> بحث السيرفر بيدور من أول الاسم بس — بدور جوه لاعبي ${esc(scopeLabel)}…</div>`;
+  await scanNameScope(scope);
+  let found = matchNames(q);
+  if (!found.count) {
+    const all = Object.keys(countryMap || {});
+    if (all.length > scope.length) {
+      await scanNameScope(all, (done, total, n) => {
+        body.innerHTML = `<div class="hint"><span class="loader"></span> بدور في كل لاعبي السيرفر… ${num(done)}/${num(total)} دولة · ${num(n)} لاعب</div>`;
+      });
+      found = matchNames(q);
+    }
+  }
+  const countries = Object.keys(countryMap || {}).length;
+  const full = countries > 0 && nameScanned.size >= countries;
+  const where = full ? "كل دول السيرفر" : scopeLabel;
+  const capped = nameIndex.size >= NAME_INDEX_CAP ? ` · وقفت عند ${num(NAME_INDEX_CAP)} لاعب` : "";
+  const line = `دورت في ${num(nameIndex.size)} لاعب من ${esc(where)}${capped}`;
+  if (!found.count) {
+    body.innerHTML = `<div class="hint">مفيش لاعب اسمه فيه "${esc(q)}" — ${line}. جرّب حروف أكتر من الاسم.</div>`;
+    return;
+  }
+  body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(found.count)} لاعب اسمه فيه "${esc(q)}" — ${line}:</div>${pickRowsHtml(found.list)}`;
+  bindPicks(body);
+}
+
 /* ---------- player ------------------------------------------------------- */
 async function loadPlayer(q) {
   const body = $("playerBody");
@@ -281,7 +451,7 @@ async function loadPlayer(q) {
       const found = await tryTrpc("search.searchUsers", { searchText: id });
       const list = Array.isArray(found) ? found : ((found && (found.items || found.users)) || []);
       const ids = list.map((x) => (typeof x === "string" ? x : x && (x._id || x.id || x.userId))).filter(Boolean);
-      if (!ids.length) { body.innerHTML = `<div class="hint">مفيش لاعب اسمه "${esc(id)}" على سيرفر المطورين.</div>`; return; }
+      if (!ids.length) { await findByPartOfName(id, body); return; }
       if (ids.length === 1) { id = ids[0]; }
       else {
         const picked = ids.slice(0, 8);
@@ -290,13 +460,12 @@ async function loadPlayer(q) {
           Promise.all(picked.map((pid) => tryTrpc("user.getUserLite", { userId: pid }))),
         ]);
         const rows = picked.map((pid, i) => {
-          const u = lites[i];
-          const nm = (u && u.username) || "—";
-          const cn = u && u.country ? esc(cName(u.country)) : "—";
-          return `<button class="pickrow" data-pick="${esc(pid)}" type="button"><span>${esc(nm)}<i>${cn}</i></span><b><bdi dir="ltr">${esc(pid.slice(-6))}</bdi><i>اضغط للتحميل</i></b></button>`;
+          const u = lites[i] || {};
+          return { id: pid, username: u.username || "—", level: Number((u.leveling && u.leveling.level) || 0), country: u.country || "" };
         });
-        body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(ids.length)} لاعبين بالاسم ده — اختار واحد:</div>${rows.join("")}`;
-        body.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => loadPlayer(b.dataset.pick)));
+        clearPlayerCards();
+        body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(ids.length)} لاعبين بالاسم ده — اختار واحد:</div>${pickRowsHtml(rows)}`;
+        bindPicks(body);
         if (hint) hint.textContent = "";
         return;
       }
@@ -1662,9 +1831,11 @@ async function gate(who) {
     gateAskPlayer("مش قادر أقرا اللاعب بالـ ID ده على سيرفر المطورين. اتأكد من الـ ID وجرب تاني.");
     return false;
   }
+  state.viewerCountry = String((viewer && viewer.country) || "");
   let al = null;
   try {
     al = await allianceOfEgypt();
+    state.alliance = al;
   } catch (e) {
     /* fail safe: a failed alliance read must never lock the owner out */
     gateAllow();
@@ -1731,6 +1902,8 @@ $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDe
   const tab = p.get("tab");
   if (tab) go(tab);
   if (who) { $("q").value = who; loadPlayer(who); }
+  loadNameIndex();
+  setTimeout(warmNameIndex, 1500);
   const cur = document.querySelector("section.view.on");
   if (cur && cur.id === "view-market") autoLoad("market");
 })();

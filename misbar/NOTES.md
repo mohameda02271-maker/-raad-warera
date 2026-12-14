@@ -111,3 +111,18 @@ Things the Dev API does **not** expose (checked by probing, not assumed): any pi
 - `tradingOrder.getTopOrdersPerItemCode({itemCodes, limit})` is a real bulk endpoint, but it
   returns order-book sides, not the 30-day averages السوق shows today, so it is not a
   like-for-like swap. The market tab already reads prices + 10 item histories in ONE request.
+- A batch carries at most **50 calls**: a 182-call batch answers `431` (header too large) and a
+  120-call POST answers `413 Batch size too large (max 50)`. A 50-call GET batch (4.1 KB URL)
+  answers 200, so the layer batches at 50.
+- The ratelimit headers count **HTTP requests, not procedures**: a batch of 10 calls moved
+  `ratelimit-remaining` by 1. Limit is `100;w=60` on the Dev server.
+- `search.searchAnything` is prefix-only too, and wildcards (`%x%`, `*x*`) are not honoured:
+  `ayyubi` answers nothing, `_Ayyubi_` answers him. That is why the player search falls back to
+  matching inside the published player lists (below) instead of asking the server again.
+- Name fallback: `user.getUsersByCountry({countryId, limit<=100, cursor})` gives a country's
+  player ids (default page 10, max 100, `nextCursor`), and `user.getUserLite` gives each name,
+  level and country. The Dev server holds **676 players across 182 countries** (largest country
+  47), so the page reads Egypt's alliance + the viewer's country first (86 names, ~1 request),
+  and the whole server only when that misses (677 names, ~18 requests, ~5 s), then caches the
+  index in localStorage for six hours. A per-country cap of 300 ids and a total cap of 2500
+  names keep it bounded if the real server is ever much bigger.
