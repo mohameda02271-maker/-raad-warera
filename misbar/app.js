@@ -195,6 +195,11 @@ function humanErr(e) {
    No icon exists for a code that 404s, so the <img> hides itself instead of
    showing a broken image, and no substitute is drawn in its place. */
 const ITEM_ICON = (code) => `https://media.warera.io/images/items/${String(code || "")}.png`;
+/* at-a-glance marker for a number the formula can only estimate: names the
+   modifier the API does not publish, so an estimate never reads as a measured
+   value. Used on ready damage and on hits-to-flip. */
+const estTag = (missing) => `<span class="est">تقدير${missing ? " · " + missing : ""}</span>`;
+
 function itemIcon(code, label) {
   if (!code) return "";
   return `<img class="ic" src="${ITEM_ICON(code)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">${label || ""}`;
@@ -792,7 +797,7 @@ function renderFlip(cfg, r, side, gapToWin, perPoint) {
       ${kpi("ضربات معاك دلوقتي", num(hitsPossible), hpNow ? "من صحة " + num(hpNow, 1) : "مفيش صحة")}
     </div>
     <div class="note" style="margin-top:12px">الضربات = الضرر المطلوب ÷ ضربتك الحالية، وسعر الصحة لكل ضربة من إعدادات المعركة. لو ضرباتك أقل من المطلوب، الجولة محتاجة ناس تانية.</div>`;
-  if (hint) hint.textContent = hits && hitsPossible >= hits ? "ممكن لوحدك" : "محتاج مساعدة";
+  if (hint) hint.innerHTML = `${hits && hitsPossible >= hits ? "ممكن لوحدك" : "محتاج مساعدة"}${estTag("بونص المعركة مش منشور")}`;
 }
 
 async function loadLeague() {
@@ -1224,7 +1229,7 @@ function renderIntelCountry(d) {
   body.innerHTML = `
     <div class="hero" style="padding:0">
       <div>
-        <div class="cap">ضرر جاهز دلوقتي · ${esc(c.name || "")} · ${num(read)} لاعب مقروء من ${num(pop || total)}</div>
+        <div class="cap">ضرر جاهز دلوقتي ${estTag("بونص المعركة/الدولة مش منشور")} · ${esc(c.name || "")} · ${num(read)} لاعب مقروء من ${num(pop || total)}</div>
         <div class="big">${big(ready)}<small>ضرر</small></div>
         <div class="hint" style="margin-top:8px">${num(hits)} ضربة متاحة · ${num(buff)} لاعب بباف شغال · من الصحة الحالية لكل لاعب في الـ API</div>
       </div>
@@ -1241,7 +1246,7 @@ function renderIntelCountry(d) {
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك الشغالة</span><span class="hint">الضرر التراكمي في كل معركة</span></div>
     ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
 
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز دلوقتي</span></div>
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز ${estTag("نفس التقدير")}</span></div>
     <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
     <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة (نفس حساب غرفة الحرب)، والحبة والذخيرة والرتبة داخل قيم اللاعب من الـ API. الترتيب بالضرر الجاهز، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
   if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
@@ -1345,9 +1350,9 @@ function renderIntelBattle(d) {
         <div class="segleg"><span><i class="seg-b"></i>مهاجم · ${num(atkPts)} نقطة · ${big(atkDmg)} ضرر</span><span><i class="seg-d"></i>مدافع · ${num(defPts)} نقطة · ${big(defDmg)} ضرر</span></div>
       </div>
       <div class="kpis">
-        <div class="kpi"><small>ضرر جاهز · المهاجم</small><b>${big(readyOf("attacker"))}</b><div class="sub">${num(rows.filter((x) => x.side === "attacker").length)} لاعب في الترتيب</div></div>
-        <div class="kpi"><small>ضرر جاهز · المدافع</small><b>${big(readyOf("defender"))}</b><div class="sub">${num(rows.filter((x) => x.side === "defender").length)} لاعب في الترتيب</div></div>
-        <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? (flip.gap ? "ناقص " + num(flip.gap) + " نقطة" : "الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
+        <div class="kpi"><small>ضرر جاهز · المهاجم</small><b>${big(readyOf("attacker"))}</b><div class="sub">${estTag("بونص ناقص")} ${num(rows.filter((x) => x.side === "attacker").length)} لاعب</div></div>
+        <div class="kpi"><small>ضرر جاهز · المدافع</small><b>${big(readyOf("defender"))}</b><div class="sub">${estTag("بونص ناقص")} ${num(rows.filter((x) => x.side === "defender").length)} لاعب</div></div>
+        <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? estTag("معدل مقاس") + (flip.gap ? " ناقص " + num(flip.gap) + " نقطة" : " الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
       </div>
     </div>
     ${flip ? `<div class="note" style="margin-top:12px"><b>قلب الجولة:</b> ناقص ${num(flip.gap)} نقطة × ${num(flip.perPoint, 1)} ضرر/نقطة = ${big(flip.dmgNeeded)} ضرر تقديرًا، وبضربتك ${big(flip.myPerHit)} يبقى ${num(flip.hits)} ضربة. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالمعدل مقاس من الجولة نفسها.${flip.perPoint > 0 ? "" : " لسه مفيش ضرر في الجولة من طرفك، فالمعدل مش معروف."}</div>` : ""}
@@ -1355,9 +1360,9 @@ function renderIntelBattle(d) {
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">وحدات مكلّفة في المعركة</span><span class="hint">من أوامر الطرفين</span></div>
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
 
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضرر الجاهز</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب</span></div>
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضرر الجاهز</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب ${estTag("بونص المعركة مش منشور")}</span></div>
     <div class="rows">${targets.map((x, i) => `<div class="r" data-econ="${esc(x.id)}" data-econ-name="${esc(x.name)}" style="cursor:pointer"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
-    <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة لكل لاعب، فالأول في القايمة هو اللي لسه يقدر يضرب أكتر دلوقتي، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز.</div>`;
+    <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة لكل لاعب، فالأول في القايمة هو اللي لسه يقدر يضرب أكتر دلوقتي، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز. <b>علامة «تقدير»</b> معناها إن الـ API مش بينشر بونص المعركة/الدولة ولا الذخيرة اللي كانت وقت القتال، فالرقم محسوب من حالة اللاعب الحالية بالفورمولا الرسمية من غير البونص ده.</div>`;
   if (hint) hint.textContent = `${esc(cName(atkC))} ضد ${esc(cName(defC))}`;
 }
 
