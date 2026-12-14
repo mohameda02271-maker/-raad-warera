@@ -1576,6 +1576,119 @@ if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
   loadPlayerEconomy(el.dataset.econ, el.dataset.econName || "");
 });
 
+/* ---------- بوابة حلف مصر --------------------------------------------------
+   بصراحة: ده مش تحكم حقيقي في الوصول. الموقع static علني والريبو علني، فأي حد
+   يقرا الكود بيشوف البوابة ويعديها. هي بتوقف الزائر العادي بس. المنع الحقيقي
+   محتاج سيرفر (مثلاً Cloudflare Worker) يتأكد من الدولة قبل ما يبعت الصفحة
+   أصلاً، والريبو يتحول خاص.
+   قايمة الحلف بتتقرا من اللعبة نفسها - country.getCountryById(...).allianceId
+   بعدين alliance.getById(...).memberCountries - مش مكتوبة هنا باليد، عشان
+   تتحدث لو الحلف اتغير.
+   ولو قراءة الحلف نفسها فشلت (شبكة أو خطأ من السيرفر) البوابة بتفتح ومحدش
+   بيتقفل برّه: بنقول إن الحلف مقدرناش نقراه والصفحة شغالة. */
+const GATE_TRY = { eg: null, alliance: null };
+
+async function allianceOfEgypt() {
+  const list = await trpc("country.getAllCountries");
+  const arr = Array.isArray(list) ? list : [];
+  /* the country map is filled here too, so the gate can name a country before
+     the rest of the page has loaded anything */
+  if (!countryMap && arr.length) {
+    const map = {};
+    arr.forEach((c) => { if (c && c._id) map[c._id] = c; });
+    countryMap = map;
+  }
+  const eg = arr.find((c) => String(c.code || "").toLowerCase() === "eg" || String(c.name || "").toLowerCase() === "egypt");
+  if (!eg) throw new Error("مفيش دولة مصر في قايمة الدول.");
+  const cd = await trpc("country.getCountryById", { countryId: eg._id });
+  const doc = (cd && (cd.country || cd)) || {};
+  if (!doc.allianceId) throw new Error("مصر مش في حلف.");
+  const a = await trpc("alliance.getById", { allianceId: doc.allianceId });
+  const members = ((a && a.memberCountries) || []).map((m) => String(m.country || m));
+  if (!members.length) throw new Error("قايمة الحلف فاضية.");
+  return { id: doc.allianceId, name: (a && a.name) || "", members, egypt: eg._id };
+}
+
+function gateShow(html) {
+  const card = $("gateCard");
+  const body = $("gateBody");
+  if (card) card.style.display = "";
+  if (body) body.innerHTML = html;
+  document.querySelectorAll("section.view, nav.tabs, nav.bottom").forEach((el) => { el.style.display = "none"; });
+  const main = document.querySelector("main");
+  if (main) main.scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+function gateAllow() {
+  const card = $("gateCard");
+  if (card) card.style.display = "none";
+  document.querySelectorAll("section.view, nav.tabs, nav.bottom").forEach((el) => { el.style.display = ""; });
+}
+function gateNotice(msg) {
+  const n = $("gateNotice");
+  if (!n) return;
+  n.style.display = "";
+  n.innerHTML = msg;
+}
+
+function gateAskPlayer(reason) {
+  gateShow(`
+    <div class="hint" style="margin-bottom:10px">${esc(reason || "مسبار مفتوح لحلف مصر. اكتب ID اللاعب بتاعك عشان أتأكد إنك من الحلف.")}</div>
+    <div class="row">
+      <div style="flex:1 1 200px"><label for="gateId">ID اللاعب (٢٤ حرف)</label>
+        <input id="gateId" placeholder="مثلاً 6ae3527a5768d306032ed9dd" autocomplete="off" spellcheck="false" dir="ltr" /></div>
+      <button class="btn" id="gateGo" type="button">دخول</button>
+    </div>
+    <div class="note" style="margin-top:12px">الـ ID بتلاقيه في رابط بروفايلك في وار ايرا، أو من مسبار نفسه لو فتحته قبل كده.</div>`);
+  const btn = $("gateGo");
+  const input = $("gateId");
+  const go = () => {
+    const v = String((input && input.value) || "").trim();
+    if (!/^[a-f0-9]{24}$/i.test(v)) { if (input) input.focus(); return; }
+    const url = new URL(location.href);
+    url.searchParams.set("player", v);
+    location.href = url.toString();
+  };
+  if (btn) btn.addEventListener("click", go);
+  if (input) input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+}
+
+async function gate(who) {
+  if (!who) { gateAskPlayer(); return false; }
+  let viewer = null;
+  try {
+    viewer = await trpc("user.getUserById", { userId: who });
+  } catch (e) {
+    gateAskPlayer("مش قادر أقرا اللاعب بالـ ID ده على سيرفر المطورين. اتأكد من الـ ID وجرب تاني.");
+    return false;
+  }
+  let al = null;
+  try {
+    al = await allianceOfEgypt();
+  } catch (e) {
+    /* fail safe: a failed alliance read must never lock the owner out */
+    gateAllow();
+    gateNotice(`<b>ملاحظة:</b> مقدرناش نقرا حلف مصر دلوقتي (${esc(String((e && e.message) || "خطأ في القراءة").slice(0, 90))})، فالصفحة شغالة من غير بوابة الحلف.`);
+    return true;
+  }
+  const countryId = String((viewer && viewer.country) || "");
+  if (al.members.includes(countryId)) return true;
+  gateShow(`
+    <div class="hint" style="margin-bottom:10px">مسبار مفتوح لدول حلف مصر بس.</div>
+    <div class="hero" style="padding:0">
+      <div>
+        <div class="cap">الحساب اللي بتحاول تفتح بيه</div>
+        <div class="big" style="font-size:clamp(20px,5vw,28px)">${esc((viewer && viewer.username) || String(who).slice(-6))}</div>
+        <div class="hint" style="margin-top:8px">دولتك: ${esc(cName(countryId))} · مش من دول حلف ${esc(al.name || "مصر")}</div>
+      </div>
+    </div>
+    <div class="note" style="margin-top:14px">الأداة دي بتاعة حلف مصر (${esc(al.name || "")}) — ${num(al.members.length)} دولة. لو انت من الحلف ومش قادر تدخل، اتأكد إن الـ ID اللي فتحت بيه هو حسابك.</div>
+    <div class="row" style="margin-top:12px"><button class="btn-sec" id="gateRetry" type="button">جرّب بـ ID تاني</button></div>`);
+  const r = $("gateRetry");
+  if (r) r.addEventListener("click", () => { const url = new URL(location.href); url.searchParams.delete("player"); location.href = url.toString(); });
+  return false;
+}
+
 /* ---------- nav ---------------------------------------------------------- */
 const TABS = ["player", "intel", "country", "battles", "market", "sim"];
 function go(tab) {
@@ -1611,9 +1724,12 @@ $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDe
 /* ---------- boot --------------------------------------------------------- */
 (async function boot() {
   const p = new URLSearchParams(location.search);
+  const who = p.get("player");
+  /* the gate runs before anything loads: no data behind a closed door */
+  const open = await gate(who);
+  if (!open) return;
   const tab = p.get("tab");
   if (tab) go(tab);
-  const who = p.get("player");
   if (who) { $("q").value = who; loadPlayer(who); }
   const cur = document.querySelector("section.view.on");
   if (cur && cur.id === "view-market") autoLoad("market");
