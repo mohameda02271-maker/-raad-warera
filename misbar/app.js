@@ -1861,6 +1861,138 @@ if ($("intelBody")) $("intelBody").addEventListener("click", (e) => {
   loadPlayerEconomy(el.dataset.econ, el.dataset.econName || "");
 });
 
+/* ---------- رادار لاعب ----------------------------------------------------
+   Everything here is published: user.getUserById gives the buff window
+   (buffs.buffEndAt + skills.attack.buffsPercent), the health bar and the last
+   connection; inventory.fetchCurrentEquipment gives the worn gear; the round
+   document of a live battle carries that round's last hits with their hitAt,
+   damage and the gear the hitter used (battle.getById -> currentRound.*.lastHits).
+   "Last hit" is therefore only known inside the rounds we read, and the card
+   says which rounds it read instead of implying it is global. */
+const radar = { busy: false, id: null, timer: null };
+
+async function liteRows(ids) {
+  const lites = await Promise.all(ids.map((x) => tryTrpc("user.getUserLite", { userId: x })));
+  return ids.map((id, i) => {
+    const u = lites[i] || {};
+    return { id, username: u.username || "—", level: Number((u.leveling && u.leveling.level) || 0), country: u.country || "" };
+  });
+}
+async function resolvePlayerId(q) {
+  const query = String(q || "").trim();
+  if (!query) return { none: true };
+  if (/^[a-f0-9]{24}$/i.test(query)) return { id: query };
+  const found = await tryTrpc("search.searchUsers", { searchText: query });
+  const ids = (Array.isArray(found) ? found : ((found && (found.items || found.users)) || []))
+    .map((x) => (typeof x === "string" ? x : x && (x._id || x.id || x.userId))).filter(Boolean);
+  if (ids.length === 1) return { id: ids[0] };
+  if (ids.length > 1) return { rows: await liteRows(ids.slice(0, 8)) };
+  /* the server matches from the start of the name only, so fall back to the page index */
+  await scanNameScope(nameScopeIds());
+  let m = matchNames(query, 8);
+  if (!m.count) {
+    const all = Object.keys(countryMap || {});
+    if (all.length > nameScopeIds().length) { await scanNameScope(all); m = matchNames(query, 8); }
+  }
+  if (!m.count) return { none: true };
+  if (m.count === 1) return { id: m.list[0].id };
+  return { rows: m.list };
+}
+function radarCountdown(endMs) {
+  if (radar.timer) { clearInterval(radar.timer); radar.timer = null; }
+  const el = () => document.getElementById("radarCd");
+  const paint = () => {
+    const e = el();
+    if (!e) { if (radar.timer) { clearInterval(radar.timer); radar.timer = null; } return; }
+    const left = endMs - Date.now();
+    if (left <= 0) { e.textContent = "خلص"; e.className = "cd stale"; if (radar.timer) { clearInterval(radar.timer); radar.timer = null; } return; }
+    const s = Math.floor(left / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    e.textContent = h > 0 ? `فاضل ${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `فاضل ${m}:${String(ss).padStart(2, "0")}`;
+    e.className = "cd";
+  };
+  paint();
+  radar.timer = setInterval(paint, 1000);
+}
+async function loadRadar(q) {
+  const body = $("radarBody");
+  const hint = $("radarHint");
+  if (!body || radar.busy) return;
+  radar.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بدور على اللاعب…</div>';
+  if (hint) hint.textContent = "";
+  try {
+    const res = await resolvePlayerId(q);
+    if (res.none) { body.innerHTML = '<div class="hint">مفيش لاعب بالاسم ده في اللي قدرت أقراه. جرّب حروف أكتر أو الـ ID.</div>'; return; }
+    if (res.rows) {
+      body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(res.rows.length)} لاعب — اختار واحد:</div>${pickRowsHtml(res.rows)}`;
+      body.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { $("qRadar").value = b.dataset.pick; loadRadar(b.dataset.pick); }));
+      return;
+    }
+    radar.id = res.id;
+    const cfg = await loadConfig();
+    const [u, gear] = await Promise.all([
+      trpc("user.getUserById", { userId: res.id }),
+      tryTrpc("inventory.fetchCurrentEquipment", { userId: res.id }),
+    ]);
+    const r = readyRow(cfg, u);
+    const sk = u.skills || {};
+    const armor = Number((sk.armor && (sk.armor.totalAfterSoftCap ?? sk.armor.total)) || 0);
+    const dodge = Number((sk.dodge && (sk.dodge.totalAfterSoftCap ?? sk.dodge.total)) || 0);
+    const armorPct = Math.round((armor / (armor + 40)) * 100);
+    const dodgePct = Math.round((dodge / (dodge + 40)) * 100);
+
+    /* the last hit is only knowable inside the rounds we read */
+    const blist = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+    /* his own country's battles first: that is where a hit of his would be */
+    const allB = ((blist && blist.items) || []).slice();
+    const mineB = allB.filter((b) => String((b.attacker && b.attacker.country) || "") === String(u.country) || String((b.defender && b.defender.country) || "") === String(u.country));
+    const battles = mineB.concat(allB.filter((b) => mineB.indexOf(b) < 0)).slice(0, 8);
+    const docs = await Promise.all(battles.map((b) => tryTrpc("battle.getById", { battleId: b._id })));
+    let lastHit = null;
+    docs.forEach((d, i) => {
+      const rd = (d && d.currentRound) || {};
+      for (const side of ["attacker", "defender"]) {
+        for (const h of ((rd[side] && rd[side].lastHits) || [])) {
+          if (String(h.user) !== String(res.id)) continue;
+          const at = Date.parse(h.hitAt || 0);
+          if (!isFinite(at)) continue;
+          if (!lastHit || at > lastHit.at) lastHit = { at, dmg: Number(h.damages || 0), crit: !!h.isCriticalHit, missed: !!h.isMissed, doc: d, side, weapon: h.weapon, equip: h.equipments || [] };
+        }
+      }
+    });
+    const g = gear || {};
+    const wcode = (g.weapon && g.weapon.code) || null;
+    const rows = [];
+    rows.push(["الحساب", `${esc(r.name)} · L${num(r.level)}`, `${esc(cName(u.country))}${u.mu ? " · وحدة" : ""}`]);
+    const bs = buffState(u);
+    const buffRow = bs.buff
+      ? [`شغال <bdi dir="ltr">+${num(bs.buffPct)}%</bdi> <span class="cd" id="radarCd"></span>`, `بينتهي ${new Date(bs.buffEnd).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ${esc((((u.buffs || {}).buffCodes) || []).join(" · "))}`]
+      : bs.buffEnd
+        ? [`خلص · ${ago(new Date(bs.buffEnd).toISOString())}`, `كان <bdi dir="ltr">+${num(bs.buffPct)}%</bdi> · ${esc((((u.buffs || {}).buffCodes) || []).join(" · "))}`]
+        : ["مفيش باف مسجل", "الـ API مش بيرجع buffEndAt للاعب ده"];
+    rows.push(["باف الحبة", buffRow[0], buffRow[1]]);
+    rows.push(["آخر ضربة", lastHit ? `${ago(new Date(lastHit.at).toISOString())} · <bdi dir="ltr">${num(lastHit.dmg)}</bdi>` : "مش من آخر ٥ ضاربين",
+      lastHit ? `${cName((lastHit.doc.attacker && lastHit.doc.attacker.country) || "")} ضد ${cName((lastHit.doc.defender && lastHit.doc.defender.country) || "")} · ${lastHit.missed ? "ميس" : lastHit.crit ? "كريت" : "ضربة عادية"}${lastHit.weapon && lastHit.weapon.code ? " · سلاحه " + lastHit.weapon.code : ""}` : `الـAPI بيرجع آخر ٥ ضربات لكل جانب، وقريت ${num(battles.length)} معركة حية`]);
+    rows.push(["آخر ظهور", ago(u.dates && u.dates.lastConnectionAt), u.dates && u.dates.lastWorkAt ? `آخر شغل ${ago(u.dates.lastWorkAt)}` : ""]);
+    rows.push(["قوته دلوقتي", `${big(r.perHit)} / ضربة`, `${num(r.hits)} ضربة متاحة · جاهز ${big(r.ready)}`]);
+    rows.push(["الدفاع", `armor ${num(armor)} (${num(armorPct)}%) · dodge ${num(dodge)} (${num(dodgePct)}%)`, "النسبة بحساب اللعبة: x/(x+40)"]);
+    rows.push(["الجير", wcode ? esc(wcode) : "مفيش سلاح", [g.helmet, g.gloves].filter(Boolean).map((x) => x.code).join(" · ") || "خوذة/جوانتي فاضي"]);
+    body.innerHTML = `<div class="hero" style="padding:0">
+        <div>
+          <div class="cap">${esc(r.name)} · L${num(r.level)} · ${esc(cName(u.country))}</div>
+          <div class="big">${big(r.ready)}<small>جاهز دلوقتي ${estTag("بونص المعركة مش منشور")}</small></div>
+          <div class="hint" style="margin-top:8px">${num(r.hits)} ضربة من صحة ${num(r.hpPct)}% · ${big(r.perHit)} للضربة</div>
+        </div>
+      </div>
+      ${rows.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("")}
+      <div class="note" style="margin-top:12px">آخر ضربة بتتقري من وثيقة الجولة الحية (<bdi dir="ltr">battle.getById → currentRound.*.lastHits</bdi>) لآخر ${num(battles.length)} معركة شغالة على السيرفر — مش سجل ضربات كامل، فلو اللاعب مش في الجولات دي مفيش رقم. حالة الباف من <bdi dir="ltr">buffs.buffEndAt</bdi> و<bdi dir="ltr">buffs.buffCodes</bdi> و<bdi dir="ltr">skills.attack.buffsPercent</bdi> — لو النافذة شغالة الكارت بيعد تنازلي على وقت انتهائها. والقوة من صحة اللاعب وضربته بنفس معادلة الأداة.</div>`;
+    if (bs.buff && bs.buffEnd) radarCountdown(bs.buffEnd);
+    if (hint) hint.textContent = r.name;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { radar.busy = false; }
+}
+
 /* ---------- بوابة حلف مصر --------------------------------------------------
    بصراحة: ده مش تحكم حقيقي في الوصول. الموقع static علني والريبو علني، فأي حد
    يقرا الكود بيشوف البوابة ويعديها. هي بتوقف الزائر العادي بس. المنع الحقيقي
@@ -2739,6 +2871,8 @@ async function loadTopHitters(cfg, b, side) {
 }
 
 $("btnCmp").addEventListener("click", () => { runCompare(); });
+if ($("btnRadar")) $("btnRadar").addEventListener("click", () => loadRadar($("qRadar").value));
+if ($("qRadar")) $("qRadar").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRadar($("qRadar").value); } });
 $("btnRound").addEventListener("click", () => { clearApiCache(); loadRound(); });
 if ($("btnRoundCopy")) $("btnRoundCopy").addEventListener("click", async () => {
   const txt = roundSummary();
