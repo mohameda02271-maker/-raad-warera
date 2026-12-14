@@ -2098,13 +2098,19 @@ async function enemyBuilds(battleRows) {
     const items = ((rk && rk.items) || []).filter((x) => x && x.user);
     if (!items.length) { out.push({ vs: r.vsH, side: enemySide, players: 0 }); continue; }
     const ids = items.map((x) => String(x.user)).slice(0, 25);
-    const gears = await Promise.all(ids.map((id) => tryTrpc("inventory.fetchCurrentEquipment", { userId: id })));
+    const [gears, lites] = await Promise.all([
+      Promise.all(ids.map((id) => tryTrpc("inventory.fetchCurrentEquipment", { userId: id }))),
+      Promise.all(ids.map((id) => tryTrpc("user.getUserLite", { userId: id }))),
+    ]);
+    const sideTotal = items.reduce((t, x) => t + Number(x.value || 0), 0);
     const players = [];
     gears.forEach((g, i) => {
       if (!g) return;
       const armor = Number((g.chest && g.chest.skills && g.chest.skills.armor) || 0) + Number((g.pants && g.pants.skills && g.pants.skills.armor) || 0);
       const dodge = Number((g.boots && g.boots.skills && g.boots.skills.dodge) || 0);
-      players.push({ id: ids[i], armor, dodge, weapon: (g.weapon && g.weapon.code) || null, dmg: Number(items[i].value || 0) });
+      const dmg = Number(items[i].value || 0);
+      const u = lites[i] || {};
+      players.push({ id: ids[i], name: u.username || String(ids[i]).slice(-6), armor, dodge, weapon: (g.weapon && g.weapon.code) || null, dmg, share: sideTotal > 0 ? dmg / sideTotal : 0 });
     });
     if (!players.length) { out.push({ vs: r.vsH, side: enemySide, players: 0 }); continue; }
     const armorLean = players.filter((p) => p.armor > p.dodge).length;
@@ -2115,8 +2121,9 @@ async function enemyBuilds(battleRows) {
     const weapons = {};
     for (const p of players) if (p.weapon) weapons[p.weapon] = (weapons[p.weapon] || 0) + 1;
     const topWeapon = Object.entries(weapons).sort((a, b) => b[1] - a[1])[0];
+    const ranked = players.slice().sort((a, b) => b.dmg - a.dmg).slice(0, 6);
     out.push({
-      vs: r.vsH, side: enemySide, players: players.length, armorLean, dodgeLean, even,
+      vs: r.vsH, side: enemySide, players: players.length, armorLean, dodgeLean, even, ranked, sideTotal, battleId: r.id,
       armorAvg: Math.round(avg((p) => p.armor)), dodgeAvg: Math.round(avg((p) => p.dodge)),
       armorPct: pct(avg((p) => p.armor)), dodgePct: pct(avg((p) => p.dodge)),
       weapon: topWeapon ? `${topWeapon[0]} (${topWeapon[1]})` : null,
@@ -2184,11 +2191,18 @@ function alcRender() {
       waves.push({ label: "الموجة 1", list: asc.slice(0, third) }, { label: "الموجة 2", list: asc.slice(third, third * 2) }, { label: "الموجة 3 · الحاسمة", list: asc.slice(third * 2) });
     }
   }
+  /* the strike plan spreads each wave's hits inside its own 8h buff window, so the
+     other side cannot recover between pushes. The times are the plan he sets, not
+     a prediction of when the battle ends. */
   const waveHtml = waves.map((w, i) => {
     const dmg = w.list.reduce((t, m) => t + m.ready, 0);
-    const openAt = alcHHMM(Date.now() + i * 8 * 3600000);
+    const hits = w.list.reduce((t, m) => t + m.hits, 0);
+    const start = Date.now() + i * 8 * 3600000;
+    const openAt = alcHHMM(start);
+    const secondAt = alcHHMM(start + 7 * 3600000);
     return `<div class="r" style="align-items:flex-start"><span>${esc(w.label)}
-        <i>${num(w.list.length)} لاعب · ${big(dmg)} ضرر جاهز · افتحوا الباف ${openAt}</i>
+        <i>${num(w.list.length)} لاعب · ${big(dmg)} ضرر جاهز · ${num(hits)} ضربة</i>
+        <i>افتحوا الباف ${openAt} · الدفعة 1 عند ${openAt} · الدفعة 2 عند ${secondAt} قبل قفل النافذة بساعة</i>
         <i>${w.list.slice(0, 8).map((m) => esc(m.name)).join(" · ")}${w.list.length > 8 ? " …" : ""}</i></span>
       <b>${big(dmg)}<i>الموجة</i></b></div>`;
   }).join("");
@@ -2232,9 +2246,16 @@ function alcRender() {
         <i>${num(e.players)} لاعب من جانبهم · <bdi dir="ltr">${num(e.armorLean)}</bdi> على armor و<bdi dir="ltr">${num(e.dodgeLean)}</bdi> على dodge${e.even ? ` و${num(e.even)} متساويين` : ""}</i>
         <i>متوسط armor ${num(e.armorAvg)} (${num(e.armorPct)}%) · متوسط dodge ${num(e.dodgeAvg)} (${num(e.dodgePct)}%)${e.weapon ? ` · أكتر سلاح ${esc(e.weapon)}` : ""}</i></span>
       <b><bdi dir="ltr">${num(e.armorLean)} / ${num(e.dodgeLean)}</bdi><i>armor / dodge</i></b></div>` : `<div class="r"><span>${e.vs}<i>مفيش لاعبين مرتّبين على جانبهم في الـAPI — مش هنخترع توزيع</i></span><b>—<i>&nbsp;</i></b></div>`).join("") || '<div class="hint">مفيش معارك للحلف لسه.</div>'}
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الأهداف المؤلمة</span><span class="hint">نصيب كل واحد من ضرر جانبه</span></div>
+    ${(d.enemy || []).map((e) => (e.ranked && e.ranked.length) ? `<div class="r" style="align-items:flex-start"><span>${e.vs}
+        <i>${e.ranked.map((p) => `${esc(p.name)} ${num(Math.round(p.share * 100))}%`).join(" · ")}</i>
+        <i>لو وقفوا هم، جانبهم بيخسر ${num(Math.round(e.ranked.reduce((t, p) => t + p.share, 0) * 100))}% من ضرره في المعركة دي (${big(e.ranked.reduce((t, p) => t + p.dmg, 0))} من ${big(e.sideTotal)})</i></span>
+      <b><bdi dir="ltr">${num(Math.round(e.ranked[0].share * 100))}%</bdi><i>أكبر نصيب</i></b></div>` : "").join("")}
+    <div class="note" style="margin-top:8px">الأهداف من <bdi dir="ltr">battleRanking.getRanking</bdi> لنفس جانب الخصم: نصيب اللاعب = ضرره ÷ مجموع ضرر اللاعبين اللي رجّعهم السيرفر على الجانب ده في المعركة — مش إجمالي ضرر الجانب اللي في المعركة نفسها، فالنسبة بتتقري كترتيب مش كحصة مطلقة. والترتيب ده بيقول مين بيحمل الضرر، مش مين قريب منك.</div>
     <div class="note" style="margin-top:8px">الجير هنا من <bdi dir="ltr">inventory.fetchCurrentEquipment</bdi> لأعلى ٢٥ لاعب بضرر على جانب الخصم (<bdi dir="ltr">battleRanking.getRanking</bdi>)، والـarmor مجموع قطع الصدر والبنطالون والـdodge من الجزمة برولاتها المنشورة. النسبة بحساب اللعبة نفسه x/(x+40) — وده مش معناها إنهم بياخدوا ضرر أقل: الـarmor والـdodge بيقللوا الصحة اللي الضربة بتستهلكها، يعني بيستحملوا ضربات أكتر. الأرقام دي قراءة، مش قاعدة مضادة مخترعة.</div>
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — الجولة قربت تتحسم" : "٣ موجات × ٨ ساعات"}</span></div>
     ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
+    <div class="note" style="margin-top:8px">الفواصل دي خطة لتوزيع الضربات جوه نافذة الباف (٨ ساعات) عشان الجانب التاني ميلاقيش فراغ يرد فيه — مش توقع لوقت حسم المعركة، ومفيش أي وقت متوقع في الكارت.</div>
     <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ${num(ALC_SOON_PCT * 100)}٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (gameConfig فيه maxRounds وpointsToWinRound وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
   if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "أقل ضرر" : "الأهمية"}`;
   body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
