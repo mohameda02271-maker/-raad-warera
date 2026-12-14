@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261214-2011";
+const BUILD = "20261214-2102";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -2010,7 +2010,7 @@ function alcPinToggle(kind, id) {
   p[kind] = list; alcPinsSave(p);
   if (alc.data) alcRender();
 }
-const alcLink = () => location.origin + location.pathname;
+const alcLink = () => location.origin + (window.MULTIPAGE ? location.pathname.replace(/[^/]*$/, "") : location.pathname);
 /* one battle name, built from the API's own attacker/defender fields, attacker
    first, and rendered inside a fixed rtl run so the order cannot flip between
    the hero, the rows, the pinned list and the rally text */
@@ -2018,6 +2018,143 @@ const vsText = (aC, dC) => `${cName(aC)} ضد ${cName(dC)}`;
 const vsHtml = (aC, dC) => `<span dir="rtl"><bdi>${esc(cName(aC))}</bdi> ضد <bdi>${esc(cName(dC))}</bdi></span>`;
 const alcHHMM = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const alcHours = (h) => (h == null ? "—" : h < 1 ? `${num(Math.round(h * 60))} د` : `${num(Math.round(h * 10) / 10)} س`);
+
+/* ---------- حلف بالاسم: roll-up for any alliance ---------------------------
+   The API publishes no alliance search, so the index is built from the countries
+   it does publish: every country carries its allianceId, and alliance.getByIds
+   turns those into names. Cached for the session. Per member the card reads the
+   fields that exist: buffs.buffEndAt / buffs.debuffEndAt for the pill window,
+   skills.health and skills.hunger for the bars, rankings.userDamages for damage.
+   A time left is the API's own end timestamp minus now, never a projection. */
+const alx = { busy: false, idx: null, data: null };
+const alxKpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b>${v}</b><div class="sub">${sub}</div></div>`;
+
+async function allianceIndex() {
+  if (alx.idx) return alx.idx;
+  const list = await trpc("country.getAllCountries");
+  const arr = Array.isArray(list) ? list : ((list && list.items) || []);
+  const ids = [...new Set(arr.map((c) => (c && c.allianceId ? String(c.allianceId) : null)).filter(Boolean))];
+  const docs = [];
+  for (let i = 0; i < ids.length; i += MAX_BATCH) {
+    const got = await trpc("alliance.getByIds", { ids: ids.slice(i, i + MAX_BATCH) });
+    const items = Array.isArray(got) ? got : ((got && got.items) || []);
+    for (const a of items) if (a && a._id) docs.push(a);
+  }
+  alx.idx = docs.map((a) => ({
+    id: String(a._id),
+    name: a.name || "",
+    countries: (a.memberCountries || []).map((m) => String(m.country || m)).filter(Boolean),
+  })).filter((a) => a.countries.length);
+  return alx.idx;
+}
+
+function alxMatch(q) {
+  const n = normName(q);
+  if (!n) return [];
+  const exact = [], starts = [], inner = [];
+  for (const a of (alx.idx || [])) {
+    const nm = normName(a.name);
+    if (nm === n) exact.push(a);
+    else if (nm.startsWith(n)) starts.push(a);
+    else if (nm.includes(n)) inner.push(a);
+  }
+  return [...exact, ...starts, ...inner].slice(0, 10);
+}
+
+const ALX_CAP = 400;
+async function loadAllianceRollup(a) {
+  const body = $("alxBody");
+  const hint = $("alxHint");
+  if (!body) return;
+  alx.busy = true;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بقرا دول الحلف ولاعبينهم…</div>';
+  try {
+    const countries = a.countries.slice();
+    const lists = await Promise.all(countries.map((c) => tryTrpc("user.getUsersByCountry", { countryId: c, limit: 100 })));
+    let ids = [];
+    lists.forEach((l) => { for (const it of ((l && l.items) || [])) if (it && it._id) ids.push(String(it._id)); });
+    const total = ids.length;
+    ids = ids.slice(0, ALX_CAP);
+    if (hint) hint.textContent = `${a.name} · ${num(countries.length)} دولة · ${num(total)} لاعب`;
+    const docs = await Promise.all(ids.map((id) => tryTrpc("user.getUserById", { userId: id })));
+    const rows = [];
+    let missDoc = 0;
+    docs.forEach((u) => {
+      if (!u) { missDoc += 1; return; }
+      const sk = u.skills || {};
+      const bs = buffState(u);
+      const hp = Number((sk.health && sk.health.currentBarValue) || 0);
+      const hpMax = Number((sk.health && (sk.health.total || sk.health.value)) || 0);
+      const hg = Number((sk.hunger && sk.hunger.currentBarValue) || 0);
+      const hgMax = Number((sk.hunger && (sk.hunger.total || sk.hunger.value)) || 0);
+      const dmg = Number((u.rankings && u.rankings.userDamages && u.rankings.userDamages.value) || 0);
+      rows.push({
+        id: String(u._id), name: u.username || String(u._id).slice(-6), country: String(u.country || ""),
+        dmg, hp, hpMax, hg, hgMax, hasBuff: bs.buff, hasDebuff: bs.debuff,
+        buffEnd: bs.buffEnd, debEnd: bs.debEnd, hpKnown: hpMax > 0, hgKnown: hgMax > 0,
+      });
+    });
+    rows.sort((x, y) => y.dmg - x.dmg);
+    const buffCount = rows.filter((r) => r.hasBuff).length;
+    const debuffCount = rows.filter((r) => r.hasDebuff).length;
+    const sumHp = rows.reduce((t, r) => t + r.hp, 0), sumHpMax = rows.reduce((t, r) => t + r.hpMax, 0);
+    const sumHg = rows.reduce((t, r) => t + r.hg, 0), sumHgMax = rows.reduce((t, r) => t + r.hgMax, 0);
+    const sumDmg = rows.reduce((t, r) => t + r.dmg, 0);
+    alx.data = { a, rows, at: Date.now() };
+    const now = Date.now();
+    const pillCell = (r) => {
+      if (r.hasBuff) return `<span class="badge ok">باف</span> فاضل ${r.buffEnd > now ? alcHours((r.buffEnd - now) / 3600000) : "—"}`;
+      if (r.hasDebuff) return `<span class="badge bad">ديبف</span> فاضل ${r.debEnd > now ? alcHours((r.debEnd - now) / 3600000) : "—"}`;
+      return '<span class="badge">بدون</span> مفيش نافذة مسجلة';
+    };
+    body.innerHTML = `
+      <div class="kpis">
+        ${alxKpi("أعضاء مقروءين", num(rows.length), `${num(countries.length)} دولة${total > rows.length ? ` · ${num(total)} لاعب في القايمة، قريت ${num(rows.length)}` : ""}`)}
+        ${alxKpi("عليهم باف", num(buffCount), "buffs.buffEndAt لسه مفتوح")}
+        ${alxKpi("عليهم ديبف", num(debuffCount), "buffs.debuffEndAt لسه مفتوح")}
+        ${alxKpi("إجمالي الضرر", big(sumDmg), "rankings.userDamages لكل عضو")}
+        ${alxKpi("إجمالي الصحة", `${big(sumHp)} / ${big(sumHpMax)}`, "skills.health · دلوقتي / الأقصى")}
+        ${alxKpi("إجمالي الجوع", `${num(sumHg)} / ${num(sumHgMax)}`, "skills.hunger · دلوقتي / الأقصى")}
+      </div>
+      <div class="rows" style="margin-top:12px">
+        ${rows.map((r) => `<div class="r stack">
+          <span>${esc(r.name)} <i>${esc(cName(r.country))}${r.hpKnown ? ` · صحة ${num(r.hp)}/${num(r.hpMax)}` : " · صحة مش منشورة"}${r.hgKnown ? ` · جوع ${num(r.hg)}/${num(r.hgMax)}` : " · جوع مش منشور"}</i></span>
+          <b>${big(r.dmg)}<i>ضرر · ${pillCell(r)}</i></b>
+        </div>`).join("") || '<div class="hint">مفيش لاعبين مقروءين للحلف ده.</div>'}
+      </div>
+      <div class="note" style="margin-top:12px"><b>من فين الأرقام:</b> الضرر من <bdi dir="ltr">rankings.userDamages.value</bdi> لكل عضو، والصحة والجوع من <bdi dir="ltr">skills.health / skills.hunger</bdi>، ونافذة الحبة من <bdi dir="ltr">buffs.buffEndAt / buffs.debuffEndAt</bdi> — الوقت الفاضل طرح مباشر لوقت النهاية من دلوقتي، مش تقدير.${missDoc ? ` ملفات ${num(missDoc)} لاعب ما اتقراتش في القراءة دي.` : ""}${total > rows.length ? ` الحلف فيه ${num(total)} لاعب وقريت أول ${num(rows.length)}.` : ""}</div>`;
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  } finally { alx.busy = false; }
+}
+
+async function loadAllianceByName(q) {
+  const body = $("alxBody");
+  if (!body || alx.busy) return;
+  const query = String(q || "").trim();
+  if (!query) { body.innerHTML = '<div class="hint">اكتب اسم الحلف الأول.</div>'; return; }
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بدور على الحلف…</div>';
+  try {
+    await allianceIndex();
+    const hits = alxMatch(query);
+    if (!hits.length) {
+      body.innerHTML = `<div class="hint">مفيش حلف اسمه فيه «${esc(query)}» في قايمة الحلف اللي على السيرفر — جرّب جزء من الاسم.</div>`;
+      return;
+    }
+    if (hits.length > 1) {
+      body.innerHTML = `<div class="hint" style="margin-bottom:8px">${num(hits.length)} حلف — اختار واحد:</div>
+        <div class="rows">${hits.map((a) => `<div class="r stack"><span>${esc(a.name)}<i>${num(a.countries.length)} دولة</i></span><b><button class="btn-sec" data-alx="${esc(a.id)}" type="button">اقرا الحلف ده</button></b></div>`).join("")}</div>`;
+      body.querySelectorAll("[data-alx]").forEach((b) => b.addEventListener("click", () => {
+        const a = hits.find((x) => x.id === b.dataset.alx);
+        if (a) loadAllianceRollup(a);
+      }));
+      return;
+    }
+    await loadAllianceRollup(hits[0]);
+  } catch (e) {
+    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+  }
+}
 
 async function loadAllianceCard(force) {
   const body = $("alcBody");
@@ -3493,7 +3630,8 @@ if ($("btnAlcSort")) on("btnAlcSort", "click", () => {
 });
 if ($("btnShare")) on("btnShare", "click", async () => {
   const btn = $("btnShare");
-  const link = location.origin + location.pathname;
+  /* on the split pages the tool is the folder, not the current file */
+  const link = location.origin + (window.MULTIPAGE ? location.pathname.replace(/[^/]*$/, "") : location.pathname);
   const done = () => { if (btn) { btn.textContent = "اتنسخ"; setTimeout(() => { btn.textContent = "شارك"; }, 2200); } };
   try { await navigator.clipboard.writeText(link); done(); }
   catch (_) {
@@ -3506,6 +3644,8 @@ if ($("btnShare")) on("btnShare", "click", async () => {
   }
 });
 if ($("btnRadar")) on("btnRadar", "click", () => loadRadar($("qRadar").value));
+if ($("btnAlx")) on("btnAlx", "click", () => loadAllianceByName($("qAlx").value));
+if ($("qAlx")) on("qAlx", "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadAllianceByName($("qAlx").value); } });
 if ($("qRadar")) on("qRadar", "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRadar($("qRadar").value); } });
 on("btnRound", "click", () => { clearApiCache(); loadRound(); });
 if ($("btnRoundCopy")) on("btnRoundCopy", "click", async () => {
