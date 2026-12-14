@@ -1910,7 +1910,11 @@ async function loadAllianceCard(force) {
     const members = (al.members || []).slice();
     const blist = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
     const allB = ((blist && blist.items) || []);
-    const rel = allB.filter((b) => members.includes(String((b.attacker && b.attacker.country) || "")) || members.includes(String((b.defender && b.defender.country) || ""))).slice(0, 12);
+    const pins0 = alcPins();
+    const pinCountries = (pins0.countries || []).map(String);
+    const inAlliance = (b) => members.includes(String((b.attacker && b.attacker.country) || "")) || members.includes(String((b.defender && b.defender.country) || ""));
+    const inPinned = (b) => pinCountries.includes(String((b.attacker && b.attacker.country) || "")) || pinCountries.includes(String((b.defender && b.defender.country) || ""));
+    const rel = allB.filter((b) => inAlliance(b) || inPinned(b)).slice(0, 14);
     const lives = await Promise.all(rel.map((b) => tryTrpc("battle.getLiveBattleData", { battleId: b._id })));
     const hits = await Promise.all(rel.map((b, i) => {
       const rid = lives[i] && lives[i].round && lives[i].round.roundId;
@@ -1923,6 +1927,7 @@ async function loadAllianceCard(force) {
       const r = lv.round || {};
       const aC = String((b.attacker && b.attacker.country) || "");
       const dC = String((b.defender && b.defender.country) || "");
+      const allianceBattle = inAlliance(b);
       const weAttack = members.includes(aC) && !members.includes(dC);
       const side = weAttack ? "attacker" : "defender";
       const other = weAttack ? "defender" : "attacker";
@@ -1945,7 +1950,9 @@ async function loadAllianceCard(force) {
       /* four published facts, each worth a fixed weight, reason spelled out */
       const reasons = [];
       let score = 0;
-      if (!weAttack) { score += 40; reasons.push("بندافع عن أرضنا"); } else { score += 20; reasons.push("بنهجم"); }
+      if (!allianceBattle) { reasons.push("معركة دولة مثبّتة — الحلف مش طرف فيها"); }
+      else if (!weAttack) { score += 40; reasons.push("بندافع عن أرضنا"); }
+      else { score += 20; reasons.push("بنهجم"); }
       const near = need > 0 ? Math.min(1, Math.max(mine, theirs) / need) : 0;
       score += Math.round(30 * near);
       reasons.push(`الجولة ${num(Math.max(mine, theirs))}/${num(need)}`);
@@ -1954,7 +1961,7 @@ async function loadAllianceCard(force) {
       if (oppAlliance && oppAlliance !== String(al.id)) { score += 10; reasons.push(`الخصم في حلف (${esc((opp && opp.name) || "")})`); }
       else reasons.push("الخصم مش في حلف");
       rows.push({
-        id: b._id, vs: `${cName(aC)} ضد ${cName(dC)}`, weAttack, aC, dC, oppCountry,
+        id: b._id, vs: `${cName(aC)} ضد ${cName(dC)}`, weAttack, aC, dC, oppCountry, allianceBattle,
         mine, theirs, need, gapPoints, gapDmg, perPoint, hours, rateH, share, battleMine, battleTheirs,
         decided: need > 0 && (mine >= need || theirs >= need), score, reasons,
         tickAt: r.nextTickAt ? Date.parse(r.nextTickAt) : 0,
@@ -2004,11 +2011,15 @@ function alcRender() {
   const d = alc.data;
   const pinnedB = alcPins().battles || [];
   const pinnedC = alcPins().countries || [];
+  /* pinned stays on top; a battle about to flip rises on its own — alliance
+     battles only, which is the rule he settled */
+  const imminent = (r) => Boolean(r.allianceBattle && r.hours != null && r.hours * 60 <= 30);
+  const isPinned = (r) => pinnedB.indexOf(r.id) >= 0 || pinnedC.indexOf(r.oppCountry) >= 0 || pinnedC.indexOf(r.aC) >= 0 || pinnedC.indexOf(r.dC) >= 0;
   const rows = d.battles.slice().sort((x, y) => {
-    const px = pinnedB.indexOf(x.id) >= 0 ? 1 : 0, py = pinnedB.indexOf(y.id) >= 0 ? 1 : 0;
+    const px = isPinned(x) ? 1 : 0, py = isPinned(y) ? 1 : 0;
     if (px !== py) return py - px;
-    const cx = pinnedC.indexOf(x.oppCountry) >= 0 ? 1 : 0, cy = pinnedC.indexOf(y.oppCountry) >= 0 ? 1 : 0;
-    if (cx !== cy) return cy - cx;
+    const ix = imminent(x) ? 1 : 0, iy = imminent(y) ? 1 : 0;
+    if (ix !== iy) return iy - ix;
     if (alc.sort === "cheap") return (x.hours == null ? 1e9 : x.hours) - (y.hours == null ? 1e9 : y.hours);
     return y.score - x.score;
   });
@@ -2017,10 +2028,12 @@ function alcRender() {
   const needPlayers = top && top.gapDmg != null && avg > 0 ? Math.max(1, Math.ceil((top.gapDmg / avg) * 1.2)) : null;
   const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
   const battleLine = (r) => {
-    const pinB = pinnedB.indexOf(r.id) >= 0, pinC = pinnedC.indexOf(r.oppCountry) >= 0;
+    const pinB = pinnedB.indexOf(r.id) >= 0;
+    const pinC = pinnedC.indexOf(r.oppCountry) >= 0 || pinnedC.indexOf(r.aC) >= 0 || pinnedC.indexOf(r.dC) >= 0;
+    const soon = imminent(r);
     const gapTxt = r.gapDmg == null ? "لسه مفيش ضرر في الجولة دي" : `${big(r.gapDmg)} ضرر`;
     return `<div class="r" style="align-items:flex-start">
-      <span>${esc(r.vs)} ${pinB || pinC ? '<span class="rar rare">مثبّت</span>' : ""}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}
+      <span>${esc(r.vs)} ${pinB || pinC ? '<span class="rar rare">مثبّت</span>' : ""}${soon ? ' <span class="rar legendary">على وش الحسم</span>' : ""}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}
         <i>${r.weAttack ? "بنهجم" : "بندافع"} · الجولة ${num(r.mine)}/${num(r.need)} مقابل ${num(r.theirs)} · ناقص ${num(r.gapPoints)} نقطة ≈ ${gapTxt}</i>
         <i>${alcHours(r.hours)} للقلب بمعدل ${big(r.rateH)}/ساعة · نصيبنا ${num(Math.round(r.share * 100))}% · وزن ${num(r.score)}</i>
         <i>${r.reasons.join(" · ")}</i>
@@ -2077,6 +2090,11 @@ function alcRender() {
         </div>
       </div>
     </div>` : '<div class="hint">مفيش معارك شغالة فيها دولة من الحلف دلوقتي.</div>'}
+    ${(pinnedC.length ? `<div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">دول مثبّتة</span><span class="hint">${num(pinnedC.length)}</span></div>
+      ${pinnedC.map((id) => {
+        const live = d.battles.filter((r) => r.aC === id || r.dC === id);
+        return `<div class="r"><span>${esc(cName(id))}<i>${live.length ? live.map((r) => `${esc(r.vs)} (${alcHours(r.hours)})`).join(" · ") : "مفيش معركة شغالة فيها"}</i></span><b><button class="btn-sec" data-alcpin="country" data-id="${esc(id)}" type="button">شيل التثبيت</button></b></div>`;
+      }).join("")}` : "")}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك</span><span class="hint">${num(d.battles.length)} من ${num(d.totalLive)} معركة شغالة</span></div>
     ${rows.map(battleLine).join("") || '<div class="hint">مفيش معارك.</div>'}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">مين لسه معاه باف ومضربش</span><span class="hint">${num(d.buffNoHit.length)} من ${num(d.active.length)} بباف شغال</span></div>
@@ -2086,7 +2104,7 @@ function alcRender() {
     ${shareRows || '<div class="hint">مفيش معارك.</div>'}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — المعركة محتاجة قرار سريع" : "٣ موجات × ٨ ساعات"}</span></div>
     ${waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>'}
-    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية.</div>`;
+    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من <bdi dir="ltr">battle.getLiveBattleData</bdi> · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من <bdi dir="ltr">round.getLastHits</bdi> · الأعضاء من <bdi dir="ltr">user.getUsersByCountry</bdi> + <bdi dir="ltr">user.getUserById</bdi> (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة بتاعة الحلف فاضل لها ٣٠ دقيقة أو أقل على القلب وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره.</div>`;
   if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "الأرخص" : "الأهمية"}`;
   body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
   body.querySelectorAll("[data-rally]").forEach((b) => b.addEventListener("click", async () => {
@@ -3113,6 +3131,23 @@ $("btnCmp").addEventListener("click", () => { runCompare(); });
 /* share the tool, not his profile: the link carries no player id, so whoever
    opens it is asked for their own and sees their own numbers */
 if ($("btnAlliance")) $("btnAlliance").addEventListener("click", () => { loadAllianceCard(true); });
+if ($("btnPinCountry")) $("btnPinCountry").addEventListener("click", async () => {
+  const q = String(($("qPinCountry") || {}).value || "").trim();
+  if (!q) return;
+  await loadCountries();
+  const list = Object.values(countryMap || {});
+  const hit = list.find((c) => String(c.code || "").toLowerCase() === q.toLowerCase())
+    || list.find((c) => String(c.name || "").toLowerCase() === q.toLowerCase())
+    || list.find((c) => String(c.name || "").toLowerCase().indexOf(q.toLowerCase()) === 0);
+  const hintEl = $("alcHint");
+  if (!hit) { if (hintEl) hintEl.textContent = `مفيش دولة اسمها "${q}"`; return; }
+  const p = alcPins();
+  p.countries = Array.isArray(p.countries) ? p.countries : [];
+  if (p.countries.indexOf(hit._id) < 0) p.countries.push(hit._id);
+  alcPinsSave(p);
+  $("qPinCountry").value = "";
+  await loadAllianceCard(true);
+});
 if ($("btnAlcSort")) $("btnAlcSort").addEventListener("click", () => {
   alc.sort = alc.sort === "cheap" ? "importance" : "cheap";
   $("btnAlcSort").textContent = alc.sort === "cheap" ? "الأهمية" : "الأرخص";
