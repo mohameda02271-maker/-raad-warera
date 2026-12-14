@@ -1,3 +1,19 @@
+/* build stamp + stale-tab guard: a phone browser that kept an old app.js would
+   keep showing old bugs, so every load checks a tiny uncached file and, if the
+   deployed build is newer, reloads once with a cache-busting parameter. */
+const BUILD = "20261214-2011";
+(async () => {
+  try {
+    const r = await fetch("ver.txt", { cache: "no-store" });
+    if (!r.ok) return;
+    const remote = (await r.text()).trim();
+    if (!remote || remote === BUILD) return;
+    const u = new URL(location.href);
+    if (u.searchParams.get("_b") === remote) return;
+    u.searchParams.set("_b", remote);
+    location.replace(u.toString());
+  } catch (_) { /* offline or blocked: the page runs as loaded */ }
+})();
 /* MISBAR v2 — slice 1: engine core + لاعبك
    Data: WarEra Dev API only (apidev.warera.io). No main-server reads.
    Every number shown is either returned by the API or derived from API values,
