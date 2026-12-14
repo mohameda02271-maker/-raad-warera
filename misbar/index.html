@@ -241,6 +241,18 @@ input,select{background:transparent;border:1px solid var(--line)}
 .pickrow b{font-family:var(--num);font-size:12px;color:var(--dim2);text-align:end}
 .pickrow b i{display:block;font-style:normal;font-size:9.5px;margin-top:3px}
 .pickrow:active{background:rgba(139,92,246,.12)}
+/* search suggestions: a list that fills while he types, never on a keystroke's network */
+.qbox{position:relative;flex:1 1 200px;min-width:0}
+.qbox > input{width:100%}
+.suglist{position:absolute;z-index:60;top:calc(100% + 6px);inset-inline:0;background:#0b0f15;border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 18px 44px rgba(0,0,0,.6);max-height:min(56vh,380px);overflow:auto}
+.sughint{font-size:11px;color:var(--dim2);line-height:1.65;padding:6px 8px 8px}
+.sugrow{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;border-top:1px solid var(--line);padding:10px 8px;color:var(--ink);text-align:start;font-family:inherit;cursor:pointer;border-radius:10px}
+.sugrow:first-child{border-top:0}
+.sugrow:hover,.sugrow:focus-visible{background:#121821}
+.sugrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.sugrow .meta{font-size:10.5px;color:var(--dim2);white-space:nowrap}
+.sugrow .sid{font-family:var(--num);font-size:10.5px;color:var(--dim2)}
+#sugRows.stale{opacity:.4}
 </style>
 </head>
 <body>
@@ -274,7 +286,10 @@ input,select{background:transparent;border:1px solid var(--line)}
     <div class="card">
       <div class="card-title"><span class="t">لاعبك</span><span class="hint" id="playerHint"></span></div>
       <div class="row" style="margin-bottom:10px">
-        <input id="q" placeholder="اسم اللاعب بالإنجليزي أو ID" autocomplete="off" spellcheck="false" />
+        <div class="qbox">
+          <input id="q" placeholder="اسم اللاعب بالإنجليزي أو ID" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="qSug" />
+          <div class="suglist" id="qSug" style="display:none"><div class="sughint" id="sugHead"></div><div id="sugRows"></div></div>
+        </div>
         <button class="btn" id="btnLoad" type="button">حمّل</button>
       </div>
       <div id="playerBody"><div class="hint">اكتب اسم اللاعب أو حط الـ ID، وكل رقم هنا جاي من الـ API مباشرة.</div></div>

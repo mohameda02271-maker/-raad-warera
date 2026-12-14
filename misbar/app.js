@@ -435,6 +435,97 @@ async function findByPartOfName(q, body) {
   bindPicks(body);
 }
 
+/* ---------- the list that fills while he types ----------------------------
+   From three characters the list under the box is filled from the index that
+   is already in the page, so no keystroke waits on the network. Only when that
+   index has nothing does one debounced call widen it (alliance first, then the
+   whole server); whatever was on screen stays while it waits, and sugSeq drops
+   the paint of any answer that a later keystroke has made stale. */
+const SUG_MIN = 3;
+let sugTimer = null;
+let sugSeq = 0;
+
+function sugHide() {
+  const el = $("qSug");
+  if (el) el.style.display = "none";
+}
+function sugHead(html) { const el = $("sugHead"); if (el) el.innerHTML = html; }
+function sugRows(html) {
+  const el = $("sugRows");
+  if (!el) return;
+  el.innerHTML = html;
+  el.querySelectorAll("[data-sug]").forEach((b) => {
+    /* mousedown keeps the input from blurring away before the click lands */
+    b.addEventListener("mousedown", (ev) => ev.preventDefault());
+    b.addEventListener("click", () => { sugHide(); $("q").value = b.dataset.sug; loadPlayer(b.dataset.sug); });
+  });
+}
+function sugWhere() {
+  const countries = Object.keys(countryMap || {}).length;
+  const full = countries > 0 && nameScanned.size >= countries;
+  return full ? `كل دول السيرفر · ${num(nameIndex.size)} لاعب` : `${nameScopeLabel()} · ${num(nameIndex.size)} لاعب`;
+}
+function sugResult(q, found) {
+  const el = $("qSug");
+  if (!el) return;
+  const rowsEl = $("sugRows");
+  if (rowsEl) rowsEl.classList.remove("stale");
+  const where = sugWhere();
+  if (!found.count) {
+    sugHead(`مفيش لاعب اسمه فيه "${esc(q)}" — دورت في ${esc(where)}. جرّب حروف أكتر.`);
+    sugRows("");
+  } else {
+    sugHead(`${num(found.count)} لاعب اسمه فيه "${esc(q)}" — دورت في ${esc(where)}`);
+    sugRows(found.list.map((r) => {
+      const cn = r.country ? cName(r.country) : "—";
+      const lv = r.level ? ` · L${num(r.level)}` : "";
+      return `<button class="sugrow" data-sug="${esc(r.id)}" type="button"><span class="nm">${esc(r.username)}</span><span class="meta">${esc(cn)}${lv}</span><span class="sid" dir="ltr">${esc(String(r.id).slice(-6))}</span></button>`;
+    }).join(""));
+  }
+  el.style.display = "";
+}
+function sugBusy(text) {
+  const el = $("qSug");
+  if (!el) return;
+  sugHead(`<span class="loader"></span> ${esc(text)}`);
+  /* rows left over from the previous query stay, dimmed, until the answer lands */
+  const rowsEl = $("sugRows");
+  if (rowsEl && rowsEl.children.length) rowsEl.classList.add("stale");
+  el.style.display = "";
+}
+
+async function sugWiden(q, seq) {
+  if (seq !== sugSeq) return;
+  sugBusy(`بدور جوه لاعبي ${nameScopeLabel()}…`);
+  await scanNameScope(nameScopeIds());
+  if (seq !== sugSeq) return;
+  let found = matchNames(q, 8);
+  if (!found.count) {
+    const all = Object.keys(countryMap || {});
+    if (all.length > nameScopeIds().length) {
+      await scanNameScope(all, (done, total, n) => {
+        if (seq !== sugSeq) return;
+        sugBusy(`بدور في كل لاعبي السيرفر… ${num(done)}/${num(total)} دولة · ${num(n)} لاعب`);
+      });
+      if (seq !== sugSeq) return;
+      found = matchNames(q, 8);
+    }
+  }
+  if (seq !== sugSeq) return;
+  sugResult(q, found);
+}
+
+function sugInput() {
+  const q = String($("q").value || "").trim();
+  clearTimeout(sugTimer);
+  const seq = ++sugSeq;
+  if (q.length < SUG_MIN) { sugHide(); return; }
+  const local = matchNames(q, 8);
+  if (local.count) { sugResult(q, local); return; }
+  /* nothing in the page yet: leave what is on screen, and widen after a pause */
+  sugTimer = setTimeout(() => { sugWiden(q, seq).catch(() => {}); }, 400);
+}
+
 /* ---------- player ------------------------------------------------------- */
 async function loadPlayer(q) {
   const body = $("playerBody");
@@ -1889,8 +1980,14 @@ function autoLoad(tab) {
   }
 }
 document.querySelectorAll("nav.tabs button, nav.bottom button").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
-$("btnLoad").addEventListener("click", () => loadPlayer($("q").value));
-$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadPlayer($("q").value); } });
+$("btnLoad").addEventListener("click", () => { sugHide(); loadPlayer($("q").value); });
+$("q").addEventListener("input", sugInput);
+$("q").addEventListener("focus", () => { if (String($("q").value || "").trim().length >= SUG_MIN) sugInput(); });
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { sugHide(); return; }
+  if (e.key === "Enter") { e.preventDefault(); sugHide(); loadPlayer($("q").value); }
+});
+document.addEventListener("click", (e) => { if (!(e.target && e.target.closest && e.target.closest(".qbox"))) sugHide(); });
 
 /* ---------- boot --------------------------------------------------------- */
 (async function boot() {
