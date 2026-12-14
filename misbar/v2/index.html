@@ -170,6 +170,10 @@ input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.85);box-shad
   nav.bottom{display:none}
   body{padding-bottom:20px}
 }
+/* ===== alliance gate: one calm block, centred, nothing behind it ===== */
+#gateCard{margin:0 auto;max-width:560px;padding:26px 2px;min-height:62vh;display:flex;flex-direction:column;justify-content:center}
+#gateNotice{max-width:560px;margin:10px auto 0}
+
 /* ===== presentation pass: hairline sections, one headline number ====== */
 .card{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:20px 2px;margin:0}
 main > .view > .card:first-child{border-top:0;padding-top:6px}
@@ -262,7 +266,7 @@ input,select{background:transparent;border:1px solid var(--line)}
 
 <main>
   <div class="note" id="gateNotice" style="display:none;margin:12px 12px 0"></div>
-  <section class="card" id="gateCard" style="display:none;margin:12px">
+  <section class="card" id="gateCard" style="display:none">
     <div class="card-title"><span class="t">مسبار · دخول</span><span class="hint" id="gateHint"></span></div>
     <div id="gateBody"></div>
   </section>
