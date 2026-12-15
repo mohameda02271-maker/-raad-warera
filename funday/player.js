@@ -1125,12 +1125,14 @@
     const drv = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/i.exec(u) ||
                 /drive\.google\.com\/open\?id=([A-Za-z0-9_-]{10,})/i.exec(u) ||
                 /drive\.usercontent\.google\.com\/download\?id=([A-Za-z0-9_-]{10,})/i.exec(u);
-    if (drv) return { kind: 'embed', src: 'https://drive.google.com/file/d/' + drv[1] + '/preview' };
+    if (drv) return { kind: 'embed', src: 'https://drive.google.com/file/d/' + drv[1] + '/preview',
+                      note: 'لو الشاشة بتطلب تسجيل دخول: اللينك مش مفتوح — لازم Anyone with the link' };
     const yid = ytFilmId(u);
-    if (yid) return { kind: 'embed', src: 'https://www.youtube.com/embed/' + yid + '?rel=0&playsinline=1' };
+    if (yid) return { kind: 'embed', src: 'https://www.youtube.com/embed/' + yid + '?rel=0&playsinline=1', note: '' };
     if (/dropbox\.com\/(s|scl)\//i.test(u)) {
       const base = u.replace(/[?&](dl|raw)=\d/gi, '');
-      return { kind: 'embed', src: base + (base.indexOf('?') > -1 ? '&' : '?') + 'raw=1' };
+      return { kind: 'embed', src: base + (base.indexOf('?') > -1 ? '&' : '?') + 'raw=1',
+               note: 'لو الشاشة بتطلب تسجيل دخول: اللينك مش مفتوح — لازم Anyone with the link' };
     }
     if (/1drv\.ms\//i.test(u) || /onedrive\.live\.com\//i.test(u) || /sharepoint\.com\//i.test(u)) {
       return { kind: 'blocked', title: 'اللينك مش مفتوح — لازم Anyone with the link',
@@ -1180,7 +1182,7 @@
       if (window.__hall) {
         if (window.__hall.clearYT) window.__hall.clearYT();
         if (window.__hall.setFilm) window.__hall.setFilm(null);
-        if (window.__hall.setEmbed) window.__hall.setEmbed(link.src);
+        if (window.__hall.setEmbed) window.__hall.setEmbed(link.src, link.note);
       }
       hideSound();
       return;

@@ -3672,11 +3672,17 @@ const HALL = (function () {
     document.body.appendChild(embWrap);
     return embWrap;
   }
-  function setEmbed(src) {
+  function setEmbed(src, note) {
     if (!src) { clearEmbed(); return; }
     ensureEmb();
     embWrap.style.display = 'block';
     embWrap.style.visibility = 'visible';
+    const n = embWrap.querySelector('#embNote');
+    if (n) {
+      // the caption is for hosts whose frame can ask for a sign-in; a public player needs none
+      n.textContent = note || '';
+      n.style.display = note ? 'block' : 'none';
+    }
     if (embSrc === src) return;
     embSrc = src;
     const f = embWrap.querySelector('#embHost');
@@ -3768,6 +3774,8 @@ const HALL = (function () {
   hallCss.id = 'hallCss';
   hallCss.textContent = `
     body.hall-cinema .np{display:none !important}
+    body.hall-cinema .brand{display:none !important}
+    body.hall-cinema .hype{display:none !important}
     body.hall-cinema #carBtn, body.hall-cinema #rideBtn{display:none !important}
     body.hall-cinema #fsBtn{top:50px !important;right:12px !important;width:30px !important;min-width:30px !important;height:30px !important;font-size:11px !important;border-radius:9px !important}
     body.hall-cinema #camBtn{top:86px !important;right:12px !important;width:30px !important;height:30px !important;border-radius:9px !important}
@@ -5212,7 +5220,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215i"></script>
+<script src="./relay.js?v=20261215j"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5239,8 +5247,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215i" defer></script>
-<script type="module" src="./chat.js?v=20261215i"></script>
+<script src="./player.js?v=20261215j" defer></script>
+<script type="module" src="./chat.js?v=20261215j"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
