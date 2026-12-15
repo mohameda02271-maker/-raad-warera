@@ -3590,11 +3590,12 @@ const HALL = (function () {
     // the surface itself (sampled) and the rectangle is the film's real footprint on the canvas.
     const pos = geo.attributes && geo.attributes.position;
     const pts = [];
+    // the box corners are the extremes of the whole mesh, the sampled surface is what the eye
+    // sees: the rectangle is the union of both, so the frame can never leave a gap inside the film
+    for (let i = 0; i < 8; i++) pts.push([i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z]);
     if (pos && pos.count > 4) {
       const step = Math.max(1, Math.floor(pos.count / 240));
       for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
-    } else {
-      for (let i = 0; i < 8; i++) pts.push([i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z]);
     }
     for (const p of pts) {
       _ytv.set(p[0], p[1], p[2]).applyMatrix4(screen.matrixWorld);
@@ -5230,7 +5231,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215k"></script>
+<script src="./relay.js?v=20261215m"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5257,8 +5258,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215k" defer></script>
-<script type="module" src="./chat.js?v=20261215k"></script>
+<script src="./player.js?v=20261215m" defer></script>
+<script type="module" src="./chat.js?v=20261215m"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
