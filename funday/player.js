@@ -1132,7 +1132,13 @@
       cineEl.classList.add('on');
     }
     const target = ((Number(c.positionMs) || 0) + ((Date.now() + offset) - (Number(c.serverNow) || Date.now()))) / 1000;
-    const tSec = Math.max(0, target);
+    let tSec = Math.max(0, target);
+    // the house film runs on a loop: an unattended hall must not go dark after the credits,
+    // so the room clock wraps around the film's own length (every client computes the same
+    // wrap from the same metadata, so the room stays on one second)
+    if (cineUrl.indexOf(HOUSE_FILM) > -1 && isFinite(cineV.duration) && cineV.duration > 5) {
+      tSec = tSec % cineV.duration;
+    }
     // a landing in progress owns the element: nothing else may touch its clock or
     // start it playing, or the ask in flight is thrown away and it never arrives
     if (cineLandTarget >= 0 && Date.now() - cineLandAt >= 15000) cineLandStop();   // never wait forever
