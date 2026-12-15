@@ -339,10 +339,11 @@
     if (soundBtn || gateDismissed) return;
     // a YouTube track has no audio element to unlock: never show the gate over it
     if (cur && cur.current && cur.current.yt) return;
-    // the entry card covers the phone only when it is actually on screen: on a touch device the
-    // card is hidden by CSS, so the sound gate must still show there
+    // the entry card covers the phone only when it is actually painted: a fixed element has no
+    // offsetParent, so ask the computed style instead
     const entryEl = document.getElementById('entry');
-    if (entryEl && entryEl.offsetParent !== null && !entryEl.classList.contains('gone')) return;
+    const entryShown = entryEl && !entryEl.classList.contains('gone') && getComputedStyle(entryEl).display !== 'none';
+    if (entryShown) return;
     soundBtn = document.createElement('div');
     soundBtn.className = 'soundGate';
     ensureGateStyle();
