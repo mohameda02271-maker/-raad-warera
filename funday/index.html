@@ -3655,6 +3655,65 @@ const HALL = (function () {
     ytPlayer = null;
     if (ytWrap) ytWrap.style.display = 'none';
   }
+  // ---- a link we cannot decode ourselves (Drive, Dropbox, OneDrive, YouTube): the host's own
+  // preview sits on exactly the same quad as the film. Nothing is downloaded or re-hosted here;
+  // the hall only embeds the link the DJ pasted. No time sync for these: the host owns playback.
+  let embWrap = null, embSrc = '';
+  function ensureEmb() {
+    if (embWrap) return embWrap;
+    embWrap = document.createElement('div');
+    embWrap.id = 'embScreen';
+    embWrap.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:auto;background:#000;display:none;overflow:hidden;will-change:transform';
+    embWrap.innerHTML = '<iframe id="embHost" style="width:100%;height:100%;border:0" ' +
+      'allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>' +
+      '<div id="embNote" style="position:absolute;left:0;right:0;bottom:0;z-index:3;font:700 11px "IBM Plex Sans Arabic",ui-monospace,monospace;' +
+      'color:#ffe0b0;background:rgba(0,0,0,.82);padding:3px 6px;text-align:center;direction:rtl">' +
+      'لو الشاشة بتطلب تسجيل دخول: اللينك مش مفتوح — لازم Anyone with the link</div>';
+    document.body.appendChild(embWrap);
+    return embWrap;
+  }
+  function setEmbed(src) {
+    if (!src) { clearEmbed(); return; }
+    ensureEmb();
+    embWrap.style.display = 'block';
+    embWrap.style.visibility = 'visible';
+    if (embSrc === src) return;
+    embSrc = src;
+    const f = embWrap.querySelector('#embHost');
+    try { f.src = src; } catch (_) {}
+  }
+  function clearEmbed() {
+    embSrc = '';
+    if (!embWrap) return;
+    embWrap.style.display = 'none';
+    const f = embWrap.querySelector('#embHost');
+    if (f) { try { f.src = 'about:blank'; } catch (_) {} }
+  }
+  function hideEmbed() { if (embWrap) embWrap.style.visibility = 'hidden'; }
+
+  // ---- a plain-Arabic card on the screen itself: a link we cannot play must never leave it black
+  let msgTex = null;
+  function screenMessage(title, sub) {
+    const cv = document.createElement('canvas');
+    cv.width = 1280; cv.height = 720;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#0b0710'; x.fillRect(0, 0, 1280, 720);
+    const gr = x.createRadialGradient(640, 360, 20, 640, 360, 720);
+    gr.addColorStop(0, 'rgba(255,120,90,0.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 1280, 720);
+    x.textAlign = 'center'; x.direction = 'rtl';
+    x.fillStyle = '#ffd9b0'; x.font = '800 54px "IBM Plex Sans Arabic", sans-serif';
+    x.fillText(String(title || ''), 640, 340);
+    if (sub) {
+      x.fillStyle = 'rgba(255,217,176,0.72)'; x.font = '700 28px "IBM Plex Sans Arabic", sans-serif';
+      x.fillText(String(sub), 640, 408);
+    }
+    if (!msgTex) msgTex = new THREE.CanvasTexture(cv);
+    else { msgTex.image = cv; }
+    msgTex.needsUpdate = true;
+    screenMat.map = msgTex; screenMat.color.set(0xffffff); screenMat.needsUpdate = true;
+  }
+
   const ytTime = () => { try { return (ytPlayer && ytReady) ? ytPlayer.getCurrentTime() : 0; } catch (_) { return 0; } };
   const ytPlay = () => { try { if (ytPlayer && ytReady) ytPlayer.playVideo(); } catch (_) {} };
   const ytPause = () => { try { if (ytPlayer && ytReady) ytPlayer.pauseVideo(); } catch (_) {} };
@@ -3674,6 +3733,7 @@ const HALL = (function () {
     const hpb = document.getElementById('hallPanelBtn');
     if (hpb) hpb.style.display = hallMode === 'cinema' ? 'block' : 'none';
     if (hallMode !== 'cinema') document.body.classList.remove('showtime');
+    if (hallMode !== 'cinema') clearEmbed();
     interBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
     paintInter(); paintRate();
     voteEl.style.display = hallMode === 'cinema' ? 'flex' : 'none';
@@ -4047,6 +4107,16 @@ const HALL = (function () {
         ytWrap.style.visibility = 'hidden';
       }
     }
+    if (embWrap && embWrap.style.display !== 'none') {
+      const r2 = screenRect();
+      if (r2) {
+        embWrap.style.visibility = 'visible';
+        embWrap.style.transform = 'translate3d(' + r2.x + 'px,' + r2.y + 'px,0)';
+        embWrap.style.width = r2.w + 'px'; embWrap.style.height = r2.h + 'px';
+      } else {
+        embWrap.style.visibility = 'hidden';
+      }
+    }
     camera.position.z = Math.min(HZ + ROOM_D - 1.1, Math.max(HZ + 1.1, camera.position.z));
     camera.position.x = Math.min(ROOM_W / 2 - 1.1, Math.max(-ROOM_W / 2 + 1.1, camera.position.x));
   }
@@ -4060,6 +4130,7 @@ const HALL = (function () {
   }
 
   const api = { setMode, mode: () => hallMode, setFilm, setYT, clearYT, hideYT, ytTime, ytPlay, ytPause, ytSeek, ytRate, screenRect,
+              setEmbed, clearEmbed, hideEmbed, screenMessage,
               tick, groundY: hallGround, group: g, screen, screenMat, spill,
               seatPoint, nearestSeat, pickFromScreen, setMySeat, paintSeats, mySeat: () => mySeat,
               setShow, showLevel: () => showLevel, seatCount: () => seatPts.length,
@@ -5141,7 +5212,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215h"></script>
+<script src="./relay.js?v=20261215i"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5168,8 +5239,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215h" defer></script>
-<script type="module" src="./chat.js?v=20261215h"></script>
+<script src="./player.js?v=20261215i" defer></script>
+<script type="module" src="./chat.js?v=20261215i"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,

@@ -1116,6 +1116,34 @@
   }
   const YT_FILM_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/;
   function ytFilmId(url) { const m = YT_FILM_RE.exec(String(url || '')); return m ? m[1] : null; }
+  // ---- one film field, any link: a direct media file plays in the <video> element, a host's
+  // share page is embedded in its own preview, and a link we cannot play says so on the screen.
+  // Nothing is downloaded, mirrored or re-hosted: the hall only embeds what the DJ pasted.
+  function filmLinkKind(url) {
+    const u = String(url || '').trim();
+    if (!u) return { kind: 'error', title: 'اللينك ده مش فيديو', sub: 'الصق لينك mp4 مباشر أو لينك Drive مفتوح' };
+    const drv = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/i.exec(u) ||
+                /drive\.google\.com\/open\?id=([A-Za-z0-9_-]{10,})/i.exec(u) ||
+                /drive\.usercontent\.google\.com\/download\?id=([A-Za-z0-9_-]{10,})/i.exec(u);
+    if (drv) return { kind: 'embed', src: 'https://drive.google.com/file/d/' + drv[1] + '/preview' };
+    const yid = ytFilmId(u);
+    if (yid) return { kind: 'embed', src: 'https://www.youtube.com/embed/' + yid + '?rel=0&playsinline=1' };
+    if (/dropbox\.com\/(s|scl)\//i.test(u)) {
+      const base = u.replace(/[?&](dl|raw)=\d/gi, '');
+      return { kind: 'embed', src: base + (base.indexOf('?') > -1 ? '&' : '?') + 'raw=1' };
+    }
+    if (/1drv\.ms\//i.test(u) || /onedrive\.live\.com\//i.test(u) || /sharepoint\.com\//i.test(u)) {
+      return { kind: 'blocked', title: 'اللينك مش مفتوح — لازم Anyone with the link',
+               sub: 'ون درايف: شارك الملف Anyone with the link وابعت اللينك المباشر' };
+    }
+    if (/mediafire\.com\//i.test(u)) {
+      return { kind: 'blocked', title: 'اللينك ده مش بيتشغّل هنا',
+               sub: 'ميديا فاير مابيدعمش التشغيل المباشر — لينك mp4 أو Drive' };
+    }
+    if (/\.(mp4|webm|m4v|ogv|ogg|mov)(\?|#|$)/i.test(u)) return { kind: 'video', src: u };
+    return { kind: 'error', title: 'اللينك ده مش فيديو', sub: 'استخدم mp4 مباشر أو لينك Drive مفتوح' };
+  }
+
   function applyCinema(c) {
     const on = !!(c && c.on && c.url);
     if (!on) {
@@ -1125,9 +1153,39 @@
         try { cineV.pause(); } catch (_) {}
         if (window.__hall && window.__hall.setFilm) window.__hall.setFilm(null);
         if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
+        if (window.__hall && window.__hall.clearEmbed) window.__hall.clearEmbed();
       }
       return;
     }
+    const link = filmLinkKind(c.url);
+    if (link.kind === 'error' || link.kind === 'blocked') {
+      // nothing playable behind that link: say it in plain Arabic on the screen, never a black one
+      cineOn = true; cineUrl = String(c.url || '');
+      cineEl.classList.remove('on'); cineEl.classList.add('cine-off');
+      try { cineV.pause(); } catch (_) {}
+      if (window.__hall) {
+        if (window.__hall.clearYT) window.__hall.clearYT();
+        if (window.__hall.clearEmbed) window.__hall.clearEmbed();
+        if (window.__hall.setFilm) window.__hall.setFilm(null);
+        if (window.__hall.screenMessage) window.__hall.screenMessage(link.title, link.sub);
+      }
+      hideSound();
+      return;
+    }
+    if (link.kind === 'embed') {
+      // the host's own player sits on the same quad as the film; the room clock does not apply
+      cineOn = true; cineUrl = String(c.url || '');
+      cineEl.classList.remove('on'); cineEl.classList.add('cine-off');
+      try { cineV.pause(); } catch (_) {}
+      if (window.__hall) {
+        if (window.__hall.clearYT) window.__hall.clearYT();
+        if (window.__hall.setFilm) window.__hall.setFilm(null);
+        if (window.__hall.setEmbed) window.__hall.setEmbed(link.src);
+      }
+      hideSound();
+      return;
+    }
+    if (window.__hall && window.__hall.clearEmbed) window.__hall.clearEmbed();
     const yid = ytFilmId(c.url);
     if (yid) {
       // YouTube film: the iframe is the screen. Nothing here touches party music.
@@ -1153,11 +1211,6 @@
     }
     if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
     const docUrl = hostedVariant(c.url, c.quality);
-    // a share page is not a film: a Drive, Dropbox or OneDrive link is an HTML page the hall can
-    // never decode, so the room gets the house film at once instead of a long black wait
-    if (/(drive\.google\.com|docs\.google\.com|dropbox\.com\/s\/|1drv\.ms|mega\.nz|mediafire\.com)/i.test(docUrl)) {
-      cineFix[docUrl] = HOUSE_FILM;
-    }
     const wantUrl = cineFix[docUrl] || docUrl;
     cineDocUrl = docUrl;
     if (wantUrl !== cineUrl) {
@@ -1270,7 +1323,7 @@
   }
   function cineStart() {
     const u = ((cineUrlEl && cineUrlEl.value) || '').trim();
-    if (!/^https?:\/\//i.test(u) && !/^[\w./-]+\.(mp4|webm|m4v|ogv)(\?|$)/i.test(u)) { cineSay('لينك مش مفهوم'); return; }
+    if (!u) { cineSay('الصق لينك الأول'); return; }
     wantPlay = true;
     tryPlay();
     cineCmd({ action: 'set', url: u }).then(r => cineSay(r && r.error ? 'مش راضي' : 'السينما شغالة'));
