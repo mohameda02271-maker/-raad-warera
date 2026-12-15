@@ -3586,21 +3586,12 @@ const HALL = (function () {
     const cv = (renderer && renderer.domElement) ? renderer.domElement : null;
     const box = cv ? cv.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, behind = 0;
-    // The screen is an arc, so its bounding box corners do not bound what the eye sees: project
-    // the surface itself (sampled) and the rectangle is the film's real footprint on the canvas.
-    const pos = geo.attributes && geo.attributes.position;
-    const pts = [];
-    // the box corners are the extremes of the whole mesh, the sampled surface is what the eye
-    // sees: the rectangle is the union of both, so the frame can never leave a gap inside the film
-    for (let i = 0; i < 8; i++) pts.push([i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z]);
-    if (pos && pos.count > 4) {
-      const step = Math.max(1, Math.floor(pos.count / 240));
-      for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
-    }
-    for (const p of pts) {
-      _ytv.set(p[0], p[1], p[2]).applyMatrix4(screen.matrixWorld);
+    // the film texture fills this mesh exactly, so the frame must take this mesh's own projected
+    // rectangle: same width, same height, same centre, nothing inside it left uncovered
+    for (let i = 0; i < 8; i++) {
+      _ytv.set(i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z).applyMatrix4(screen.matrixWorld);
       const cam = _ytv.clone().applyMatrix4(camera.matrixWorldInverse);
-      if (cam.z > -camera.near) { behind++; continue; }   // behind the camera: no honest rectangle exists
+      if (cam.z > -camera.near) behind++;          // the corner is behind the camera: no honest rectangle exists
       _ytv.project(camera);
       const sx = box.left + (_ytv.x * 0.5 + 0.5) * box.width;
       const sy = box.top + (-_ytv.y * 0.5 + 0.5) * box.height;
@@ -3608,18 +3599,9 @@ const HALL = (function () {
       if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
     }
     if (behind > 0) return null;                    // the screen is behind or around the viewer: hide the frame
-    // clamp to the canvas so the frame can never spill over the seats or the header
     x0 = Math.max(box.left, x0); y0 = Math.max(box.top, y0);
     x1 = Math.min(box.left + box.width, x1); y1 = Math.min(box.top + box.height, y1);
     if (x1 - x0 < 8 || y1 - y0 < 8) return null;
-    // The mesh's own box reads a little smaller than the lit surface the film actually covers
-    // (measured at 740x360: 262x150 against ~285x180 on screen). Grow the rectangle around its
-    // centre to the film's real footprint so a frame laid on the screen leaves no black band
-    // inside it, then clamp to the canvas again.
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const hw = (x1 - x0) * 0.545, hh = (y1 - y0) * 0.6;
-    x0 = Math.max(box.left, cx - hw); x1 = Math.min(box.left + box.width, cx + hw);
-    y0 = Math.max(box.top, cy - hh); y1 = Math.min(box.top + box.height, cy + hh);
     return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
   }
   function loadYT(cb) {
@@ -5239,7 +5221,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215n"></script>
+<script src="./relay.js?v=20261215p"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5266,8 +5248,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215n" defer></script>
-<script type="module" src="./chat.js?v=20261215n"></script>
+<script src="./player.js?v=20261215p" defer></script>
+<script type="module" src="./chat.js?v=20261215p"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
