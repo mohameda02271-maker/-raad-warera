@@ -261,7 +261,7 @@
 
   <div class="touch-ui" id="touchUI">
     <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
-    <div class="jump" id="jumpBtn">JUMP</div>
+    <div class="jump" id="jumpBtn">نطة</div>
     <div class="touch-hint" id="touchHint">اسحب تلف الكاميرا · الدائرة تمشي</div>
   </div>
 </div>
@@ -3318,7 +3318,7 @@ let fpsEl = null, fpsN = 0, fpsT0 = performance.now();
 const HALL = (function () {
   const HZ = 520;
   const ROOM_W = 25.4, ROOM_D = 33, ROOM_H = 15.2;
-  const SCREEN_W = 21.2, SCREEN_H = SCREEN_W * 9 / 16, SCREEN_Y = 1.4;
+  const SCREEN_W = 21.2, SCREEN_H = SCREEN_W * 9 / 16, SCREEN_Y = 2.0;
   const CURVE_R = 34;                                   // the arc the screen sits on
   const ROWS = 10, ROW0 = 8.2, ROW_GAP = 1.9, RAKE = 0.27;
   const SEAT_X = [-8.3, -7.05, -5.8, -4.55, -3.3, -2.05, 2.05, 3.3, 4.55, 5.8, 7.05, 8.3];
@@ -3671,6 +3671,8 @@ const HALL = (function () {
     // party furniture has no place in the hall: the next-party banner, the hype bar
     document.body.classList.toggle('hall-cinema', hallMode === 'cinema');
     popBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
+    const hpb = document.getElementById('hallPanelBtn');
+    if (hpb) hpb.style.display = hallMode === 'cinema' ? 'block' : 'none';
     if (hallMode !== 'cinema') document.body.classList.remove('showtime');
     interBtn.style.display = hallMode === 'cinema' ? 'block' : 'none';
     paintInter(); paintRate();
@@ -3682,9 +3684,11 @@ const HALL = (function () {
       BOUNDS.x = ROOM_W / 2 - 1.9;
       BOUNDS.zMin = HZ + 3.2;
       BOUNDS.zMax = HZ + ROOM_D - 9.0;
-      player.position.set(0, hallGround(HZ + ROOM_D - 12), HZ + ROOM_D - 12);
+      // sit a few rows closer than the back wall: the screen has to read as the biggest thing
+      // in the room, not a stamp at the end of a hall
+      player.position.set(0, hallGround(HZ + ROOM_D - 16), HZ + ROOM_D - 16);
       facing = Math.PI;            // face the screen
-      camYaw = 0; camPitch = 0.16; camDist = 7.2;
+      camYaw = 0; camPitch = 0.18; camDist = 7.0;
       player.rotation.y = Math.PI;
       if (window.__fundayPlayer) window.__fundayPlayer.hall = 'cinema';
     } else {
@@ -3696,6 +3700,37 @@ const HALL = (function () {
     }
     return hallMode;
   }
+
+  // ---- the hall's own chrome: no music bar here (that is the party's), and a smaller stack on
+  // the right so the screen and the seats stay in view. One small button keeps the DJ's
+  // playlist/film panel reachable without the party bar.
+  const hallCss = document.createElement('style');
+  hallCss.id = 'hallCss';
+  hallCss.textContent = `
+    body.hall-cinema .np{display:none !important}
+    body.hall-cinema #carBtn, body.hall-cinema #rideBtn{display:none !important}
+    body.hall-cinema #fsBtn{top:50px !important;right:12px !important;width:30px !important;min-width:30px !important;height:30px !important;font-size:11px !important;border-radius:9px !important}
+    body.hall-cinema #camBtn{top:86px !important;right:12px !important;width:30px !important;height:30px !important;border-radius:9px !important}
+    body.hall-cinema #fpBtn{top:122px !important;right:12px !important;width:46px !important;min-width:46px !important;height:30px !important;font-size:11px !important;border-radius:9px !important}
+    body.hall-cinema #filmFullBtn{top:158px !important;right:12px !important;width:46px !important;min-width:46px !important;height:30px !important;font-size:11px !important;border-radius:9px !important}
+    body.hall-cinema .fsbtn svg{width:15px !important;height:15px !important}
+    body.hall-cinema #popBtn{width:38px !important;height:38px !important;bottom:80px !important;font-size:16px !important}
+    body.hall-cinema #interBtn{bottom:126px !important;padding:7px 9px !important;font-size:11px !important}
+  `;
+  document.head.appendChild(hallCss);
+  const hallPanelBtn = document.createElement('button');
+  hallPanelBtn.type = 'button';
+  hallPanelBtn.id = 'hallPanelBtn';
+  hallPanelBtn.textContent = '♫';
+  hallPanelBtn.title = 'الأغاني والفيلم';
+  hallPanelBtn.style.cssText = 'position:fixed;left:12px;top:12px;z-index:12;display:none;width:36px;height:36px;' +
+    'border-radius:11px;border:1px solid rgba(170,140,255,.45);background:rgba(14,8,26,.82);color:#dcd0ff;' +
+    'font-size:16px;line-height:1;cursor:pointer;pointer-events:auto';
+  hallPanelBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (window.__playlistPanel) window.__playlistPanel();
+  });
+  document.body.appendChild(hallPanelBtn);
 
   // ---- seat picking: everyone gets a seat, and the room remembers who sits where
   const seatPts = [];
@@ -3777,12 +3812,12 @@ const HALL = (function () {
   function tickLights(dt) {
     showLevel += (showTarget - showLevel) * (1 - Math.exp(-(dt || 0.016) * 2.4));
     const l = showLevel;
-    for (const a of dimAmb) a.o.intensity = a.base * (1 - 0.66 * l);
+    for (const a of dimAmb) a.o.intensity = a.base * (1 - 0.78 * l);
     dimPts.forEach((p, k) => {
       // the screen spill is the film's own light and grows; the house fill falls away
       p.o.intensity = k === 0 ? p.base * (1 + 0.45 * l) : p.base * (1 - 0.6 * l);
     });
-    for (const w of dimGlow) w.m.opacity = w.base * (1 - 0.62 * l);
+    for (const w of dimGlow) w.m.opacity = w.base * (1 - 0.74 * l);
   }
 
   // ---- film vote: two films, one tap, the count on the wall
@@ -3878,6 +3913,7 @@ const HALL = (function () {
   }
   const popBtn = document.createElement('button');
   popBtn.type = 'button';
+  popBtn.id = 'popBtn';
   popBtn.textContent = '🍿';
   popBtn.title = 'بُب كورن';
   popBtn.style.cssText = 'position:fixed;right:16px;bottom:104px;z-index:12;display:none;width:48px;height:48px;border-radius:50%;' +
@@ -3922,6 +3958,7 @@ const HALL = (function () {
   document.body.appendChild(interEl);
   const interBtn = document.createElement('button');
   interBtn.type = 'button';
+  interBtn.id = 'interBtn';
   interBtn.textContent = 'استراحة';
   interBtn.style.cssText = 'position:fixed;right:16px;bottom:160px;z-index:12;display:none;padding:10px 12px;border-radius:12px;' +
     'border:1px solid rgba(255,210,140,.45);background:rgba(30,16,40,.82);color:#ffe6c8;font:700 12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer';
@@ -5103,7 +5140,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215d"></script>
+<script src="./relay.js?v=20261215e"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5130,8 +5167,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215d" defer></script>
-<script type="module" src="./chat.js?v=20261215d"></script>
+<script src="./player.js?v=20261215e" defer></script>
+<script type="module" src="./chat.js?v=20261215e"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
