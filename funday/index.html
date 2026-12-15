@@ -3586,10 +3586,20 @@ const HALL = (function () {
     const cv = (renderer && renderer.domElement) ? renderer.domElement : null;
     const box = cv ? cv.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, behind = 0;
-    for (let i = 0; i < 8; i++) {
-      _ytv.set(i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z).applyMatrix4(screen.matrixWorld);
+    // The screen is an arc, so its bounding box corners do not bound what the eye sees: project
+    // the surface itself (sampled) and the rectangle is the film's real footprint on the canvas.
+    const pos = geo.attributes && geo.attributes.position;
+    const pts = [];
+    if (pos && pos.count > 4) {
+      const step = Math.max(1, Math.floor(pos.count / 240));
+      for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
+    } else {
+      for (let i = 0; i < 8; i++) pts.push([i & 1 ? mx.x : mn.x, i & 2 ? mx.y : mn.y, i & 4 ? mx.z : mn.z]);
+    }
+    for (const p of pts) {
+      _ytv.set(p[0], p[1], p[2]).applyMatrix4(screen.matrixWorld);
       const cam = _ytv.clone().applyMatrix4(camera.matrixWorldInverse);
-      if (cam.z > -camera.near) behind++;          // the corner is behind the camera: no honest rectangle exists
+      if (cam.z > -camera.near) { behind++; continue; }   // behind the camera: no honest rectangle exists
       _ytv.project(camera);
       const sx = box.left + (_ytv.x * 0.5 + 0.5) * box.width;
       const sy = box.top + (-_ytv.y * 0.5 + 0.5) * box.height;
@@ -5220,7 +5230,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215j"></script>
+<script src="./relay.js?v=20261215k"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5247,8 +5257,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215j" defer></script>
-<script type="module" src="./chat.js?v=20261215j"></script>
+<script src="./player.js?v=20261215k" defer></script>
+<script type="module" src="./chat.js?v=20261215k"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
