@@ -78,6 +78,11 @@ window.FundayRelay = (function () {
 
   // The room's playlist lives in the retained doc. If that doc is ever missing (a new broker,
   // a wiped volume, a fresh room) the page still has the full list instead of silence.
+  // The house film: a feature hosted in this repo, free-licensed (Sintel, Blender Foundation,
+  // CC BY 3.0). It is what the hall opens on when nobody has set a film, and what the player
+  // falls back to when a link cannot play. No film is downloaded or mirrored from anywhere.
+  const HOUSE_FILM = 'films/sintel.mp4';
+
   const DEFAULT_PLAYLIST = [
     {"id": "t1", "title": "هنا القاهرة", "artist": "عنبة", "url": "audio/hena-elqahira.mp3", "duration": 190},
     {"id": "t2", "title": "أنا مش ديلار يا حكومة", "artist": "إسلام كابونجا", "url": "audio/ana-mesh-dellar.mp3", "duration": 277},
@@ -209,6 +214,23 @@ window.FundayRelay = (function () {
       }
       emit('status', { connected: true, mode: 'relay', broker: cfg.url });
       client.subscribe(BASE + '/#', { qos: 0 });
+      // A room nobody has set up yet still opens on a film, so the hall plays a picture
+      // without anyone typing the DJ code: the retained docs are only written when the room
+      // has none at all. Once a film is chosen (or deliberately switched off) the retained
+      // doc is the truth and this never fires again.
+      setTimeout(() => {
+        if (!client || !client.connected) return;
+        if (!lastCinema) {
+          publishCinema({ on: true, url: HOUSE_FILM, paused: false, positionMs: 0,
+                          quality: 'orig', rev: Date.now(), at: Date.now() });
+        }
+        if (!lastHall) {
+          const doc = { mode: 'cinema', rev: Date.now(), at: Date.now() };
+          lastHall = doc; lastHallRev = doc.rev; lastHallAt = doc.at;
+          client.publish(BASE + '/hall', JSON.stringify(doc), { qos: 0, retain: true });
+          pushState(true);
+        }
+      }, 4000);
       client.publish(BASE + '/hello', JSON.stringify({ t: 'hello', id: myId }), { qos: 0 });
     });
     client.on('close', () => emit('status', { connected: false, mode: 'relay' }));

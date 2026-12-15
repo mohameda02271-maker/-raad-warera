@@ -236,7 +236,7 @@
   try { document.body.appendChild(cineEl); } catch (_) {}
   const cineV = cineEl.querySelector('video');
   cineV.addEventListener('error', () => { if (typeof filmFailed === 'function') filmFailed(); });
-  let cineOn = false, cineUrl = '', hallMode = 'party', cineStallSince = 0, cineLastNudge = 0;
+  let cineOn = false, cineUrl = '', hallMode = 'party', cineStallSince = 0, cineLastNudge = 0, cineStallNudges = 0;
   window.__cinema = {
     on: () => cineOn, url: () => cineUrl, t: () => (cineV.currentTime || 0),
     paused: () => cineV.paused, ready: () => cineV.readyState, el: () => cineEl
@@ -1026,13 +1026,25 @@
     return m[1] + '-' + q + m[2] + (m[3] || '');
   }
   let cineFallbackDone = '';
+  let cineHouseTried = '';
+  // the film we host in this repo (Sintel, Blender Foundation, CC BY 3.0): the last resort, so a
+  // dead link, a share page or a format the phone cannot decode never leaves the hall black
+  const HOUSE_FILM = 'films/sintel.mp4';
   function filmFailed() {
     // the room asked for a size we do not have: play the original instead of nothing
     const m = /^(.*)-[0-9]{3,4}(\.[a-z0-9]+)(\?.*)?$/i.exec(cineUrl || '');
-    if (!m || cineFallbackDone === cineUrl) return;
-    cineFallbackDone = cineUrl;
-    cineUrl = m[1] + m[2] + (m[3] || '');
-    try { cineV.src = cineUrl; cineV.load(); } catch (_) {}
+    if (m && cineFallbackDone !== cineUrl) {
+      cineFallbackDone = cineUrl;
+      cineUrl = m[1] + m[2] + (m[3] || '');
+      try { cineV.src = cineUrl; cineV.load(); } catch (_) {}
+      return;
+    }
+    // nothing playable at that link: put the house film up rather than sit on a black screen
+    if (cineUrl && cineUrl.indexOf(HOUSE_FILM) < 0 && cineHouseTried !== cineUrl) {
+      cineHouseTried = cineUrl;
+      cineUrl = HOUSE_FILM;
+      try { cineV.src = cineUrl; cineV.preload = 'auto'; cineV.load(); } catch (_) {}
+    }
   }
   // Landing a film on the room's second.
   // A film served by someone else (Wikimedia and friends) will not honour a bare
@@ -1163,10 +1175,13 @@
       return;
     }
     if (cineV.paused) cineV.play().then(hideSound).catch(() => askSound());
-    // a film that never loads must not sit there black: land it again, harder
-    if (cineV.readyState >= 2) { cineStallSince = 0; }
+    // a film that never loads must not sit there black: land it again, harder, and if it
+    // still has no data at all after the retry, swap in the house film
+    if (cineV.readyState >= 2) { cineStallSince = 0; cineStallNudges = 0; }
     else if (cineV.readyState === 0 && Date.now() - cineLastNudge > 8000) {
       cineLastNudge = Date.now();
+      cineStallNudges++;
+      if (cineStallNudges > 2) { cineStallNudges = 0; filmFailed(); return; }
       cineLandStart(tSec, true);
     } else { cineStallSince = 0; }
     // small drift is corrected with the rate, never with a seek; the DJ never corrects
