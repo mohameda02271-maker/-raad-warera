@@ -1113,6 +1113,11 @@
     }
     if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
     const docUrl = hostedVariant(c.url, c.quality);
+    // a share page is not a film: a Drive, Dropbox or OneDrive link is an HTML page the hall can
+    // never decode, so the room gets the house film at once instead of a long black wait
+    if (/(drive\.google\.com|docs\.google\.com|dropbox\.com\/s\/|1drv\.ms|mega\.nz|mediafire\.com)/i.test(docUrl)) {
+      cineFix[docUrl] = HOUSE_FILM;
+    }
     const wantUrl = cineFix[docUrl] || docUrl;
     cineDocUrl = docUrl;
     if (wantUrl !== cineUrl) {
