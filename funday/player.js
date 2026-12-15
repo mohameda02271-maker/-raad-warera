@@ -1128,7 +1128,7 @@
     if (drv) return { kind: 'embed', src: 'https://drive.google.com/file/d/' + drv[1] + '/preview',
                       note: 'لو الشاشة بتطلب تسجيل دخول: اللينك مش مفتوح — لازم Anyone with the link' };
     const yid = ytFilmId(u);
-    if (yid) return { kind: 'embed', src: 'https://www.youtube.com/embed/' + yid + '?rel=0&playsinline=1', note: '' };
+    if (yid) return { kind: 'embed', src: 'https://www.youtube.com/embed/' + yid + '?rel=0&playsinline=1&controls=0&modestbranding=1', note: '' };
     if (/dropbox\.com\/(s|scl)\//i.test(u)) {
       const base = u.replace(/[?&](dl|raw)=\d/gi, '');
       return { kind: 'embed', src: base + (base.indexOf('?') > -1 ? '&' : '?') + 'raw=1',
