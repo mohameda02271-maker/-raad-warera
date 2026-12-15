@@ -1026,24 +1026,30 @@
     return m[1] + '-' + q + m[2] + (m[3] || '');
   }
   let cineFallbackDone = '';
-  let cineHouseTried = '';
+  let cineDocUrl = '';                      // the url the room asked for, before any local fix
+  const cineFix = Object.create(null);       // room url -> the url that actually plays on this phone
   // the film we host in this repo (Sintel, Blender Foundation, CC BY 3.0): the last resort, so a
   // dead link, a share page or a format the phone cannot decode never leaves the hall black
   const HOUSE_FILM = 'films/sintel.mp4';
   function filmFailed() {
+    const bad = cineUrl || '';
     // the room asked for a size we do not have: play the original instead of nothing
-    const m = /^(.*)-[0-9]{3,4}(\.[a-z0-9]+)(\?.*)?$/i.exec(cineUrl || '');
-    if (m && cineFallbackDone !== cineUrl) {
-      cineFallbackDone = cineUrl;
-      cineUrl = m[1] + m[2] + (m[3] || '');
-      try { cineV.src = cineUrl; cineV.load(); } catch (_) {}
+    const m = /^(.*)-[0-9]{3,4}(\.[a-z0-9]+)(\?.*)?$/i.exec(bad);
+    if (m && cineFallbackDone !== bad) {
+      cineFallbackDone = bad;
+      const fixed = m[1] + m[2] + (m[3] || '');
+      cineFix[cineDocUrl || bad] = fixed;
+      cineUrl = fixed;
+      try { cineV.src = fixed; cineV.load(); } catch (_) {}
       return;
     }
-    // nothing playable at that link: put the house film up rather than sit on a black screen
-    if (cineUrl && cineUrl.indexOf(HOUSE_FILM) < 0 && cineHouseTried !== cineUrl) {
-      cineHouseTried = cineUrl;
+    // nothing playable at that link: put the house film up rather than sit on a black screen.
+    // The room doc repeats the same bad url on every state push, so the fix is remembered:
+    // a link that failed here is never retried until the room names a different film.
+    if (bad && bad.indexOf(HOUSE_FILM) < 0) {
+      cineFix[cineDocUrl || bad] = HOUSE_FILM;
       cineUrl = HOUSE_FILM;
-      try { cineV.src = cineUrl; cineV.preload = 'auto'; cineV.load(); } catch (_) {}
+      try { cineV.src = HOUSE_FILM; cineV.preload = 'auto'; cineV.load(); } catch (_) {}
     }
   }
   // Landing a film on the room's second.
@@ -1106,7 +1112,9 @@
       return;
     }
     if (window.__hall && window.__hall.clearYT) window.__hall.clearYT();
-    const wantUrl = hostedVariant(c.url, c.quality);
+    const docUrl = hostedVariant(c.url, c.quality);
+    const wantUrl = cineFix[docUrl] || docUrl;
+    cineDocUrl = docUrl;
     if (wantUrl !== cineUrl) {
       cineUrl = wantUrl;
       try {
