@@ -339,6 +339,9 @@
     if (cur && cur.current && cur.current.yt) return;
     // never cover the entry card: the tap on "ادخل الحفلة" is the gesture anyway
     const entryEl = document.getElementById('entry');
+    // the entry card covers the phone only when it is actually on screen: on a touch device the
+    // card is hidden by CSS, so the sound gate must still show there
+    if (entryEl && entryEl.offsetParent !== null && !entryEl.classList.contains('gone')) return;
     if (entryEl && !entryEl.classList.contains('gone')) return;
     soundBtn = document.createElement('div');
     soundBtn.className = 'soundGate';
@@ -360,7 +363,7 @@
     wantPlay = true;
     initGraph();
     if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
-    if (cineOn) { try { cineV.play().catch(() => {}); } catch (_) {} return; }
+    if (cineOn) { try { cineV.muted = false; cineV.play().then(hideSound).catch(() => {}); } catch (_) {} return; }
     if (!cur || cur.paused) { hideSound(); return; }
     audio.play().then(hideSound).catch(() => { askSound(); });
   }
@@ -1193,7 +1196,12 @@
       hideSound();
       return;
     }
-    if (cineV.paused) cineV.play().then(hideSound).catch(() => askSound());
+    if (cineV.paused) cineV.play().then(hideSound).catch(() => {
+      // the phone will not start a film with sound until someone taps: run the picture muted
+      // so the hall is never a still frame, and ask for the tap that turns the sound on
+      try { cineV.muted = true; } catch (_) {}
+      cineV.play().then(() => askSound()).catch(() => askSound());
+    });
     // a film that never loads must not sit there black: land it again, harder, and if it
     // still has no data at all after the retry, swap in the house film
     if (cineV.readyState >= 2) { cineStallSince = 0; cineStallNudges = 0; }
