@@ -333,30 +333,68 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
+  let gateDismissed = false;      // once it is dismissed it never covers the film again this session
+  let unmuteBtn = null;           // the small corner button that stands in for it
   function askSound() {
-    if (soundBtn) return;
+    if (soundBtn || gateDismissed) return;
     // a YouTube track has no audio element to unlock: never show the gate over it
     if (cur && cur.current && cur.current.yt) return;
-    // never cover the entry card: the tap on "ادخل الحفلة" is the gesture anyway
-    const entryEl = document.getElementById('entry');
     // the entry card covers the phone only when it is actually on screen: on a touch device the
     // card is hidden by CSS, so the sound gate must still show there
+    const entryEl = document.getElementById('entry');
     if (entryEl && entryEl.offsetParent !== null && !entryEl.classList.contains('gone')) return;
-    if (entryEl && !entryEl.classList.contains('gone')) return;
     soundBtn = document.createElement('div');
     soundBtn.className = 'soundGate';
     ensureGateStyle();
-    soundBtn.innerHTML = '<div class="sgIcon">🔊</div><div class="sgBig">اضغط للصوت</div><div class="sgSmall">TAP FOR SOUND</div>';
-    soundBtn.addEventListener('click', (e) => { e.stopPropagation(); tryPlay(); });
+    soundBtn.innerHTML = '<span class="sgIcon">🔊</span><span class="sgBig">اضغط للصوت</span>';
+    soundBtn.addEventListener('click', (e) => { e.stopPropagation(); unlockSound(); });
     document.body.appendChild(soundBtn);
   }
   function hideSound() {
     if (soundBtn) { soundBtn.remove(); soundBtn = null; }
   }
+  // a small corner button, never over the picture, for a phone that refuses sound
+  function showUnmute() {
+    if (unmuteBtn) return;
+    unmuteBtn = document.createElement('button');
+    unmuteBtn.type = 'button';
+    unmuteBtn.textContent = '🔇';
+    unmuteBtn.title = 'تشغيل الصوت';
+    unmuteBtn.style.cssText = 'position:fixed;left:12px;bottom:14px;z-index:20;width:40px;height:40px;border-radius:50%;' +
+      'border:1px solid rgba(255,180,240,.55);background:rgba(10,4,22,.88);color:#fff;font-size:17px;cursor:pointer;' +
+      'pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.5)';
+    unmuteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (cineOn) { try { cineV.muted = false; } catch (_) {} cineV.play().catch(() => {}); }
+      try { audio.muted = false; audio.play().catch(() => {}); } catch (_) {}
+      setTimeout(() => {
+        const ok = cineOn ? (!cineV.muted && !cineV.paused) : (!audio.muted && !audio.paused);
+        if (ok && unmuteBtn) { unmuteBtn.remove(); unmuteBtn = null; }
+      }, 900);
+    });
+    document.body.appendChild(unmuteBtn);
+  }
+  // The card is dismissed by the tap that answers it, whatever the phone then allows: it must
+  // never sit over the film. If sound is still refused, the corner button carries the job.
+  function unlockSound() {
+    gateDismissed = true;
+    hideSound();
+    wantPlay = true;
+    try { initGraph(); } catch (_) {}
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    if (cineOn) {
+      try { cineV.muted = false; } catch (_) {}
+      cineV.play().catch(() => { try { cineV.muted = true; } catch (_) {} cineV.play().catch(() => {}); showUnmute(); });
+      setTimeout(() => { if (cineOn && cineV.muted) showUnmute(); }, 900);
+      return;
+    }
+    try { audio.muted = false; audio.play().catch(() => showUnmute()); } catch (_) {}
+  }
   // any gesture anywhere retries playback: iOS only allows play() inside a gesture,
   // and the first gesture often happens before the track has loaded.
   let lastTry = 0;
   function tryPlay() {
+    if (soundBtn) { unlockSound(); return; }
     const now = Date.now();
     if (now - lastTry < 400) return;
     lastTry = now;
@@ -615,18 +653,16 @@
     const st = document.createElement('style');
     st.id = 'soundGateStyle';
     st.textContent = `
-    .soundGate{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;
-      display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;pointer-events:auto;
-      padding:18px 30px;border-radius:22px;background:rgba(10,4,22,.88);
-      border:2px solid rgba(255,47,208,.85);box-shadow:0 0 40px rgba(255,47,208,.55);
+    .soundGate{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:24;
+      display:flex;align-items:center;gap:9px;cursor:pointer;pointer-events:auto;
+      padding:9px 18px;border-radius:999px;background:rgba(10,4,22,.9);
+      border:2px solid rgba(255,47,208,.85);box-shadow:0 0 26px rgba(255,47,208,.5);
       font-family:"IBM Plex Sans Arabic","IBM Plex Mono",sans-serif;color:#fff;text-align:center;
-      animation:sgPulse 1.4s ease-in-out infinite}
-    .soundGate .sgIcon{font-size:34px;line-height:1}
-    .soundGate .sgBig{font-size:22px;font-weight:800}
-    .soundGate .sgSmall{font-size:11px;letter-spacing:.16em;color:#ffb6ee;font-weight:700}
-    @keyframes sgPulse{0%,100%{transform:translate(-50%,-50%) scale(1);box-shadow:0 0 34px rgba(255,47,208,.45)}
-      50%{transform:translate(-50%,-50%) scale(1.05);box-shadow:0 0 60px rgba(255,47,208,.8)}}
-    @media (max-width:760px){ .soundGate{padding:14px 22px} .soundGate .sgBig{font-size:19px} }
+      animation:sgPulse 1.6s ease-in-out infinite}
+    .soundGate .sgIcon{font-size:18px;line-height:1}
+    .soundGate .sgBig{font-size:15px;font-weight:800;white-space:nowrap}
+    @keyframes sgPulse{0%,100%{box-shadow:0 0 18px rgba(255,47,208,.38)}50%{box-shadow:0 0 34px rgba(255,47,208,.72)}}
+    @media (max-width:760px){ .soundGate{bottom:84px;padding:8px 14px} .soundGate .sgBig{font-size:14px} }
     `;
     document.head.appendChild(st);
   }
