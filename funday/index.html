@@ -3612,6 +3612,14 @@ const HALL = (function () {
     x0 = Math.max(box.left, x0); y0 = Math.max(box.top, y0);
     x1 = Math.min(box.left + box.width, x1); y1 = Math.min(box.top + box.height, y1);
     if (x1 - x0 < 8 || y1 - y0 < 8) return null;
+    // The mesh's own box reads a little smaller than the lit surface the film actually covers
+    // (measured at 740x360: 262x150 against ~285x180 on screen). Grow the rectangle around its
+    // centre to the film's real footprint so a frame laid on the screen leaves no black band
+    // inside it, then clamp to the canvas again.
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const hw = (x1 - x0) * 0.545, hh = (y1 - y0) * 0.6;
+    x0 = Math.max(box.left, cx - hw); x1 = Math.min(box.left + box.width, cx + hw);
+    y0 = Math.max(box.top, cy - hh); y1 = Math.min(box.top + box.height, cy + hh);
     return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
   }
   function loadYT(cb) {
@@ -5231,7 +5239,7 @@ window.__world = {
 
 <script src="./vendor/mqtt.min.js"></script>
 <script>window.FUNDAY_BROKER = {"url":"wss://funday-broker-production.up.railway.app/","user":"funday_upjj9i","pass":"69r16CotF0vqadKlCc0a4h93IPVwTHag"};</script>
-<script src="./relay.js?v=20261215m"></script>
+<script src="./relay.js?v=20261215n"></script>
 <script>
 /* Measuring mode: ?measure=1 turns on a one-line readout of this client's own film clock,
    offset against the room, and dropped frames, and reports the same numbers into the room
@@ -5258,8 +5266,8 @@ window.__world = {
   }, 2000);
 })();
 </script>
-<script src="./player.js?v=20261215m" defer></script>
-<script type="module" src="./chat.js?v=20261215m"></script>
+<script src="./player.js?v=20261215n" defer></script>
+<script type="module" src="./chat.js?v=20261215n"></script>
 <style>
 /* ---- right-side control column ----
    Every right-hand button gets its own row, top to bottom, at phone sizes: full screen,
