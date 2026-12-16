@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261214-2146";
+const BUILD = "20261216-2153";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -621,15 +621,41 @@ async function loadPlayer(q) {
   }
 }
 
+/* The game publishes no per-hit damage formula: a hit's damage depends on the
+   weapon, the gear, the buff window and the defender, and the config has no
+   damage section at all. What it does publish is the hit log of a live round
+   (round.getLastHits, capped at five per side). So the player card shows the
+   API's own attack value, and a real average only when his own hits are in
+   that log — never a damage number computed from skills alone. */
+async function loadMyHits(u) {
+  if (!u || !u._id) return null;
+  const bl = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+  const list = (bl && (bl.items || bl)) || [];
+  const mine = u.country;
+  const cand = list.filter((b) => b && ((b.attacker && b.attacker.country) === mine || (b.defender && b.defender.country) === mine));
+  for (const b of cand.slice(0, 4)) {
+    const cr = b.currentRound;
+    const rid = cr && typeof cr === "object" ? cr._id : cr;
+    if (!rid) continue;
+    const h = await tryTrpc("round.getLastHits", { roundId: rid, limit: 5 });
+    if (!h) continue;
+    const own = [...(h.attacker || []), ...(h.defender || [])].filter((x) => x && x.user === u._id);
+    if (own.length) return { hits: own, battleId: b._id, roundId: rid };
+  }
+  return null;
+}
+
 /* extras: daily ranking history (best day / week deltas) + military unit */
 async function loadExtras(id, u) {
-  const out = { hist: null, bounty: null, mu: null, member: null };
-  const [hd, hb, mu, mem] = await Promise.all([
+  const out = { hist: null, bounty: null, mu: null, member: null, myHits: null };
+  const [hd, hb, mu, mem, myHits] = await Promise.all([
     tryTrpc("rankingSnapshot.getHistory", { entityId: id, rankingType: "userDamages", range: "90d" }),
     tryTrpc("rankingSnapshot.getHistory", { entityId: id, rankingType: "userBounty", range: "90d" }),
     u && u.mu ? tryTrpc("mu.getById", { muId: u.mu }) : null,
     u && u.mu ? tryTrpc("muMember.getByMu", { muId: u.mu }) : null,
+    loadMyHits(u),
   ]);
+  out.myHits = myHits || null;
   out.hist = Array.isArray(hd) ? hd : null;
   out.bounty = Array.isArray(hb) ? hb : null;
   out.mu = mu || null;
@@ -653,6 +679,19 @@ function lastNDays(rows, n) {
   return Number(last.value) - Number(rows[idx].value);
 }
 
+/* the measured line under the hero: his own hits from the live round's log, or
+   a plain statement that the number does not exist in the API. */
+function measuredHitsLine(mh) {
+  if (!mh || !Array.isArray(mh.hits) || !mh.hits.length) {
+    return "ضرر الضربة الواحدة مش منشور في الـAPI — بيتوقف على السلاح والجير والحبة ودفاع الخصم، فمفيش رقم محسوب هنا.";
+  }
+  const live = mh.hits.filter((h) => !h.isMissed);
+  if (!live.length) return "آخر ضرباتك في الجولة الشغالة كلها ميس — مفيش ضرر مقاس.";
+  const sum = live.reduce((t, h) => t + Number(h.damages || 0), 0);
+  const crit = live.filter((h) => h.isCriticalHit).length;
+  return `متوسط ضربتك المقاس: ${num(Math.round(sum / live.length))} من ${num(live.length)} ضربة مسجّلة في جولة شغالة${crit ? " · منهم " + num(crit) + " كريت" : ""}`;
+}
+
 function renderPlayer() {
   const u = state.player;
   const body = $("playerBody");
@@ -674,7 +713,6 @@ function renderPlayer() {
   const lv = u.leveling || {};
   const pill = pillState(u);
   const hm = hitModel(u, 0);
-  const match = Math.abs(hm.ap.recomputed - hm.ap.apiTotal) / Math.max(1, hm.ap.apiTotal);
   const rows = (list) => list.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("");
   const bar = (pct, cls) => `<span class="mbar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
 
@@ -695,9 +733,10 @@ function renderPlayer() {
   body.innerHTML = `
     <div class="hero">
       <div>
-        <div class="cap">متوسط الضربة · من قيم الـ API</div>
-        <div class="big">${big(hm.perHit)}<small>ضرر / ضربة</small></div>
+        <div class="cap">قوة الهجوم · من الـAPI</div>
+        <div class="big">${num(hm.ap.apiTotal)}<small>قوة الهجوم</small></div>
         <div class="hint" style="margin-top:8px">${esc(u.username || "")} · L${num(lv.level)} · رتبة عسكرية ${num(u.militaryRank)}</div>
+        <div class="hint" style="margin-top:6px">${measuredHitsLine(ex.myHits)}</div>
       </div>
     </div>
 
@@ -750,7 +789,9 @@ ${pillsCard(u)}
       ])}
     </div>
 
-    <div class="note" style="margin-top:12px">فحص: الهجوم ${num(hm.ap.apiTotal)} من الـ API ${match < 0.005 ? "مطابق" : `مختلف بـ ${(match * 100).toFixed(1)}% عن`} إعادة الحساب من قيم اللاعب.</div>`;
+    <details class="more"><summary>مصدر الأرقام</summary>
+      <div class="card"><div class="hint">قوة الهجوم من skills.attack.total زي ما اللعبة بتحسبها. الصحة والأكل والطاقة والستامينا من skills.&lt;name&gt;.currentBarValue و total. الضرر الكلي من rankings.userDamages.value، والأسبوع من rankings.weeklyUserDamages.value، وأفضل يوم من سجل rankingSnapshot.getHistory (٩٠ يوم) بطرح كل يوم من اللي قبله. الغنيمة من rankings.userBounty.value وسجلها. الضربات المقاسة من round.getLastHits، والـAPI بيرجّع آخر ٥ ضربات لكل جانب في الجولة الشغالة بس. ضرر الضربة الواحدة ومعادلة إصابة الخصم مش منشورين، فمفيش تقدير ليهم في الكارت ده.</div></div>
+    </details>`;
   if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
@@ -1108,11 +1149,11 @@ function renderFlip(cfg, r, side, gapToWin, perPoint) {
   const hitsPossible = healthCost > 0 ? Math.floor(hpNow / healthCost) : 0;
   const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
   body.innerHTML = `<div class="kpis">
-      ${kpi("ضربات ناقصة", hits ? num(hits) : "—", perHit > 0 ? "بضربة " + num(perHit, 0) : "حمّل لاعب")}
+      ${kpi("ضربات ناقصة", hits ? num(hits) : "—", perHit > 0 ? "تقدير · بضربة " + num(perHit, 0) : "حمّل لاعب")}
       ${kpi("صحة هتتصرف", hpCost ? num(hpCost) : "—", healthCost ? num(healthCost) + " صحة/ضربة" : "")}
       ${kpi("ضربات معاك دلوقتي", num(hitsPossible), hpNow ? "من صحة " + num(hpNow, 1) : "مفيش صحة")}
     </div>
-    <div class="note" style="margin-top:12px">الضربات = الضرر المطلوب ÷ ضربتك الحالية، وسعر الصحة لكل ضربة من إعدادات المعركة. لو ضرباتك أقل من المطلوب، الجولة محتاجة ناس تانية.</div>`;
+    <div class="note" style="margin-top:12px">الضرر المطلوب = النقط الناقصة × سعر النقطة، والاتنين مقاسين من الجولة نفسها. عدد الضربات تقدير: قسمناه على ضربة محسوبة من مهاراتك، واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم، فالرقم ده مش ضرر مقاس. سعر الصحة لكل ضربة من إعدادات المعركة.</div>`;
   if (hint) hint.innerHTML = `${hits && hitsPossible >= hits ? "ممكن لوحدك" : "محتاج مساعدة"}${estTag("بونص المعركة مش منشور")}`;
 }
 
@@ -1679,10 +1720,10 @@ function renderIntelBattle(d) {
       <div class="kpis">
         <div class="kpi"><small>ضرر جاهز · المهاجم</small><b>${big(readyOf("attacker"))}</b><div class="sub">${estTag("بونص ناقص")} ${num(rows.filter((x) => x.side === "attacker").length)} لاعب</div></div>
         <div class="kpi"><small>ضرر جاهز · المدافع</small><b>${big(readyOf("defender"))}</b><div class="sub">${estTag("بونص ناقص")} ${num(rows.filter((x) => x.side === "defender").length)} لاعب</div></div>
-        <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? estTag("معدل مقاس") + (flip.gap ? " ناقص " + num(flip.gap) + " نقطة" : " الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
+        <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? estTag("الضربة محسوبة من مهاراتك") + (flip.gap ? " ناقص " + num(flip.gap) + " نقطة" : " الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
       </div>
     </div>
-    ${flip ? `<div class="note" style="margin-top:12px"><b>قلب الجولة:</b> ناقص ${num(flip.gap)} نقطة × ${num(flip.perPoint, 1)} ضرر/نقطة = ${big(flip.dmgNeeded)} ضرر تقديرًا، وبضربتك ${big(flip.myPerHit)} يبقى ${num(flip.hits)} ضربة. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالمعدل مقاس من الجولة نفسها.${flip.perPoint > 0 ? "" : " لسه مفيش ضرر في الجولة من طرفك، فالمعدل مش معروف."}</div>` : ""}
+    ${flip ? `<div class="note" style="margin-top:12px"><b>قلب الجولة:</b> ناقص ${num(flip.gap)} نقطة × ${num(flip.perPoint, 1)} ضرر/نقطة = ${big(flip.dmgNeeded)} ضرر. النقط وسعر النقطة مقاسين من الجولة نفسها؛ عدد الضربات اللي تحت تقدير بس، لأن ضربتك محسوبة من مهاراتك واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم — ${num(flip.hits)} ضربة على الحساب ده. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالمعدل مقاس من الجولة نفسها.${flip.perPoint > 0 ? "" : " لسه مفيش ضرر في الجولة من طرفك، فالمعدل مش معروف."}</div>` : ""}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">وحدات مكلّفة في المعركة</span><span class="hint">من أوامر الطرفين</span></div>
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
