@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261216-2159";
+const BUILD = "20261216-2206";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -1597,9 +1597,9 @@ function renderIntelCountry(d) {
   body.innerHTML = `
     <div class="hero" style="padding:0">
       <div>
-        <div class="cap">ضرر جاهز دلوقتي ${estTag("ضربة محسوبة من مهاراتك")} · ${esc(c.name || "")} · ${num(read)} لاعب مقروء من ${num(pop || total)}</div>
-        <div class="big">${big(ready)}<small>ضرر</small></div>
-        <div class="hint" style="margin-top:8px">${num(hits)} ضربة متاحة · ${num(buff)} لاعب بباف شغال · من الصحة الحالية لكل لاعب في الـ API</div>
+        <div class="cap">ضربات متاحة دلوقتي · ${esc(c.name || "")} · ${num(read)} لاعب مقروء من ${num(pop || total)}</div>
+        <div class="big">${num(hits)}<small>ضربة متاحة</small></div>
+        <div class="hint" style="margin-top:8px">من صحة كل لاعب في الـAPI ÷ تكلفة الضربة · ${num(buff)} لاعب بباف شغال · قوة هجوم ${big(rows.reduce((t, r) => t + r.attack, 0))}</div>
       </div>
     </div>
     <div class="kpis" style="margin-top:14px">
@@ -1609,13 +1609,13 @@ function renderIntelCountry(d) {
     </div>
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الوحدات</span><span class="hint">ضرر الأسبوع من عدّاد الوحدة</span></div>
-    ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو${m.rank ? " · #" + num(m.rank) : ""} · جاهز ${big(m.insideReady)} (${num(m.inside)} لاعب)</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات في اللاعبين المقروئين.</div>'}
+    ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو${m.rank ? " · #" + num(m.rank) : ""} · ${num(m.inside)} لاعب من الوحدة في القايمة</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات في اللاعبين المقروئين.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك الشغالة</span><span class="hint">الضرر التراكمي في كل معركة</span></div>
     ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز ${estTag("نفس الحساب")}</span></div>
-    <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${big(r.ready)}<i>جاهز دلوقتي · ${num(r.hits)} ضربة</i></b></div>`).join("")}</div>
+    <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${num(r.hits)}<i>ضربة متاحة · هجوم ${num(r.attack)}</i></b></div>`).join("")}</div>
     <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة (نفس حساب غرفة الحرب)، والحبة والذخيرة والرتبة داخل قيم اللاعب من الـ API. الترتيب بالضرر الجاهز، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
   if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
 }
@@ -1686,6 +1686,8 @@ function renderIntelBattle(d) {
   const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
   const lead = atkPts - defPts;
   const readyOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.ready, 0);
+  const hitsOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.hits, 0);
+  const atkOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.attack, 0);
   const enemyRows = enemySide ? rows.filter((x) => x.side === enemySide) : rows;
   const enemyReady = enemyRows.reduce((t, x) => t + x.ready, 0);
   const targets = [...enemyRows].sort((x, y) => y.ready - x.ready);
@@ -1718,20 +1720,20 @@ function renderIntelBattle(d) {
         <div class="segleg"><span><i class="seg-b"></i>مهاجم · ${num(atkPts)} نقطة · ${big(atkDmg)} ضرر</span><span><i class="seg-d"></i>مدافع · ${num(defPts)} نقطة · ${big(defDmg)} ضرر</span></div>
       </div>
       <div class="kpis">
-        <div class="kpi"><small>ضرر جاهز · المهاجم</small><b>${big(readyOf("attacker"))}</b><div class="sub">${estTag("ضربة محسوبة")} ${num(rows.filter((x) => x.side === "attacker").length)} لاعب</div></div>
-        <div class="kpi"><small>ضرر جاهز · المدافع</small><b>${big(readyOf("defender"))}</b><div class="sub">${estTag("ضربة محسوبة")} ${num(rows.filter((x) => x.side === "defender").length)} لاعب</div></div>
+        <div class="kpi"><small>ضربات متاحة · المهاجم</small><b>${num(hitsOf("attacker"))}</b><div class="sub">قوة هجوم ${big(atkOf("attacker"))} · ${num(rows.filter((x) => x.side === "attacker").length)} لاعب</div></div>
+        <div class="kpi"><small>ضربات متاحة · المدافع</small><b>${num(hitsOf("defender"))}</b><div class="sub">قوة هجوم ${big(atkOf("defender"))} · ${num(rows.filter((x) => x.side === "defender").length)} لاعب</div></div>
         <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? estTag("الضربة محسوبة من مهاراتك") + (flip.gap ? " ناقص " + num(flip.gap) + " نقطة" : " الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
       </div>
     </div>
-    <div class="note" style="margin-top:10px"><b>«ضرر جاهز» تقدير:</b> ضربات متاحة × ضربة محسوبة من مهارات اللاعب. اللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم، والضربات المقاسة بتختلف عن الحساب ده — الرقم للترتيب والمقارنة، مش وعد ضرر.</div>
+    <div class="note" style="margin-top:10px"><b>الضرر الجاهز تقدير مش رقم مقاس</b> — اللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم.</div>
     ${flip ? `<div class="note" style="margin-top:12px"><b>قلب الجولة:</b> ناقص ${num(flip.gap)} نقطة × ${num(flip.perPoint, 1)} ضرر/نقطة = ${big(flip.dmgNeeded)} ضرر. النقط وسعر النقطة مقاسين من الجولة نفسها؛ عدد الضربات اللي تحت تقدير بس، لأن ضربتك محسوبة من مهاراتك واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم — ${num(flip.hits)} ضربة على الحساب ده. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالمعدل مقاس من الجولة نفسها.${flip.perPoint > 0 ? "" : " لسه مفيش ضرر في الجولة من طرفك، فالمعدل مش معروف."}</div>` : ""}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">وحدات مكلّفة في المعركة</span><span class="hint">من أوامر الطرفين</span></div>
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
 
-    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضرر الجاهز</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب ${estTag("ضربة محسوبة من مهاراتك")}</span></div>
-    <div class="rows">${targets.map((x, i) => `<div class="r" data-econ="${esc(x.id)}" data-econ-name="${esc(x.name)}" style="cursor:pointer"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${big(x.ready)}<i>جاهز دلوقتي</i></b></div>`).join("")}</div>
-    <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة لكل لاعب، فالأول في القايمة هو اللي لسه يقدر يضرب أكتر دلوقتي، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز. <b>علامة «تقدير»</b> معناها إن الـ API مش بينشر بونص المعركة/الدولة ولا الذخيرة اللي كانت وقت القتال، فالرقم محسوب من حالة اللاعب الحالية بالفورمولا الرسمية من غير البونص ده.</div>`;
+    <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضربات المتاحة</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب ${estTag("ضربة محسوبة من مهاراتك")}</span></div>
+    <div class="rows">${targets.map((x, i) => `<div class="r" data-econ="${esc(x.id)}" data-econ-name="${esc(x.name)}" style="cursor:pointer"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${num(x.hits)}<i>ضربة · هجوم ${num(x.attack)}</i></b></div>`).join("")}</div>
+    <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الترتيب بعدد الضربات المتاحة من الصحة الحالية (صحة ÷ تكلفة الضربة)، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز. <b>علامة «تقدير»</b> معناها إن الـ API مش بينشر بونص المعركة/الدولة ولا الذخيرة اللي كانت وقت القتال، فالرقم محسوب من حالة اللاعب الحالية بالفورمولا الرسمية من غير البونص ده.</div>`;
   if (hint) hint.textContent = `${esc(cName(atkC))} ضد ${esc(cName(defC))}`;
 }
 
@@ -2345,7 +2347,7 @@ async function loadAllianceCard(force) {
       if (!u || !u._id) return;
       const r = readyRow(cfg, u);
       const bs = buffState(u);
-      mem.push({ id: u._id, name: u.username || String(u._id).slice(-6), level: r.level, ready: r.ready, perHit: r.perHit, hits: r.hits, buff: bs.buff, buffEnd: bs.buffEnd, buffPct: bs.buffPct, country: u.country });
+      mem.push({ id: u._id, name: u.username || String(u._id).slice(-6), level: r.level, ready: r.ready, perHit: r.perHit, attack: r.attack, hits: r.hits, buff: bs.buff, buffEnd: bs.buffEnd, buffPct: bs.buffPct, country: u.country });
     });
     mem.sort((x, y) => y.ready - x.ready);
     const active = mem.filter((m) => m.buff);
@@ -2453,7 +2455,10 @@ function alcRender() {
   });
   /* the hero is the importance leader; the imminent flag reorders the list below it */
   const top = d.battles.slice().sort((x, y) => y.score - x.score)[0] || rows[0];
-  const avg = activeArr.length ? activeArr.reduce((t, m) => t + m.ready, 0) / activeArr.length : (memArr.length ? memArr.reduce((t, m) => t + m.ready, 0) / memArr.length : 0);
+  const pool0 = activeArr.length ? activeArr : memArr;
+  const avgHits = pool0.length ? pool0.reduce((t, m) => t + m.hits, 0) / pool0.length : 0;
+  const avgAtk = pool0.length ? pool0.reduce((t, m) => t + m.attack, 0) / pool0.length : 0;
+  const avg = avgHits * avgAtk;
   const needPlayers = top && top.gapDmg != null && avg > 0 ? Math.max(1, Math.ceil((top.gapDmg / avg) * 1.2)) : null;
   const kpi = (k, v, sub) => `<div class="kpi"><small>${k}</small><b><bdi dir="ltr">${v}</bdi></b><div class="sub">${sub}</div></div>`;
   const battleLine = (r) => {
@@ -2493,16 +2498,16 @@ function alcRender() {
      other side cannot recover between pushes. The times are the plan he sets, not
      a prediction of when the battle ends. */
   const waveHtml = waves.map((w, i) => {
-    const dmg = w.list.reduce((t, m) => t + m.ready, 0);
+    const atk = w.list.reduce((t, m) => t + m.attack, 0);
     const hits = w.list.reduce((t, m) => t + m.hits, 0);
     const start = Date.now() + i * 8 * 3600000;
     const openAt = alcHHMM(start);
     const secondAt = alcHHMM(start + 7 * 3600000);
     return `<div class="r" style="align-items:flex-start"><span>${esc(w.label)}
-        <i>${num(w.list.length)} لاعب · ${big(dmg)} ضرر جاهز · ${num(hits)} ضربة</i>
+        <i>${num(w.list.length)} لاعب · ${num(hits)} ضربة متاحة · قوة هجوم ${big(atk)}</i>
         <i>افتحوا الباف ${openAt} · الدفعة 1 عند ${openAt} · الدفعة 2 عند ${secondAt} قبل قفل النافذة بساعة</i>
         <i>${w.list.slice(0, 8).map((m) => esc(m.name)).join(" · ")}${w.list.length > 8 ? " …" : ""}</i></span>
-      <b>${big(dmg)}<i>الموجة</i></b></div>`;
+      <b style="white-space:nowrap;min-width:64px">${num(hits)}<i>ضربة</i></b></div>`;
   }).join("");
   const rally = (m, target) => {
     const t = target || top;
@@ -2511,7 +2516,7 @@ function alcRender() {
     return `«@${m.name}» الهدف: ${t.vs} — ناقص ${gap} · الجولة ${num(t.mine)}/${num(t.need)} · التكت الجاي ${t.tickAt ? alcHHMM(t.tickAt) : "—"} · ${alcLink()}`;
   };
   const buffRows = buffArr.slice(0, 12).map((m) => `<div class="r"><span>${esc(m.name)} <span class="rar rare">باف</span>
-      <i>فاضل ${alcHours(Math.max(0, (m.buffEnd - Date.now()) / 3600000))} · جاهز ${big(m.ready)} · ${esc(cName(m.country))}</i></span>
+      <i>فاضل ${alcHours(Math.max(0, (m.buffEnd - Date.now()) / 3600000))} · ${num(m.hits)} ضربة · هجوم ${num(m.attack)} · ${esc(cName(m.country))}</i></span>
       <b><button class="btn-sec" data-rally="${esc(m.id)}" type="button">انسخ النداء</button></b></div>`).join("");
   const shareRows = d.battles.slice().sort((x, y) => y.share - x.share).map((r) => `<div class="r"><span>${r.vsH}${r.decided ? ' <span class="rar epic">محسومة</span>' : ""}<i>ضررنا ${big(r.battleMine)} من ${big(r.battleMine + r.battleTheirs)}${r.decided ? " · المعركة محسومة، الضرر اللي رايح فيها مش هيقلبها" : ""}</i></span><b>${num(Math.round(r.share * 100))}%<i>نصيبنا</i></b></div>`).join("");
   body.innerHTML = `
@@ -2521,7 +2526,7 @@ function alcRender() {
         <div class="big" style="font-size:clamp(18px,5vw,24px)">${top.vsH}</div>
         <div class="hint" style="margin-top:8px">${top.weAttack ? "بنهجم" : "بندافع"} · ناقص ${num(top.gapPoints)} نقطة${top.gapDmg != null ? " ≈ " + big(top.gapDmg) + " ضرر" : " (لسه مفيش ضرر في الجولة دي)"} · معدلنا ${big(top.rateH)}/ساعة</div>
         <div class="kpis" style="margin-top:14px">
-          ${kpi("لاعبين محتاجين", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > memArr.length ? `أكتر من الأعضاء المقروءين (${num(memArr.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : "ضرر ناقص ÷ متوسط الجاهز + 20% احتياطي")}
+          ${kpi("لاعبين محتاجين · تقدير", needPlayers == null ? "—" : num(needPlayers), needPlayers == null ? "محتاج ضرر الجولة الأول" : needPlayers > memArr.length ? `أكتر من الأعضاء المقروءين (${num(memArr.length)}) — محتاجة مساعدة من برّه أو موجة تانية` : `الضرر الناقص ÷ (${num(Math.round(avgHits))} ضربة × ${num(Math.round(avgAtk))} هجوم) + ٢٠٪`)}
           ${kpi("متوسط الجاهز", avg > 0 ? big(avg) : "—", activeArr.length ? `${num(activeArr.length)} عضو بباف شغال` : "مفيش باف شغال — حسبت على كل الأعضاء")}
           ${kpi("أعضاء مقروءين", memList ? num(memArr.length) : "…", `${num(d.members.length)} دولة في الحلف`)}
         </div>
@@ -2551,12 +2556,19 @@ function alcRender() {
         <i>${e.ranked.map((p) => `${esc(p.name)} ${num(Math.round(p.share * 100))}%`).join(" · ")}</i>
         <i>لو وقفوا هم، بيروح من جانبهم ${num(Math.round(e.ranked.reduce((t, p) => t + p.share, 0) * 100))}% من ضرر اللاعبين المقروءين على جانبهم (${num(e.ranked.length)} من ${num(e.players)} لاعب رجّعهم السيرفر · ${big(e.ranked.reduce((t, p) => t + p.dmg, 0))} من ${big(e.sideTotal)})</i></span>
       <b><bdi dir="ltr">${num(Math.round(e.ranked[0].share * 100))}%</bdi><i>أكبر نصيب</i></b></div>` : "").join("")}
-    <div class="note" style="margin-top:8px">الأهداف من <bdi dir="ltr">battleRanking.getRanking</bdi> لنفس جانب الخصم: نصيب اللاعب = ضرره ÷ مجموع ضرر اللاعبين اللي رجّعهم السيرفر على الجانب ده في المعركة — مش إجمالي ضرر الجانب اللي في المعركة نفسها، فالنسبة بتتقري كترتيب مش كحصة مطلقة. والترتيب ده بيقول مين بيحمل الضرر، مش مين قريب منك.</div>
-    <div class="note" style="margin-top:8px">الجير هنا من <bdi dir="ltr">inventory.fetchCurrentEquipment</bdi> لأعلى ٢٥ لاعب بضرر على جانب الخصم (<bdi dir="ltr">battleRanking.getRanking</bdi>)، والـarmor مجموع قطع الصدر والبنطالون والـdodge من الجزمة برولاتها المنشورة. النسبة بحساب اللعبة نفسه x/(x+40) — وده مش معناها إنهم بياخدوا ضرر أقل: الـarmor والـdodge بيقللوا الصحة اللي الضربة بتستهلكها، يعني بيستحملوا ضربات أكتر. الأرقام دي قراءة، مش قاعدة مضادة مخترعة.</div>
+
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">توزيع الموجات</span><span class="hint">${fast ? "موجتين — الجولة قربت تتحسم" : "٣ موجات × ٨ ساعات"}</span></div>
     ${memList ? (waveHtml || '<div class="hint">مفيش أعضاء مقروءين.</div>') : '<div class="hint"><span class="loader"></span> الموجات بتتحسب بعد ما الأعضاء تتقري…</div>'}
     <div class="note" style="margin-top:8px">الفواصل دي خطة لتوزيع الضربات جوه نافذة الباف (٨ ساعات) عشان الجانب التاني ميلاقيش فراغ يرد فيه — مش توقع لوقت حسم المعركة، ومفيش أي وقت متوقع في الكارت.</div>
-    <div class="note" style="margin-top:12px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من بيانات المعركة الحية · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من سجل الجولة · الأعضاء من قايمة دول الحلف + ملف كل لاعب (باف + صحة) · الحلف مقروء من اللعبة نفسها · النشاط الحقيقي مش منشور في الـAPI، فالمستوى ده كله مبني على الباف الشغال والجاهزية. <b>«الضرر الجاهز» تقدير مش رقم مقاس:</b> هو ضربات متاحة (صحة ÷ تكلفة الضربة من إعدادات المعركة) × ضربة محسوبة من مهارات اللاعب. اللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم، والضربات الحقيقية اللي قسناها بتختلف عن الحساب ده بفارق كبير، فخد الرقم كترتيب أولويات مش كوعد ضرر. الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ${num(ALC_SOON_PCT * 100)}٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره. <b>مفيش وقت متبقي ولا معدل مطلوب في الكارت:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها (إعدادات اللعبة فيها عدد الجولات والنقط المطلوبة وتكلفة الصحة، ومفيش أي مدة) — والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي. اللي في الكارت: نقط، وضرر ناقص، ومعدلنا المقاس من بداية المعركة، و«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + 20% احتياطي.</div>`;
+        <div class="note" style="margin-top:12px"><b>الضرر الجاهز تقدير مش رقم مقاس</b> — اللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم.<br>اللي في الكارت: نقط، وضرر ناقص، ومعدل مقاس من بداية المعركة، و«لاعبين محتاجين» تقدير.</div>
+    <details class="more"><summary>مصدر الأرقام</summary>
+      <div class="note" style="margin-top:10px">القراءة: ${num(d.readBattles)} معركة فيها دولة من الحلف من ${num(d.totalLive)} شغالة على السيرفر · النقط والضرر من بيانات المعركة الحية · المعدل مقاس من ضرر المعركة من بدايتها · آخر الضربات من سجل الجولة · الأعضاء من قايمة دول الحلف + ملف كل لاعب (باف + صحة) · النشاط الحقيقي مش منشور، فالمستوى ده مبني على الباف الشغال والجاهزية.</div>
+      <div class="note">الضرر الجاهز = ضربات متاحة (صحة ÷ تكلفة الضربة من إعدادات المعركة) × ضربة محسوبة من مهارات اللاعب. الضربات الحقيقية اللي قسناها بتختلف عن الحساب ده بفارق كبير، فخد الرقم كترتيب أولويات مش كوعد ضرر.</div>
+      <div class="note">«لاعبين محتاجين» = الضرر الناقص ÷ متوسط الجاهز + ٢٠٪ احتياطي — تقدير على نفس الحساب.</div>
+      <div class="note">الترتيب: المثبّت أولًا (انت اللي بتحدده)، وبعده أي معركة الجولة فيها وصلت ${num(ALC_SOON_PCT * 100)}٪ من النقط المطلوبة وبتطلع لوحدها بعلامة «على وش الحسم»، وبعد كده الترتيب اللي انت مختاره.</div>
+      <div class="note"><b>مفيش وقت متبقي ولا معدل مطلوب:</b> الـAPI بينشر بداية الجولة والتكت الجاي والنقط، لكنه مش بينشر مدة الجولة ولا وقت انتهائها — إعدادات اللعبة فيها عدد الجولات والنقط وتكلفة الصحة، ومفيش أي مدة. والضرر بييجي على دفعات في نوافذ الباف، فمعدل ثابت × ساعات مش رقم حقيقي.</div>
+      <div class="note">الأهداف: نصيب اللاعب = ضرره ÷ مجموع ضرر اللاعبين اللي رجّعهم السيرفر على جانبه في المعركة، مش إجمالي ضرر الجانب — فالنسبة ترتيب، مش حصة مطلقة. الجير لأعلى ٢٥ لاعب على جانب الخصم؛ الـarmor مجموع الصدر والبنطالون والـdodge من الجزمة برولاتها المنشورة، والنسبة بحساب اللعبة x/(x+40) — معناها إنهم بيستحملوا ضربات أكتر، مش إن الضربة بتاخد منهم أقل.</div>
+    </details>`;
   if (hint) hint.textContent = `${num(d.battles.length)} معركة · ${alc.sort === "cheap" ? "أقل ضرر" : "الأهمية"}`;
   body.querySelectorAll("[data-alcpin]").forEach((b) => b.addEventListener("click", () => alcPinToggle(b.dataset.alcpin === "battle" ? "battles" : "countries", b.dataset.id)));
   body.querySelectorAll("[data-rally]").forEach((b) => b.addEventListener("click", async () => {
@@ -2685,14 +2697,14 @@ async function loadRadar(q) {
     rows.push(["آخر ضربة", lastHit ? `${ago(new Date(lastHit.at).toISOString())} · <bdi dir="ltr">${num(lastHit.dmg)}</bdi>` : "مش من آخر ٥ ضاربين",
       lastHit ? `${cName((lastHit.doc.attacker && lastHit.doc.attacker.country) || "")} ضد ${cName((lastHit.doc.defender && lastHit.doc.defender.country) || "")} · ${lastHit.missed ? "ميس" : lastHit.crit ? "كريت" : "ضربة عادية"}${lastHit.weapon && lastHit.weapon.code ? " · سلاحه " + lastHit.weapon.code : ""}` : `الـAPI بيرجع آخر ٥ ضربات لكل جانب، وقريت ${num(battles.length)} معركة حية`]);
     rows.push(["آخر ظهور", ago(u.dates && u.dates.lastConnectionAt), u.dates && u.dates.lastWorkAt ? `آخر شغل ${ago(u.dates.lastWorkAt)}` : ""]);
-    rows.push(["قوته دلوقتي", `${big(r.perHit)} / ضربة`, `${num(r.hits)} ضربة متاحة · جاهز ${big(r.ready)}`]);
+    rows.push(["قوته دلوقتي", `هجوم ${num(r.attack)}`, `${num(r.hits)} ضربة متاحة من صحة ${num(r.hpPct)}%`]);
     rows.push(["الدفاع", `armor ${num(armor)} (${num(armorPct)}%) · dodge ${num(dodge)} (${num(dodgePct)}%)`, "النسبة بحساب اللعبة: x/(x+40)"]);
     rows.push(["الجير", wcode ? esc(wcode) : "مفيش سلاح", [g.helmet, g.gloves].filter(Boolean).map((x) => x.code).join(" · ") || "خوذة/جوانتي فاضي"]);
     body.innerHTML = `<div class="hero" style="padding:0">
         <div>
           <div class="cap">${esc(r.name)} · L${num(r.level)} · ${esc(cName(u.country))}</div>
-          <div class="big">${big(r.ready)}<small>جاهز دلوقتي ${estTag("ضربة محسوبة من مهاراتك")}</small></div>
-          <div class="hint" style="margin-top:8px">${num(r.hits)} ضربة من صحة ${num(r.hpPct)}% · ${big(r.perHit)} للضربة</div>
+          <div class="big">${num(r.hits)}<small>ضربة متاحة دلوقتي</small></div>
+          <div class="hint" style="margin-top:8px">من صحة ${num(r.hpPct)}% · قوة الهجوم ${num(r.attack)} من الـAPI</div>
         </div>
       </div>
       ${rows.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("")}
@@ -3372,7 +3384,7 @@ function readyRow(cfg, u) {
     id: u._id, name: u.username || String(u._id).slice(-6), level: Number((u.leveling && u.leveling.level) || 0),
     hp, hpMax, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
     hg, hgMax, hgPct: hgMax ? Math.round((hg / hgMax) * 100) : 0,
-    pill, last, idleDays, perHit: hm.perHit, hits, ready: hits * hm.perHit,
+    pill, last, idleDays, perHit: hm.perHit, attack: hm.ap.apiTotal, hits, ready: hits * hm.perHit,
   };
 }
 
@@ -3440,6 +3452,7 @@ function renderWar() {
   if (!rows.length) { body.innerHTML = '<div class="hint">لسه مفيش لاعبين مقروءين.</div>'; if (rbody) rbody.innerHTML = ""; return; }
   const total = rows.reduce((t, r) => t + r.ready, 0);
   const hits = rows.reduce((t, r) => t + r.hits, 0);
+  const atkTotal = rows.reduce((t, r) => t + r.attack, 0);
   const buff = rows.filter((r) => r.pill.txt === "باف").length;
   const deb = rows.filter((r) => r.pill.txt === "ديبف").length;
   const none = rows.length - buff - deb;
@@ -3448,27 +3461,27 @@ function renderWar() {
   body.innerHTML = `
     <div class="hero">
       <div>
-        <div class="cap">ضرر جاهز دلوقتي · ${num(rows.length)} لاعب مقروء${war.country && war.country.name ? " · " + esc(war.country.name) : ""}</div>
-        <div class="big">${big(total)}<small>ضرر</small></div>
+        <div class="cap">ضربات متاحة دلوقتي · ${num(rows.length)} لاعب مقروء${war.country && war.country.name ? " · " + esc(war.country.name) : ""}</div>
+        <div class="big">${num(hits)}<small>ضربة</small></div>
         <div class="segbar"><i class="seg-b" style="width:${pct(buff).toFixed(1)}%"></i><i class="seg-d" style="width:${pct(deb).toFixed(1)}%"></i><i class="seg-n" style="width:${pct(none).toFixed(1)}%"></i></div>
         <div class="segleg"><span><i class="seg-b"></i>باف <b class="mono">${num(buff)}</b></span><span><i class="seg-d"></i>ديبف <b class="mono">${num(deb)}</b></span><span><i class="seg-n"></i>بدون <b class="mono">${num(none)}</b></span></div>
       </div>
       <div class="kpis">
         <div class="kpi"><small>ضربات متاحة</small><b>${num(hits)}</b><div class="sub">من الصحة الحالية</div></div>
-        <div class="kpi"><small>متوسط الضربة</small><b>${big(hits > 0 ? total / hits : 0)}</b><div class="sub">من قيم الـ API</div></div>
+        <div class="kpi"><small>قوة الهجوم</small><b>${big(atkTotal)}</b><div class="sub">مجموع قوة هجوم اللاعبين من الـAPI</div></div>
         <div class="kpi"><small>غايبين 3 أيام+</small><b>${num(idle.length)}</b><div class="sub">آخر اتصال من الـ API</div></div>
       </div>
     </div>`;
   if (rbody) {
-    rbody.innerHTML = `<div class="hint" style="margin-bottom:6px">الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة، والحبة داخل قيم اللاعب من الـ API.</div>
+    rbody.innerHTML = `<div class="hint" style="margin-bottom:6px">الضربات المتاحة = صحة اللاعب ÷ تكلفة الضربة من إعدادات المعركة. ضرر الضربة الواحدة مش منشور في الـAPI، فمفيش رقم ضرر محسوب هنا.</div>
       ${rows.map((r, i) => `<div class="ready">
         <span class="pos">${i + 1}</span>
         <span class="nm"><span class="n">${esc(r.name)}</span><span class="pos">L${r.level}</span><span class="badge ${r.pill.cls}">${r.pill.txt}${r.pill.mins ? " " + r.pill.mins + "د" : ""}</span></span>
         <span class="hpc"><span class="micro"><i style="width:${Math.max(0, Math.min(100, r.hpPct))}%"></i></span><span class="micro hg"><i style="width:${Math.max(0, Math.min(100, r.hgPct))}%"></i></span><small>${num(r.hpPct)}% · ${num(r.hgPct)}%</small></span>
-        <span class="hit">${num(r.hits)} ضربة × ${big(r.perHit)}<br><span style="color:var(--dim2)">${ago(r.last)}</span></span>
-        <span class="rdy">${big(r.ready)}</span>
+        <span class="hit">${num(r.hits)} ضربة · هجوم ${num(r.attack)}<br><span style="color:var(--dim2)">${ago(r.last)}</span></span>
+        <span class="rdy">${num(r.hits)}</span>
       </div>`).join("")}`;
-    if (rhint) rhint.innerHTML = `<b class="mono">${num(rows.length)}</b> لاعب · ${big(total)}`;
+    if (rhint) rhint.innerHTML = `<b class="mono">${num(rows.length)}</b> لاعب · ${num(hits)} ضربة`;
   }
 }
 
