@@ -45,6 +45,20 @@ body{
 .sbox input::placeholder{color:var(--dim2)}
 .sbox button{border:0;background:var(--gold);color:#120e02;font-weight:700;padding:0 16px;font-size:14px;font-family:inherit;letter-spacing:.02em}
 .sug{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.qbtn{margin-top:10px;width:100%;background:transparent;border:1px solid var(--line);color:var(--gold2);font-family:inherit;font-size:12.5px;letter-spacing:.04em;padding:9px;cursor:pointer}
+.qbtn:hover{background:rgba(212,160,23,.08)}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.day{background:transparent;border:1px solid var(--line2);color:var(--dim);font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;padding:5px 9px;cursor:pointer}
+.day.on{border-color:var(--gold);color:var(--gold2);background:rgba(212,160,23,.08)}
+.ev{font-size:11px;color:var(--dim);line-height:1.65}
+.card .ccard{border:0;border-top:1px solid rgba(239,230,210,.06);margin-top:0;padding:9px 0 8px;background:transparent}
+.card .ccard:first-of-type{border-top:0}
+.ahd{padding:11px 12px 9px;border-bottom:1px solid rgba(239,230,210,.10);background:rgba(212,160,23,.05)}
+.ah1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ah1 .an{font-size:15px;font-weight:700;color:var(--gold2)}
+.ah1 .ac{font-family:var(--mono);font-size:8.5px;color:var(--dim2);letter-spacing:.16em}
+.ah2{display:flex;gap:16px;margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:0}
+.ah2 span{direction:rtl}
 .sg{border:1px solid var(--line2);background:rgba(255,255,255,.02);padding:9px 11px;display:flex;align-items:center;gap:9px;cursor:pointer}
 .sg:hover{border-color:var(--line);background:rgba(212,160,23,.06)}
 .sg .n{font-size:14px;font-weight:600}
@@ -117,6 +131,7 @@ footer{margin-top:20px;border-top:1px solid var(--line2);padding-top:10px;font-f
       <button id="go" type="button">فتح</button>
     </div>
     <div class="sug" id="sug"></div>
+    <button class="qbtn" id="btnReports" type="button">التقارير اليومية · DAILY REPORTS</button>
   </div>
 
   <div id="out">

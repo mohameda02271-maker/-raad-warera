@@ -6,7 +6,8 @@
   "use strict";
   var API = "https://api2.warera.io/trpc";
   var $ = function (id) { return document.getElementById(id); };
-  var state = { countries: [], byId: {}, alliances: [], sel: null, tab: "overview" };
+  var state = { countries: [], byId: {}, alliances: [], sel: null, tab: "overview",
+    rep: { dates: null, date: null, data: null, err: null, busy: false } };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function num(v, d) { var n = Number(v); if (!isFinite(n)) return "—"; return n.toLocaleString("en-GB", { minimumFractionDigits: d == null ? 0 : d, maximumFractionDigits: d == null ? 0 : d }); }
@@ -74,14 +75,104 @@
     return '<div class="kpi"><small>' + esc(label) + '</small><b>' + value + '</b>' + (sub ? "<i>" + sub + "</i>" : "") + "</div>";
   }
 
+  /* ---------- daily reports: files written by the daily agent ----------
+     Reads reports/index.json then reports/<date>.json. Shape confirmed from the
+     file itself: {date, generated_at, source, stats, alliances[{id,name,
+     member_count,countries[{id,name_en,name_ar,treasury{balance,as_of,source},
+     moved,laws[]}]}], unaligned[]}. Nothing is derived here - if the file says
+     moved, it shows moved. */
+  function repGet(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status + " " + url);
+      return r.json();
+    });
+  }
+  function loadReports(date) {
+    if (state.rep.busy) return;
+    state.rep.busy = true;
+    var p = state.rep.dates
+      ? (date ? Promise.resolve(state.rep.dates) : Promise.resolve(state.rep.dates))
+      : repGet("reports/index.json").then(function (idx) {
+          var d = (idx && idx.dates) || [];
+          state.rep.dates = d.slice().sort().reverse();
+          return state.rep.dates;
+        });
+    p.then(function (dates) {
+      if (!dates || !dates.length) { state.rep.data = null; state.rep.date = null; state.rep.busy = false; render(); return; }
+      var pick = date || state.rep.date || dates[0];
+      return repGet("reports/" + pick + ".json").then(function (data) {
+        state.rep.data = data; state.rep.date = pick; state.rep.err = null; state.rep.busy = false; render();
+      });
+    }).catch(function (e) {
+      state.rep.err = e.message; state.rep.dates = state.rep.dates || []; state.rep.busy = false; render();
+    });
+  }
+  function repCountry(c) {
+    var t = c.treasury || {};
+    var bal = t.balance == null ? "مش منشور" : num(t.balance, 2);
+    var asof = t.as_of ? new Date(t.as_of).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+    var laws = (c.laws || []).map(function (l) { return '<div class="ev">• ' + esc(l) + "</div>"; }).join("");
+    return '<div class="ccard"><div class="top"><span class="nm">' + esc(c.name_ar || c.name_en || c.id) + '</span>' +
+      '<span class="cd">' + esc((c.name_en || "").slice(0, 3).toUpperCase()) + '</span>' +
+      (c.moved ? '<span class="tag war">تحرك</span>' : "") +
+      '<span class="tr">' + bal + '<small>خزينة</small></span></div>' +
+      (laws ? '<div class="meta">' + laws + "</div>" : '<div class="meta" style="color:var(--dim2)">مفيش حدث مسجّل في 24 ساعة</div>') +
+      (asof ? '<div class="meta" style="color:var(--dim2)">الرصيد لقطة الساعة ' + esc(asof) + "</div>" : "") +
+      "</div>";
+  }
+  function renderReports() {
+    var r = state.rep;
+    if (r.err) return '<div class="empty"><h2>مفيش تقارير لسه</h2><p>الفهرس مش مقروء: ' + esc(r.err) + "</p></div>";
+    if (!r.dates) return '<div class="empty"><h2>بيقرا التقارير…</h2></div>';
+    if (!r.dates.length) return '<div class="empty"><h2>مفيش تقارير لسه</h2><p>أول ما أول تقرير يومي يتحط في reports/ هيظهر هنا.</p></div>';
+    var d = r.data;
+    if (!d) return '<div class="empty"><h2>بيقرا تقرير ' + esc(r.date) + "…</h2></div>";
+    var strip = '<div class="slab" style="margin-top:12px">REPORT DAYS · الأيام المتاحة</div><div class="days">' +
+      r.dates.map(function (x) {
+        return '<button class="day' + (x === r.date ? " on" : "") + '" data-day="' + esc(x) + '">' + esc(x) + "</button>";
+      }).join("") + "</div>";
+    var st = d.stats || {};
+    var head = '<div class="kpis">' +
+      kpi("COUNTRIES · دول", num(st.countries), "في التقرير") +
+      kpi("MOVED · اتحركت", num(st.moved), "في آخر 24 ساعة") +
+      kpi("EVENTS · أحداث", num(st.events_24h), "منهم " + num(st.notable_events) + " مهم") +
+      kpi("TREASURY · خزينة", num(st.treasury_known), "دولة رصيدها مقروء") +
+      "</div>" +
+      '<div class="note"><b>اليوم ' + esc(d.date) + "</b> · اتولد " +
+      (d.generated_at ? new Date(d.generated_at).toLocaleString("en-GB") : "—") +
+      " · الخزينة من لقطة ترتيب الثروة · الأحداث من فيد الأحداث آخر 24 ساعة</div>";
+    var blocks = (d.alliances || []).map(function (a) {
+      var moved = (a.countries || []).filter(function (c) { return c.moved; }).length;
+      return '<div class="card" style="margin-top:12px"><div class="ahd"><div class="ah1"><span class="an">' + esc(a.name) + '</span>' +
+        '<span class="ac">ALLIANCE</span></div><div class="ah2"><span>' + num(moved) + ' دولة اتحركت</span>' +
+        '<span>' + num(a.member_count) + ' عضو</span></div></div>' +
+        (a.countries || []).map(repCountry).join("") + "</div>";
+    }).join("");
+    var un = (d.unaligned || []).length
+      ? '<div class="card" style="margin-top:12px"><div class="ahd"><div class="ah1"><span class="an">بدون تحالف</span><span class="ac">UNALIGNED</span></div>' +
+        '<div class="ah2"><span>' + num(d.unaligned.length) + ' دولة</span></div></div>' +
+        d.unaligned.map(repCountry).join("") + "</div>"
+      : "";
+    return strip + head + blocks + un;
+  }
+
   function render() {
+    if (state.tab === "reports" && !state.sel) {
+      $("out").innerHTML = '<div class="tabs"><button class="tab on" data-tab="reports">التقارير</button></div>' +
+        '<div id="tabbody">' + renderReports() + "</div>";
+      Array.prototype.forEach.call(document.querySelectorAll(".day"), function (b) {
+        b.addEventListener("click", function () { loadReports(b.getAttribute("data-day")); });
+      });
+      if (!state.rep.dates && !state.rep.err) loadReports();
+      return;
+    }
     var a = state.sel, ms = members(a);
     var rk = a.rankings || {};
     var wd = rk.allianceWeeklyDamages || {};
     var head = '<div class="ahead"><div class="aname">' + esc(a.name) + '</div><div class="ameta">' +
       "أعضاء " + ms.length + " · اتأسس " +
       (a.createdAt ? new Date(a.createdAt).toLocaleDateString("en-GB") : "—") + "</div></div>";
-    var tabs = '<div class="tabs">' + [["overview", "الملف"], ["countries", "الدول"], ["treasury", "الخزينة"], ["wars", "الحروب"], ["rank", "الترتيب"]].map(function (t) {
+    var tabs = '<div class="tabs">' + [["overview", "الملف"], ["countries", "الدول"], ["treasury", "الخزينة"], ["wars", "الحروب"], ["rank", "الترتيب"], ["reports", "التقارير"]].map(function (t) {
       return '<button class="tab' + (state.tab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>";
     }).join("") + "</div>";
     var body = "";
@@ -146,6 +237,10 @@
         (pacts.length ? '<div class="slab" style="margin-top:16px">DEFENCE PACTS · مواثيق الأعضاء (' + pacts.length + ")</div>" + byMember(pacts) : "") ||
         '<div class="empty"><h2>مفيش حروب أو مواثيق مسجّلة</h2><p>قوايم warsWith و defensivePacts للأعضاء فاضية على السيرفر.</p></div>';
     }
+    if (state.tab === "reports") {
+      body = renderReports();
+      if (!state.rep.dates && !state.rep.err) loadReports();
+    }
     if (state.tab === "rank") {
       var labels = { allianceInitialDevelopment: "تنمية افتتاحية", allianceDevelopment: "تنمية", allianceWeeklyDamages: "ضرر الأسبوع", allianceDamages: "إجمالي الضرر", alliancePopulation: "سكان", allianceWeeklyDamagesPerCitizen: "ضرر أسبوعي للفرد" };
       body = Object.keys(rk).map(function (k) {
@@ -157,8 +252,12 @@
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
       b.addEventListener("click", function () { state.tab = b.getAttribute("data-tab"); render(); });
     });
+    Array.prototype.forEach.call(document.querySelectorAll(".day"), function (b) {
+      b.addEventListener("click", function () { loadReports(b.getAttribute("data-day")); });
+    });
   }
 
+  $("btnReports").addEventListener("click", function () { state.tab = "reports"; state.sel = null; $("sug").innerHTML = ""; render(); });
   $("q").addEventListener("input", function () { suggest(this.value); });
   $("go").addEventListener("click", function () {
     var q = $("q").value.trim().toLowerCase();
