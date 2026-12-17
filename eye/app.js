@@ -23,6 +23,7 @@
   function list(v) { return Array.isArray(v) ? v : (v && (v.items || v.countries)) || []; }
 
   function boot() {
+    loadGeo();
     var t = new Date();
     $("stamp").textContent = t.toLocaleDateString("en-GB") + " " + t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     $("serial").textContent = "0x" + t.getTime().toString(16).slice(-6).toUpperCase();
@@ -37,9 +38,8 @@
       return one("alliance.getByIds", { ids: keys });
     }).then(function (arr) {
       state.alliances = (Array.isArray(arr) ? arr : (arr.items || [])).sort(function (a, b) { return (b.memberCountries || []).length - (a.memberCountries || []).length; });
-      loadGeo();
     }).catch(function (e) {
-      $("out").innerHTML = '<div class="empty"><h2>القراءة فشلت</h2><p>' + esc(e.message) + '</p></div>';
+      $("counts").textContent = "API · القراءة فشلت (" + e.message + ") — الخريطة شغالة من ملفها";
     });
   }
 
@@ -294,33 +294,52 @@
   function bar(pct, col) { return '<span class="rbar"><i style="width:' + Math.max(1, Math.min(100, pct)).toFixed(1) + '%;background:' + (col || "var(--gold)") + '"></i></span>'; }
 
   function loadGeo() {
-    fetch("geo.json", { cache: "no-store" }).then(function (r) {
-      if (!r.ok) throw new Error("geo.json " + r.status); return r.json();
-    }).then(function (g) { state.geo = g; drawMap(); }).catch(function (e) {
-      $("mapload").textContent = "الخريطة مش متاحة: " + e.message;
+    var box = $("mapload");
+    if (box) { box.style.display = "flex"; box.innerHTML = "WORLD MAP · بتحميل"; }
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      failGeo("الخريطة واخدة وقت أطول من اللازم");
+    }, 15000);
+    function failGeo(msg) {
+      if (!box) return;
+      box.style.display = "flex";
+      box.innerHTML = '<div class="maperr"><b>الخريطة مش عارفة تتحمّل</b><span>' + esc(msg) +
+        '</span><button type="button" id="geoRetry">جرّب تاني</button></div>';
+      var b = $("geoRetry");
+      if (b) b.addEventListener("click", function () { loadGeo(); });
+    }
+    fetch("geo.json").then(function (r) {
+      if (!r.ok) throw new Error("geo.json " + r.status);
+      return r.json();
+    }).then(function (g) {
+      if (done) return; done = true; clearTimeout(timer);
+      state.geo = g; drawMap();
+    }).catch(function (e) {
+      if (done) return; done = true; clearTimeout(timer);
+      failGeo(e.message);
     });
   }
 
   function drawMap() {
     var g = state.geo; if (!g) return;
+    var info = g.cinfo || {};
     state.acol = {};
-    var asOf = g.cscheme || {};
-    g.regions.forEach(function (r) {
-      var live = state.byId[r.cid];
-      if (live && live.allianceId && asOf[r.cid] && !state.acol[live.allianceId]) state.acol[live.allianceId] = asOf[r.cid];
-    });
     var parts = ['<rect x="0" y="0" width="' + g.w + '" height="' + g.h + '" fill="#070a0f"/>'];
     for (var yy = 0; yy < g.h; yy += 64) parts.push('<line x1="0" y1="' + yy + '" x2="' + g.w + '" y2="' + yy + '" stroke="rgba(212,160,23,.05)" stroke-width="1"/>');
     for (var xx = 0; xx < g.w; xx += 64) parts.push('<line x1="' + xx + '" y1="0" x2="' + xx + '" y2="' + g.h + '" stroke="rgba(212,160,23,.05)" stroke-width="1"/>');
-    var groups = {};
-    g.regions.forEach(function (r) {
+    var d = new Array(g.regions.length);
+    for (var i = 0; i < g.regions.length; i++) {
+      var r = g.regions[i], ci = info[r.cid] || {};
       var live = state.byId[r.cid] || {};
-      var col = live.allianceId ? colourOf(state.acol[live.allianceId] || "gray") : "#262a33";
-      var d = r.p.map(function (q) { return "M" + q + "Z"; }).join("");
-      parts.push('<path class="cty" data-cid="' + esc(r.cid) + '" data-aid="' + esc(live.allianceId || "") +
-        '" data-rid="' + esc(r.id) + '" d="' + d + '" fill="' + col + '" fill-opacity="' + (live.allianceId ? 0.82 : 1) +
-        '"><title>' + esc((live.name || "") + " · " + (r.name || "")) + "</title></path>");
-    });
+      var col = ci.n ? colourOf(ci.s) : "#262a33";
+      var dd = "";
+      for (var k = 0; k < r.p.length; k++) dd += "M" + r.p[k] + "Z";
+      parts.push('<path class="cty" data-cid="' + esc(r.cid) + '" data-an="' + esc(ci.n || "") +
+        '" data-aid="' + esc(live.allianceId || "") + '" data-rid="' + esc(r.id) + '" d="' + dd + '" fill="' + col +
+        '" fill-opacity="' + (ci.n ? 0.82 : 1) + '"><title>' + esc((live.name || (info[r.cid] || {}).nm || "") + " · " + (r.name || "")) + "</title></path>");
+    }
     g.labels.filter(function (l) { return l.s >= 15; }).forEach(function (l) {
       parts.push('<text class="clab" x="' + l.x + '" y="' + (l.y + 4) + '">' + esc((l.code || "").toUpperCase()) + "</text>");
     });
@@ -337,6 +356,7 @@
 
   function drawHome() {
     var st = $("stats"); if (!st) return;
+    if (!state.countries.length) { st.innerHTML = ""; if ($("topal")) $("topal").innerHTML = ""; return; }
     var regions = ((state.geo || {}).regions || []).length;
     var inAl = state.countries.filter(function (c) { return c.allianceId; }).length;
     st.innerHTML = '<span><b>' + state.countries.length + "</b> دولة</span>" +
@@ -361,14 +381,42 @@
   function drawLegend() {
     var barEl = $("mapbar"); if (!barEl) return;
     var html = '<button class="lg lgw" id="worldBtn">العالم كله</button>';
-    state.alliances.forEach(function (a) {
-      html += '<button class="lg" data-aid="' + esc(a._id) + '"><i style="background:' + acolour(a._id) + '"></i>' +
-        esc(a.name) + '<em>' + (a.memberCountries || []).length + "</em></button>";
-    });
+    if (state.alliances.length) {
+      state.alliances.forEach(function (a) {
+        html += '<button class="lg" data-aid="' + esc(a._id) + '" data-an="' + esc(a.name) + '"><i style="background:' + acolour(a._id) + '"></i>' +
+          esc(a.name) + "<em>" + (a.memberCountries || []).length + "</em></button>";
+      });
+    } else {
+      var g = state.geo || { regions: [], cinfo: {} }, agg = {};
+      g.regions.forEach(function (r) {
+        var ci = (g.cinfo || {})[r.cid] || {};
+        if (!ci.n) return;
+        agg[ci.n] = agg[ci.n] || { n: 0, s: ci.s, ids: {} };
+        agg[ci.n].ids[r.cid] = 1;
+      });
+      Object.keys(agg).sort(function (x, y) { return Object.keys(agg[y].ids).length - Object.keys(agg[x].ids).length; }).forEach(function (name) {
+        html += '<button class="lg" data-an="' + esc(name) + '"><i style="background:' + colourOf(agg[name].s) + '"></i>' +
+          esc(name) + "<em>" + Object.keys(agg[name].ids).length + "</em></button>";
+      });
+    }
     barEl.innerHTML = html;
     $("worldBtn").addEventListener("click", function () { resetMap(); });
-    Array.prototype.forEach.call(barEl.querySelectorAll(".lg[data-aid]"), function (b) {
-      b.addEventListener("click", function () { open(b.getAttribute("data-aid")); });
+    Array.prototype.forEach.call(barEl.querySelectorAll(".lg[data-an]"), function (b) {
+      b.addEventListener("click", function () {
+        var an = b.getAttribute("data-an"), aid = b.getAttribute("data-aid");
+        if (aid && state.alliances.length) open(aid); else highlightName(an);
+      });
+    });
+  }
+
+  function highlightName(an) {
+    Array.prototype.forEach.call(document.querySelectorAll(".cty"), function (el) {
+      var on = el.getAttribute("data-an") === an;
+      el.classList.toggle("sel", on);
+      el.classList.toggle("dim", !on);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".lg[data-an]"), function (el) {
+      el.classList.toggle("on", el.getAttribute("data-an") === an);
     });
   }
 
