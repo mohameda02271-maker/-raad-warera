@@ -433,7 +433,8 @@
       kpi("ACTIVE POP", num((RK.countryActivePopulation || {}).value), "ترتيب " + num((RK.countryActivePopulation || {}).rank)) +
       "</div>" +
       '<div class="warn"><b>الخزينة دي لقطة</b> من ترتيب الثروة (countryWealth) وقت آخر تحديث للسيرفر، مش رصيد صفحة الدولة اللحظي — ممكن تفرق عنه. ' +
-      "الرقم اللحظي موجود في صفحة الدولة جوه اللعبة.</div>";
+      "الرقم اللحظي موجود في صفحة الدولة جوه اللعبة.</div>" +
+      '<div class="pcrow" id="pcBox">لاعبين · بتحميل…</div>';
     var rank = Object.keys(RK).map(function (key) {
       var v = RK[key] || {}, pct = v.rank ? (1 - (v.rank - 1) / Math.max(1, state.countries.length)) * 100 : 0;
       return '<div class="rrow"><span class="rl">' + esc(RLAB[key] || key) + "</span>" + bar(pct, TIERC[v.tier]) +
@@ -487,7 +488,8 @@
     Array.prototype.forEach.call($("out").querySelectorAll(".cbtn[data-cid]"), function (b) {
       b.addEventListener("click", function () { renderCountry(b.getAttribute("data-cid")); var o = $("out"); if (o) o.scrollIntoView({ behavior: "smooth", block: "start" }); });
     });
-    loadGov(c, col);
+    loadGov(c);
+    loadPlayers(c);
   }
 
   function lite(u) {
@@ -496,6 +498,25 @@
         return one("user.getUserLite", { id: u }).then(function (x) { return x && x.username; })
           .catch(function () { return null; });
       });
+  }
+
+  function loadPlayers(c) {
+    var box = $("pcBox"); if (!box) return;
+    var total = 0, cursor = null, pages = 0;
+    function step() {
+      var inp = { countryId: c._id, limit: 100 };
+      if (cursor) inp.cursor = cursor;
+      return one("user.getUsersByCountry", inp).then(function (r) {
+        total += ((r && r.items) || []).length;
+        cursor = r && r.nextCursor;
+        pages++;
+        if (box.isConnected) box.innerHTML = 'لاعبين · <b>' + total + (cursor ? "+" : "") + "</b> مسجّلين في الدولة";
+        if (cursor && pages < 40) return step();
+      });
+    }
+    step().catch(function () {
+      if (box.isConnected) box.innerHTML = 'لاعبين · <span class="none">العدد مش مقروء</span>';
+    });
   }
 
   function loadGov(c) {
