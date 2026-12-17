@@ -111,6 +111,67 @@ body{
 .empty{margin-top:18px;border:1px dashed var(--line);padding:26px 14px;text-align:center}
 .empty h2{margin:0 0 6px;font-size:18px;color:var(--gold2)}
 .empty p{margin:0;font-size:12px;color:var(--dim);line-height:1.7}
+
+/* ---------- world map ---------- */
+.mapwrap{position:relative;margin:12px -14px 0;background:radial-gradient(520px 280px at 50% 45%, #0b1220 0%, #07080c 72%);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);overflow:hidden}
+#map{width:100%;height:auto;display:block;touch-action:manipulation}
+.cty{stroke:rgba(4,6,10,.9);stroke-width:1;cursor:pointer;transition:opacity .25s,stroke .15s,fill-opacity .25s}
+.cty:active,.cty.sel{stroke:var(--gold2);stroke-width:2.4;fill-opacity:1}
+.cty.dim{opacity:.14}
+.clab{fill:rgba(239,230,210,.42);font-family:var(--mono);font-size:34px;text-anchor:middle;pointer-events:none;letter-spacing:.10em}
+.mapload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;letter-spacing:.22em;color:var(--dim2)}
+.mapbar{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;padding:9px 0 2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(270deg,#000 88%,transparent)}
+.mapbar::-webkit-scrollbar{display:none}
+.mapbar::-webkit-scrollbar{display:none}
+.lg{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--ink);background:rgba(255,255,255,.03);border:1px solid var(--line2);padding:6px 9px;cursor:pointer;white-space:nowrap}
+.lg i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.lg em{color:var(--dim2);font-style:normal;font-size:9px}
+.lg.on{border-color:var(--gold);background:rgba(212,160,23,.14)}
+.lgw{color:var(--gold2);border-color:var(--line)}
+/* ---------- country dossier ---------- */
+.dossier{margin-top:14px}
+.dhead{padding:10px 12px;background:linear-gradient(90deg,rgba(212,160,23,.10),transparent 70%);border:1px solid var(--line2)}
+.dname{font-size:22px;font-weight:700;letter-spacing:.02em;color:var(--ink)}
+.dcode{font-family:var(--mono);font-size:11px;color:var(--dim2);letter-spacing:.18em;margin-inline-start:6px}
+.dall{font-size:12.5px;margin-top:3px;font-weight:600}
+.dmeta{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:4px;letter-spacing:.04em}
+.rrow{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid rgba(239,230,210,.06);font-size:12.5px}
+.rrow .rl{flex:1 1 auto;min-width:0;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrow b{font-family:var(--mono);font-size:12.5px;color:var(--gold2);font-weight:600;direction:ltr}
+.rrow em{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.rrow .tier{font-family:var(--mono);font-size:8px;letter-spacing:.12em;border:1px solid var(--line);padding:1px 4px;text-transform:uppercase}
+.rbar{flex:0 0 74px;height:5px;background:rgba(239,230,210,.09);position:relative;overflow:hidden}
+.rbar i{position:absolute;inset-inline-start:0;top:0;bottom:0;display:block}
+.rrow.tot{border-bottom:0;margin-top:2px}
+.rrow.reg b{color:var(--olive)}
+.rrow .res{font-family:var(--mono);font-size:8.5px;color:var(--gold);border:1px solid var(--line);padding:1px 4px;margin-inline-start:4px;text-decoration:none}
+.trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0 4px}
+.trio>div{border:1px solid var(--line2);padding:8px 9px;background:rgba(255,255,255,.02)}
+.trio span{display:block;font-size:10px;color:var(--dim)}
+.trio b{font-family:var(--mono);font-size:15px;color:var(--gold2);direction:ltr}
+.mrow{padding:8px 2px;border-bottom:1px solid rgba(239,230,210,.06)}
+.mrow>span{font-size:12px;color:var(--dim)}
+.mrow>span b{color:var(--gold2);font-family:var(--mono)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.cbtn{font-family:inherit;font-size:11px;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line2);padding:3px 7px;cursor:pointer}
+.cbtn:active{border-color:var(--gold)}
+.moreN{font-size:10px;color:var(--dim2);align-self:center}
+.none{font-size:11px;color:var(--dim2);padding:4px 2px}
+.tiny{font-family:var(--mono);font-size:9px;color:var(--dim2);margin-top:2px}
+.gname{color:var(--ink)!important;font-family:inherit!important;font-size:12.5px!important}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.stats span{flex:1 1 auto;text-align:center;border:1px solid var(--line2);padding:8px 6px;font-size:10.5px;color:var(--dim);background:rgba(255,255,255,.02)}
+.stats b{display:block;font-family:var(--mono);font-size:16px;color:var(--gold2);margin-bottom:2px}
+.topal{margin-top:14px}
+.talrow{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid rgba(239,230,210,.06);cursor:pointer}
+.talrow i{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.talrow .tn{flex:1 1 auto;font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.talrow .tb{flex:0 0 70px;height:5px;background:rgba(239,230,210,.09);position:relative}
+.talrow .tb u{position:absolute;inset-inline-start:0;top:0;bottom:0}
+.talrow b{font-family:var(--mono);font-size:12px;color:var(--gold2);flex:0 0 auto}
+.qbtn.slim{width:auto;display:inline-block;margin-top:14px;padding:8px 14px;font-size:11.5px}
+.warn{margin-top:10px;border:1px solid rgba(212,160,23,.45);background:rgba(212,160,23,.07);padding:9px 11px;font-size:11.5px;color:var(--ink);line-height:1.7}
+.warn b{color:var(--gold2)}
 footer{margin-top:20px;border-top:1px solid var(--line2);padding-top:10px;font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--dim2);line-height:1.9}
 </style>
 </head>
@@ -131,11 +192,20 @@ footer{margin-top:20px;border-top:1px solid var(--line2);padding-top:10px;font-f
       <button id="go" type="button">فتح</button>
     </div>
     <div class="sug" id="sug"></div>
-    <button class="qbtn" id="btnReports" type="button">التقارير اليومية · DAILY REPORTS</button>
   </div>
 
+
+  <div class="mapwrap">
+    <svg id="map" viewBox="0 0 2000 1333" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="mapload" id="mapload">WORLD MAP · بتحميل</div>
+  </div>
+  <div class="mapbar" id="mapbar"></div>
+  <div class="stats" id="stats"></div>
+  <div class="topal" id="topal"></div>
+  <button class="qbtn slim" id="btnReports" type="button">التقارير اليومية · DAILY REPORTS</button>
+
   <div id="out">
-    <div class="empty"><h2>ابحث باسم التحالف</h2><p>الملف بيتفتح على تحالف واحد: أعضاؤه، خزينة كل دولة، حروبها، وأحلافها الدفاعية. كل رقم من السيرفر الرئيسي وقت الفتح.</p></div>
+
   </div>
 
   <footer>

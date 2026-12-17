@@ -7,7 +7,7 @@
   var API = "https://api2.warera.io/trpc";
   var $ = function (id) { return document.getElementById(id); };
   var state = { countries: [], byId: {}, alliances: [], sel: null, tab: "overview",
-    rep: { dates: null, date: null, data: null, err: null, busy: false } };
+    geo: null, acol: {}, rep: { dates: null, date: null, data: null, err: null, busy: false } };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function num(v, d) { var n = Number(v); if (!isFinite(n)) return "—"; return n.toLocaleString("en-GB", { minimumFractionDigits: d == null ? 0 : d, maximumFractionDigits: d == null ? 0 : d }); }
@@ -37,7 +37,7 @@
       return one("alliance.getByIds", { ids: keys });
     }).then(function (arr) {
       state.alliances = (Array.isArray(arr) ? arr : (arr.items || [])).sort(function (a, b) { return (b.memberCountries || []).length - (a.memberCountries || []).length; });
-      suggest("");
+      loadGeo();
     }).catch(function (e) {
       $("out").innerHTML = '<div class="empty"><h2>القراءة فشلت</h2><p>' + esc(e.message) + '</p></div>';
     });
@@ -55,11 +55,24 @@
   }
 
   function open(id) {
+    state.tab = "overview";
+    highlight(id);
     var a = state.alliances.filter(function (x) { return x._id === id; })[0];
     if (!a) return;
     state.sel = a; state.tab = "overview";
     $("sug").innerHTML = "";
     render();
+  }
+
+  function highlight(aid) {
+    Array.prototype.forEach.call(document.querySelectorAll(".cty"), function (el) {
+      var on = el.getAttribute("data-aid") === aid;
+      el.classList.toggle("sel", on);
+      el.classList.toggle("dim", !on);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".lg[data-aid]"), function (el) {
+      el.classList.toggle("on", el.getAttribute("data-aid") === aid);
+    });
   }
 
   function members(a) { return (a.memberCountries || []).map(function (m) { return { m: m, c: state.byId[m.country] || {} }; }); }
@@ -254,6 +267,254 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll(".day"), function (b) {
       b.addEventListener("click", function () { loadReports(b.getAttribute("data-day")); });
+    });
+  }
+
+  /* ---------- world map ----------
+     Real geography: map.getMapData returns a TopoJSON world (742 regions, 149
+     countries with territory, 180 country labels). I decode it once and ship the
+     projected, simplified paths as geo.json so a phone loads it from our own
+     origin instead of pulling 2.7 MB from the game every visit. Alliance colours
+     are the game's own allianceScheme values. */
+  var SCH = { emerald: "#1f9e6e", sand: "#b98a4e", cyan: "#2f9fb5", pink: "#c0508f", amber: "#c9962a",
+    green: "#3f8f4a", blue: "#3a6fb8", red: "#c0392b", gray: "#5d6470", violet: "#8a5cc0",
+    indigo: "#4b56b0", purple: "#9a4fa8", teal: "#2b8f8a", lightGreen: "#7fb85a", lightBlue: "#5aa7c9" };
+  var TIERC = { diamond: "#6fd3e8", platinum: "#cfd6de", gold: "#e8b93a", silver: "#a9b2bd", bronze: "#b07a3f" };
+  var RLAB = { weeklyCountryDamages: "ضرر الأسبوع", weeklyCountryDamagesPerCitizen: "ضرر أسبوعي للفرد",
+    countryDamages: "إجمالي الضرر", countryRegionDiff: "صافي تغيّر الأقاليم", countryDevelopment: "تنمية",
+    countryWealth: "خزينة (لقطة ترتيب)", countryActivePopulation: "قوة عاملة نشطة", countryBounty: "مكافآت" };
+  var ILAB = { development: "تنمية", strategicResourcesBonus: "مكافأة موارد", employeeIncomeTax: "ضريبة دخل الموظفين",
+    managerIncomeTax: "ضريبة المديرين", govType: "نوع الحكومة" };
+  var RESL = { gold: "ذهب", uranium: "يورانيوم", lithium: "ليثيوم", coal: "فحم", oil: "بترول", iron: "حديد",
+    grain: "قمح", fish: "سمك", wood: "خشب", rareEarths: "معادن نادرة", diamonds: "ألماس", lead: "رصاص",
+    limestone: "حجر جيري", livestock: "مواشي", petroleum: "بترول", concrete: "أسمنت", copper: "نحاس" };
+
+  function colourOf(s) { return SCH[s] || "#6b7280"; }
+  function acolour(aid) { var s = (state.acol || {})[aid]; return aid ? colourOf(s || "gray") : "#3a3d44"; }
+  function bar(pct, col) { return '<span class="rbar"><i style="width:' + Math.max(1, Math.min(100, pct)).toFixed(1) + '%;background:' + (col || "var(--gold)") + '"></i></span>'; }
+
+  function loadGeo() {
+    fetch("geo.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("geo.json " + r.status); return r.json();
+    }).then(function (g) { state.geo = g; drawMap(); }).catch(function (e) {
+      $("mapload").textContent = "الخريطة مش متاحة: " + e.message;
+    });
+  }
+
+  function drawMap() {
+    var g = state.geo; if (!g) return;
+    state.acol = {};
+    var asOf = g.cscheme || {};
+    g.regions.forEach(function (r) {
+      var live = state.byId[r.cid];
+      if (live && live.allianceId && asOf[r.cid] && !state.acol[live.allianceId]) state.acol[live.allianceId] = asOf[r.cid];
+    });
+    var parts = ['<rect x="0" y="0" width="' + g.w + '" height="' + g.h + '" fill="#070a0f"/>'];
+    for (var yy = 0; yy < g.h; yy += 64) parts.push('<line x1="0" y1="' + yy + '" x2="' + g.w + '" y2="' + yy + '" stroke="rgba(212,160,23,.05)" stroke-width="1"/>');
+    for (var xx = 0; xx < g.w; xx += 64) parts.push('<line x1="' + xx + '" y1="0" x2="' + xx + '" y2="' + g.h + '" stroke="rgba(212,160,23,.05)" stroke-width="1"/>');
+    var groups = {};
+    g.regions.forEach(function (r) {
+      var live = state.byId[r.cid] || {};
+      var col = live.allianceId ? colourOf(state.acol[live.allianceId] || "gray") : "#262a33";
+      var d = r.p.map(function (q) { return "M" + q + "Z"; }).join("");
+      parts.push('<path class="cty" data-cid="' + esc(r.cid) + '" data-aid="' + esc(live.allianceId || "") +
+        '" data-rid="' + esc(r.id) + '" d="' + d + '" fill="' + col + '" fill-opacity="' + (live.allianceId ? 0.82 : 1) +
+        '"><title>' + esc((live.name || "") + " · " + (r.name || "")) + "</title></path>");
+    });
+    g.labels.filter(function (l) { return l.s >= 15; }).forEach(function (l) {
+      parts.push('<text class="clab" x="' + l.x + '" y="' + (l.y + 4) + '">' + esc((l.code || "").toUpperCase()) + "</text>");
+    });
+    var svg = $("map");
+    svg.innerHTML = parts.join("");
+    svg.setAttribute("viewBox", "0 0 " + g.w + " " + g.h);
+    $("mapload").style.display = "none";
+    Array.prototype.forEach.call(svg.querySelectorAll(".cty"), function (el) {
+      el.addEventListener("click", function () { pickCountry(el.getAttribute("data-cid"), el); });
+    });
+    drawLegend();
+    drawHome();
+  }
+
+  function drawHome() {
+    var st = $("stats"); if (!st) return;
+    var regions = ((state.geo || {}).regions || []).length;
+    var inAl = state.countries.filter(function (c) { return c.allianceId; }).length;
+    st.innerHTML = '<span><b>' + state.countries.length + "</b> دولة</span>" +
+      "<span><b>" + regions + "</b> إقليم</span>" +
+      "<span><b>" + state.alliances.length + "</b> تحالف</span>" +
+      "<span><b>" + inAl + "</b> في تحالف</span>";
+    var top = $("topal"); if (!top) return;
+    var list = state.alliances.slice(0, 5);
+    var max = Math.max.apply(null, list.map(function (a) { return (a.memberCountries || []).length; }).concat([1]));
+    top.innerHTML = '<div class="slab">LARGEST ALLIANCES · أكبر التحالفات</div>' + list.map(function (a) {
+      var n = (a.memberCountries || []).length;
+      return '<div class="talrow" data-aid="' + esc(a._id) + '"><i style="background:' + acolour(a._id) + '"></i>' +
+        '<span class="tn">' + esc(a.name) + "</span>" +
+        '<span class="tb"><u style="width:' + (n / max * 100).toFixed(1) + "%;background:" + acolour(a._id) + '"></u></span>' +
+        "<b>" + n + "</b></div>";
+    }).join("");
+    Array.prototype.forEach.call(top.querySelectorAll(".talrow[data-aid]"), function (el) {
+      el.addEventListener("click", function () { open(el.getAttribute("data-aid")); });
+    });
+  }
+
+  function drawLegend() {
+    var barEl = $("mapbar"); if (!barEl) return;
+    var html = '<button class="lg lgw" id="worldBtn">العالم كله</button>';
+    state.alliances.forEach(function (a) {
+      html += '<button class="lg" data-aid="' + esc(a._id) + '"><i style="background:' + acolour(a._id) + '"></i>' +
+        esc(a.name) + '<em>' + (a.memberCountries || []).length + "</em></button>";
+    });
+    barEl.innerHTML = html;
+    $("worldBtn").addEventListener("click", function () { resetMap(); });
+    Array.prototype.forEach.call(barEl.querySelectorAll(".lg[data-aid]"), function (b) {
+      b.addEventListener("click", function () { open(b.getAttribute("data-aid")); });
+    });
+  }
+
+  function setView(box, ms) {
+    var svg = $("map"), g = state.geo; if (!svg || !g) return;
+    var from = (svg.getAttribute("viewBox") || ("0 0 " + g.w + " " + g.h)).split(/[\s,]+/).map(Number);
+    var t0 = performance.now(), dur = ms || 420;
+    function step(t) {
+      var k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      svg.setAttribute("viewBox", from.map(function (v, i) { return v + (box[i] - v) * e; }).join(" "));
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function resetMap() {
+    var g = state.geo; if (!g) return;
+    setView([0, 0, g.w, g.h], 460);
+    Array.prototype.forEach.call(document.querySelectorAll(".cty"), function (e) { e.classList.remove("sel", "dim"); });
+    Array.prototype.forEach.call(document.querySelectorAll(".lg[data-aid]"), function (e) { e.classList.remove("on"); });
+    state.sel = null; $("out").innerHTML = "";
+  }
+
+  function pickCountry(cid, el) {
+    var box = null;
+    try {
+      var b = el.getBBox(), pad = Math.max(b.width, b.height) * 0.30;
+      box = [b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2];
+    } catch (e) { }
+    Array.prototype.forEach.call(document.querySelectorAll(".cty"), function (x) {
+      x.classList.toggle("sel", x === el);
+      x.classList.toggle("dim", x !== el && !!el.getAttribute("data-aid"));
+    });
+    if (box) setView(box, 520);
+    renderCountry(cid);
+    setTimeout(function () { var o = $("out"); if (o && o.innerHTML) o.scrollIntoView({ behavior: "smooth", block: "start" }); }, 540);
+  }
+
+  function chips(ids, limit) {
+    var arr = (ids || []).slice(), n = limit || 8, out = arr.slice(0, n).map(function (i) {
+      var nm = (state.byId[i] || {}).name;
+      return nm ? '<button class="cbtn" data-cid="' + esc(i) + '">' + esc(nm) + "</button>" : "";
+    }).join("");
+    if (arr.length > n) out += '<span class="moreN">+' + (arr.length - n) + "</span>";
+    return out || '<span class="none">مفيش</span>';
+  }
+
+  function renderCountry(id) {
+    var c = state.byId[id]; if (!c) return;
+    state.sel = null;
+    var al = state.alliances.filter(function (a) { return a._id === c.allianceId; })[0];
+    var col = acolour(c.allianceId), RK = c.rankings || {};
+    var head = '<div class="dhead" style="border-inline-start:3px solid ' + col + '">' +
+      '<div class="dname">' + esc(c.name || "") + ' <span class="dcode">' + esc((c.code || "").toUpperCase()) + "</span></div>" +
+      '<div class="dall" style="color:' + col + '">● ' + (al ? esc(al.name) : "بدون تحالف") + "</div>" +
+      '<div class="dmeta">' + esc(c.govType || "—") + " · سكان " + num(c.currentPopulation) +
+      " · تنمية " + num(c.averageDevelopment, 1) + "</div></div>";
+    var kpis = '<div class="kpis">' +
+      kpi("TREASURY · خزينة", big((RK.countryWealth || {}).value), "لقطة ترتيب ثروة · ترتيب " + num((RK.countryWealth || {}).rank)) +
+      kpi("WEEKLY DAMAGE", big((RK.weeklyCountryDamages || {}).value), "ترتيب " + num((RK.weeklyCountryDamages || {}).rank) + " · " + esc((RK.weeklyCountryDamages || {}).tier || "")) +
+      kpi("REGIONS · أقاليم", num((RK.countryRegionDiff || {}).value), "صافي التغيّر · ترتيب " + num((RK.countryRegionDiff || {}).rank)) +
+      kpi("ACTIVE POP", num((RK.countryActivePopulation || {}).value), "ترتيب " + num((RK.countryActivePopulation || {}).rank)) +
+      "</div>" +
+      '<div class="warn"><b>الخزينة دي لقطة</b> من ترتيب الثروة (countryWealth) وقت آخر تحديث للسيرفر، مش رصيد صفحة الدولة اللحظي — ممكن تفرق عنه. ' +
+      "الرقم اللحظي موجود في صفحة الدولة جوه اللعبة.</div>";
+    var rank = Object.keys(RK).map(function (key) {
+      var v = RK[key] || {}, pct = v.rank ? (1 - (v.rank - 1) / Math.max(1, state.countries.length)) * 100 : 0;
+      return '<div class="rrow"><span class="rl">' + esc(RLAB[key] || key) + "</span>" + bar(pct, TIERC[v.tier]) +
+        "<b>" + big(v.value) + "</b><em>ترتيب " + num(v.rank) + '</em><u class="tier" style="color:' + (TIERC[v.tier] || "var(--dim)") +
+        ';border-color:' + (TIERC[v.tier] || "var(--line)") + '">' + esc(v.tier || "—") + "</u></div>";
+    }).join("");
+    var inc = c.income || {}, tot = Number(inc.total || 0) || 1;
+    var incRows = Object.keys(inc).filter(function (x) { return x !== "total" && x !== "govType"; }).map(function (x) {
+      var v = Number(inc[x] || 0);
+      return '<div class="rrow"><span class="rl">' + esc(ILAB[x] || x) + "</span>" + bar(v / tot * 100) + "<b>" + num(v, 2) + "</b></div>";
+    }).join("") + '<div class="rrow tot"><span class="rl">إجمالي الدخل</span>' + bar(100, "var(--gold2)") + "<b>" + num(tot, 2) + "</b></div>";
+    var tx = c.taxes || {};
+    var taxes = '<div class="trio">' +
+      '<div><span>ضريبة دخل</span><b>' + num(tx.income, 2) + "%</b></div>" +
+      '<div><span>ضريبة سوق</span><b>' + num(tx.market, 2) + "%</b></div>" +
+      '<div><span>ضريبة مديرين</span><b>' + num(tx.manager, 2) + "%</b></div></div>";
+    var un = c.unrest || {}, upct = Number(un.barMax) ? (Number(un.bar || 0) / Number(un.barMax)) * 100 : 0;
+    var unrest = '<div class="rrow"><span class="rl">قلق</span>' + bar(upct, "#b5342a") + "<b>" + num(un.bar) + "</b><em>من " + num(un.barMax) + "</em></div>" +
+      '<div class="tiny">آخر مساهمة ' + (un.lastContributionAt ? new Date(un.lastContributionAt).toLocaleString("en-GB") : "—") + "</div>";
+    var regs = ((state.geo || {}).regions || []).filter(function (r) { return r.cid === c._id; });
+    var regRow = function (r) {
+      return '<div class="rrow reg"><span class="rl">' + (r.cap ? "★ " : "") + esc(r.name) +
+        (r.res ? ' <u class="res">' + esc(RESL[r.res] || r.res) + "</u>" : "") + "</span>" +
+        bar(Math.min(100, r.dev / 6), "var(--olive)") + "<b>" + num(r.dev) + "</b><em>سكان " + num(r.pop) + "</em></div>";
+    };
+    var regSorted = regs.slice().sort(function (a, b) { return b.dev - a.dev; });
+    var regRows = regSorted.length
+      ? regSorted.slice(0, 8).map(regRow).join("") +
+        (regSorted.length > 8 ? '<details class="more"><summary>+' + (regSorted.length - 8) + " أقاليم تانية</summary>" + regSorted.slice(8).map(regRow).join("") + "</details>" : "")
+      : '<div class="none">مفيش أقاليم مسجّلة للدولة دي في العالم الحالي.</div>';
+    var strat = ((c.strategicResources || {}).resources) || {};
+    var stratKeys = Object.keys(strat);
+    var stratHtml = stratKeys.length ? stratKeys.map(function (k) {
+      return '<div class="rrow"><span class="rl">' + esc(RESL[k] || k) + "</span>" + bar(Math.min(100, (strat[k] || []).length * 8), "var(--gold2)") +
+        "<b>" + (strat[k] || []).length + "</b><em>إقليم</em></div>";
+    }).join("") : '<div class="none">مفيش موارد استراتيجية على الدولة دي.</div>';
+    var body = head + kpis +
+      '<div class="slab">RANKINGS · كل ترتيب بدرجته</div>' + rank +
+      '<div class="slab">ECONOMY · دخل وخزينة وضرايب</div>' + incRows + taxes +
+      '<div class="slab">MILITARY · حروب ومواثيق وحلفاء</div>' +
+      '<div class="mrow"><span>حروب <b>' + (c.warsWith || []).length + "</b></span><div class=\"chips\">" + chips(c.warsWith, 8) + "</div></div>" +
+      '<div class="mrow"><span>مواثيق دفاع <b>' + (c.defensivePacts || []).length + "</b></span><div class=\"chips\">" + chips(c.defensivePacts, 6) + "</div></div>" +
+      '<div class="mrow"><span>حلفاء <b>' + (c.allies || []).length + "</b></span><div class=\"chips\">" + chips(c.allies, 6) + "</div></div>" +
+      '<div class="slab">UNREST · قلق</div>' + unrest +
+      '<div class="slab">REGIONS · الأقاليم (' + regs.length + ")</div>" + regRows +
+      '<div class="slab">STRATEGIC · موارد استراتيجية</div>' + stratHtml +
+      '<div class="slab">GOVERNMENT · الحكومة</div><div id="govBox"><div class="none">بتحميل الحكومة…</div></div>' +
+      '<div class="note"><b>الخزينة لقطة ترتيب</b> (countryWealth) مش الرصيد اللحظي، والتنمية والتعداد من حقول الدولة نفسها. ' +
+      "القوانين مش منشورة للـAPI بالتصميم، فمفيش خانة قوانين.</div>";
+    $("out").innerHTML = '<div class="dossier">' + body + "</div>";
+    Array.prototype.forEach.call($("out").querySelectorAll(".cbtn[data-cid]"), function (b) {
+      b.addEventListener("click", function () { renderCountry(b.getAttribute("data-cid")); var o = $("out"); if (o) o.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    });
+    loadGov(c, col);
+  }
+
+  function lite(u) {
+    return one("user.getUserLite", { userId: u }).then(function (x) { return x && x.username; })
+      .catch(function () {
+        return one("user.getUserLite", { id: u }).then(function (x) { return x && x.username; })
+          .catch(function () { return null; });
+      });
+  }
+
+  function loadGov(c) {
+    var box = $("govBox"); if (!box) return;
+    one("government.getByCountryId", { countryId: c._id }).then(function (g) {
+      var ids = [g.president, g.vicePresident, g.minOfDefense, g.minOfEconomy, g.minOfForeignAffairs].filter(Boolean);
+      var party = c.rulingParty
+        ? one("party.getById", { partyId: c.rulingParty }).then(function (p) { return p && p.name; }).catch(function () { return null; })
+        : Promise.resolve(null);
+      return Promise.all([Promise.all(ids.map(lite)), party, (g.congressMembers || []).length]);
+    }).then(function (r) {
+      var names = r[0] || [], party = r[1], congress = r[2] || 0;
+      if (!box.isConnected) return;
+      function row(label, i) { return '<div class="rrow"><span class="rl">' + label + '</span><b class="gname">' + esc(names[i] || "—") + "</b></div>"; }
+      box.innerHTML = row("الرئيس", 0) + row("نائب الرئيس", 1) + row("وزير الدفاع", 2) + row("وزير الاقتصاد", 3) + row("وزير الخارجية", 4) +
+        '<div class="rrow"><span class="rl">الحزب الحاكم</span><b class="gname">' + esc(party || "—") + "</b></div>" +
+        '<div class="rrow"><span class="rl">أعضاء الكونجرس</span><b>' + congress + "</b></div>";
+    }).catch(function (e) {
+      if (box.isConnected) box.innerHTML = '<div class="none">الحكومة مش مقروءة: ' + esc(e.message) + "</div>";
     });
   }
 
