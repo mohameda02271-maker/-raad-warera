@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261216-2206";
+const BUILD = "20261217-1119";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -757,7 +757,7 @@ function renderPlayer() {
       <div class="kpis">
         <div class="kpi"><small>أفضل يوم</small><b>${dmgBest ? big(dmgBest.v) : "—"}</b><div class="sub">${dmgBest ? esc(dmgBest.day) : "مفيش سجل"}</div></div>
         <div class="kpi"><small>الأسبوع</small><b>${big(dmgWeek)}</b><div class="sub">من رتبة الأسبوع</div></div>
-        <div class="kpi"><small>كل الوقت</small><b>${big(dmgTotal)}</b><div class="sub">إجمالي</div></div>
+        <div class="kpi"><small>الضرر الكلي</small><b>${big(dmgTotal)}</b><div class="sub">من رتبة الضرر</div></div>
       </div>
     </div>
 
@@ -766,7 +766,7 @@ function renderPlayer() {
       <div class="kpis">
         <div class="kpi"><small>أفضل يوم</small><b>${bBest ? big(bBest.v) : "—"}</b><div class="sub">${bBest ? esc(bBest.day) : "مفيش سجل"}</div></div>
         <div class="kpi"><small>آخر ٧ أيام</small><b>${bWeek != null ? big(bWeek) : "—"}</b><div class="sub">من سجل الترتيب</div></div>
-        <div class="kpi"><small>كل الوقت</small><b>${big(bTotal)}</b><div class="sub">إجمالي</div></div>
+        <div class="kpi"><small>الغنيمة الكلية</small><b>${big(bTotal)}</b><div class="sub">من رتبة الغنيمة</div></div>
       </div>
     </div>
 
@@ -1109,7 +1109,7 @@ function gearCard() {
   return `<div class="card">
     ${head}
     ${rows}
-    <div class="note" style="margin-top:10px">جودة كل قطعة من <bdi dir="ltr">gameConfig.items[code].rarity</bdi> (common / uncommon / rare / epic / legendary / mythic) = <span class="rar common">أساسي</span> <span class="rar uncommon">أخضر</span> <span class="rar rare">أزرق</span> <span class="rar epic">بنفسجي</span> <span class="rar legendary">دهبي</span> <span class="rar mythic">أحمر</span>، وهي نفس سلّم buildopt (basic / green / blue / purple / gold / red).</div>
+    <div class="note" style="margin-top:10px">جودة كل قطعة من جدول اللعبة الرسمي (common / uncommon / rare / epic / legendary / mythic) = <span class="rar common">أساسي</span> <span class="rar uncommon">أخضر</span> <span class="rar rare">أزرق</span> <span class="rar epic">بنفسجي</span> <span class="rar legendary">دهبي</span> <span class="rar mythic">أحمر</span>، وهي نفس سلّم buildopt (basic / green / blue / purple / gold / red).</div>
   </div>`;
 }
 async function muCountersCard(u) {
@@ -1122,7 +1122,7 @@ async function muCountersCard(u) {
   const week = Number((mem && mem.weeklyDamagesCount) || 0);
   const help = Number((mem && mem.totalHelpCount) || 0);
   const rows = [
-    ["ضرر داخل الوحدة · كل الوقت", big(total), ""],
+    ["ضرر داخل الوحدة · الكلي", big(total), ""],
     ["ضرر داخل الوحدة · الشهر", big(month), ""],
     ["ضرر داخل الوحدة · الأسبوع", big(week), ""],
     ["مساعدات للوحدة", num(help), ""],
@@ -1130,7 +1130,7 @@ async function muCountersCard(u) {
   return `<div class="card">
     <div class="card-title"><span class="t">عدّادات الوحدة</span><span class="hint">${esc(mu.name || "")}</span></div>
     ${rows}
-    <div class="note" style="margin-top:10px">العدّادات دي محسوبة داخل الوحدة نفسها (muMember) وممكن تختلف عن إجمالي اللاعب لأنها بتعد من تاريخ انضمامه للوحدة.</div>
+    <div class="note" style="margin-top:10px">العدّادات دي محسوبة داخل الوحدة نفسها، وممكن تختلف عن إجمالي اللاعب لأنها بتعد من تاريخ انضمامه للوحدة.</div>
   </div>`;
 }
 
@@ -1315,7 +1315,7 @@ async function loadWars() {
       const live = w.active ? `${num(w.active)} شغالة من ${num(w.battles)} مسجّلة` : `مفيش شغالة من ${num(w.battles)} مسجّلة`;
       return `<div class="r"><span>${cChip(w.atk)} <span style="color:var(--dim2)">ضد</span> ${cChip(w.dfn)}<i>${live} · فاز ${num(w.aw)}–${num(w.dw)}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#f97316,#22d3ee)"></i></span></span><b><bdi dir="ltr">${big(w.a)}</bdi><i>ضرر المهاجم · ${num(pct)}%</i></b></div>`;
     }).join("")}</div>
-    <div class="note" style="margin-top:10px">العدّ من <bdi dir="ltr">battle.getBattles</bdi> لآخر ${num(battles.length)} معركة مسجّلة للدولة في الـAPI — والـAPI بيرجّع الشغالة والمنتهية مع بعض، فالسطر بيقول كام منهم شغال دلوقتي وكام مسجّل. الضرر من بيانات كل حرب.</div>`;
+    <div class="note" style="margin-top:10px">العدّ من قايمة معارك الدولة في الـAPI لآخر ${num(battles.length)} معركة مسجّلة — والـAPI بيرجّع الشغالة والمنتهية مع بعض، فالسطر بيقول كام منهم شغال دلوقتي وكام مسجّل. الضرر من بيانات كل حرب.</div>`;
     if (hint) hint.textContent = `${num(wars.length)} حرب · ${num(liveTotal)} معركة شغالة`;
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
@@ -1375,7 +1375,7 @@ function renderCountryIntel() {
       ${stat("متوسط التطوير", num(c.averageDevelopment, 1), "")}
       ${stat("الاضطراب", `${num((c.unrest && c.unrest.bar) || 0)} / ${num((c.unrest && c.unrest.barMax) || 0)}`, "")}
       ${stat("ضرر الدولة · الأسبوع", big(rk.weeklyCountryDamages && rk.weeklyCountryDamages.value), "")}
-      ${stat("ضرر الدولة · كل الوقت", big(rk.countryDamages && rk.countryDamages.value), "")}
+      ${stat("ضرر الدولة · الكلي", big(rk.countryDamages && rk.countryDamages.value), "")}
       ${stat("الأقاليم", num(regs.length), regs.slice(0, 3).map((r) => esc(r.name)).join(" · "))}
       ${stat("في حرب مع", num((c.warsWith || []).length), (c.warsWith || []).map((id) => esc(cName(id))).join(" · "))}
       ${stat("معاهدات دفاعية", num((c.defensivePacts || []).length), (c.defensivePacts || []).map((id) => esc(cName(id))).join(" · "))}
@@ -1598,7 +1598,7 @@ function renderIntelCountry(d) {
     <div class="hero" style="padding:0">
       <div>
         <div class="cap">ضربات متاحة دلوقتي · ${esc(c.name || "")} · ${num(read)} لاعب مقروء من ${num(pop || total)}</div>
-        <div class="big">${num(hits)}<small>ضربة متاحة</small></div>
+        <div class="big">${num(hits)}<small>ضربات متاحة</small></div>
         <div class="hint" style="margin-top:8px">من صحة كل لاعب في الـAPI ÷ تكلفة الضربة · ${num(buff)} لاعب بباف شغال · قوة هجوم ${big(rows.reduce((t, r) => t + r.attack, 0))}</div>
       </div>
     </div>
@@ -1616,7 +1616,7 @@ function renderIntelCountry(d) {
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز ${estTag("نفس الحساب")}</span></div>
     <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${num(r.hits)}<i>ضربة متاحة · هجوم ${num(r.attack)}</i></b></div>`).join("")}</div>
-    <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> الضرر الجاهز = ضربات من الصحة الحالية × متوسط الضربة (نفس حساب غرفة الحرب)، والحبة والذخيرة والرتبة داخل قيم اللاعب من الـ API. الترتيب بالضرر الجاهز، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
+    <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> ضربات متاحة = صحة اللاعب ÷ تكلفة الضربة من إعدادات المعركة، وقوة الهجوم من الـAPI. الترتيب بعدد الضربات المتاحة، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
   if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
 }
 
@@ -1830,7 +1830,7 @@ async function loadTx() {
       const item = t.itemCode ? `${esc(t.itemCode)} ${rarBadge(t.itemCode)}` : "";
       return `<div class="r"><span>${esc(label)}${dir ? " · " + esc(dir) : ""} ${item}<i>${when ? when.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}${qty ? " · كمية " + num(qty) : ""}</i></span><b><bdi dir="ltr">${num(money, 4)}</bdi><i>فلوس</i></b></div>`;
     }).join("")}</div>
-    <div class="note" style="margin-top:10px">المعاملات من transaction.getPaginatedTransactions بقراءة واحدة (آخر ${num(rows.length)}). الجودة على كل قطعة من gameConfig.items[code].rarity: <span class="rar legendary">دهبي</span> = legendary و<span class="rar mythic">أحمر</span> = mythic.</div>`;
+    <div class="note" style="margin-top:10px">المعاملات من سجل المعاملات بقراءة واحدة (آخر ${num(rows.length)}). الجودة على كل قطعة من جدول اللعبة: <span class="rar legendary">دهبي</span> = legendary و<span class="rar mythic">أحمر</span> = mythic.</div>`;
     if (hint) hint.textContent = `${num(rows.length)} معاملة`;
   } catch (e) {
     const raw = String((e && e.message) || "");
@@ -2026,7 +2026,7 @@ function mu2Render() {
         <i>L${num(r.level)} · الأسبوع ${big(r.week)} · الشهر ${big(r.month)} · الكل ${big(r.total)}${r.help ? " · مساعدات " + num(r.help) : ""}</i>
         <i>${r.last ? "آخر ظهور " + ago(new Date(r.last).toISOString()) : "مفيش آخر ظهور في الـAPI"}${r.apiActive ? " · isActive: نعم" : ""}</i></span>
       <b style="min-width:64px;white-space:nowrap">${big(r.week)}<i>الأسبوع</i></b></div>`).join("")}
-    <div class="note" style="margin-top:12px">الأرقام دي عدّادات الوحدة نفسها (<bdi dir="ltr">muMember.getByMu</bdi> → weeklyDamagesCount / monthlyDamagesCount / totalDamagesCount)، مش مجموع من عندنا، والترتيب بضرر الأسبوع. عدّاد الأسبوع بيرجع صفر مع بداية الأسبوع في اللعبة، فلو رقم عضو نزل فجأة ده تصفير اللعبة مش خطأ. «نشط» هنا معناها آخر ظهور خلال ٢٤ ساعة، ومكتوب جنبها علم الـAPI <bdi dir="ltr">isActive</bdi> لو موجود — والنشاط الحقيقي مش منشور.</div>`;
+    <div class="note" style="margin-top:12px">الأرقام دي عدّادات الوحدة نفسها (أسبوعي / شهري / إجمالي)، مش مجموع من عندنا، والترتيب بضرر الأسبوع. عدّاد الأسبوع بيرجع صفر مع بداية الأسبوع في اللعبة، فلو رقم عضو نزل فجأة ده تصفير اللعبة مش خطأ. «نشط» هنا معناها آخر ظهور خلال ٢٤ ساعة، ومكتوب جنبها علم الـAPI <bdi dir="ltr">isActive</bdi> لو موجود — والنشاط الحقيقي مش منشور.</div>`;
   if (hint) hint.textContent = `${num(rows.length)} عضو · ${num(active)} نشط`;
 }
 
@@ -2190,7 +2190,7 @@ async function loadAllianceRollup(a) {
         ${alxStat("people", num(rows.length), `الأعضاء المقروءين · ${num(countries.length)} دولة`)}
         ${alxStat("buff", num(buffCount), "عليهم باف شغال")}
         ${alxStat("debuff", num(debuffCount), "عليهم ديبف")}
-        ${alxStat("damage", big(sumDmg), "إجمالي الضرر")}
+        ${alxStat("damage", big(sumDmg), "الضرر الكلي")}
       </div>
       <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">الجاهزية للقتال</span><span class="hint">مجموع على ${num(rows.length)} عضو مقروء</span></div>
       <div class="rbarwrap">
@@ -2207,7 +2207,7 @@ async function loadAllianceRollup(a) {
         </div>`).join("") || '<div class="hint">مفيش لاعبين مقروءين للحلف ده.</div>'}
       </div>
       <details class="more" style="margin-top:12px"><summary>مصدر الأرقام</summary>
-      <div class="note" style="margin-top:10px"><b>من فين الأرقام:</b> الضرر من <bdi dir="ltr">rankings.userDamages.value</bdi> لكل عضو، والصحة والجوع من <bdi dir="ltr">skills.health / skills.hunger</bdi>، ونافذة الحبة من <bdi dir="ltr">buffs.buffEndAt / buffs.debuffEndAt</bdi> — الوقت الفاضل طرح مباشر لوقت النهاية من دلوقتي، مش تقدير. الإجراءات المقروءة: country.getAllCountries (الحلف وأعضاؤه)، user.getUsersByCountry + user.getUserById (ملف كل عضو)، وskills.attack.buffsPercent للحبة.${missDoc ? ` ملفات ${num(missDoc)} لاعب ما اتقراتش في القراءة دي.` : ""}${total > rows.length ? ` الحلف فيه ${num(total)} لاعب وقريت أول ${num(rows.length)}.` : ""}</div></details>`;
+      <div class="note" style="margin-top:10px"><b>من فين الأرقام:</b> الضرر من <bdi dir="ltr">rankings.userDamages.value</bdi> لكل عضو، والصحة والأكل من <bdi dir="ltr">skills.health / skills.hunger</bdi>، ونافذة الحبة من <bdi dir="ltr">buffs.buffEndAt / buffs.debuffEndAt</bdi> — الوقت الفاضل طرح مباشر لوقت النهاية من دلوقتي، مش تقدير. الإجراءات المقروءة: country.getAllCountries (الحلف وأعضاؤه)، user.getUsersByCountry + user.getUserById (ملف كل عضو)، وskills.attack.buffsPercent للحبة.${missDoc ? ` ملفات ${num(missDoc)} لاعب ما اتقراتش في القراءة دي.` : ""}${total > rows.length ? ` الحلف فيه ${num(total)} لاعب وقريت أول ${num(rows.length)}.` : ""}</div></details>`;
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { alx.busy = false; }
@@ -2703,12 +2703,13 @@ async function loadRadar(q) {
     body.innerHTML = `<div class="hero" style="padding:0">
         <div>
           <div class="cap">${esc(r.name)} · L${num(r.level)} · ${esc(cName(u.country))}</div>
-          <div class="big">${num(r.hits)}<small>ضربة متاحة دلوقتي</small></div>
+          <div class="big">${num(r.hits)}<small>ضربات متاحة دلوقتي</small></div>
           <div class="hint" style="margin-top:8px">من صحة ${num(r.hpPct)}% · قوة الهجوم ${num(r.attack)} من الـAPI</div>
         </div>
       </div>
       ${rows.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("")}
-      <div class="note" style="margin-top:12px">آخر ضربة بتتقري من وثيقة الجولة الحية (<bdi dir="ltr">battle.getById → currentRound.*.lastHits</bdi>) لآخر ${num(battles.length)} معركة شغالة على السيرفر — مش سجل ضربات كامل، فلو اللاعب مش في الجولات دي مفيش رقم. حالة الباف من <bdi dir="ltr">buffs.buffEndAt</bdi> و<bdi dir="ltr">buffs.buffCodes</bdi> و<bdi dir="ltr">skills.attack.buffsPercent</bdi> — لو النافذة شغالة الكارت بيعد تنازلي على وقت انتهائها. والقوة من صحة اللاعب وضربته بنفس معادلة الأداة.</div>`;
+      <div class="note" style="margin-top:12px">آخر ضربة بتتقري من وثيقة الجولة الحية لآخر ${num(battles.length)} معركة شغالة على السيرفر — مش سجل ضربات كامل، فلو اللاعب مش في الجولات دي مفيش رقم. حالة الباف من بيانات اللاعب نفسها — لو النافذة شغالة الكارت بيعد تنازلي على وقت انتهائها. الضربات المتاحة من صحة اللاعب ÷ تكلفة الضربة، وقوة الهجوم من الـAPI.</div>
+      <details class="more" style="margin-top:8px"><summary>مصدر الأرقام</summary><div class="note">الضربة الأخيرة من battle.getById → currentRound.*.lastHits. حالة الباف من buffs.buffEndAt و buffs.buffCodes و skills.attack.buffsPercent. قوة الهجوم من skills.attack.total، والضربات المتاحة من skills.health.currentBarValue ÷ battle.healthCost.</div></details>`;
     if (bs.buff && bs.buffEnd) radarCountdown(bs.buffEnd);
     if (hint) hint.textContent = r.name;
   } catch (e) {
@@ -3241,7 +3242,7 @@ async function runCompare() {
     <div class="hero" style="padding:0">
       <div>
         <div class="cap">ضرر الضربة ${changed.length ? "بعد التغيير" : "زي ما هو"} ${changed.length && !exact ? estTag("رول القطعة الجديدة مش منشور — النطاق من gameConfig") : ""}</div>
-        <div class="big">${changed.length ? (exact ? big(lo.perHit) : `${big(lo.perHit)}–${big(hi.perHit)}`) : big(now.perHit)}<small>ضرر / ضربة</small></div>
+        <div class="big">${changed.length ? (exact ? big(lo.perHit) : `${big(lo.perHit)}–${big(hi.perHit)}`) : big(now.perHit)}<small>ضرر الضربة · تقدير</small></div>
         <div class="hint" style="margin-top:8px">دلوقتي ${big(now.perHit)}${changed.length ? ` · الفرق <bdi dir="ltr">${dmgTxt}</bdi> (<bdi dir="ltr">${pctTxt}</bdi>)` : " · مفيش تغيير مختار"}</div>
       </div>
     </div>
@@ -3255,7 +3256,7 @@ async function runCompare() {
     ${changed.length ? prices.map((p) => `<div class="r"><span>${esc(p.code)}${rarBadge(p.code)}<i>${esc(slotLabel(p.slot))}</i></span><b>${p.price == null ? "مفيش أوامر بيع" : big(p.price)}<i>${p.price == null ? "السعر مش منشور" : "أرخص عرض · " + num(p.qty) + " متاح"}</i></b></div>`).join("") : '<div class="hint">مفيش قطعة مختارة — اختار قطعة في أي خانة فوق.</div>'}
     ${known.length ? `<div class="r"><span>إجمالي اللي هتدفعه<i>أرخص عرض لكل قطعة</i></span><b>${big(cost)}<i>${missing.length ? `ناقص ${num(missing.length)} بدون سعر` : "كل القطع مسعّرة"}</i></b></div>` : ""}
     ${known.length && !missing.length && dmgLo > 0 ? `<div class="r"><span>ضرر إضافي لكل ١٠٠٠ فلوس<i>${exact ? "من فرق الضربة" : "من منتصف النطاق"}</i></span><b>${num((((dmgLo + dmgHi) / 2) / cost) * 1000, 1)}</b></div>` : ""}
-    <div class="note" style="margin-top:12px">الضرر بنفس معادلة buildopt زي باقي الأداة، بإعدادات المحاكاة الحالية: ${esc(pillTxt)} · بونص معركة ${num(sim.battle || 0)}%. جير اللاعب المتلبّس مقروء من الـ API (skills.*.weapon و skills.*.equipment)، والقطعة اللي مش متلبّسة رولها مش منشور فبناخد نطاقها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>. وسوق الـ API مفيهوش جير أصلًا: <bdi dir="ltr">itemTrading.getPrices</bdi> بيرجع ٢٤ منتج ومفيش فيهم أي قطعة، و<bdi dir="ltr">tradingOrder.getTopOrders</bdi> بيرجع صفر أوامر لكل كود جير، و<bdi dir="ltr">itemTrading.getItemTrading</bdi> بيرجع NOT_FOUND للجير — فلو مفيش أوامر بيع بنقولها صريحة ومش بنخترع سعر.</div>`;
+    <div class="note" style="margin-top:12px">الضرر بنفس معادلة buildopt زي باقي الأداة، بإعدادات المحاكاة الحالية: ${esc(pillTxt)} · بونص معركة ${num(sim.battle || 0)}%. جير اللاعب المتلبّس مقروء من الـ API، والقطعة اللي مش متلبّسة رولها مش منشور فبناخد نطاقها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>. وسوق الـ API مفيهوش جير أصلًا: <bdi dir="ltr">itemTrading.getPrices</bdi> بيرجع ٢٤ منتج ومفيش فيهم أي قطعة، و<bdi dir="ltr">tradingOrder.getTopOrders</bdi> بيرجع صفر أوامر لكل كود جير، و<bdi dir="ltr">itemTrading.getItemTrading</bdi> بيرجع NOT_FOUND للجير — فلو مفيش أوامر بيع بنقولها صريحة ومش بنخترع سعر.</div>`;
   if (hint) hint.textContent = changed.length ? `${num(changed.length)} تغيير` : "زي ما هو";
 }
 
@@ -3315,7 +3316,7 @@ async function runSim() {
         <div>
           <div class="cap">الضرر في النافذة بعد الخطة · ${esc(sim.pill > 0 ? "باف 8 ساعات" : sim.pill < 0 ? "ديبف 14 ساعة" : "بدون حبة 14 ساعة")}</div>
           <div class="big">${big(best ? sess.hits * best.perHit : windowDmg)}<small>ضرر</small></div>
-          <div class="hint" style="margin-top:6px">${num(sess.hits)} ضربة × ${big(best ? best.perHit : cur.perHit)} متوسط الضربة${best ? ` · دلوقتي ${big(windowDmg)} بنفس النافذة` : ""}</div>
+          <div class="hint" style="margin-top:6px">${num(sess.hits)} ضربة × ${big(best ? best.perHit : cur.perHit)} ضرر ضربة (تقدير)${best ? ` · دلوقتي ${big(windowDmg)} بنفس النافذة` : ""}</div>
         </div>
         <div class="kpis">
           <div class="kpi"><small>النقط المستخدمة</small><b>${num(cur.pts)} / ${num(b.total)}</b><div class="sub">${b.free > 0 ? "فاضل " + num(b.free) + " نقطة من الـ API" : "كل النقط مستخدمة"}</div></div>
@@ -3324,7 +3325,7 @@ async function runSim() {
         </div>
       </div>
       <div class="rows" style="margin-top:12px">
-        ${row("أقوى توزيع لقّيته", best ? `${big(best.perHit)} متوسط ضربة · ${num(best.pts)} نقطة من ${num(b.total)}` : "مش متاح")}
+        ${row("أقوى توزيع لقّيته", best ? `${big(best.perHit)} ضرر ضربة · ${num(best.pts)} نقطة من ${num(b.total)}` : "مش متاح")}
         ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo || "متلبّسة")} · +${num(ammoPct)}% هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}`)}
       </div>
       <div class="hint" style="margin:12px 0 4px">توزيع النقط: كل مهارة بمستواها دلوقتي، ومستواها في الخطة، ونقطها من جدول السيرفر</div>
@@ -3335,7 +3336,7 @@ async function runSim() {
       </div>
       <div class="hint" style="margin:12px 0 4px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
       ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(r.code)} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
-      <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> متوسط الضربة ${big(cur.perHit)} مبني على هجوم ${num(cur.attackTotal)} (قيمة المهارة من جدول السيرفر + فرق الجير من الـ API) × رتبة ${num((attackParts(u).rank) * 100)}% × ذخيرة ${num((attackParts(u).ammo) * 100)}% × حبة ${num(sim.pill)}%، والدقة ${num(cur.precision)}% والكريت ${num(cur.crit)}% وضرر الكريت ${num(cur.critD)}%. عدد الضربات من ${num(sess.hpPerHit, 2)} صحة لكل ضربة، وبدايتها ${num(sess.healthCost)} من إعدادات المعركة في السيرفر.</div>`;
+      <div class="note" style="margin-top:10px"><b>الرقم ده نموذج مش قياس:</b> ضرر الضربة ${big(cur.perHit)} محسوب من مهاراتك، واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم — فخده للمقارنة بين الخطط، مش كوعد ضرر. الحساب: هجوم ${num(cur.attackTotal)} (قيمة المهارة من جدول السيرفر + فرق الجير من الـ API) × رتبة ${num((attackParts(u).rank) * 100)}% × ذخيرة ${num((attackParts(u).ammo) * 100)}% × حبة ${num(sim.pill)}%، والدقة ${num(cur.precision)}% والكريت ${num(cur.crit)}% وضرر الكريت ${num(cur.critD)}%. عدد الضربات من ${num(sess.hpPerHit, 2)} صحة لكل ضربة، وبدايتها ${num(sess.healthCost)} من إعدادات المعركة في السيرفر.</div>`;
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (sbody) {
       sbody.innerHTML = `<div class="rows">
@@ -3602,7 +3603,7 @@ async function loadRound() {
           ${kpi("ضرر مطلوب تقديرًا", dmgToWin > 0 ? big(dmgToWin) : "—", perPoint > 0 ? "بمعدل الجولة نفسها" : "لسه مفيش نقط")}
         </div>
       </div>
-      <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> النقط والضرر والتكت من قراءة الجولة الحية للـ API (attackerPoints / defenderPoints / nextTickAt)، وهدف الجولة ${num(need)} نقطة من إعدادات المعركة (battle.pointsToWinRound). الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالضرر المطلوب محسوب بمعدل الجولة نفسها (${num(perPoint, 0)} ضرر لكل نقطة) ومكتوب جنبه إنه تقدير.</div>`;
+      <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> النقط والضرر والتكت من قراءة الجولة الحية للـ API، وهدف الجولة ${num(need)} نقطة من إعدادات المعركة. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالضرر المطلوب محسوب بمعدل الجولة نفسها (${num(perPoint, 0)} ضرر لكل نقطة) ومكتوب جنبه إنه تقدير.</div>`;
     if (hint) hint.textContent = `${esc(b.type || "battle")} · ${num((live && live.round && live.round.actualTickPoints) || 0)} نقطة/تكت`;
     renderFlip(cfg, r, side, gapToWin, perPoint);
   } catch (e) {
