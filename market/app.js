@@ -10,7 +10,8 @@
   var SKILL_AR = { armor: "درع", dodge: "تفادي", precision: "دقة", attack: "هجوم", criticalChance: "كريت", criticalDamages: "ضرر كريت", health: "صحة", hunger: "جوع" };
   var RAR = ["common", "uncommon", "rare", "epic", "legendary"];
   var STALE_MIN = 360;
-  var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "" };
+  var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "", shown: 150, open: {} };
+  var BATCH = 150;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function num(v, d) { var n = Number(v); if (!isFinite(n)) return "—"; return n.toLocaleString("en-GB", { minimumFractionDigits: d == null ? 0 : d, maximumFractionDigits: d == null ? 0 : d }); }
@@ -32,6 +33,7 @@
     return TYPE_AR[it] ? it : (it || t);
   }
   function nameOf(o) { var t = typeOf(o); return (TYPE_AR[t] || t) + " " + (o.item_code && o.item_code !== t ? String(o.item_code).replace(t, "") : ""); }
+  function groupKey(o) { return [o.user_id || o.user_name, o.item_code, priceOf(o)].join("|"); }
   function priceOf(o) { var n = Number(o.price); return isFinite(n) ? n : null; }
 
   function load() {
@@ -44,6 +46,12 @@
     }).then(function (d) {
       if (done) return; done = true; clearTimeout(t);
       if (!d || !Array.isArray(d.offers)) throw new Error("الملف مفيهوش offers");
+      // two accepted shapes: rows as objects, or a header array + arrays per row.
+      // The collector is moving to the compact one; both must read the same here.
+      if (Array.isArray(d.fields) && d.offers.length && Array.isArray(d.offers[0])) {
+        var f = d.fields;
+        d.offers = d.offers.map(function (r) { var o = {}; for (var i = 0; i < f.length; i++) o[f[i]] = r[i]; return o; });
+      }
       state.data = d; render();
     }).catch(function (e) {
       if (done) return; done = true; clearTimeout(t);
@@ -104,7 +112,21 @@
       var pa = priceOf(a), pb = priceOf(b);
       if (pa == null) return 1; if (pb == null) return -1; return pa - pb;
     });
-    $("count").textContent = num(rows.length) + " من " + num(base.length);
+    var grouping = !state.q.trim() && state.type === "all";
+    var shown = state.scope === "eg" ? rows.length : Math.min(rows.length, state.shown);
+    var slice = rows.slice(0, shown);
+    var groups = [];
+    if (grouping) {
+      slice.forEach(function (o) {
+        var last = groups[groups.length - 1];
+        if (last && last.sig === groupKey(o)) last.items.push(o);
+        else groups.push({ key: groupKey(o) + "#" + groups.length, sig: groupKey(o), items: [o], o: o });
+      });
+    } else {
+      slice.forEach(function (o) { groups.push({ key: "s" + (o.id || Math.random()), items: [o], o: o }); });
+    }
+    $("count").textContent = num(rows.length) + " من " + num(base.length) +
+      (shown < rows.length ? " · ظاهر " + num(shown) : "");
 
     if (!rows.length) {
       $("list").innerHTML = '<div class="state"><b>' +
@@ -112,7 +134,7 @@
         '</b><span>' + (q || state.type !== "all" ? "جرّب تشيل الفلتر أو تغيّر النوع." : "الملف فاضي من العروض.") + "</span></div>";
       return;
     }
-    $("list").innerHTML = rows.map(function (o) {
+    function rowHtml(o, run) {
       var t = typeOf(o), pr = priceOf(o);
       var sk = o.skills && typeof o.skills === "object" ? Object.keys(o.skills).map(function (k) {
         return '<span class="sk">' + esc(SKILL_AR[k] || k) + " +" + esc(o.skills[k]) + "</span>";
@@ -125,6 +147,7 @@
           '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(o.item_code || "") + '</span>' +
             '<span class="rar ' + rar + '">' + esc(o.rarity || "—") + "</span>" +
             (state.scope === "all" ? ' <span class="flag">' + esc(String(o.country_code || "").toUpperCase()) + "</span>" : "") +
+            (run ? '<span class="run">' + esc(run) + "</span>" : "") +
           "</div>" +
           (sk ? '<div class="skl">' + sk + "</div>" : "") +
           '<div class="meta">' + cond +
@@ -135,7 +158,28 @@
         '<div class="r"><div class="pr">' + (pr == null ? "—" : num(pr, pr < 100 ? 1 : 0)) + "</div>" +
           '<div class="age">' + ago(o.created_at) + "</div></div>" +
       "</article>";
-    }).join("");
+    }
+
+    $("list").innerHTML = groups.map(function (g) {
+      var o = g.o, n = g.items.length;
+      if (n === 1) return rowHtml(o, "");
+      var open = !!state.open[g.key];
+      var head = rowHtml(o, num(n) + " عروض").replace('<article class="row', '<article data-g="' + esc(g.key) + '" class="row g' + (open ? " open" : ""));
+      var body = open ? g.items.map(function (x) {
+        return '<div class="sub">' + rowHtml(x, "").replace('<article class="row r-', '<div class="row subrow r-').replace("</article>", "</div>") + "</div>";
+      }).join("") : "";
+      return head + body;
+    }).join("") + (shown < rows.length ? '<button type="button" class="morebtn" id="moreBtn">عرض المزيد · ' + num(rows.length - shown) + " كمان</button>" : "");
+
+    Array.prototype.forEach.call(document.querySelectorAll(".row[data-g]"), function (el) {
+      el.addEventListener("click", function () {
+        var k = el.getAttribute("data-g");
+        state.open[k] = !state.open[k];
+        render();
+      });
+    });
+    var mb = $("moreBtn");
+    if (mb) mb.addEventListener("click", function () { state.shown += BATCH; render(); });
   }
 
   $("q").addEventListener("input", function () { state.q = this.value; if (state.data) render(); });
