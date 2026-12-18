@@ -1,0 +1,148 @@
+/* RAAD MARKET — gear price board.
+   Reads data.json written by the collector. Nothing here computes a price or a
+   stat: it sorts, filters and labels what the file says. If a field is missing it
+   says so instead of guessing. */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var TYPE_AR = { chest: "صدر", helmet: "خوذة", pants: "بنطلون", boots: "جزمة", gloves: "جوانتي", knife: "سكينة", sniper: "قناصة" };
+  var SKILL_AR = { armor: "درع", dodge: "تفادي", precision: "دقة", attack: "هجوم", criticalChance: "كريت", criticalDamages: "ضرر كريت", health: "صحة", hunger: "جوع" };
+  var RAR = ["common", "uncommon", "rare", "epic", "legendary"];
+  var STALE_MIN = 360;
+  var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "" };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+  function num(v, d) { var n = Number(v); if (!isFinite(n)) return "—"; return n.toLocaleString("en-GB", { minimumFractionDigits: d == null ? 0 : d, maximumFractionDigits: d == null ? 0 : d }); }
+  function ago(iso) {
+    var t = Date.parse(iso); if (!isFinite(t)) return "—";
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 1) return "دلوقتي";
+    if (m < 60) return "قبل " + m + " دقيقة";
+    var h = Math.round(m / 60); if (h < 24) return "قبل " + h + " ساعة";
+    return "قبل " + Math.round(h / 24) + " يوم";
+  }
+  function typeOf(o) { return o.item_type || String(o.item_code || "").replace(/[0-9]+$/, ""); }
+  function nameOf(o) { var t = typeOf(o); return (TYPE_AR[t] || t) + " " + (o.item_code && o.item_code !== t ? String(o.item_code).replace(t, "") : ""); }
+  function priceOf(o) { var n = Number(o.price); return isFinite(n) ? n : null; }
+
+  function load() {
+    $("list").innerHTML = '<div class="state"><b>بتحميل السوق…</b><span>ملف البيانات بيتقري من نفس المجلد</span></div>';
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; fail("الملف واخد وقت أطول من اللازم"); } }, 12000);
+    fetch("data.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("data.json " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (done) return; done = true; clearTimeout(t);
+      if (!d || !Array.isArray(d.offers)) throw new Error("الملف مفيهوش offers");
+      state.data = d; render();
+    }).catch(function (e) {
+      if (done) return; done = true; clearTimeout(t);
+      fail(e.message);
+    });
+  }
+
+  function fail(msg) {
+    $("live").innerHTML = '<span style="color:#b5342a">●</span> مفيش بيانات';
+    $("list").innerHTML = '<div class="state"><b>السوق مش مقروء</b><span>' + esc(msg) + '</span>' +
+      '<button type="button" id="retry">جرّب تاني</button></div>';
+    var b = $("retry"); if (b) b.addEventListener("click", load);
+  }
+
+  function render() {
+    var d = state.data, all = d.offers;
+    var eg = all.filter(function (o) { return String(o.country_code || "").toLowerCase() === "eg"; });
+    // header + ticker (always global)
+    var ageMin = Math.round((Date.now() - Date.parse(d.generated_at)) / 60000);
+    var stale = isFinite(ageMin) && ageMin > STALE_MIN;
+    $("live").innerHTML = '<span class="dot"></span>آخر تحديث <b>' + ago(d.generated_at) + '</b><br>' +
+      (d.swept_pages ? d.swept_pages + " صفحة · " : "") + num(all.length) + " عرض";
+    var prices = all.map(priceOf).filter(function (v) { return v != null; });
+    $("tOffers").textContent = num(all.length);
+    $("tSellers").textContent = num(new Set(all.map(function (o) { return o.user_id || o.user_name; })).size);
+    $("tCheap").textContent = prices.length ? num(Math.min.apply(null, prices), 0) : "—";
+    $("tEgypt").textContent = num(eg.length);
+    $("foot").textContent = (d.source || "gear-market") + " · " + new Date(d.generated_at || Date.now()).toLocaleString("en-GB");
+
+    // notices
+    var n = [];
+    if (d.sample) n.push('<div class="notice sample"><b>بيانات تجريبية</b> — الشكل والترتيب بس. أول ما الجامع يكتب الملف الحقيقي الرقم ده بيتشال لوحده.</div>');
+    if (stale) n.push('<div class="notice"><b>البيانات قديمة</b> — آخر تحديث ' + ago(d.generated_at) + '. الأسعار دي مش لحظة دلوقتي.</div>');
+    $("notices").innerHTML = n.join("");
+
+    // type chips
+    var types = ["all"].concat(Object.keys(TYPE_AR).filter(function (t) { return all.some(function (o) { return typeOf(o) === t; }); }));
+    $("types").innerHTML = types.map(function (t) {
+      return '<button class="chip' + (state.type === t ? " on" : "") + '" data-type="' + t + '">' + (t === "all" ? "كل الأنواع" : TYPE_AR[t]) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("types").querySelectorAll(".chip"), function (b) {
+      b.addEventListener("click", function () { state.type = b.getAttribute("data-type"); render(); });
+    });
+
+    // filter
+    var base = state.scope === "eg" ? eg : all;
+    var q = state.q.trim().toLowerCase();
+    var rows = base.filter(function (o) {
+      if (state.type !== "all" && typeOf(o) !== state.type) return false;
+      if (!q) return true;
+      return (String(o.item_code || "").toLowerCase().indexOf(q) >= 0) ||
+        (String(o.item_type || "").toLowerCase().indexOf(q) >= 0) ||
+        (TYPE_AR[typeOf(o)] || "").indexOf(q) >= 0 ||
+        (String(o.user_name || "").toLowerCase().indexOf(q) >= 0);
+    });
+    rows.sort(function (a, b) {
+      if (state.sort === "new") return Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0);
+      var pa = priceOf(a), pb = priceOf(b);
+      if (pa == null) return 1; if (pb == null) return -1; return pa - pb;
+    });
+    $("count").textContent = num(rows.length) + " من " + num(base.length);
+
+    if (!rows.length) {
+      $("list").innerHTML = '<div class="state"><b>' +
+        (state.scope === "eg" ? "مفيش عروض مصرية بالفلتر ده" : "مفيش عروض بالفلتر ده") +
+        '</b><span>' + (q || state.type !== "all" ? "جرّب تشيل الفلتر أو تغيّر النوع." : "الملف فاضي من العروض.") + "</span></div>";
+      return;
+    }
+    $("list").innerHTML = rows.map(function (o) {
+      var t = typeOf(o), pr = priceOf(o);
+      var sk = o.skills && typeof o.skills === "object" ? Object.keys(o.skills).map(function (k) {
+        return '<span class="sk">' + esc(SKILL_AR[k] || k) + " +" + esc(o.skills[k]) + "</span>";
+      }).join("") : "";
+      var cond = o.condition == null ? '<span class="tag">حالة —</span>' :
+        '<span class="cond"><span class="tag">حالة ' + num(o.condition) + "%</span><i><u style=\"width:" + Math.max(2, Math.min(100, Number(o.condition))) + '%"></u></i></span>';
+      var rar = RAR.indexOf(o.rarity) >= 0 ? o.rarity : "common";
+      return '<article class="row r-' + rar + '">' +
+        '<div class="l">' +
+          '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(o.item_code || "") + '</span>' +
+            '<span class="rar ' + rar + '">' + esc(o.rarity || "—") + "</span>" +
+            (state.scope === "all" ? ' <span class="flag">' + esc(String(o.country_code || "").toUpperCase()) + "</span>" : "") +
+          "</div>" +
+          (sk ? '<div class="skl">' + sk + "</div>" : "") +
+          '<div class="meta">' + cond +
+            (o.quantity ? '<span class="tag">×' + num(o.quantity) + "</span>" : "") +
+            '<span class="who">' + esc(o.user_name || "بائع") + "</span>" +
+          "</div>" +
+        "</div>" +
+        '<div class="r"><div class="pr">' + (pr == null ? "—" : num(pr, pr < 100 ? 1 : 0)) + "</div>" +
+          '<div class="age">' + ago(o.created_at) + "</div></div>" +
+      "</article>";
+    }).join("");
+  }
+
+  $("q").addEventListener("input", function () { state.q = this.value; if (state.data) render(); });
+  Array.prototype.forEach.call($("scope").querySelectorAll("button"), function (b) {
+    b.addEventListener("click", function () {
+      state.scope = b.getAttribute("data-scope");
+      Array.prototype.forEach.call($("scope").querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+      render();
+    });
+  });
+  Array.prototype.forEach.call($("sort").querySelectorAll("button"), function (b) {
+    b.addEventListener("click", function () {
+      state.sort = b.getAttribute("data-sort");
+      Array.prototype.forEach.call($("sort").querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+      render();
+    });
+  });
+  load();
+})();
