@@ -236,6 +236,20 @@
     other: { steps: [], cap: "" }
   };
 
+
+  var BLOCS = null;
+  function setBlocs(d, me) { BLOCS = d ? { d: d, me: me } : null; }
+  function tagBloc(L) {
+    if (!BLOCS || !L.target) return L;
+    var d = BLOCS.d, id = d.nameToId[L.target], a = id && d.countryBloc[id];
+    if (!a) return L;
+    var own = d.countryBloc[BLOCS.me] || "";
+    var hostile = (d.hostileOf[BLOCS.me] || []);
+    L.bloc = a === own ? "own" : (hostile.indexOf(a) >= 0 ? "hostile" : "other");
+    L.blocName = d.names[a] || "";
+    return L;
+  }
+
   function fmtAge(d) {
     if (d < 1 / 24) return Math.round(d * 1440) + " دقيقة";
     if (d < 1) return Math.round(d * 24) + " ساعة";
@@ -257,7 +271,7 @@
     opts = opts || {};
     var windowDays = opts.windowDays || 10;
     country = arName(country);
-    var laws = lawsRaw.map(parseLaw);
+    var laws = lawsRaw.map(parseLaw).map(tagBloc);
     var recent = laws.filter(function (x) { return x.ageDays <= windowDays; });
     var passed = count(recent, function (x) { return x.status === "Accepted"; });
     var failed = count(recent, function (x) { return x.status === "Rejected"; });
@@ -406,7 +420,22 @@
       });
     }
 
+    var blocSummary = null;
+    if (BLOCS) {
+      var d = BLOCS.d, own = d.countryBloc[BLOCS.me] || "";
+      var hostileNames = (d.hostileOf[BLOCS.me] || []).map(function (a) { return d.names[a] || a; });
+      blocSummary = {
+        own: own ? (d.names[own] || own) : "",
+        ownCount: own && d.alliances[own] ? d.alliances[own].members.length : 0,
+        hostile: hostileNames,
+        aidOwn: count(nowLaws, function (x) { return x.type === "aid" && x.bloc === "own"; }),
+        aidHostile: count(nowLaws, function (x) { return x.type === "aid" && x.bloc === "hostile"; }),
+        pactOwn: count(nowLaws, function (x) { return x.type === "pact" && x.bloc === "own"; })
+      };
+    }
+
     return {
+      blocSummary: blocSummary,
       country: country,
       laws: laws,
       recent: recent,
@@ -424,7 +453,7 @@
     };
   }
 
-  var api = { label: label, CHAIN: CHAIN, codeFor: codeFor, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
+  var api = { setBlocs: setBlocs, label: label, CHAIN: CHAIN, codeFor: codeFor, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MIQSAD = api;
 })(typeof window !== "undefined" ? window : this);

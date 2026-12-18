@@ -66,6 +66,11 @@ h1{margin:13px 0 0;font-size:clamp(27px,7.6vw,40px);line-height:1.26;font-weight
 .stops span.on{color:var(--acc)}
 
 /* stats */
+.blocs{display:flex;gap:7px;flex-wrap:wrap;margin-top:16px}
+.bchip{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;padding:5px 9px;border:1px solid var(--line);color:var(--dim)}
+.bchip b{font-family:var(--mono);font-weight:500;color:var(--ink);font-size:10.5px}
+.bchip.own{border-color:color-mix(in srgb,var(--acc) 45%,transparent);color:var(--ink)}
+.bchip.war{border-color:rgba(255,90,60,.35);color:#ffb0a0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .stats div{padding:15px 8px 14px;text-align:center;position:relative}
 .stats div+div:before{content:"";position:absolute;inset:14px auto 14px 0;width:1px;background:var(--line)}
@@ -195,6 +200,7 @@ footer b{color:var(--dim);font-weight:500}
       </div>
     </div>
 
+    <div class="blocs" id="blocs"></div>
     <div class="stats">
       <div><b id="s1">—</b><span>قانون في 10 أيام</span></div>
       <div><b id="s2">—</b><span>نسبة النجاح</span></div>
@@ -228,7 +234,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=6"></script>
+<script src="engine.js?v=7"></script>
 <script>
 (function () {
   "use strict";
@@ -274,7 +280,9 @@ footer b{color:var(--dim);font-weight:500}
     // hero
     if (analysis) {
       $("read").textContent = analysis.read.headline;
-      $("readsub").textContent = analysis.read.sub;
+      $("readsub").textContent = analysis.read.sub +
+        (analysis.blocSummary && analysis.blocSummary.own && analysis.blocSummary.aidOwn > 0 && analysis.blocSummary.aidHostile === 0
+          ? " وكل تحويلاتها جوه كتلتها (" + analysis.blocSummary.own + ") — مفيش قرش رايح لكتلة معادية." : "");
       $("fresh").textContent = "قراءة " + analysis.stats.total + " قانون · أرشيف " + snapTime();
       var cf = $("conf");
       cf.style.display = "inline-flex";
@@ -300,6 +308,15 @@ footer b{color:var(--dim);font-weight:500}
     } else {
       $("s1").textContent = "—"; $("s2").textContent = "—"; $("s3").textContent = "—";
     }
+
+    // blocs
+    if (analysis && analysis.blocSummary && analysis.blocSummary.own) {
+      var bs = analysis.blocSummary;
+      $("blocs").innerHTML =
+        '<span class="bchip own">كتلتك <b>' + esc(bs.own) + '</b> · ' + bs.ownCount + '</span>' +
+        (bs.hostile.length ? '<span class="bchip war">بتواجه <b>' + esc(bs.hostile.slice(0,2).join(" · ")) + '</b></span>' : "") +
+        '<span class="bchip">تحويلات جوه الكتلة <b>' + bs.aidOwn + '</b> · بره <b>' + bs.aidHostile + '</b></span>';
+    } else { $("blocs").innerHTML = ""; }
 
     // last law
     if (analysis && analysis.laws.length) {
@@ -356,6 +373,7 @@ footer b{color:var(--dim);font-weight:500}
         return '<button class="law" data-i="' + i + '"><div class="ln"><i class="bar" style="background:' + A.color + '"></i>' +
           '<div class="bd" style="border-color:' + A.color + '"><div class="bt">' + tflag(L) + esc(MIQSAD.label(L)) + '</div>' +
           '<div class="sm"><b>' + esc(A.ar) + '</b><span>' + esc(L.age) + '</span>' + statusSm(L) +
+          (L.bloc === "own" ? '<span style="color:var(--acc)">كتلتك</span>' : (L.bloc === "hostile" ? '<span style="color:#ff8a72">كتلة معادية</span>' : '')) +
           (L.votesFor ? '<span>' + L.votesFor + ' مؤيد</span>' : "") + '</div></div></div>' +
           '<div class="more">' +
           '<div class="mono" style="font-size:10px;color:var(--dim2);margin-bottom:10px">' + esc(L.body) + '</div>' +
@@ -445,6 +463,7 @@ footer b{color:var(--dim);font-weight:500}
     ];
     Promise.all(jobs).then(function (res) {
       var c = res[0], gov = res[1] || {};
+      if (typeof MIQSAD.setBlocs === "function" && window.BLOCS) MIQSAD.setBlocs(window.BLOCS, cid);
       c._gov = gov;
       var ids = [];
       if (gov.president) ids.push(["president", gov.president]);
@@ -499,6 +518,7 @@ footer b{color:var(--dim);font-weight:500}
 
   /* ---------- boot ---------- */
   var hash = (location.hash.match(/c=([a-f0-9]{24})/) || [])[1];
+  fetch("blocs.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (b) { window.BLOCS = b; }).catch(function () {});
   fetch("laws.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     SNAP = j;
     load(hash || EG);

@@ -1,151 +1,3858 @@
 {
-  "fetchedAt": "2026-12-18T16:49:00Z",
-  "source": "read from the logged-in game session, read-only",
-  "countries": {
-    "6813b6d546e731854c7ac845": {
-      "name": "Egypt",
-      "code": "eg",
-      "laws": [
-        {"id": "6b2554e5295769e7ad4a1914", "l": ["46", "Buy", "Benghazi from", "Libya", "for", "1", "1h2m", "Accepted", "13", "+11", "1"]},
-        {"id": "6b24f3688af98fb164b3f1db", "l": ["54", "Transfer", "4.5k to", "Pakistan", "7h58m", "Rejected", "3", "1", "13", "+11", "2.25k"]},
-        {"id": "6b2362f9295769e7ad5ea472", "l": ["51", "Accept a defensive pact with", "Qatar", "1d", "Rejected", "6", "+4", "12", "+10", "1.47k"]},
-        {"id": "6b235f780ca4131507934583", "l": ["46", "Transfer", "2.7k to", "Nepal", "1d", "Error", "13", "+11", "4", "+2", "1", "1.35k"]},
-        {"id": "6b2275b987644e087f145523", "l": ["54", "Transfer", "3k to", "Nepal", "2d", "Accepted", "13", "+11", "1.5k"]},
-        {"id": "6b21c1139e9b9116d85f38c7", "l": ["46", "Break the defensive pact with", "Qatar", "2d", "Accepted", "13", "+11"]},
-        {"id": "6b21c0e7290ecab4e0160ef0", "l": ["46", "Break the defensive pact with", "Bangladesh", "2d", "Accepted", "13", "+11"]},
-        {"id": "6b21c0c7a7219227332ad2b9", "l": ["46", "Break the defensive pact with", "Laos", "2d", "Accepted", "13", "+11"]},
-        {"id": "6b2192c488957a30a8c30dba", "l": ["46", "Transfer", "2.5k to", "Libya", "2d", "Accepted", "13", "+11", "1.25k"]},
-        {"id": "6b218955b2a979bb3862e9eb", "l": ["46", "Buy", "Benghazi from", "Libya", "for", "1", "2d", "Accepted", "13", "+11", "1"]},
-        {"id": "6b21893fa7219227330eb608", "l": ["46", "Declare war to", "Italy", "2d", "Error", "13", "+11"]},
-        {"id": "6b2161d76e3b1a4c58e179fa", "l": ["56", "Accept a defensive pact with", "Cambodia", "3d", "Accepted", "13", "+11", "2", "2", "1.47k"]},
-        {"id": "6b21530ebf19cc4f2ec8c50e", "l": ["46", "Transfer", "2.5k to", "Libya", "3d", "Accepted", "13", "+11", "1.25k"]},
-        {"id": "6b1ee94535b4bd7c286c23f7", "l": ["46", "Buy", "Southern District from", "Palestine", "for", "1", "4d", "Accepted", "13", "+11", "1"]},
-        {"id": "6b1ed329835dbbc2c5ec57e5", "l": ["46", "Declare war to", "Jordan", "4d", "Error", "13", "+11", "1"]},
-        {"id": "6b1ec1c906a88e5bb9215935", "l": ["46", "Declare war to", "Jordan", "5d", "Accepted", "13", "+11"]},
-        {"id": "6b1eb23cb2a979bb38419529", "l": ["46", "Break the defensive pact with", "Jordan", "5d", "Accepted", "13", "+11"]},
-        {"id": "6b1d5a0d42a75cc628d10241", "l": ["45", "Transfer", "3k to", "Syria", "6d", "Accepted", "13", "+11", "1.5k"]},
-        {"id": "6b1bf2f89323ef354a364b57", "l": ["46", "Declare war to", "Kuwait", "7d", "Accepted", "13", "+11"]},
-        {"id": "6b1aeb453e1b97ff47d32f2a", "l": ["46", "Transfer", "2k to", "Libya", "7d", "Accepted", "13", "+11", "1k"]},
-        {"id": "6b1a65e456b4a74914817df7", "l": ["53", "Accept a defensive pact with", "Brunei", "8d", "Rejected", "6", "+4", "5", "+3", "1.47k"]},
-        {"id": "6b19cc39da15bce92049de78", "l": ["48", "Buy", "Port Sudan", "from", "Sudan", "for", "1", "8d", "Accepted", "13", "+11", "2", "1"]},
-        {"id": "6b196db44943fcbc45b6af49", "l": ["52", "Buy", "Al Karak", "from", "Jordan", "for", "1", "9d", "Error", "13", "+11", "1"]},
-        {"id": "6b18139e98111e47b3b411bf", "l": ["50", "Sponsor", "EGY Sharks as a State Army", "10d", "Accepted", "13", "+11", "1", "2.95k"]},
-        {"id": "6b17b19012ed78a98c66dac3", "l": ["47", "Palestine", "buys", "Southern District for", "1200", "10d", "Accepted", "13", "+11", "1", "7.37k"]},
-        {"id": "6b17949a485288fdff9f9b43", "l": ["44", "Transfer", "1.973 to", "Israel", "10d", "Rejected", "6", "+4", "5", "+3", "9", "+7", "2"]},
-        {"id": "6b173404d03f271c6fd12c0c", "l": ["52", "Transfer", "67 to", "Saudi Arabia", "10d", "Rejected", "2", "13", "+11", "67"]},
-        {"id": "6b1708d39041bf11ef06a72b", "l": ["45", "Declare war to", "Sudan", "10d", "Rejected", "1", "13", "+11"]},
-        {"id": "6b1700a0030f86a051d45a3b", "l": ["56", "Accept a defensive pact with", "East Timor", "10d", "Rejected", "1", "11", "+9", "6", "+4", "1.47k"]},
-        {"id": "6b16e9f111a44dd5b060baf8", "l": ["50", "Sponsor", "Kemet-Core as a State Army", "10d", "Accepted", "13", "+11", "2.95k"]}
-      ],
-      "gov": {
-        "seats": 22,
-        "majority": 12,
-        "parties": [["Decision Makers Party (DMP)", 10], ["JUSTICE_PARTY", 9], ["Al-Umma party (AUP)", 1], ["AL_QIYADA", 1], ["Elite (TUFAN)", 1]],
-        "presidentialElectionIn": "13d",
-        "congressElectionIn": "17d"
-      },
-      "announcements": [
-        {"by": "GuiltyCarrot", "at": "1d", "up": 212, "text": "كله ياخد البيل ويضرب في نيبال ندافع عن عاصمتها ، ولو عامل ميوت لمنشن ال Citizen او لتشانل Announcements فالديسكورد ياريت تشيله عشان بنبعت عليه التعليمات علطول ،يلا يا ابطال مصر"},
-        {"by": "GuiltyCarrot", "at": "1d", "up": 250, "text": "نساعد حلفاءنا في ترينداد يا رجالة عارف البونص قليل بس ده بيفيدنا جدا مستقبلا في العلاقات عايزين نوريهم مصر بتثمن علاقاتها وصداقتها وبردو عينكم ع حرب السعودية نشد فيها لو العدو قرب ونوفر دمج لراوند ٢"},
-        {"by": "Ahmed-Elgohary", "at": "2d", "up": 251, "text": "حرب نيبال مهمة جدا يارجالة، مينفعش نخسر الراوند دى ويعلموا علينا ... خد حبايتك وانزل كسرها على دماغهم"},
-        {"by": "GuiltyCarrot", "at": "2d", "up": 339, "text": "فوقوا يا مصريين! إيطاليا محروقة مننا وناوية تمسح القاهرة، ولو قربت هتحصل ثورات في تبوك وجنوب إسرائيل وإسرائيل هتهجم معاهم لأننا حارقينهم. كله يقلب حربي ويضرب في ليبيا حالا نكسبها ونبعد إيطاليا، وتبرعوا لمصر ووقفوا طلبات العقود عشان الخزنة تقوم، وحاربوا بجد مش سمسرة! القرار قراركم ومصر خط أحمر"}
-      ]
+ "fetchedAt": "2026-12-18T16:49:00Z",
+ "source": "read from the logged-in game session, read-only",
+ "countries": {
+  "6813b6d546e731854c7ac845": {
+   "name": "Egypt",
+   "code": "eg",
+   "laws": [
+    {
+     "id": "6b2554e5295769e7ad4a1914",
+     "l": [
+      "46",
+      "Buy",
+      "Benghazi from",
+      "Libya",
+      "for",
+      "1",
+      "1h2m",
+      "Accepted",
+      "13",
+      "+11",
+      "1"
+     ]
     },
-    "6813b6d446e731854c7ac7a2": {
-      "name": "Italy",
-      "code": "it",
-      "laws": [
-        {"id": "6b24d4162f9a79af770dfbe9", "l": ["51", "Propose a defensive pact with", "United Arab Emirates", "10h12m", "Accepted", "9", "+7", "904"]},
-        {"id": "6b24ce3da0c73030c48228b5", "l": ["50", "Malta", "buys", "Sicily for", "1.04", "10h37m", "Rejected", "9", "+7", "4.52k"]},
-        {"id": "6b22efd8b94af3fe8aef71f6", "l": ["51", "Transfer", "2.6k to", "France", "1d", "Accepted", "9", "+7", "2.6k"]},
-        {"id": "6b218a22bb323ed7439519d7", "l": ["53", "Declare war to", "Egypt", "2d", "Accepted", "9", "+7"]},
-        {"id": "6b21887f0c9e5f69b09804f2", "l": ["52", "Sponsor", "Astartes as a State Army", "2d", "Accepted", "9", "+7", "1.81k"]},
-        {"id": "6b216a7fce14c2b709ab0a23", "l": ["53", "Accept a defensive pact with", "United Arab Emirates", "3d", "Accepted", "9", "+7", "904"]},
-        {"id": "6b1fe85f3af36d96a20155f1", "l": ["51", "Propose a defensive pact with", "Mongolia", "4d", "Accepted", "9", "+7", "904"]},
-        {"id": "6b1ed9fb1752c7be5be98665", "l": ["51", "Transfer", "3k to", "United Arab Emirates", "4d", "Accepted", "9", "+7", "1.5k"]},
-        {"id": "6b1d9cb1a754cd4ee6b25c44", "l": ["45", "Transfer", "6k to", "Bahrain", "5d", "Accepted", "9", "+7", "3k"]},
-        {"id": "6b1c19ee03694009ab9f7716", "l": ["47", "Transfer", "8k to", "Iraq", "7d", "Accepted", "9", "+7", "4k"]}
-      ]
+    {
+     "id": "6b24f3688af98fb164b3f1db",
+     "l": [
+      "54",
+      "Transfer",
+      "4.5k to",
+      "Pakistan",
+      "7h58m",
+      "Rejected",
+      "3",
+      "1",
+      "13",
+      "+11",
+      "2.25k"
+     ]
     },
-    "6813b6d446e731854c7ac7e5": {
-      "name": "United States",
-      "code": "us",
-      "laws": [
-        {"id": "6b1a2dfea311d8b7ca81580e", "l": ["33", "Accept a defensive pact with", "Taiwan", "8d", "Accepted", "5", "+3", "249"]},
-        {"id": "6b19e1b409a17d69c6f36e90", "l": ["51", "Sponsor", "Mojave Rangers as a State Army", "8d", "Accepted", "5", "+3", "499"]},
-        {"id": "6b18713e299c2cd0a7361724", "l": ["54", "Transfer", "1k to", "Mexico", "9d", "Accepted", "5", "+3", "500"]},
-        {"id": "6b18095907f75425c27f0568", "l": ["51", "Transfer", "1k to", "Mexico", "10d", "Accepted", "5", "+3", "500"]},
-        {"id": "6b16ec3d8ee9474f94439d30", "l": ["54", "Propose peace to", "Iran", "10d", "Accepted", "5", "+3"]},
-        {"id": "6b16ec15b1e2558d2aaaa7fd", "l": ["54", "Propose peace to", "Bolivia", "10d", "Accepted", "5", "+3"]},
-        {"id": "6b16df00f88fe04f6ddf01e1", "l": ["52", "Accept a defensive pact with", "Angola", "11d", "Accepted", "5", "+3", "249"]},
-        {"id": "6b15b4796c82e9dc871b7f6a", "l": ["54", "Transfer", "1k to", "Cuba", "11d", "Accepted", "4", "+2", "1k"]},
-        {"id": "6b14f8d66b7e369fa496c493", "l": ["54", "Break the defensive pact with", "Argentina", "12d", "Accepted", "4", "+2"]},
-        {"id": "6b143314c041855422b690ed", "l": ["54", "Transfer", "1k to", "Cuba", "13d", "Accepted", "4", "+2", "1k"]}
-      ]
+    {
+     "id": "6b2362f9295769e7ad5ea472",
+     "l": [
+      "51",
+      "Accept a defensive pact with",
+      "Qatar",
+      "1d",
+      "Rejected",
+      "6",
+      "+4",
+      "12",
+      "+10",
+      "1.47k"
+     ]
     },
-    "6813b6d446e731854c7ac79c": {
-      "name": "Germany",
-      "code": "de",
-      "laws": [
-        {"id": "6b255ba88ef1f34afbe9eec7", "l": ["52", "Transfer", "25k to", "Serbia", "35m", "23h24m25s", "13", "+11", "1", "12.5k"]},
-        {"id": "6b252a5c8ed472add7f24399", "l": ["53", "Propose a defensive pact with", "Somalia", "4h5m", "19h54m6s", "6", "+4", "2", "15", "+13", "1.15k"]},
-        {"id": "6b2526c61e6fbb9cda50196c", "l": ["52", "Transfer", "25k to", "Serbia", "4h20m", "Accepted", "21", "+19", "1", "12.5k"]},
-        {"id": "6b251213bb292c2add242d9a", "l": ["52", "Set country color to indigo", "5h49m", "18h10m28s", "19", "+17", "1", "4", "+2", "577"]},
-        {"id": "6b25057c5d8f1d0d72f86299", "l": ["52", "Declare war to", "France", "6h42m", "Rejected", "2", "1", "21", "+19"]},
-        {"id": "6b250540bbdd984b064e7d60", "l": ["52", "Declare war to", "Iran", "6h43m", "17h15m45s", "5", "+3", "4", "+2", "14", "+12"]},
-        {"id": "6b240a43c414b8e3eab24427", "l": ["52", "Transfer", "20k to", "Gabon", "1d", "Accepted", "21", "+19", "1", "10k"]},
-        {"id": "6b22ddeeea5e00f3b2d93004", "l": ["52", "Transfer", "20k to", "Serbia", "1d", "Accepted", "21", "+19", "10k"]},
-        {"id": "6b22af2e91ca6bfc6cb60e6d", "l": ["52", "Transfer", "20k to", "Serbia", "2d", "Accepted", "21", "+19", "1", "10k"]},
-        {"id": "6b229e06ad63e0fffa3a2869", "l": ["52", "Declare war to", "Iran", "2d", "Rejected", "7", "+5", "16", "+14"]}
-      ]
+    {
+     "id": "6b235f780ca4131507934583",
+     "l": [
+      "46",
+      "Transfer",
+      "2.7k to",
+      "Nepal",
+      "1d",
+      "Error",
+      "13",
+      "+11",
+      "4",
+      "+2",
+      "1",
+      "1.35k"
+     ]
     },
-    "6813b6d546e731854c7ac8cb": {
-      "name": "Saudi Arabia",
-      "code": "sa",
-      "laws": [
-        {"id": "6b23c278ea5e00f3b21e247e", "l": ["54", "Define", "Egypt", "as enemy", "1d", "Accepted", "2", "69"]},
-        {"id": "6b233b22defe59684b41bdb3", "l": ["52", "Propose a defensive pact with", "United Arab Emirates", "1d", "Accepted", "2", "69"]},
-        {"id": "6b22789e52134b9f016124a9", "l": ["54", "Sponsor", "Mitani Guard as a State Army", "2d", "Accepted", "2", "138"]},
-        {"id": "6b215f201220a4ab52e2556c", "l": ["38", "Jordan", "wants peace", "3d", "Accepted", "1"]},
-        {"id": "6b1d8973b649b04072b4a5a6", "l": ["54", "Set government type to", "Autocracy", "5d", "Accepted", "4", "+2", "138"]},
-        {"id": "6b1d7e91a2f0322c8097cec9", "l": ["34", "Propose a defensive pact with", "Romania", "5d", "Rejected", "1", "3", "69"]},
-        {"id": "6b1d7e5042a75cc628dffe27", "l": ["31", "Set government type to", "Provisional", "5d", "Rejected", "1", "2", "138"]},
-        {"id": "6b1d7e45e524300c3b22e3e1", "l": ["31", "Sponsor", "EG Northern 1st Army as a State Army", "5d", "Rejected", "2", "2", "138"]},
-        {"id": "6b1d689ce2b6b6c968457ef4", "l": ["54", "Accept a defensive pact with", "Mongolia", "6d", "Accepted", "4", "+2", "2", "69"]},
-        {"id": "6b1cf5671c7110aa8db3d217", "l": ["31", "Set government type to", "Provisional", "6d", "Rejected", "2", "3", "138"]}
-      ]
+    {
+     "id": "6b2275b987644e087f145523",
+     "l": [
+      "54",
+      "Transfer",
+      "3k to",
+      "Nepal",
+      "2d",
+      "Accepted",
+      "13",
+      "+11",
+      "1.5k"
+     ]
     },
-    "6813b6d546e731854c7ac852": {
-      "name": "Libya",
-      "code": "ly",
-      "laws": [
-        {"id": "6b2558ea3554bf4bdf65745c", "l": ["46", "Egypt", "buys", "Benghazi for", "1", "47m", "Accepted", "8", "+6", "2.77k"]},
-        {"id": "6b22ef944d3c2b549396f0d7", "l": ["45", "Start presidential election", "1d", "Accepted", "8", "+6", "1"]},
-        {"id": "6b22b4861e6fbb9cda73c79b", "l": ["48", "Transfer", "2.7k to", "Nepal", "2d", "Accepted", "8", "+6", "1.35k"]},
-        {"id": "6b22620dce14c2b709fe8560", "l": ["48", "Transfer", "2k to", "Syria", "2d", "Accepted", "8", "+6", "1k"]},
-        {"id": "6b21aa021220a4ab52108b65", "l": ["46", "Sudan", "buys", "Kufra for", "15", "2d", "Rejected", "8", "+6", "2.77k"]},
-        {"id": "6b218b451752c7be5bebc291", "l": ["46", "Egypt", "buys", "Benghazi for", "1", "2d", "Rejected", "2", "2", "8", "+6", "2.77k"]},
-        {"id": "6b216ee6b2a979bb384f610b", "l": ["49", "Transfer", "200.69 to", "Bangladesh", "3d", "Accepted", "8", "+6", "101"]},
-        {"id": "6b20daae0afd83db3d5eec7b", "l": ["48", "Transfer", "200.69 to", "Bangladesh", "3d", "Error", "8", "+6", "1", "5", "+3", "101"]},
-        {"id": "6b1f1b6fb91fb32db65389da", "l": ["56", "Accept a defensive pact with", "Malawi", "4d", "Accepted", "8", "+6", "554"]},
-        {"id": "6b1d6f4985f2295a23fb5482", "l": ["48", "Transfer", "1.6k to", "Syria", "6d", "Accepted", "8", "+6", "1", "800"]}
-      ]
+    {
+     "id": "6b21c1139e9b9116d85f38c7",
+     "l": [
+      "46",
+      "Break the defensive pact with",
+      "Qatar",
+      "2d",
+      "Accepted",
+      "13",
+      "+11"
+     ]
     },
-    "683ddd2c24b5a2e114af15c7": {
-      "name": "Jordan",
-      "code": "jo",
-      "laws": [
-        {"id": "6b244a36633bd50f96956727", "l": ["38", "Change Market tax to", "5%", "20h3m", "Accepted", "2"]},
-        {"id": "6b244a2c633bd50f9695599d", "l": ["38", "Change Manager tax to", "16%", "20h3m", "Accepted", "2"]},
-        {"id": "6b244a1f4eb33ac599a8617d", "l": ["38", "Change Employee tax to", "15%", "20h3m", "Accepted", "2"]},
-        {"id": "6b21602e9e9b9116d8281978", "l": ["38", "Remove enemy", "3d", "Accepted", "1"]},
-        {"id": "6b215fad73783bd3a206b8f7", "l": ["38", "Change Employee tax to", "0%", "3d", "Accepted", "1"]},
-        {"id": "6b215f8e52134b9f010022b3", "l": ["38", "Change Manager tax to", "0%", "3d", "Accepted", "1"]},
-        {"id": "6b215f5c1220a4ab52e2a3fc", "l": ["38", "Propose peace to", "Maldives", "3d", "Accepted", "1"]},
-        {"id": "6b215f1e568287fbecc7882f", "l": ["38", "Propose peace to", "Saudi Arabia", "3d", "Accepted", "1"]},
-        {"id": "6b215ee66d31484e5965d987", "l": ["38", "Propose peace to", "Iran", "3d", "Accepted", "1"]},
-        {"id": "6b21429bd43af8ea909c0343", "l": ["38", "Start presidential election", "3d", "Accepted", "1"]}
-      ]
+    {
+     "id": "6b21c0e7290ecab4e0160ef0",
+     "l": [
+      "46",
+      "Break the defensive pact with",
+      "Bangladesh",
+      "2d",
+      "Accepted",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b21c0c7a7219227332ad2b9",
+     "l": [
+      "46",
+      "Break the defensive pact with",
+      "Laos",
+      "2d",
+      "Accepted",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b2192c488957a30a8c30dba",
+     "l": [
+      "46",
+      "Transfer",
+      "2.5k to",
+      "Libya",
+      "2d",
+      "Accepted",
+      "13",
+      "+11",
+      "1.25k"
+     ]
+    },
+    {
+     "id": "6b218955b2a979bb3862e9eb",
+     "l": [
+      "46",
+      "Buy",
+      "Benghazi from",
+      "Libya",
+      "for",
+      "1",
+      "2d",
+      "Accepted",
+      "13",
+      "+11",
+      "1"
+     ]
+    },
+    {
+     "id": "6b21893fa7219227330eb608",
+     "l": [
+      "46",
+      "Declare war to",
+      "Italy",
+      "2d",
+      "Error",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b2161d76e3b1a4c58e179fa",
+     "l": [
+      "56",
+      "Accept a defensive pact with",
+      "Cambodia",
+      "3d",
+      "Accepted",
+      "13",
+      "+11",
+      "2",
+      "2",
+      "1.47k"
+     ]
+    },
+    {
+     "id": "6b21530ebf19cc4f2ec8c50e",
+     "l": [
+      "46",
+      "Transfer",
+      "2.5k to",
+      "Libya",
+      "3d",
+      "Accepted",
+      "13",
+      "+11",
+      "1.25k"
+     ]
+    },
+    {
+     "id": "6b1ee94535b4bd7c286c23f7",
+     "l": [
+      "46",
+      "Buy",
+      "Southern District from",
+      "Palestine",
+      "for",
+      "1",
+      "4d",
+      "Accepted",
+      "13",
+      "+11",
+      "1"
+     ]
+    },
+    {
+     "id": "6b1ed329835dbbc2c5ec57e5",
+     "l": [
+      "46",
+      "Declare war to",
+      "Jordan",
+      "4d",
+      "Error",
+      "13",
+      "+11",
+      "1"
+     ]
+    },
+    {
+     "id": "6b1ec1c906a88e5bb9215935",
+     "l": [
+      "46",
+      "Declare war to",
+      "Jordan",
+      "5d",
+      "Accepted",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b1eb23cb2a979bb38419529",
+     "l": [
+      "46",
+      "Break the defensive pact with",
+      "Jordan",
+      "5d",
+      "Accepted",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b1d5a0d42a75cc628d10241",
+     "l": [
+      "45",
+      "Transfer",
+      "3k to",
+      "Syria",
+      "6d",
+      "Accepted",
+      "13",
+      "+11",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b1bf2f89323ef354a364b57",
+     "l": [
+      "46",
+      "Declare war to",
+      "Kuwait",
+      "7d",
+      "Accepted",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b1aeb453e1b97ff47d32f2a",
+     "l": [
+      "46",
+      "Transfer",
+      "2k to",
+      "Libya",
+      "7d",
+      "Accepted",
+      "13",
+      "+11",
+      "1k"
+     ]
+    },
+    {
+     "id": "6b1a65e456b4a74914817df7",
+     "l": [
+      "53",
+      "Accept a defensive pact with",
+      "Brunei",
+      "8d",
+      "Rejected",
+      "6",
+      "+4",
+      "5",
+      "+3",
+      "1.47k"
+     ]
+    },
+    {
+     "id": "6b19cc39da15bce92049de78",
+     "l": [
+      "48",
+      "Buy",
+      "Port Sudan",
+      "from",
+      "Sudan",
+      "for",
+      "1",
+      "8d",
+      "Accepted",
+      "13",
+      "+11",
+      "2",
+      "1"
+     ]
+    },
+    {
+     "id": "6b196db44943fcbc45b6af49",
+     "l": [
+      "52",
+      "Buy",
+      "Al Karak",
+      "from",
+      "Jordan",
+      "for",
+      "1",
+      "9d",
+      "Error",
+      "13",
+      "+11",
+      "1"
+     ]
+    },
+    {
+     "id": "6b18139e98111e47b3b411bf",
+     "l": [
+      "50",
+      "Sponsor",
+      "EGY Sharks as a State Army",
+      "10d",
+      "Accepted",
+      "13",
+      "+11",
+      "1",
+      "2.95k"
+     ]
+    },
+    {
+     "id": "6b17b19012ed78a98c66dac3",
+     "l": [
+      "47",
+      "Palestine",
+      "buys",
+      "Southern District for",
+      "1200",
+      "10d",
+      "Accepted",
+      "13",
+      "+11",
+      "1",
+      "7.37k"
+     ]
+    },
+    {
+     "id": "6b17949a485288fdff9f9b43",
+     "l": [
+      "44",
+      "Transfer",
+      "1.973 to",
+      "Israel",
+      "10d",
+      "Rejected",
+      "6",
+      "+4",
+      "5",
+      "+3",
+      "9",
+      "+7",
+      "2"
+     ]
+    },
+    {
+     "id": "6b173404d03f271c6fd12c0c",
+     "l": [
+      "52",
+      "Transfer",
+      "67 to",
+      "Saudi Arabia",
+      "10d",
+      "Rejected",
+      "2",
+      "13",
+      "+11",
+      "67"
+     ]
+    },
+    {
+     "id": "6b1708d39041bf11ef06a72b",
+     "l": [
+      "45",
+      "Declare war to",
+      "Sudan",
+      "10d",
+      "Rejected",
+      "1",
+      "13",
+      "+11"
+     ]
+    },
+    {
+     "id": "6b1700a0030f86a051d45a3b",
+     "l": [
+      "56",
+      "Accept a defensive pact with",
+      "East Timor",
+      "10d",
+      "Rejected",
+      "1",
+      "11",
+      "+9",
+      "6",
+      "+4",
+      "1.47k"
+     ]
+    },
+    {
+     "id": "6b16e9f111a44dd5b060baf8",
+     "l": [
+      "50",
+      "Sponsor",
+      "Kemet-Core as a State Army",
+      "10d",
+      "Accepted",
+      "13",
+      "+11",
+      "2.95k"
+     ]
     }
+   ],
+   "gov": {
+    "seats": 22,
+    "majority": 12,
+    "parties": [
+     [
+      "Decision Makers Party (DMP)",
+      10
+     ],
+     [
+      "JUSTICE_PARTY",
+      9
+     ],
+     [
+      "Al-Umma party (AUP)",
+      1
+     ],
+     [
+      "AL_QIYADA",
+      1
+     ],
+     [
+      "Elite (TUFAN)",
+      1
+     ]
+    ],
+    "presidentialElectionIn": "13d",
+    "congressElectionIn": "17d"
+   },
+   "announcements": [
+    {
+     "by": "GuiltyCarrot",
+     "at": "1d",
+     "up": 212,
+     "text": "كله ياخد البيل ويضرب في نيبال ندافع عن عاصمتها ، ولو عامل ميوت لمنشن ال Citizen او لتشانل Announcements فالديسكورد ياريت تشيله عشان بنبعت عليه التعليمات علطول ،يلا يا ابطال مصر"
+    },
+    {
+     "by": "GuiltyCarrot",
+     "at": "1d",
+     "up": 250,
+     "text": "نساعد حلفاءنا في ترينداد يا رجالة عارف البونص قليل بس ده بيفيدنا جدا مستقبلا في العلاقات عايزين نوريهم مصر بتثمن علاقاتها وصداقتها وبردو عينكم ع حرب السعودية نشد فيها لو العدو قرب ونوفر دمج لراوند ٢"
+    },
+    {
+     "by": "Ahmed-Elgohary",
+     "at": "2d",
+     "up": 251,
+     "text": "حرب نيبال مهمة جدا يارجالة، مينفعش نخسر الراوند دى ويعلموا علينا ... خد حبايتك وانزل كسرها على دماغهم"
+    },
+    {
+     "by": "GuiltyCarrot",
+     "at": "2d",
+     "up": 339,
+     "text": "فوقوا يا مصريين! إيطاليا محروقة مننا وناوية تمسح القاهرة، ولو قربت هتحصل ثورات في تبوك وجنوب إسرائيل وإسرائيل هتهجم معاهم لأننا حارقينهم. كله يقلب حربي ويضرب في ليبيا حالا نكسبها ونبعد إيطاليا، وتبرعوا لمصر ووقفوا طلبات العقود عشان الخزنة تقوم، وحاربوا بجد مش سمسرة! القرار قراركم ومصر خط أحمر"
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac7a2": {
+   "name": "Italy",
+   "code": "it",
+   "laws": [
+    {
+     "id": "6b24d4162f9a79af770dfbe9",
+     "l": [
+      "51",
+      "Propose a defensive pact with",
+      "United Arab Emirates",
+      "10h12m",
+      "Accepted",
+      "9",
+      "+7",
+      "904"
+     ]
+    },
+    {
+     "id": "6b24ce3da0c73030c48228b5",
+     "l": [
+      "50",
+      "Malta",
+      "buys",
+      "Sicily for",
+      "1.04",
+      "10h37m",
+      "Rejected",
+      "9",
+      "+7",
+      "4.52k"
+     ]
+    },
+    {
+     "id": "6b22efd8b94af3fe8aef71f6",
+     "l": [
+      "51",
+      "Transfer",
+      "2.6k to",
+      "France",
+      "1d",
+      "Accepted",
+      "9",
+      "+7",
+      "2.6k"
+     ]
+    },
+    {
+     "id": "6b218a22bb323ed7439519d7",
+     "l": [
+      "53",
+      "Declare war to",
+      "Egypt",
+      "2d",
+      "Accepted",
+      "9",
+      "+7"
+     ]
+    },
+    {
+     "id": "6b21887f0c9e5f69b09804f2",
+     "l": [
+      "52",
+      "Sponsor",
+      "Astartes as a State Army",
+      "2d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.81k"
+     ]
+    },
+    {
+     "id": "6b216a7fce14c2b709ab0a23",
+     "l": [
+      "53",
+      "Accept a defensive pact with",
+      "United Arab Emirates",
+      "3d",
+      "Accepted",
+      "9",
+      "+7",
+      "904"
+     ]
+    },
+    {
+     "id": "6b1fe85f3af36d96a20155f1",
+     "l": [
+      "51",
+      "Propose a defensive pact with",
+      "Mongolia",
+      "4d",
+      "Accepted",
+      "9",
+      "+7",
+      "904"
+     ]
+    },
+    {
+     "id": "6b1ed9fb1752c7be5be98665",
+     "l": [
+      "51",
+      "Transfer",
+      "3k to",
+      "United Arab Emirates",
+      "4d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b1d9cb1a754cd4ee6b25c44",
+     "l": [
+      "45",
+      "Transfer",
+      "6k to",
+      "Bahrain",
+      "5d",
+      "Accepted",
+      "9",
+      "+7",
+      "3k"
+     ]
+    },
+    {
+     "id": "6b1c19ee03694009ab9f7716",
+     "l": [
+      "47",
+      "Transfer",
+      "8k to",
+      "Iraq",
+      "7d",
+      "Accepted",
+      "9",
+      "+7",
+      "4k"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac7e5": {
+   "name": "United States",
+   "code": "us",
+   "laws": [
+    {
+     "id": "6b1a2dfea311d8b7ca81580e",
+     "l": [
+      "33",
+      "Accept a defensive pact with",
+      "Taiwan",
+      "8d",
+      "Accepted",
+      "5",
+      "+3",
+      "249"
+     ]
+    },
+    {
+     "id": "6b19e1b409a17d69c6f36e90",
+     "l": [
+      "51",
+      "Sponsor",
+      "Mojave Rangers as a State Army",
+      "8d",
+      "Accepted",
+      "5",
+      "+3",
+      "499"
+     ]
+    },
+    {
+     "id": "6b18713e299c2cd0a7361724",
+     "l": [
+      "54",
+      "Transfer",
+      "1k to",
+      "Mexico",
+      "9d",
+      "Accepted",
+      "5",
+      "+3",
+      "500"
+     ]
+    },
+    {
+     "id": "6b18095907f75425c27f0568",
+     "l": [
+      "51",
+      "Transfer",
+      "1k to",
+      "Mexico",
+      "10d",
+      "Accepted",
+      "5",
+      "+3",
+      "500"
+     ]
+    },
+    {
+     "id": "6b16ec3d8ee9474f94439d30",
+     "l": [
+      "54",
+      "Propose peace to",
+      "Iran",
+      "10d",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b16ec15b1e2558d2aaaa7fd",
+     "l": [
+      "54",
+      "Propose peace to",
+      "Bolivia",
+      "10d",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b16df00f88fe04f6ddf01e1",
+     "l": [
+      "52",
+      "Accept a defensive pact with",
+      "Angola",
+      "11d",
+      "Accepted",
+      "5",
+      "+3",
+      "249"
+     ]
+    },
+    {
+     "id": "6b15b4796c82e9dc871b7f6a",
+     "l": [
+      "54",
+      "Transfer",
+      "1k to",
+      "Cuba",
+      "11d",
+      "Accepted",
+      "4",
+      "+2",
+      "1k"
+     ]
+    },
+    {
+     "id": "6b14f8d66b7e369fa496c493",
+     "l": [
+      "54",
+      "Break the defensive pact with",
+      "Argentina",
+      "12d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b143314c041855422b690ed",
+     "l": [
+      "54",
+      "Transfer",
+      "1k to",
+      "Cuba",
+      "13d",
+      "Accepted",
+      "4",
+      "+2",
+      "1k"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac79c": {
+   "name": "Germany",
+   "code": "de",
+   "laws": [
+    {
+     "id": "6b255ba88ef1f34afbe9eec7",
+     "l": [
+      "52",
+      "Transfer",
+      "25k to",
+      "Serbia",
+      "35m",
+      "23h24m25s",
+      "13",
+      "+11",
+      "1",
+      "12.5k"
+     ]
+    },
+    {
+     "id": "6b252a5c8ed472add7f24399",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Somalia",
+      "4h5m",
+      "19h54m6s",
+      "6",
+      "+4",
+      "2",
+      "15",
+      "+13",
+      "1.15k"
+     ]
+    },
+    {
+     "id": "6b2526c61e6fbb9cda50196c",
+     "l": [
+      "52",
+      "Transfer",
+      "25k to",
+      "Serbia",
+      "4h20m",
+      "Accepted",
+      "21",
+      "+19",
+      "1",
+      "12.5k"
+     ]
+    },
+    {
+     "id": "6b251213bb292c2add242d9a",
+     "l": [
+      "52",
+      "Set country color to indigo",
+      "5h49m",
+      "18h10m28s",
+      "19",
+      "+17",
+      "1",
+      "4",
+      "+2",
+      "577"
+     ]
+    },
+    {
+     "id": "6b25057c5d8f1d0d72f86299",
+     "l": [
+      "52",
+      "Declare war to",
+      "France",
+      "6h42m",
+      "Rejected",
+      "2",
+      "1",
+      "21",
+      "+19"
+     ]
+    },
+    {
+     "id": "6b250540bbdd984b064e7d60",
+     "l": [
+      "52",
+      "Declare war to",
+      "Iran",
+      "6h43m",
+      "17h15m45s",
+      "5",
+      "+3",
+      "4",
+      "+2",
+      "14",
+      "+12"
+     ]
+    },
+    {
+     "id": "6b240a43c414b8e3eab24427",
+     "l": [
+      "52",
+      "Transfer",
+      "20k to",
+      "Gabon",
+      "1d",
+      "Accepted",
+      "21",
+      "+19",
+      "1",
+      "10k"
+     ]
+    },
+    {
+     "id": "6b22ddeeea5e00f3b2d93004",
+     "l": [
+      "52",
+      "Transfer",
+      "20k to",
+      "Serbia",
+      "1d",
+      "Accepted",
+      "21",
+      "+19",
+      "10k"
+     ]
+    },
+    {
+     "id": "6b22af2e91ca6bfc6cb60e6d",
+     "l": [
+      "52",
+      "Transfer",
+      "20k to",
+      "Serbia",
+      "2d",
+      "Accepted",
+      "21",
+      "+19",
+      "1",
+      "10k"
+     ]
+    },
+    {
+     "id": "6b229e06ad63e0fffa3a2869",
+     "l": [
+      "52",
+      "Declare war to",
+      "Iran",
+      "2d",
+      "Rejected",
+      "7",
+      "+5",
+      "16",
+      "+14"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac8cb": {
+   "name": "Saudi Arabia",
+   "code": "sa",
+   "laws": [
+    {
+     "id": "6b23c278ea5e00f3b21e247e",
+     "l": [
+      "54",
+      "Define",
+      "Egypt",
+      "as enemy",
+      "1d",
+      "Accepted",
+      "2",
+      "69"
+     ]
+    },
+    {
+     "id": "6b233b22defe59684b41bdb3",
+     "l": [
+      "52",
+      "Propose a defensive pact with",
+      "United Arab Emirates",
+      "1d",
+      "Accepted",
+      "2",
+      "69"
+     ]
+    },
+    {
+     "id": "6b22789e52134b9f016124a9",
+     "l": [
+      "54",
+      "Sponsor",
+      "Mitani Guard as a State Army",
+      "2d",
+      "Accepted",
+      "2",
+      "138"
+     ]
+    },
+    {
+     "id": "6b215f201220a4ab52e2556c",
+     "l": [
+      "38",
+      "Jordan",
+      "wants peace",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b1d8973b649b04072b4a5a6",
+     "l": [
+      "54",
+      "Set government type to",
+      "Autocracy",
+      "5d",
+      "Accepted",
+      "4",
+      "+2",
+      "138"
+     ]
+    },
+    {
+     "id": "6b1d7e91a2f0322c8097cec9",
+     "l": [
+      "34",
+      "Propose a defensive pact with",
+      "Romania",
+      "5d",
+      "Rejected",
+      "1",
+      "3",
+      "69"
+     ]
+    },
+    {
+     "id": "6b1d7e5042a75cc628dffe27",
+     "l": [
+      "31",
+      "Set government type to",
+      "Provisional",
+      "5d",
+      "Rejected",
+      "1",
+      "2",
+      "138"
+     ]
+    },
+    {
+     "id": "6b1d7e45e524300c3b22e3e1",
+     "l": [
+      "31",
+      "Sponsor",
+      "EG Northern 1st Army as a State Army",
+      "5d",
+      "Rejected",
+      "2",
+      "2",
+      "138"
+     ]
+    },
+    {
+     "id": "6b1d689ce2b6b6c968457ef4",
+     "l": [
+      "54",
+      "Accept a defensive pact with",
+      "Mongolia",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "2",
+      "69"
+     ]
+    },
+    {
+     "id": "6b1cf5671c7110aa8db3d217",
+     "l": [
+      "31",
+      "Set government type to",
+      "Provisional",
+      "6d",
+      "Rejected",
+      "2",
+      "3",
+      "138"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac852": {
+   "name": "Libya",
+   "code": "ly",
+   "laws": [
+    {
+     "id": "6b2558ea3554bf4bdf65745c",
+     "l": [
+      "46",
+      "Egypt",
+      "buys",
+      "Benghazi for",
+      "1",
+      "47m",
+      "Accepted",
+      "8",
+      "+6",
+      "2.77k"
+     ]
+    },
+    {
+     "id": "6b22ef944d3c2b549396f0d7",
+     "l": [
+      "45",
+      "Start presidential election",
+      "1d",
+      "Accepted",
+      "8",
+      "+6",
+      "1"
+     ]
+    },
+    {
+     "id": "6b22b4861e6fbb9cda73c79b",
+     "l": [
+      "48",
+      "Transfer",
+      "2.7k to",
+      "Nepal",
+      "2d",
+      "Accepted",
+      "8",
+      "+6",
+      "1.35k"
+     ]
+    },
+    {
+     "id": "6b22620dce14c2b709fe8560",
+     "l": [
+      "48",
+      "Transfer",
+      "2k to",
+      "Syria",
+      "2d",
+      "Accepted",
+      "8",
+      "+6",
+      "1k"
+     ]
+    },
+    {
+     "id": "6b21aa021220a4ab52108b65",
+     "l": [
+      "46",
+      "Sudan",
+      "buys",
+      "Kufra for",
+      "15",
+      "2d",
+      "Rejected",
+      "8",
+      "+6",
+      "2.77k"
+     ]
+    },
+    {
+     "id": "6b218b451752c7be5bebc291",
+     "l": [
+      "46",
+      "Egypt",
+      "buys",
+      "Benghazi for",
+      "1",
+      "2d",
+      "Rejected",
+      "2",
+      "2",
+      "8",
+      "+6",
+      "2.77k"
+     ]
+    },
+    {
+     "id": "6b216ee6b2a979bb384f610b",
+     "l": [
+      "49",
+      "Transfer",
+      "200.69 to",
+      "Bangladesh",
+      "3d",
+      "Accepted",
+      "8",
+      "+6",
+      "101"
+     ]
+    },
+    {
+     "id": "6b20daae0afd83db3d5eec7b",
+     "l": [
+      "48",
+      "Transfer",
+      "200.69 to",
+      "Bangladesh",
+      "3d",
+      "Error",
+      "8",
+      "+6",
+      "1",
+      "5",
+      "+3",
+      "101"
+     ]
+    },
+    {
+     "id": "6b1f1b6fb91fb32db65389da",
+     "l": [
+      "56",
+      "Accept a defensive pact with",
+      "Malawi",
+      "4d",
+      "Accepted",
+      "8",
+      "+6",
+      "554"
+     ]
+    },
+    {
+     "id": "6b1d6f4985f2295a23fb5482",
+     "l": [
+      "48",
+      "Transfer",
+      "1.6k to",
+      "Syria",
+      "6d",
+      "Accepted",
+      "8",
+      "+6",
+      "1",
+      "800"
+     ]
+    }
+   ]
+  },
+  "683ddd2c24b5a2e114af15c7": {
+   "name": "Jordan",
+   "code": "jo",
+   "laws": [
+    {
+     "id": "6b244a36633bd50f96956727",
+     "l": [
+      "38",
+      "Change Market tax to",
+      "5%",
+      "20h3m",
+      "Accepted",
+      "2"
+     ]
+    },
+    {
+     "id": "6b244a2c633bd50f9695599d",
+     "l": [
+      "38",
+      "Change Manager tax to",
+      "16%",
+      "20h3m",
+      "Accepted",
+      "2"
+     ]
+    },
+    {
+     "id": "6b244a1f4eb33ac599a8617d",
+     "l": [
+      "38",
+      "Change Employee tax to",
+      "15%",
+      "20h3m",
+      "Accepted",
+      "2"
+     ]
+    },
+    {
+     "id": "6b21602e9e9b9116d8281978",
+     "l": [
+      "38",
+      "Remove enemy",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b215fad73783bd3a206b8f7",
+     "l": [
+      "38",
+      "Change Employee tax to",
+      "0%",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b215f8e52134b9f010022b3",
+     "l": [
+      "38",
+      "Change Manager tax to",
+      "0%",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b215f5c1220a4ab52e2a3fc",
+     "l": [
+      "38",
+      "Propose peace to",
+      "Maldives",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b215f1e568287fbecc7882f",
+     "l": [
+      "38",
+      "Propose peace to",
+      "Saudi Arabia",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b215ee66d31484e5965d987",
+     "l": [
+      "38",
+      "Propose peace to",
+      "Iran",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    },
+    {
+     "id": "6b21429bd43af8ea909c0343",
+     "l": [
+      "38",
+      "Start presidential election",
+      "3d",
+      "Accepted",
+      "1"
+     ]
+    }
+   ]
+  },
+  "683ddd2c24b5a2e114af15c1": {
+   "name": "Israel",
+   "code": "il",
+   "laws": [
+    {
+     "id": "6b239bf6ea5e00f3b2126bb7",
+     "l": [
+      "55",
+      "Propose a defensive pact with",
+      "Haiti",
+      "1d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b229622b2a979bb38bdcebc",
+     "l": [
+      "55",
+      "Propose a defensive pact with",
+      "Somalia",
+      "2d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b224c83bd89effc9ec81119",
+     "l": [
+      "44",
+      "Accept a defensive pact with",
+      "Albania",
+      "2d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b21ec95d806128c1be72af4",
+     "l": [
+      "55",
+      "Propose a defensive pact with",
+      "Cape Verde",
+      "2d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b21ea86fdbe9379625a28ce",
+     "l": [
+      "54",
+      "Accept a defensive pact with",
+      "Jamaica",
+      "2d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b21bb1b9e9b9116d85d1180",
+     "l": [
+      "53",
+      "Start presidential election",
+      "2d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b217189d806128c1bb069f1",
+     "l": [
+      "53",
+      "Accept a defensive pact with",
+      "Belize",
+      "3d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b214397568287fbecb71b7e",
+     "l": [
+      "53",
+      "Join",
+      "HAMMER",
+      "3d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b2142d81293fc852ec3e9ae",
+     "l": [
+      "55",
+      "Propose a defensive pact with",
+      "Bahamas",
+      "3d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    },
+    {
+     "id": "6b20c9ef899aba3ead00f29c",
+     "l": [
+      "51",
+      "Accept a defensive pact with",
+      "Norway",
+      "3d",
+      "Accepted",
+      "3",
+      "106"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac7b6": {
+   "name": "Romania",
+   "code": "ro",
+   "laws": [
+    {
+     "id": "6b255e36a3b97aaa3c0f91e4",
+     "l": [
+      "Transfer",
+      "3k to",
+      "48m",
+      "Rejected",
+      "9",
+      "+7",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b252bd4ea5e00f3b2a2cb5a",
+     "l": [
+      "Transfer",
+      "6.568k to",
+      "4h23m",
+      "Accepted",
+      "9",
+      "+7",
+      "3.28k"
+     ]
+    },
+    {
+     "id": "6b22dd17ea5e00f3b2d807ec",
+     "l": [
+      "Transfer",
+      "7k to",
+      "1d",
+      "Accepted",
+      "9",
+      "+7",
+      "3.5k"
+     ]
+    },
+    {
+     "id": "6b229df9defe59684bed3cea",
+     "l": [
+      "Transfer",
+      "7k to",
+      "2d",
+      "Accepted",
+      "9",
+      "+7",
+      "3.5k"
+     ]
+    },
+    {
+     "id": "6b218fb3e2e42cfae6c4841f",
+     "l": [
+      "Transfer",
+      "5.251k to",
+      "2d",
+      "Accepted",
+      "9",
+      "+7",
+      "2.63k"
+     ]
+    },
+    {
+     "id": "6b214ac616c48a47069f54aa",
+     "l": [
+      "Transfer",
+      "4.735k to",
+      "3d",
+      "Accepted",
+      "9",
+      "+7",
+      "2.37k"
+     ]
+    },
+    {
+     "id": "6b211e26001c222027028838",
+     "l": [
+      "Transfer",
+      "3.5k to",
+      "3d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.75k"
+     ]
+    },
+    {
+     "id": "6b210d940c9e5f69b05fb980",
+     "l": [
+      "Accept a defensive pact with",
+      "3d",
+      "Accepted",
+      "9",
+      "+7",
+      "10"
+     ]
+    },
+    {
+     "id": "6b208d7c52134b9f01bc81b1",
+     "l": [
+      "Accept a defensive pact with",
+      "3d",
+      "Accepted",
+      "9",
+      "+7",
+      "10"
+     ]
+    },
+    {
+     "id": "6b1efeb41220a4ab52ff1c29",
+     "l": [
+      "Transfer",
+      "2k to",
+      "4d",
+      "Accepted",
+      "9",
+      "+7",
+      "1k"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac7aa": {
+   "name": "Portugal",
+   "code": "pt",
+   "laws": [
+    {
+     "id": "6b24ef6b5d8f1d0d72e14032",
+     "l": [
+      "Transfer",
+      "3k to",
+      "Niger",
+      "8h41m",
+      "Accepted",
+      "16",
+      "+14",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b24489b633bd50f9694963e",
+     "l": [
+      "Transfer",
+      "400 to",
+      "India",
+      "20h33m",
+      "Accepted",
+      "16",
+      "+14",
+      "1",
+      "400"
+     ]
+    },
+    {
+     "id": "6b23f1089b034f39b57c92f0",
+     "l": [
+      "Transfer",
+      "8k to",
+      "Spain",
+      "1d",
+      "Accepted",
+      "16",
+      "+14",
+      "4k"
+     ]
+    },
+    {
+     "id": "6b22dca96d626c1ee7817531",
+     "l": [
+      "Transfer",
+      "7k to",
+      "Djibouti",
+      "1d",
+      "Accepted",
+      "16",
+      "+14",
+      "3.5k"
+     ]
+    },
+    {
+     "id": "6b22cd2a295769e7adc62ee4",
+     "l": [
+      "Propose a defensive pact with",
+      "Djibouti",
+      "1d",
+      "Accepted",
+      "16",
+      "+14",
+      "748"
+     ]
+    },
+    {
+     "id": "6b22b008c1a3bde0d97ac403",
+     "l": [
+      "Transfer",
+      "5k to",
+      "Djibouti",
+      "2d",
+      "Accepted",
+      "16",
+      "+14",
+      "2.5k"
+     ]
+    },
+    {
+     "id": "6b21b47570d84991b39d7b9f",
+     "l": [
+      "Break the defensive pact with",
+      "Brazil",
+      "2d",
+      "Accepted",
+      "16",
+      "+14"
+     ]
+    },
+    {
+     "id": "6b21a4d3a721922733218b8d",
+     "l": [
+      "Transfer",
+      "7.5k to",
+      "Kazakhstan",
+      "2d",
+      "Accepted",
+      "16",
+      "+14",
+      "3.75k"
+     ]
+    },
+    {
+     "id": "6b216993cce8e4afbee44318",
+     "l": [
+      "Transfer",
+      "8k to",
+      "Kazakhstan",
+      "3d",
+      "Accepted",
+      "16",
+      "+14",
+      "4k"
+     ]
+    },
+    {
+     "id": "6b2135816e3b1a4c58b5bb27",
+     "l": [
+      "Transfer",
+      "2k to",
+      "Kazakhstan",
+      "3d",
+      "Accepted",
+      "16",
+      "+14",
+      "1k"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac883": {
+   "name": "Fiji",
+   "code": "fj",
+   "laws": [
+    {
+     "id": "6b1ebe0e87644e087f805c7d",
+     "l": [
+      "Transfer",
+      "500 to",
+      "Syria",
+      "5d",
+      "Accepted",
+      "4",
+      "+2",
+      "250"
+     ]
+    },
+    {
+     "id": "6b1d49d9bed9a0cbe0aec787",
+     "l": [
+      "Transfer",
+      "670 to",
+      "Syria",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "335"
+     ]
+    },
+    {
+     "id": "6b1bfeb806b3b17fbca8368c",
+     "l": [
+      "Transfer",
+      "500 to",
+      "Syria",
+      "7d",
+      "Accepted",
+      "4",
+      "+2",
+      "250"
+     ]
+    },
+    {
+     "id": "6b1aa949ed7a178ea95b2a20",
+     "l": [
+      "Transfer",
+      "700 to",
+      "Netherlands",
+      "8d",
+      "Accepted",
+      "3",
+      "1",
+      "700"
+     ]
+    },
+    {
+     "id": "6b1aa93184c28f78b576241e",
+     "l": [
+      "Propose peace to",
+      "Netherlands",
+      "8d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b18638485e1dc85db807ef2",
+     "l": [
+      "Transfer",
+      "500 to",
+      "Libya",
+      "9d",
+      "Accepted",
+      "4",
+      "+2",
+      "250"
+     ]
+    },
+    {
+     "id": "6b1602a7c4dd1173bc7c553f",
+     "l": [
+      "Transfer",
+      "1.5k to",
+      "Libya",
+      "11d",
+      "Accepted",
+      "4",
+      "+2",
+      "750"
+     ]
+    },
+    {
+     "id": "6b1588caaf24ab5d882ec9eb",
+     "l": [
+      "Declare war to",
+      "Netherlands",
+      "12d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b13fb99ec7c8280e57f9140",
+     "l": [
+      "Transfer",
+      "600 to",
+      "Egypt",
+      "13d",
+      "Accepted",
+      "3",
+      "300"
+     ]
+    },
+    {
+     "id": "6b12c98857bc80c8fe7e89a6",
+     "l": [
+      "Transfer",
+      "500 to",
+      "Libya",
+      "14d",
+      "Accepted",
+      "3",
+      "250"
+     ]
+    }
+   ]
+  },
+  "6873d0ea1758b40e712b5ef1": {
+   "name": "Niger",
+   "code": "ne",
+   "laws": [
+    {
+     "id": "6b1fbfcf7b1d0e0dd9214fd9",
+     "l": [
+      "Propose a defensive pact with",
+      "Kazakhstan",
+      "4d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b1f0c7520d7a32f2e21538c",
+     "l": [
+      "Propose a defensive pact with",
+      "Turkmenistan",
+      "4d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b1e5369e2b6b6c9688d0b58",
+     "l": [
+      "Propose a defensive pact with",
+      "Bolivia",
+      "5d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b1da4790efac9c89ef324bc",
+     "l": [
+      "Propose a defensive pact with",
+      "Djibouti",
+      "5d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b1d5b574950bfc38c0e84a1",
+     "l": [
+      "Join",
+      "6d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b1aa5839323ef354ac92983",
+     "l": [
+      "Propose a defensive pact with",
+      "United Kingdom",
+      "8d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b19c33bf96a6399cc1feba2",
+     "l": [
+      "Propose a defensive pact with",
+      "France",
+      "8d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b17d7183a73059f0a33b26a",
+     "l": [
+      "Accept a defensive pact with",
+      "Romania",
+      "10d",
+      "Accepted",
+      "3",
+      "24"
+     ]
+    },
+    {
+     "id": "6b1305ccec7c8280e50d2aa0",
+     "l": [
+      "Leave",
+      "13d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b108ba1dcfa3e6b75b24b40",
+     "l": [
+      "Propose peace to",
+      "Tunisia",
+      "15d",
+      "Accepted",
+      "3"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac7f5": {
+   "name": "Albania",
+   "code": "al",
+   "laws": [
+    {
+     "id": "6b23a097633bd50f96533990",
+     "l": [
+      "Propose a defensive pact with",
+      "Bahamas",
+      "1d",
+      "Accepted",
+      "4",
+      "+2",
+      "58"
+     ]
+    },
+    {
+     "id": "6b22cf1291ca6bfc6cc8d916",
+     "l": [
+      "Greece",
+      "buys",
+      "Peloponnese",
+      "for",
+      "1",
+      "1d",
+      "Accepted",
+      "4",
+      "+2",
+      "290"
+     ]
+    },
+    {
+     "id": "6b22c890676556d0c0039aba",
+     "l": [
+      "Greece",
+      "wants peace",
+      "1d",
+      "Error",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b22c772c64ceea592a6540b",
+     "l": [
+      "Propose peace to",
+      "Greece",
+      "1d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b222fa41aa9b3d309ecffd3",
+     "l": [
+      "Propose a defensive pact with",
+      "Israel",
+      "2d",
+      "Accepted",
+      "4",
+      "+2",
+      "58"
+     ]
+    },
+    {
+     "id": "6b212f19bd89effc9e5be0b6",
+     "l": [
+      "Propose a defensive pact with",
+      "Jamaica",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "58"
+     ]
+    },
+    {
+     "id": "6b2072ddf10a5d0d34f0eebe",
+     "l": [
+      "Propose a defensive pact with",
+      "Venezuela",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "58"
+     ]
+    },
+    {
+     "id": "6b20222ab91fb32db6ae3178",
+     "l": [
+      "Change Employee tax to",
+      "10%",
+      "4d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1fa1147ec29b293637b03b",
+     "l": [
+      "Propose a defensive pact with",
+      "Haiti",
+      "4d",
+      "Accepted",
+      "4",
+      "+2",
+      "58"
+     ]
+    },
+    {
+     "id": "6b1eec2f88957a30a8ce7b44",
+     "l": [
+      "Break the defensive pact with",
+      "Sierra Leone",
+      "4d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac865": {
+   "name": "Ukraine",
+   "code": "ua",
+   "laws": [
+    {
+     "id": "6b252e5635055309689be0ec",
+     "l": [
+      "Accept a defensive pact with",
+      "Bhutan",
+      "4h13m",
+      "Accepted",
+      "9",
+      "+7",
+      "1.16k"
+     ]
+    },
+    {
+     "id": "6b216fbd3b399ca5698820c2",
+     "l": [
+      "Poland",
+      "wants peace",
+      "3d",
+      "Accepted",
+      "9",
+      "+7"
+     ]
+    },
+    {
+     "id": "6b1fda0bf3af80147c4ae121",
+     "l": [
+      "Propose a defensive pact with",
+      "Morocco",
+      "4d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.16k"
+     ]
+    },
+    {
+     "id": "6b1f1c5e1aa9b3d309d229ad",
+     "l": [
+      "Declare war to",
+      "Maldives",
+      "4d",
+      "Rejected",
+      "2",
+      "3",
+      "9",
+      "+7"
+     ]
+    },
+    {
+     "id": "6b1d7b5b5f710f55d4084eaa",
+     "l": [
+      "Accept a defensive pact with",
+      "Malta",
+      "6d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.16k"
+     ]
+    },
+    {
+     "id": "6b1d3bc176ce46b6b99ddd82",
+     "l": [
+      "Propose a defensive pact with",
+      "Sierra Leone",
+      "6d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.16k"
+     ]
+    },
+    {
+     "id": "6b18626c2c545e82ff9f0173",
+     "l": [
+      "Transfer",
+      "3k to",
+      "Zambia",
+      "9d",
+      "Accepted",
+      "9",
+      "+7",
+      "1",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b17178f651a9831e9ae62a5",
+     "l": [
+      "Transfer",
+      "3k to",
+      "Trinidad and Tobago",
+      "10d",
+      "Accepted",
+      "9",
+      "+7",
+      "1",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b156315f1c2081141e53ed7",
+     "l": [
+      "Transfer",
+      "3k to",
+      "Liberia",
+      "12d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b14569fb177758dee621b41",
+     "l": [
+      "Transfer",
+      "3k to",
+      "Liberia",
+      "12d",
+      "Accepted",
+      "9",
+      "+7",
+      "1.5k"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac817": {
+   "name": "Kosovo",
+   "code": "xk",
+   "laws": [
+    {
+     "id": "6b117da604df21e3fc4a7f67",
+     "l": [
+      "Start congress election",
+      "15d",
+      "Accepted",
+      "2",
+      "77"
+     ]
+    },
+    {
+     "id": "6b0ea3b9877eb6f11e162b3d",
+     "l": [
+      "Set government type to",
+      "Federation",
+      "17d",
+      "Accepted",
+      "2",
+      "77"
+     ]
+    },
+    {
+     "id": "6b09e01c2d574a921a1bbdb8",
+     "l": [
+      "Propose a defensive pact with",
+      "Germany",
+      "20d",
+      "Accepted",
+      "2",
+      "38"
+     ]
+    },
+    {
+     "id": "6afc0ed55fc55c76940baa9b",
+     "l": [
+      "Propose peace to",
+      "Maldives",
+      "1mo",
+      "Accepted",
+      "2"
+     ]
+    },
+    {
+     "id": "6af982000fa86b2353494f47",
+     "l": [
+      "Define",
+      "Croatia",
+      "as enemy",
+      "1mo",
+      "Accepted",
+      "2",
+      "38"
+     ]
+    },
+    {
+     "id": "6af83f079c3436ee1bcd1ff6",
+     "l": [
+      "Mali",
+      "wants peace",
+      "1mo",
+      "Rejected",
+      "1",
+      "1"
+     ]
+    },
+    {
+     "id": "6af5d38efd7287e37efe42bf",
+     "l": [
+      "Accept a defensive pact with",
+      "Namibia",
+      "1mo",
+      "Accepted",
+      "2",
+      "38"
+     ]
+    },
+    {
+     "id": "6af38c95fd7287e37e61e379",
+     "l": [
+      "Accept a defensive pact with",
+      "Kuwait",
+      "1mo",
+      "Accepted",
+      "2",
+      "38"
+     ]
+    },
+    {
+     "id": "6af3112692654b43904fb720",
+     "l": [
+      "Accept a defensive pact with",
+      "North Macedonia",
+      "1mo",
+      "Accepted",
+      "2",
+      "38"
+     ]
+    },
+    {
+     "id": "6af05e5479b9720a320f06b7",
+     "l": [
+      "Join",
+      "1mo",
+      "Accepted",
+      "2"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac814": {
+   "name": "Montenegro",
+   "code": "me",
+   "laws": [
+    {
+     "id": "6b112cf404df21e3fcf19007",
+     "l": [
+      "54",
+      "Set country color to deepOrange",
+      "15d",
+      "Accepted",
+      "4",
+      "+2",
+      "21"
+     ]
+    },
+    {
+     "id": "6b0ebeddf387aeacf568ebdd",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Kuwait",
+      "17d",
+      "Accepted",
+      "4",
+      "+2",
+      "42"
+     ]
+    },
+    {
+     "id": "6b0ab3429dc3f9fdfbcff863",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Namibia",
+      "20d",
+      "Accepted",
+      "4",
+      "+2",
+      "42"
+     ]
+    },
+    {
+     "id": "6b0ab2b5557056cba59ad791",
+     "l": [
+      "53",
+      "Set government type to",
+      "Federation",
+      "20d",
+      "Accepted",
+      "4",
+      "+2",
+      "83"
+     ]
+    },
+    {
+     "id": "6b0a16928e9df5c50d381fdc",
+     "l": [
+      "53",
+      "Sponsor",
+      "Crnogorska brigada as a State Army",
+      "20d",
+      "Accepted",
+      "4",
+      "+2",
+      "83"
+     ]
+    },
+    {
+     "id": "6b098806b5880e99176abd2f",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Gabon",
+      "21d",
+      "Accepted",
+      "3",
+      "42"
+     ]
+    },
+    {
+     "id": "6b085281c599c85fa514dffc",
+     "l": [
+      "51",
+      "Accept a defensive pact with",
+      "Bosnia",
+      "22d",
+      "Accepted",
+      "3",
+      "42"
+     ]
+    },
+    {
+     "id": "6b082f93625c84489624f1ac",
+     "l": [
+      "54",
+      "Define",
+      "Czechia",
+      "as enemy",
+      "22d",
+      "Rejected",
+      "3",
+      "42"
+     ]
+    },
+    {
+     "id": "6b082f50790083d1d70a11d4",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Germany",
+      "22d",
+      "Accepted",
+      "3",
+      "42"
+     ]
+    },
+    {
+     "id": "6b08061cc3c5ea7b9d3379e9",
+     "l": [
+      "53",
+      "Accept a defensive pact with",
+      "Serbia",
+      "22d",
+      "Accepted",
+      "3",
+      "42"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac80e": {
+   "name": "Bosnia",
+   "code": "ba",
+   "laws": [
+    {
+     "id": "6b23feade76e25fa4502603e",
+     "l": [
+      "Transfer",
+      "4k to",
+      "Namibia",
+      "1d",
+      "Accepted",
+      "5",
+      "+3",
+      "2k"
+     ]
+    },
+    {
+     "id": "6b22a710a3b97aaa3cf4e72c",
+     "l": [
+      "Transfer",
+      "5k to",
+      "Serbia",
+      "2d",
+      "Accepted",
+      "5",
+      "+3",
+      "1",
+      "2.5k"
+     ]
+    },
+    {
+     "id": "6b21ae91568287fbecf25e05",
+     "l": [
+      "Transfer",
+      "2.5k to",
+      "Montenegro",
+      "2d",
+      "Accepted",
+      "5",
+      "+3",
+      "1.25k"
+     ]
+    },
+    {
+     "id": "6b2151bab91fb32db621522a",
+     "l": [
+      "Transfer",
+      "3k to",
+      "North Macedonia",
+      "3d",
+      "Accepted",
+      "5",
+      "+3",
+      "1.5k"
+     ]
+    },
+    {
+     "id": "6b1b9de552cd97b8a84bdb0b",
+     "l": [
+      "Sponsor  as a State Army",
+      "7d",
+      "Accepted",
+      "5",
+      "+3",
+      "328"
+     ]
+    },
+    {
+     "id": "6b19bfc4edb820779a4cb99a",
+     "l": [
+      "Start congress election",
+      "8d",
+      "Rejected",
+      "1",
+      "6",
+      "+4",
+      "328"
+     ]
+    },
+    {
+     "id": "6b18fafa98111e47b394b101",
+     "l": [
+      "Set government type to",
+      "Republic",
+      "9d",
+      "Rejected",
+      "2",
+      "6",
+      "+4",
+      "328"
+     ]
+    },
+    {
+     "id": "6b18f2ca93e81eca9360169b",
+     "l": [
+      "Sponsor  as a State Army",
+      "9d",
+      "Rejected",
+      "2",
+      "1",
+      "6",
+      "+4",
+      "328"
+     ]
+    },
+    {
+     "id": "6b15a351955b0a361f0254a7",
+     "l": [
+      "Transfer",
+      "4k to",
+      "Montenegro",
+      "11d",
+      "Accepted",
+      "6",
+      "+4",
+      "1",
+      "2k"
+     ]
+    },
+    {
+     "id": "6b15597f134b8935d8b991df",
+     "l": [
+      "Transfer",
+      "4k to",
+      "Montenegro",
+      "12d",
+      "Accepted",
+      "6",
+      "+4",
+      "1",
+      "2k"
+     ]
+    }
+   ]
+  },
+  "6873d0ea1758b40e712b5f37": {
+   "name": "Burkina Faso",
+   "code": "bf",
+   "laws": [
+    {
+     "id": "6b22b30df8303528e159a091",
+     "l": [
+      "Accept a defensive pact with",
+      "Cape Verde",
+      "2d",
+      "Error",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b229773ce14c2b70917b75b",
+     "l": [
+      "Propose a defensive pact with",
+      "Cape Verde",
+      "2d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b21d686899aba3ead7b5799",
+     "l": [
+      "Propose a defensive pact with",
+      "Venezuela",
+      "2d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b21370c0113bf66f978d951",
+     "l": [
+      "Accept a defensive pact with",
+      "Jamaica",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b2123611293fc852ea3bb61",
+     "l": [
+      "Accept a defensive pact with",
+      "Vatican",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b20fe5857462c6080c6a1d6",
+     "l": [
+      "Propose a defensive pact with",
+      "Somalia",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b20c61b1aa9b3d3096283dc",
+     "l": [
+      "Accept a defensive pact with",
+      "Bahamas",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b1fdade014d7b8db9921493",
+     "l": [
+      "Propose a defensive pact with",
+      "Moldova",
+      "4d",
+      "Accepted",
+      "4",
+      "+2",
+      "28"
+     ]
+    },
+    {
+     "id": "6b1f2c32899aba3ead6fb11b",
+     "l": [
+      "Break the defensive pact with",
+      "Sweden",
+      "4d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1f1e7a35b4bd7c287fce83",
+     "l": [
+      "Break the defensive pact with",
+      "Romania",
+      "4d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    }
+   ]
+  },
+  "6813b6d546e731854c7ac8a6": {
+   "name": "Iran",
+   "code": "ir",
+   "laws": [
+    {
+     "id": "6b2540012f9a79af776bad18",
+     "l": [
+      "Transfer",
+      "1.5k to",
+      "2h58m",
+      "Accepted",
+      "5",
+      "+3",
+      "750"
+     ]
+    },
+    {
+     "id": "6b24e4b691ca6bfc6c809123",
+     "l": [
+      "Declare war to",
+      "9h28m",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b24db84a0c73030c4854f5a",
+     "l": [
+      "Declare war to",
+      "10h7m",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b24db55a0c73030c4854838",
+     "l": [
+      "Declare war to",
+      "10h8m",
+      "13h51m53s",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b24db1f183ccc38a9cb53d5",
+     "l": [
+      "Declare war to",
+      "10h9m",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b24d552bb292c2add149dc3",
+     "l": [
+      "Declare war to",
+      "10h33m",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b24d5374d3c2b54933062c3",
+     "l": [
+      "Declare war to",
+      "10h34m",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b24d515676556d0c0c04b0f",
+     "l": [
+      "Declare war to",
+      "10h34m",
+      "Accepted",
+      "5",
+      "+3"
+     ]
+    },
+    {
+     "id": "6b2443f9bbdd984b06a34c46",
+     "l": [
+      "Transfer",
+      "2k to",
+      "20h53m",
+      "Accepted",
+      "5",
+      "+3",
+      "1k"
+     ]
+    },
+    {
+     "id": "6b24114d957fa5f310727642",
+     "l": [
+      "Transfer",
+      "2.5k to",
+      "1d",
+      "Accepted",
+      "5",
+      "+3",
+      "1.25k"
+     ]
+    }
+   ]
+  },
+  "6813b6d446e731854c7ac7a8": {
+   "name": "Spain",
+   "code": "es",
+   "laws": [
+    {
+     "id": "6b25587f0ca41315074b4a57",
+     "l": [
+      "51",
+      "Transfer",
+      "1.5k to",
+      "Chad",
+      "1h14m",
+      "Accepted",
+      "7",
+      "+5",
+      "1",
+      "750"
+     ]
+    },
+    {
+     "id": "6b24ed27a3b97aaa3cd82ed5",
+     "l": [
+      "43",
+      "Transfer",
+      "1k to",
+      "Niger",
+      "8h52m",
+      "Accepted",
+      "7",
+      "+5",
+      "1",
+      "500"
+     ]
+    },
+    {
+     "id": "6b24349dc48f62bd89c01d76",
+     "l": [
+      "51",
+      "Transfer",
+      "1k to",
+      "Portugal",
+      "21h59m",
+      "Accepted",
+      "7",
+      "+5",
+      "500"
+     ]
+    },
+    {
+     "id": "6b22baa31787bcf4542fd261",
+     "l": [
+      "51",
+      "Transfer",
+      "1.5k to",
+      "Djibouti",
+      "2d",
+      "Accepted",
+      "7",
+      "+5",
+      "1",
+      "750"
+     ]
+    },
+    {
+     "id": "6b228d650113bf66f901475a",
+     "l": [
+      "51",
+      "Transfer",
+      "1k to",
+      "Djibouti",
+      "2d",
+      "Accepted",
+      "7",
+      "+5",
+      "1",
+      "500"
+     ]
+    },
+    {
+     "id": "6b22385ee2e42cfae66adcd4",
+     "l": [
+      "47",
+      "Transfer",
+      "1k to",
+      "Djibouti",
+      "2d",
+      "Accepted",
+      "7",
+      "+5",
+      "500"
+     ]
+    },
+    {
+     "id": "6b216b7e290ecab4e0e6d82c",
+     "l": [
+      "51",
+      "Transfer",
+      "1k to",
+      "Kazakhstan",
+      "3d",
+      "Accepted",
+      "7",
+      "+5",
+      "1",
+      "500"
+     ]
+    },
+    {
+     "id": "6b215c4acce8e4afbedd7ad6",
+     "l": [
+      "47",
+      "Propose a defensive pact with",
+      "Solomon Islands",
+      "3d",
+      "Accepted",
+      "7",
+      "+5",
+      "235"
+     ]
+    },
+    {
+     "id": "6b212ed6738aa2d3a7f58c7f",
+     "l": [
+      "51",
+      "Transfer",
+      "1k to",
+      "Kazakhstan",
+      "3d",
+      "Accepted",
+      "7",
+      "+5",
+      "1",
+      "500"
+     ]
+    },
+    {
+     "id": "6b20a067899aba3eadf9c3f7",
+     "l": [
+      "47",
+      "Propose a defensive pact with",
+      "Venezuela",
+      "3d",
+      "Accepted",
+      "7",
+      "+5",
+      "235"
+     ]
+    }
+   ]
+  },
+  "6873d0ea1758b40e712b5f7c": {
+   "name": "Chad",
+   "code": "td",
+   "laws": [
+    {
+     "id": "6b1ea68c4950bfc38c6795f7",
+     "l": [
+      "Central Africa",
+      "wants peace",
+      "5d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b1e872ca754cd4ee6f4ae7f",
+     "l": [
+      "Propose a defensive pact with",
+      "Djibouti",
+      "5d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b1dd6db9ecc954872322729",
+     "l": [
+      "Join",
+      "5d",
+      "Accepted",
+      "3"
+     ]
+    },
+    {
+     "id": "6b1b0420945da81eaeb0793a",
+     "l": [
+      "Propose a defensive pact with",
+      "Kazakhstan",
+      "7d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b180c5cef9a24afffd8fd7e",
+     "l": [
+      "Propose a defensive pact with",
+      "Bolivia",
+      "10d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b15a6d85143bf76ce59ff19",
+     "l": [
+      "Propose a defensive pact with",
+      "Sweden",
+      "11d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b149070b372f50b8547776a",
+     "l": [
+      "Propose a defensive pact with",
+      "Romania",
+      "12d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b02edecae2d65bcb409dcbe",
+     "l": [
+      "Accept a defensive pact with",
+      "Belize",
+      "26d",
+      "Accepted",
+      "4",
+      "+2",
+      "25"
+     ]
+    },
+    {
+     "id": "6b00d63b2a983ff4abc1f446",
+     "l": [
+      "Accept a defensive pact with",
+      "Cape Verde",
+      "27d",
+      "Accepted",
+      "4",
+      "+2",
+      "25"
+     ]
+    },
+    {
+     "id": "6afde3b23e3e03b67e2c8dce",
+     "l": [
+      "Accept a defensive pact with",
+      "Venezuela",
+      "29d",
+      "Accepted",
+      "4",
+      "+2",
+      "25"
+     ]
+    }
+   ]
+  },
+  "6873d0ea1758b40e712b5f28": {
+   "name": "DR Congo",
+   "code": "cd",
+   "laws": [
+    {
+     "id": "6b22aaefc659d8e051c01a44",
+     "l": [
+      "49",
+      "Transfer",
+      "2k to",
+      "Djibouti",
+      "2d",
+      "Accepted",
+      "4",
+      "+2",
+      "1k"
+     ]
+    },
+    {
+     "id": "6b212dba001c22202707d995",
+     "l": [
+      "49",
+      "Propose peace to",
+      "Congo",
+      "3d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b20ffb91220a4ab52b4db32",
+     "l": [
+      "49",
+      "Propose a defensive pact with",
+      "Kazakhstan",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "32"
+     ]
+    },
+    {
+     "id": "6b1fc33665c298c0a45ab5df",
+     "l": [
+      "49",
+      "Propose a defensive pact with",
+      "Turkmenistan",
+      "4d",
+      "Accepted",
+      "4",
+      "+2",
+      "32"
+     ]
+    },
+    {
+     "id": "6b1eeca4f10a5d0d34515a8c",
+     "l": [
+      "57",
+      "Accept a defensive pact with",
+      "Bolivia",
+      "4d",
+      "Accepted",
+      "4",
+      "+2",
+      "32"
+     ]
+    },
+    {
+     "id": "6b1e46eed37c1c6d9a0c90d9",
+     "l": [
+      "49",
+      "Propose a defensive pact with",
+      "Djibouti",
+      "5d",
+      "Accepted",
+      "4",
+      "+2",
+      "32"
+     ]
+    },
+    {
+     "id": "6b1dd485e03da08c4975f89b",
+     "l": [
+      "41",
+      "Sponsor",
+      "FARM as a State Army",
+      "5d",
+      "Accepted",
+      "4",
+      "+2",
+      "64"
+     ]
+    },
+    {
+     "id": "6b1d5ea44c99a7719e5a7de8",
+     "l": [
+      "53",
+      "Join",
+      "ANVIL",
+      "6d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1d34a15e00862128bc33e7",
+     "l": [
+      "49",
+      "Propose a defensive pact with",
+      "United Kingdom",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "32"
+     ]
+    },
+    {
+     "id": "6b1bc34dd845cc4abe8f1214",
+     "l": [
+      "49",
+      "Propose a defensive pact with",
+      "France",
+      "7d",
+      "Accepted",
+      "4",
+      "+2",
+      "32"
+     ]
+    }
+   ]
+  },
+  "683ddd2c24b5a2e114af1603": {
+   "name": "Somalia",
+   "code": "so",
+   "laws": [
+    {
+     "id": "6b229fd6a935056996676d03",
+     "l": [
+      "Accept a defensive pact with",
+      "Jamaica",
+      "2d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b229855fdbe937962f065af",
+     "l": [
+      "Accept a defensive pact with",
+      "Israel",
+      "2d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b2118fad806128c1b88b40d",
+     "l": [
+      "Accept a defensive pact with",
+      "Burkina Faso",
+      "3d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b2006224d895fe2e5dc0bca",
+     "l": [
+      "Accept a defensive pact with",
+      "Bahamas",
+      "4d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b1fc9c16e3b1a4c583dc24d",
+     "l": [
+      "Start congress election",
+      "4d",
+      "Accepted",
+      "3",
+      "50"
+     ]
+    },
+    {
+     "id": "6b1ee69f65c298c0a48aca8b",
+     "l": [
+      "Accept a defensive pact with",
+      "Vatican",
+      "4d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b1ec17d70d84991b365c17e",
+     "l": [
+      "Accept a defensive pact with",
+      "Iran",
+      "5d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b1d9e5921ed8043641272d8",
+     "l": [
+      "Accept a defensive pact with",
+      "Albania",
+      "5d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    },
+    {
+     "id": "6b1d465ea2f0322c807a22d1",
+     "l": [
+      "Transfer",
+      "6.9 to",
+      "Romania",
+      "6d",
+      "Rejected",
+      "1",
+      "3",
+      "7"
+     ]
+    },
+    {
+     "id": "6b1cdb5b7c89e3f2e83497ae",
+     "l": [
+      "Propose a defensive pact with",
+      "Venezuela",
+      "6d",
+      "Accepted",
+      "3",
+      "25"
+     ]
+    }
+   ]
+  },
+  "683ddd2c24b5a2e114af15cf": {
+   "name": "Lebanon",
+   "code": "lb",
+   "laws": [
+    {
+     "id": "6b25655713eb53364ff0d097",
+     "l": [
+      "Transfer",
+      "1.2k to",
+      "Italy",
+      "19m",
+      "Accepted",
+      "4",
+      "+2",
+      "600"
+     ]
+    },
+    {
+     "id": "6b24fe949b034f39b5d9ff46",
+     "l": [
+      "Change Market tax to",
+      "6.9%",
+      "7h38m",
+      "16h21m54s",
+      "1",
+      "1",
+      "3"
+     ]
+    },
+    {
+     "id": "6b22d85ee76e25fa45f9029e",
+     "l": [
+      "Accept a defensive pact with",
+      "United Arab Emirates",
+      "1d",
+      "Accepted",
+      "3",
+      "59"
+     ]
+    },
+    {
+     "id": "6b1cb6d115442802afd72ce9",
+     "l": [
+      "Transfer",
+      "10.1 to",
+      "Syria",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "2",
+      "11"
+     ]
+    },
+    {
+     "id": "6b1cb25f827bf91244ec2ffe",
+     "l": [
+      "Change Market tax to",
+      "1%",
+      "6d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1cb2408cc24b5cafb20973",
+     "l": [
+      "Change Market tax to",
+      "0%",
+      "6d",
+      "Rejected",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1c8b6486e3c4fc2918f7f7",
+     "l": [
+      "Set Discord link",
+      "6d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1c180dcc96ec34a08e08bb",
+     "l": [
+      "Transfer",
+      "603 to",
+      "Iraq",
+      "7d",
+      "Accepted",
+      "4",
+      "+2",
+      "302"
+     ]
+    },
+    {
+     "id": "6b1b99769323ef354a1558b5",
+     "l": [
+      "Break the defensive pact with",
+      "Iraq",
+      "7d",
+      "Rejected",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1af7efcc96ec34a068813d",
+     "l": [
+      "Transfer",
+      "1.69 to",
+      "Iraq",
+      "7d",
+      "Accepted",
+      "4",
+      "+2",
+      "1",
+      "1"
+     ]
+    }
+   ]
+  },
+  "69614d0e5d798a861630c58e": {
+   "name": "Vatican",
+   "code": "va",
+   "laws": [
+    {
+     "id": "6b25358ac414b8e3ead820e8",
+     "l": [
+      "Propose a defensive pact with",
+      "3h43m",
+      "Accepted",
+      "3",
+      "10"
+     ]
+    },
+    {
+     "id": "6b243a6b6507ab0f221113c9",
+     "l": [
+      "Transfer",
+      "6.5k to",
+      "21h35m",
+      "Accepted",
+      "3",
+      "6.5k"
+     ]
+    },
+    {
+     "id": "6b241586a3b97aaa3c8b24f2",
+     "l": [
+      "Start presidential election",
+      "1d",
+      "Rejected",
+      "1",
+      "3"
+     ]
+    },
+    {
+     "id": "6b240aa7a3b97aaa3c81c3e7",
+     "l": [
+      "Transfer",
+      "2.5k to",
+      "1d",
+      "Rejected",
+      "1",
+      "3",
+      "2.5k"
+     ]
+    },
+    {
+     "id": "6b23883a78234e78ca3887ab",
+     "l": [
+      "Propose a defensive pact with",
+      "1d",
+      "Accepted",
+      "4",
+      "+2",
+      "10"
+     ]
+    },
+    {
+     "id": "6b22d9578af98fb164ba114a",
+     "l": [
+      "Set country color to pink",
+      "1d",
+      "Rejected",
+      "2",
+      "1",
+      "3",
+      "5"
+     ]
+    },
+    {
+     "id": "6b22d0666507ab0f229faa97",
+     "l": [
+      "Propose peace to",
+      "1d",
+      "Rejected",
+      "1",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b22d05b23d384f161ee59ec",
+     "l": [
+      "Propose peace to",
+      "1d",
+      "Rejected",
+      "1",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b22d04ac414b8e3ea7be74d",
+     "l": [
+      "Propose peace to",
+      "1d",
+      "Rejected",
+      "1",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b22cf149cee4762723b5cb5",
+     "l": [
+      "Declare war to",
+      "1d",
+      "Accepted",
+      "4",
+      "+2",
+      "1"
+     ]
+    }
+   ]
+  },
+  "683ddd2c24b5a2e114af15b5": {
+   "name": "United Arab Emirates",
+   "code": "ae",
+   "laws": [
+    {
+     "id": "6b253a93b1469e30f60ec71e",
+     "l": [
+      "44",
+      "Change Market tax to",
+      "1%",
+      "3h22m",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b25059e6d626c1ee7a554ce",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Iraq",
+      "7h8m",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    },
+    {
+     "id": "6b24faa95188520c4b6227c6",
+     "l": [
+      "50",
+      "Accept a defensive pact with",
+      "Bahrain",
+      "7h54m",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    },
+    {
+     "id": "6b24dddc64a6a9b6e2293b10",
+     "l": [
+      "51",
+      "Accept a defensive pact with",
+      "Italy",
+      "9h57m",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    },
+    {
+     "id": "6b23a2c2defe59684b5a29f7",
+     "l": [
+      "52",
+      "Accept a defensive pact with",
+      "Saudi Arabia",
+      "1d",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    },
+    {
+     "id": "6b230958ad63e0fffa75a5ee",
+     "l": [
+      "51",
+      "Transfer",
+      "11 to",
+      "Syria",
+      "1d",
+      "Accepted",
+      "4",
+      "+2",
+      "11"
+     ]
+    },
+    {
+     "id": "6b22c3896736a67e89a5d831",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "Lebanon",
+      "2d",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    },
+    {
+     "id": "6b21761a6d31484e59776475",
+     "l": [
+      "50",
+      "Accept a defensive pact with",
+      "India",
+      "2d",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    },
+    {
+     "id": "6b2173a6e2e42cfae6aac509",
+     "l": [
+      "51",
+      "Transfer",
+      "6.9 to",
+      "Oman",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "4"
+     ]
+    },
+    {
+     "id": "6b21733c16c48a4706cbb09f",
+     "l": [
+      "53",
+      "Accept a defensive pact with",
+      "Oman",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "39"
+     ]
+    }
+   ]
+  },
+  "683ddd2c24b5a2e114af15fd": {
+   "name": "Oman",
+   "code": "om",
+   "laws": [
+    {
+     "id": "6b216a991752c7be5bd32c09",
+     "l": [
+      "53",
+      "Propose a defensive pact with",
+      "United Arab Emirates",
+      "3d",
+      "Accepted",
+      "4",
+      "+2",
+      "61"
+     ]
+    },
+    {
+     "id": "6b1f38830c9e5f69b0b3e5d3",
+     "l": [
+      "53",
+      "Sponsor",
+      "DiMeo as a State Army",
+      "4d",
+      "Accepted",
+      "4",
+      "+2",
+      "123"
+     ]
+    },
+    {
+     "id": "6b1d804f9709fc1a219d8c3a",
+     "l": [
+      "55",
+      "Transfer",
+      "674 to",
+      "Lebanon",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "337"
+     ]
+    },
+    {
+     "id": "6b1d50208b566271d468ebaf",
+     "l": [
+      "52",
+      "Accept a defensive pact with",
+      "Slovenia",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "61"
+     ]
+    },
+    {
+     "id": "6b1d4c5ae03da08c49d580c5",
+     "l": [
+      "57",
+      "Accept a defensive pact with",
+      "Latvia",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "61"
+     ]
+    },
+    {
+     "id": "6b1d39de9b0fa0fcb918ed3b",
+     "l": [
+      "55",
+      "Transfer",
+      "300 to",
+      "Lebanon",
+      "6d",
+      "Accepted",
+      "4",
+      "+2",
+      "150"
+     ]
+    },
+    {
+     "id": "6b1c1af552cd97b8a87a932d",
+     "l": [
+      "55",
+      "Transfer",
+      "1.253k to",
+      "Iraq",
+      "7d",
+      "Accepted",
+      "4",
+      "+2",
+      "627"
+     ]
+    },
+    {
+     "id": "6b1bff9f0aea3dafb4a4dd97",
+     "l": [
+      "57",
+      "Romania",
+      "wants peace",
+      "7d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1bfb7544f5ff3e8837705f",
+     "l": [
+      "53",
+      "Propose peace to",
+      "Romania",
+      "7d",
+      "Accepted",
+      "4",
+      "+2"
+     ]
+    },
+    {
+     "id": "6b1a8f00f1a0d5143ae54d2d",
+     "l": [
+      "52",
+      "Impeach president",
+      "8d",
+      "Rejected",
+      "2",
+      "4",
+      "+2"
+     ]
+    }
+   ]
   }
+ }
 }
