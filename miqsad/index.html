@@ -378,8 +378,8 @@ footer b{color:var(--dim);font-weight:500}
       var sa = Object.keys((rel.same || {})[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.same[cid][k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
       var html = '<div class="rows">';
       html += '<div class="row"><span class="l">معارك ظهرت فيها الدولة</span><span class="v">' + mine + '</span></div>';
-      ag.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب ضد ' + esc(x[0]) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
-      sa.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب مع ' + esc(x[0]) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
+      ag.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
+      sa.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب مع ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
       html += '</div>';
       if (mine < 5 || !ag.length) {
         html += '<p class="ceil" style="margin-top:12px">الدليل رفيع: ' + mine + ' معركة في آخر شهر. الرقم ده مش كفاية لعلاقة مؤكدة.</p>';
