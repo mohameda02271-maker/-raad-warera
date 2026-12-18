@@ -12,6 +12,44 @@
   var STALE_MIN = 360;
   var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "", shown: 150, open: {}, item: null };
   var BATCH = 150;
+  var MEDIA = "https://media.warera.io";
+  var AV = {};   // user_id -> avatar file name, filled from sellers.json
+  var CO = {};   // country_id -> [code, arabic name], filled from countries.json
+
+  /* the game serves one artwork per gear type (rarity only tints it in game),
+     so chest3 -> chest.png. Never drawn here: if the file is missing the <img> is dropped. */
+  function iconOf(code) {
+    var u = String(code || "").toLowerCase().replace(/[0-9]+$/, "");
+    return u ? MEDIA + "/images/items/" + u + ".png" : "";
+  }
+  function iconHtml(code, cls) {
+    var u = iconOf(code);
+    return u ? '<img class="' + (cls || "ico") + '" src="' + u + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "";
+  }
+  function sellerHtml(o) {
+    var name = o.user_name || "بائع", uid = o.user_id || "", f = AV[uid];
+    var initial = esc(String(name).slice(0, 1).toUpperCase());
+    var fb = '<span class="avf"' + (f ? ' style="display:none"' : "") + ">" + initial + "</span>";
+    var av = f ? '<img class="av" src="' + MEDIA + "/avatars/" + esc(f) + '" alt="" loading="lazy" decoding="async" ' +
+      "onerror=\"this.remove();this.previousElementSibling.style.display=''\">" : "";
+    return '<span class="seller">' + fb + av + '<span class="who">' + esc(name) + "</span></span>";
+  }
+  function countryHtml(o, withName) {
+    var row = CO[o.country_id] || null;
+    var code = String((row && row[0]) || o.country_code || "").toLowerCase();
+    if (!code) return "";
+    var ar = (row && row[1]) || code.toUpperCase();
+    return '<img class="cflag" src="' + MEDIA + "/images/flags/" + esc(code) + '.png" alt="" title="' + esc(ar) + '" loading="lazy" decoding="async" onerror="this.remove()">' +
+      (withName ? '<span class="cname">' + esc(ar) + "</span>" : "");
+  }
+  /* avatars and country names are looked up once and cached; the page stays a pure
+     render of files in its own folder, no calls to the game's API from the browser. */
+  function loadSide() {
+    fetch("sellers.json", { cache: "force-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { AV = j && typeof j === "object" ? j : {}; if (state.data) render(); }).catch(function () {});
+    fetch("countries.json", { cache: "force-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { CO = j && typeof j === "object" ? j : {}; if (state.data) render(); }).catch(function () {});
+  }
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function num(v, d) { var n = Number(v); if (!isFinite(n)) return "—"; return n.toLocaleString("en-GB", { minimumFractionDigits: d == null ? 0 : d, maximumFractionDigits: d == null ? 0 : d }); }
@@ -52,7 +90,8 @@
         var f = d.fields;
         d.offers = d.offers.map(function (r) { var o = {}; for (var i = 0; i < f.length; i++) o[f[i]] = r[i]; return o; });
       }
-      state.data = d; render();
+      state.data = d;
+      loadSide(); render();
     }).catch(function (e) {
       if (done) return; done = true; clearTimeout(t);
       fail(e.message);
@@ -79,7 +118,10 @@
       if (tx !== ty) return (tx < 0 ? 99 : tx) - (ty < 0 ? 99 : ty);
       return x.localeCompare(y);
     });
-    $("count").textContent = num(codes.length) + " قطعة · " + num(eg.length) + " عرض";
+    /* every row on the board is an Egyptian seller, so the country is named once here
+       instead of repeated eighteen times; the mixed view names it per row. */
+    $("count").innerHTML = num(codes.length) + " قطعة · " + num(eg.length) + " عرض · " +
+      (eg[0] ? countryHtml(eg[0], true) : "");
     if (!codes.length) {
       $("list").innerHTML = '<div class="state"><b>مفيش عروض مصرية دلوقتي</b><span>الملف مفيهوش عروض من بائعين مصريين.</span></div>';
       return;
@@ -92,13 +134,14 @@
       }).join("") : "";
       var cond = o.condition == null ? "حالة —" : "حالة " + num(o.condition) + "%";
       return '<article class="row board" data-code="' + esc(code) + '">' +
+        iconHtml(code) +
         '<div class="l">' +
           '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(code) + "</span>" +
             '<span class="run">' + num(list.length) + " عرض</span></div>" +
           (sk ? '<div class="skl">' + sk + "</div>" : "") +
-          '<div class="meta"><span class="tag">' + esc(cond) + "</span>" +
+          '<div class="meta"><span class="tag">' + num(o.condition) + "%</span>" +
             (o.quantity ? '<span class="tag">×' + num(o.quantity) + "</span>" : "") +
-            '<span class="who">' + esc(o.user_name || "بائع") + "</span></div>" +
+            sellerHtml(o) + countryHtml(o, false) + "</div>" +
         "</div>" +
         '<div class="r"><div class="pr">' + (pr == null ? "—" : num(pr, pr < 100 ? 1 : 0)) + '</div><div class="age">أرخص</div></div>' +
       "</article>";
@@ -184,20 +227,19 @@
       var sk = o.skills && typeof o.skills === "object" ? Object.keys(o.skills).map(function (k) {
         return '<span class="sk">' + esc(SKILL_AR[k] || k) + " +" + esc(o.skills[k]) + "</span>";
       }).join("") : "";
-      var cond = o.condition == null ? '<span class="tag">حالة —</span>' :
-        '<span class="cond"><span class="tag">حالة ' + num(o.condition) + "%</span><i><u style=\"width:" + Math.max(2, Math.min(100, Number(o.condition))) + '%"></u></i></span>';
+      var cond = '<span class="tag">' + (o.condition == null ? "—" : num(o.condition) + "%") + "</span>";
       var rar = RAR.indexOf(o.rarity) >= 0 ? o.rarity : "common";
       return '<article class="row r-' + rar + '">' +
+        iconHtml(o.item_code) +
         '<div class="l">' +
-          '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(o.item_code || "") + '</span>' +
-            '<span class="rar ' + rar + '">' + esc(o.rarity || "—") + "</span>" +
-            (state.scope === "all" ? ' <span class="flag">' + esc(String(o.country_code || "").toUpperCase()) + "</span>" : "") +
+          '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(o.item_code || "") + "</span>" +
+            (state.scope === "all" ? countryHtml(o, true) : '<span class="rar ' + rar + '">' + esc(o.rarity || "—") + "</span>") +
             (run ? '<span class="run">' + esc(run) + "</span>" : "") +
           "</div>" +
           (sk ? '<div class="skl">' + sk + "</div>" : "") +
           '<div class="meta">' + cond +
             (o.quantity ? '<span class="tag">×' + num(o.quantity) + "</span>" : "") +
-            '<span class="who">' + esc(o.user_name || "بائع") + "</span>" +
+            sellerHtml(o) +
           "</div>" +
         "</div>" +
         '<div class="r"><div class="pr">' + (pr == null ? "—" : num(pr, pr < 100 ? 1 : 0)) + "</div>" +
@@ -205,7 +247,8 @@
       "</article>";
     }
 
-    var bar = state.item ? '<div class="itembar"><button type="button" id="backBtn">كل القطع</button><b>' +
+    var bar = state.item ? '<div class="itembar"><button type="button" id="backBtn">كل القطع</button>' +
+      iconHtml(state.item, "ico sm") + '<b>' +
       esc(TYPE_AR[typeOf({ item_code: state.item })] || "") + " " + esc(state.item) + "</b></div>" : "";
     $("list").innerHTML = bar + groups.map(function (g) {
       var o = g.o, n = g.items.length;

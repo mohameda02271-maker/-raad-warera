@@ -89,6 +89,16 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 .itembar{display:flex;align-items:center;gap:8px;margin-top:10px}
 .itembar button{font-family:inherit;font-size:11px;color:var(--gold2);background:transparent;border:1px solid rgba(212,160,23,.45);padding:5px 10px;cursor:pointer}
 .itembar b{font-size:13px;color:var(--ink)}
+.ico{width:34px;height:34px;flex:0 0 auto;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.row.board .ico{width:42px;height:42px}
+.ico.sm{width:26px;height:26px}
+.seller{display:flex;align-items:center;gap:4px;min-width:0}
+.av{width:16px;height:16px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:1px solid var(--line);background:#151515}
+.avf{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:9px;color:var(--dim);border:1px solid var(--line);background:#151515;flex:0 0 auto}
+.meta.wrap{flex-wrap:wrap;white-space:normal;row-gap:4px}
+.cflag{width:15px;height:10px;object-fit:cover;flex:0 0 auto;border:1px solid rgba(255,255,255,.18)}
+.cname{font-size:10px;color:var(--dim2);max-width:78px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;white-space:nowrap}
+.who{max-width:96px;flex:0 1 auto;min-width:0}
 .row.board{cursor:pointer}
 .morebtn{display:block;width:100%;margin:10px 0 4px;font-family:inherit;font-size:12.5px;color:var(--gold2);background:rgba(212,160,23,.08);border:1px solid rgba(212,160,23,.45);padding:11px;cursor:pointer}
 
@@ -136,6 +146,6 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-fa
     SOURCE · gear market (in-game session read) &nbsp;|&nbsp; SNAPSHOT &nbsp;|&nbsp; <span id="foot">—</span>
   </footer>
 </div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
