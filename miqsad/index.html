@@ -86,6 +86,15 @@ h1{margin:13px 0 0;font-size:clamp(27px,7.6vw,40px);line-height:1.26;font-weight
 .chip.no{color:#ff8a72;border-color:rgba(255,138,114,.3)}
 .chip.err{color:#e0b34a;border-color:rgba(224,179,74,.3)}
 .chip.live{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+.chain{margin-top:16px;position:relative;padding-inline-start:19px}
+.chain:before{content:"";position:absolute;inset-block:7px 10px;inset-inline-start:6px;width:1px;background:var(--line)}
+.step{position:relative;padding-bottom:13px}
+.step:last-child{padding-bottom:0}
+.step:before{content:"";position:absolute;inset-inline-start:-19px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 9px 0 color-mix(in srgb,var(--acc) 55%,transparent)}
+.step .k{font-size:9.5px;color:var(--dim2);letter-spacing:.06em}
+.step .v{font-size:12.5px;line-height:1.9;color:#d9d2c4;margin-top:2px}
+.cap{margin-top:14px;padding:9px 11px;border-inline-start:2px solid color-mix(in srgb,var(--gold) 70%,transparent);background:rgba(224,179,74,.05);font-size:11.5px;line-height:1.8;color:#e8dcc0}
+.cap b{color:var(--gold);font-weight:600}
 .duo{display:grid;gap:13px;margin-top:16px}
 .duo .k{font-size:10px;color:var(--dim2);letter-spacing:.06em;margin-bottom:5px}
 .duo .v{font-size:13px;line-height:1.9;color:#d9d2c4}
@@ -219,7 +228,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=5"></script>
+<script src="engine.js?v=6"></script>
 <script>
 (function () {
   "use strict";
@@ -302,9 +311,9 @@ footer b{color:var(--dim);font-weight:500}
         (L.votesFor ? '<span class="chip">' + L.votesFor + ' مؤيد</span>' : "") +
         '<span class="chip">' + esc(L.age) + '</span>' +
         '<span class="chip">' + esc(T.ar) + '</span></div>' +
+        chainHTML(L) +
         '<div class="duo">' +
-        (T.mech ? '<div class="row"><div class="k">بيعمل ايه ميكانيكيًا</div><div class="v">' + esc(T.mech) + '</div></div>' : "") +
-        (T.sig ? '<div class="row"><div class="k">بيقول ايه عن اللي جاي</div><div class="v">' + esc(T.sig) + '</div></div>' : "") +
+        (T.sig ? '<div class="row"><div class="k">القراءة</div><div class="v">' + esc(T.sig) + '</div></div>' : "") +
         '</div></div>';
     } else {
       $("last").innerHTML = '<div class="last"><div class="t" style="color:var(--dim)">مفيش قانون متسجل</div></div>';
@@ -350,8 +359,8 @@ footer b{color:var(--dim);font-weight:500}
           (L.votesFor ? '<span>' + L.votesFor + ' مؤيد</span>' : "") + '</div></div></div>' +
           '<div class="more">' +
           '<div class="mono" style="font-size:10px;color:var(--dim2);margin-bottom:10px">' + esc(L.body) + '</div>' +
-          (T.mech ? '<div class="k" style="font-size:10px;color:var(--dim2);margin-bottom:4px">بيعمل ايه</div><div style="font-size:12.5px;line-height:1.9;color:#d9d2c4">' + esc(T.mech) + '</div>' : "") +
-          (T.sig ? '<div class="k" style="font-size:10px;color:var(--dim2);margin:10px 0 4px">بيقول ايه</div><div style="font-size:12.5px;line-height:1.9;color:var(--dim)">' + esc(T.sig) + '</div>' : "") +
+          chainHTML(L) +
+          (T.sig ? '<div style="font-size:11.5px;line-height:1.9;color:var(--dim);margin-top:12px">' + esc(T.sig) + '</div>' : "") +
           '</div></button>';
       }).join("");
     } else {
@@ -397,6 +406,15 @@ footer b{color:var(--dim);font-weight:500}
     });
   }
 
+  function chainHTML(L) {
+    var C = MIQSAD.CHAIN[L.type] || MIQSAD.CHAIN.other;
+    if (!C.steps.length) return "";
+    var out = '<div class="chain">' + C.steps.map(function (st) {
+      return '<div class="step"><div class="k">' + esc(st[0]) + '</div><div class="v">' + esc(st[1]) + '</div></div>';
+    }).join("") + '</div>';
+    if (C.cap) out += '<div class="cap"><b>سقف اللعبة:</b> ' + esc(C.cap) + '</div>';
+    return out;
+  }
   function tflag(L) {
     var code = MIQSAD.codeFor(L.target);
     return code ? '<img src="' + flag(code) + '" alt="" style="width:18px;height:12px;object-fit:cover;display:inline-block;vertical-align:-1px;margin-inline-end:7px">' : "";
