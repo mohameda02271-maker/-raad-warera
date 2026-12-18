@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080a">
+<meta name="robots" content="noindex,nofollow">
+<title>RAAD · دخول السوق</title>
+<style>
+:root{--bg:#07080a;--panel:#0c0e12;--panel2:#101318;--line:rgba(239,230,210,.10);
+  --ink:#efe6d2;--dim:#8d8577;--dim2:#5f594f;--gold:#d4a017;--gold2:#f0c04a;--down:#b5342a;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,sans-serif;min-height:100vh;
+  background-image:radial-gradient(90% 50% at 50% 0%,rgba(212,160,23,.10),transparent 70%);
+  display:flex;align-items:center;justify-content:center;padding:22px;-webkit-tap-highlight-color:transparent}
+.box{width:100%;max-width:380px}
+.brand{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--gold2);font-weight:700;text-align:center}
+h1{margin:16px 0 0;font-size:20px;text-align:center;line-height:1.5}
+.sub{margin:9px 0 0;font-size:12px;color:var(--dim);text-align:center;line-height:1.9}
+.card{margin-top:20px;border:1px solid var(--line);background:var(--panel);padding:16px 14px}
+label{display:block;font-size:11.5px;color:var(--dim);margin-bottom:8px}
+input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  font-family:var(--mono);font-size:16px;letter-spacing:.12em;padding:13px;outline:none;direction:ltr;text-align:center}
+input:focus{border-color:rgba(240,192,74,.55)}
+button{margin-top:10px;width:100%;background:var(--gold2);color:#0b0b0a;border:1px solid var(--gold2);
+  font-family:inherit;font-size:14px;font-weight:700;padding:13px;cursor:pointer;
+  transition:transform .15s ease,opacity .15s linear}
+button:active{transform:scale(.98)}
+button[disabled]{opacity:.55}
+.msg{margin-top:12px;font-size:12.5px;color:var(--down);min-height:20px;line-height:1.9}
+.msg.ok{color:var(--gold2)}
+.foot{margin-top:18px;font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--dim2);text-align:center;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="brand">RAAD · MARKET</div>
+  <h1>السوق بكود</h1>
+  <p class="sub">اكتب الكود اللي معاك. الكود بيتحفظ على جهازك، فمش هتكتبه كل مرة.</p>
+
+  <div class="card">
+    <label for="code">الكود</label>
+    <input id="code" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-0000">
+    <button id="go" type="button">دخول</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="foot">RAAD · MARKET · KEY</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  /* الكود نفسه مش موجود في الصفحة: مخزّن كـ SHA-256 مع ملح. المقارنة بتحصل هنا في المتصفح. */
+  var SALT = "raad-market-v1:";
+  var HASH = "617bbc20a85b00ec2c98edc125bfea205af0fb197de86d09c60aef905ed10c6b";
+  var KEY = "raad_market_key";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function sha256(text) {
+    var enc = new TextEncoder().encode(text);
+    return crypto.subtle.digest("SHA-256", enc).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+        return ("0" + b.toString(16)).slice(-2);
+      }).join("");
+    });
+  }
+
+  function nextUrl() {
+    var n = new URLSearchParams(location.search).get("next");
+    if (!n || !/^(index\\.html|deals\\.html)$/.test(n)) n = "index.html";
+    return n;
+  }
+
+  function submit() {
+    var v = ($("code").value || "").trim().toUpperCase();
+    if (!v) { $("msg").textContent = "اكتب الكود"; return; }
+    $("go").disabled = true;
+    sha256(SALT + v).then(function (h) {
+      if (h !== HASH) {
+        $("msg").className = "msg";
+        $("msg").textContent = "الكود غلط";
+        $("go").disabled = false;
+        return;
+      }
+      try { localStorage.setItem(KEY, h); } catch (e) {}
+      $("msg").className = "msg ok";
+      $("msg").textContent = "صح — بندخّلك…";
+      setTimeout(function () { location.replace(nextUrl()); }, 350);
+    }).catch(function () {
+      $("msg").textContent = "المتصفح مش قادر يتحقق — جرّب متصفح تاني";
+      $("go").disabled = false;
+    });
+  }
+
+  $("go").addEventListener("click", submit);
+  $("code").addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
+})();
+</script>
+</body>
+</html>
