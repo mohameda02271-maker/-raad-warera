@@ -188,6 +188,15 @@
   var REGN = { Autocracy: "أوتوقراطية", Provisional: "مؤقتة", Federation: "فيدرالية", Democracy: "ديمقراطية" };
   function label(o) {
     var T = o.target || "";
+    if (!T) {
+      if (o.type === "aid") return "تحويل " + o.amount + " لدولة";
+      if (o.type === "war") return "إعلان حرب";
+      if (o.type === "peace") return "سلام";
+      if (o.type === "pact") return "اتفاقية دفاع";
+      if (o.type === "pact_break") return "كسر اتفاقية دفاع";
+      if (o.type === "army") return "دعم وحدة كجيش دولة";
+      if (o.type === "enemy") return "تحديد عدو";
+    }
     switch (o.type) {
       case "war": return "إعلان حرب على " + arName(T);
       case "peace": return "سلام مع " + arName(T);
