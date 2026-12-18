@@ -18,13 +18,14 @@
 
   /* the game serves one artwork per gear type (rarity only tints it in game),
      so chest3 -> chest.png. Never drawn here: if the file is missing the <img> is dropped. */
-  function iconOf(code) {
-    var u = String(code || "").toLowerCase().replace(/[0-9]+$/, "");
-    return u ? MEDIA + "/images/items/" + u + ".png" : "";
-  }
+  function usageOf(code) { return String(code || "").toLowerCase().replace(/[0-9]+$/, ""); }
   function iconHtml(code, cls) {
-    var u = iconOf(code);
-    return u ? '<img class="' + (cls || "ico") + '" src="' + u + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "";
+    var u = usageOf(code);
+    if (!u) return "";
+    // the game's own artwork, resized once into img/items so the phone does not pull
+    // 40-60 KB per gear type. If a type has no local copy yet, the real game file is next.
+    return '<img class="' + (cls || "ico") + '" src="img/items/' + esc(u) + '.webp" alt="" loading="lazy" decoding="async" ' +
+      "onerror=\"this.onerror=null;this.src='" + MEDIA + "/images/items/" + esc(u) + ".png'\">";
   }
   function sellerHtml(o) {
     var name = o.user_name || "بائع", uid = o.user_id || "", f = AV[uid];
