@@ -71,6 +71,12 @@
     else if (/^Start presidential election$/.test(b)) { o.type = "election"; }
     else if ((m = b.match(/^Define (.+) as enemy$/))) { o.type = "enemy"; o.target = m[1]; }
     else if (/^Remove enemy$/.test(b)) { o.type = "enemy_off"; }
+    else if ((m = b.match(/^Join\s*(.*)$/))) { o.type = "alliance"; o.target = m[1] || ""; }
+    else if (/^Leave$/.test(b)) { o.type = "alliance"; }
+    else if ((m = b.match(/^Liberate (.+)$/))) { o.type = "liberate"; o.region = m[1]; }
+    else if (/^Impeach president$/.test(b)) { o.type = "impeach"; }
+    else if ((m = b.match(/^Revoke the sponsorship of (.+)$/))) { o.type = "revoke"; o.target = m[1]; }
+    else if (/^Set (welcome article|Discord link)$/.test(b)) { o.type = "cosmetic"; o.target = b; }
     else if ((m = b.match(/^(?:Create|Leave|Accept .* into) (?:an? )?alliance(?: with (.+))?$/))) { o.type = "alliance"; o.target = m[1] || ""; }
     return o;
   }
@@ -192,7 +198,10 @@
       case "buy_out": return arName(T) + " بتشتري " + arName(o.region) + " بـ " + o.amount;
       case "army": return "دعم " + T + " كجيش دولة";
       case "tax": return "ضريبة " + (TAXN[T] || T) + " ← " + o.amount;
-      case "cosmetic": return "لون الدولة ← " + T;
+      case "cosmetic": return T.indexOf("Discord") >= 0 ? "لينك ديسكورد" : (T.indexOf("welcome") >= 0 ? "مقال ترحيب" : "لون الدولة ← " + T);
+      case "liberate": return "تحرير " + arName(o.region);
+      case "impeach": return "عزل الرئيس";
+      case "revoke": return "سحب وضع جيش الدولة من " + T;
       case "regime": return "نوع الحكم ← " + (REGN[T] || T);
       case "election": return "بدء انتخابات رئاسة";
       case "enemy": return "تحديد " + arName(T) + " كعدو";
@@ -231,6 +240,12 @@
       cap: "الانتخابات بتغيّر مين بيقرر، مش بتغيّر الموارد." },
     alliance: { steps: [["الميكانيكا", "تحالف بيتكوّن أو بيتفك (٢٠ + ١ صيانة)"], ["الأثر", "كتلة دول بتتحرك مع بعض"], ["بعدها", "حرب على عضو = حرب على الكتلة"]],
       cap: "التحالف مش بيدّي جيش مشترك أوتوماتيك." },
+    liberate: { steps: [["الميكانيكا", "تحرير إقليم محتل — بيرجّعه لصاحبه الأصلي"], ["الأثر", "الأرض بتخرج من يد المحتل من غير حرب جديدة"], ["بعدها", "المحتل بيحاول ياخدها تاني"]],
+      cap: "التحرير بيفك احتلال، مش بيدّي الأرض ليك." },
+    impeach: { steps: [["الميكانيكا", "عزل الرئيس — تصويت كونجرس"], ["الأثر", "السلطة بتتنقل لنائب الرئيس"], ["بعدها", "إعادة ترتيب كاملة للوزرا"]],
+      cap: "العزل محتاج أغلبية، ومش بيلغي القوانين اللي عدّت." },
+    revoke: { steps: [["الميكانيكا", "سحب وضع جيش الدولة من وحدة"], ["الأثر", "الوحدة بتفقد وضعها الرسمي"], ["بعدها", "إعادة ترتيب القوة العسكرية الداخلية"]],
+      cap: "سحب الوضع مش بيدمّر الوحدة." },
     cosmetic: { steps: [["الميكانيكا", "لون الدولة على الخريطة"], ["الأثر", "مفيش"], ["بعدها", "مفيش"]],
       cap: "قانون شكلي بالكامل." },
     other: { steps: [], cap: "" }
