@@ -126,8 +126,8 @@
   };
 
   var AXIS = {
-    war: { ar: "تصعيد", color: "#ff5a3c", stop: 4 },
-    realign: { ar: "فك ارتباط", color: "#ff9d5c", stop: 3 },
+    war: { ar: "تصعيد", color: "#ff5a3c", stop: 5 },
+    realign: { ar: "فك ارتباط", color: "#ff9d5c", stop: 4 },
     expand: { ar: "توسع", color: "#f0c04a", stop: 3 },
     support: { ar: "دعم", color: "#58d3a0", stop: 2 },
     pact: { ar: "تحالفات", color: "#6cc9ff", stop: 1 },
@@ -157,9 +157,33 @@
     "Sweden":"السويد","Norway":"النرويج","Denmark":"الدنمارك","Finland":"فنلندا","Ukraine":"أوكرانيا",
     "Georgia":"جورجيا","Armenia":"أرمينيا","Azerbaijan":"أذربيجان","Kazakhstan":"كازاخستان","Uzbekistan":"أوزبكستان",
     "Afghanistan":"أفغانستان","Oman":"عمان","Lebanon":"لبنان","Cyprus":"قبرص","Malta":"مالطا","Croatia":"كرواتيا",
-    "Hungary":"المجر","Bulgaria":"بلغاريا","Albania":"ألبانيا","Ireland":"أيرلندا","Iceland":"آيسلندا","Sicily":"صقلية"
+    "Hungary":"المجر","Bulgaria":"بلغاريا","Albania":"ألبانيا","Ireland":"أيرلندا","Iceland":"آيسلندا","Sicily":"صقلية","Benghazi":"بنغازي","Southern District":"الحي الجنوبي","Port Sudan":"بورتسودان","Al Karak":"الكرك","Kufra":"الكفرة","Tripoli":"طرابلس","Cairo":"القاهرة"
   };
   function arName(n) { return AR[n] || n || ""; }
+
+
+  var TAXN = { Employee: "الدخل", Manager: "المدير", Market: "السوق" };
+  var REGN = { Autocracy: "أوتوقراطية", Provisional: "مؤقتة", Federation: "فيدرالية", Democracy: "ديمقراطية" };
+  function label(o) {
+    var T = o.target || "";
+    switch (o.type) {
+      case "war": return "إعلان حرب على " + arName(T);
+      case "peace": return "سلام مع " + arName(T);
+      case "pact": return "اتفاقية دفاع مع " + arName(T);
+      case "pact_break": return "كسر اتفاقية الدفاع مع " + arName(T);
+      case "aid": return "تحويل " + o.amount + " ل" + arName(T);
+      case "buy": return "شراء " + arName(o.region) + " من " + arName(T) + " بـ " + o.amount;
+      case "buy_out": return arName(T) + " بتشتري " + arName(o.region) + " بـ " + o.amount;
+      case "army": return "دعم " + T + " كجيش دولة";
+      case "tax": return "ضريبة " + (TAXN[T] || T) + " ← " + o.amount;
+      case "cosmetic": return "لون الدولة ← " + T;
+      case "regime": return "نوع الحكم ← " + (REGN[T] || T);
+      case "election": return "بدء انتخابات رئاسة";
+      case "enemy": return "تحديد " + arName(T) + " كعدو";
+      case "enemy_off": return "رفع صفة العدو";
+      default: return o.body;
+    }
+  }
 
   function fmtAge(d) {
     if (d < 1 / 24) return Math.round(d * 1440) + " دقيقة";
@@ -212,7 +236,8 @@
     var second = axes[1] || "";
     var contested = second && Math.abs(score[second]) / Math.abs(score[lead] || 1) > 0.65;
 
-    var warTargets = topBy(recent.filter(function (x) { return x.type === "war" || x.type === "pact_break" || x.type === "enemy"; }), "target");
+    var warTargets = topBy(recent.filter(function (x) { return x.type === "war" || x.type === "enemy"; }), "target");
+    var allTargets = topBy(recent.filter(function (x) { return x.type !== "cosmetic" && x.type !== "tax" && x.type !== "election" && x.target; }), "target");
     var aidTargets = topBy(recent.filter(function (x) { return x.type === "aid"; }), "target");
     var buyTargets = topBy(recent.filter(function (x) { return x.type === "buy" || x.type === "buy_out"; }), "target");
 
@@ -342,13 +367,13 @@
         failed: failed,
         open: open.length,
         passRate: passed + failed ? Math.round(passed / (passed + failed) * 100) : null,
-        topTarget: (warTargets.n >= aidTargets.n && warTargets.n >= buyTargets.n ? warTargets : (aidTargets.n >= buyTargets.n ? aidTargets : buyTargets))
+        topTarget: allTargets
       },
       predictions: preds
     };
   }
 
-  var api = { parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
+  var api = { label: label, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MIQSAD = api;
 })(typeof window !== "undefined" ? window : this);
