@@ -42,6 +42,13 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;font-family:inherit;font-size:11.5px;color:var(--dim);background:var(--panel);border:1px solid var(--line);padding:6px 11px;cursor:pointer;white-space:nowrap}
 .chip.on{color:#0b0b0b;background:var(--gold2);border-color:var(--gold2);font-weight:600}
+.chip.r.on{color:#0b0b0b;font-weight:700}
+.chip.r.common.on{background:var(--common);border-color:var(--common)}
+.chip.r.uncommon.on{background:var(--uncommon);border-color:var(--uncommon)}
+.chip.r.rare.on{background:var(--rare);border-color:var(--rare)}
+.chip.r.epic.on{background:var(--epic);border-color:var(--epic)}
+.chip.r.legendary.on{background:var(--legendary);border-color:var(--legendary)}
+.chip.r.mythic.on{background:var(--mythic);border-color:var(--mythic)}
 .row2{display:flex;gap:8px;margin-top:9px;align-items:center;flex-wrap:wrap}
 .seg{display:flex;border:1px solid var(--line)}
 .seg button{font-family:inherit;font-size:11.5px;color:var(--dim);background:var(--panel);border:0;padding:7px 12px;cursor:pointer}
@@ -67,6 +74,11 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 .code{font-family:var(--mono);font-size:9.5px;color:var(--dim2);letter-spacing:.06em}
 .rar{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;padding:1px 5px;border:1px solid currentColor}
 .rar.common{color:var(--common)} .rar.uncommon{color:var(--uncommon)} .rar.rare{color:var(--rare)} .rar.epic{color:var(--epic)} .rar.legendary{color:var(--legendary)} .rar.mythic{color:var(--mythic)}
+.dtag{font-family:var(--mono);font-size:9.5px;color:#0b0b0b;background:var(--gold2);padding:1px 5px}
+.of{font-size:9.5px;color:var(--dim2);margin-inline-start:2px}
+.bar{display:inline-block;width:54px;height:5px;background:rgba(255,255,255,.1);vertical-align:middle}
+.bar u{display:block;height:100%;background:var(--gold2);text-decoration:none}
+.more{width:100%;margin-top:8px;background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:12px;font-size:12.5px;cursor:pointer}
 .rar.ar{font-family:inherit;letter-spacing:0;text-transform:none;font-size:10px;font-weight:600;padding:1px 6px;background:rgba(255,255,255,.03)}
 .skl{display:flex;gap:5px;margin-top:5px;flex-wrap:nowrap;overflow:hidden}
 .meta{display:flex;gap:9px;margin-top:5px;align-items:center;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
@@ -129,6 +141,7 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-fa
   <div class="ctl">
     <div class="search"><input id="q" placeholder="اسم القطعة أو الكود… chest1, sniper" autocomplete="off" spellcheck="false"></div>
     <div class="chips" id="types"></div>
+    <div class="chips" id="rar"></div>
     <div class="row2">
       <div class="seg" id="scope">
         <button data-scope="eg" class="on">مصر</button>

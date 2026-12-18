@@ -13,9 +13,12 @@
   var RAR = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
   var RARITY_AR = { common: "عادي", uncommon: "غير شائع", rare: "نادر", epic: "ملحمي", legendary: "أسطوري", mythic: "خرافي" };
   var STALE_MIN = 360;
-  var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "", shown: 150, open: {}, item: null };
+  var state = { data: null, scope: "eg", sort: "cheap", type: "all", rarity: "all", q: "", shown: 150, open: {}, item: null };
+  if (/deals\.html/.test(location.pathname)) state.shown = 40;
   var BATCH = 150;
   var MEDIA = "https://media.warera.io";
+  var ITEMS = {}; // item code -> [main stat, min, max, rarity] from the game's own catalog
+  var MODE = /deals\.html/.test(location.pathname) ? "deals" : "board";
   var AV = {};   // user_id -> avatar file name, filled from sellers.json
   var CO = {};   // country_id -> [code, arabic name], filled from countries.json
 
@@ -53,6 +56,8 @@
       .then(function (j) { AV = j && typeof j === "object" ? j : {}; if (state.data) render(); }).catch(function () {});
     fetch("countries.json", { cache: "force-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (j) { CO = j && typeof j === "object" ? j : {}; if (state.data) render(); }).catch(function () {});
+    fetch("items.json", { cache: "force-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { ITEMS = j && typeof j === "object" ? j : {}; if (state.data) render(); }).catch(function () {});
   }
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
@@ -122,6 +127,78 @@
 
   var TYPE_ORDER = ["chest", "helmet", "pants", "boots", "gloves", "knife", "gun", "rifle", "sniper"];
 
+  /* --- what counts as a good deal ---------------------------------------
+     Prices inside one item code sit in a narrow band (chest3 asks 13.5-13.7
+     whatever its armor), while the stat it carries runs the whole tier range
+     (armor 11-15). So the bargain is the same item, same price, more points.
+     Score = how high its stat sits among that item's Egyptian offers, plus how
+     low its price sits among them. Nothing is compared across different items. */
+  function statOf(o) {
+    var it = ITEMS[o.item_code];
+    var s = o.skills && typeof o.skills === "object" ? o.skills : {};
+    if (it && typeof s[it[0]] === "number") return { k: it[0], v: s[it[0]], lo: it[1], hi: it[2] };
+    var ks = Object.keys(s);
+    for (var i = 0; i < ks.length; i++) if (typeof s[ks[i]] === "number") return { k: ks[i], v: s[ks[i]], lo: null, hi: null };
+    return null;
+  }
+  function dealRows(offers) {
+    var by = {};
+    offers.forEach(function (o) { (by[o.item_code] = by[o.item_code] || []).push(o); });
+    var out = [];
+    Object.keys(by).forEach(function (code) {
+      var list = by[code];
+      var stats = list.map(function (o) { var s = statOf(o); return s ? s.v : null; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; });
+      var prices = list.map(priceOf).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; });
+      function rankUp(arr, v) { if (!arr.length) return 0; var i = 0; while (i < arr.length && arr[i] < v) i++; return arr.length > 1 ? i / (arr.length - 1) : 1; }
+      function rankDown(arr, v) { if (!arr.length) return 0; var i = 0; while (i < arr.length && arr[i] > v) i++; return arr.length > 1 ? i / (arr.length - 1) : 1; }
+      list.forEach(function (o) {
+        var st = statOf(o), pr = priceOf(o);
+        if (!st || pr == null) return;
+        var sRank = rankUp(stats, st.v), pRank = rankDown(prices, pr);
+        out.push({ o: o, st: st, pr: pr, sRank: sRank, pRank: pRank, score: sRank + pRank });
+      });
+    });
+    out.sort(function (a, b) { return b.score - a.score || a.pr - b.pr; });
+    // one row per seller + item + price, so the same listing does not repeat
+    var seen = {}, ded = [];
+    out.forEach(function (d) {
+      var k = [d.o.user_id || d.o.user_name, d.o.item_code, d.pr, d.st.v].join("|");
+      if (seen[k]) return; seen[k] = 1; ded.push(d);
+    });
+    return ded;
+  }
+  function pct(x) { return Math.round(x * 100); }
+  function statLabel(r) { return r >= 0.99 ? "أعلى إحصائية" : r >= 0.5 ? "إحصائية أعلى من " + pct(r) + "%" : "إحصائية وسط العروض"; }
+  function priceLabel(r) { return r >= 0.99 ? "أرخص سعر" : r >= 0.5 ? "أرخص من " + pct(r) + "%" : "سعره وسط العروض"; }
+  function dealHtml(d) {
+    var o = d.o, t = typeOf(o), st = d.st;
+    var posOfTier = st.lo != null && st.hi != null && st.hi > st.lo ? Math.round((st.v - st.lo) / (st.hi - st.lo) * 100) : null;
+    var bar = posOfTier == null ? "" :
+      '<span class="bar"><u style="width:' + Math.max(4, Math.min(100, posOfTier)) + '%"></u></span>';
+    var ofMax = st.hi != null ? '<span class="of">من ' + num(st.hi) + "</span>" : "";
+    var rar = rarityKey(o);
+    return '<article class="row dl r-' + (RAR.indexOf(rar) >= 0 ? rar : "common") + '">' +
+      iconHtml(o.item_code) +
+      '<div class="l">' +
+        '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(o.item_code) + "</span>" + rarityHtml(o) + "</div>" +
+        '<div class="skl"><span class="sk">' + esc(SKILL_AR[st.k] || st.k) + " +" + esc(st.v) + "</span>" + ofMax + bar +
+          '<span class="dtag">' + statLabel(d.sRank) + " · " + priceLabel(d.pRank) + "</span></div>" +
+        '<div class="meta"><span class="tag">' + (o.condition == null ? "—" : num(o.condition) + "%") + "</span>" +
+          sellerHtml(o) + countryHtml(o, state.scope === "all") +
+        "</div>" +
+      "</div>" +
+      '<div class="r"><div class="pr">' + num(d.pr, d.pr < 100 ? 1 : 0) + '</div><div class="age">' + ago(o.created_at) + "</div></div>" +
+    "</article>";
+  }
+  function renderDeals(eg) {
+    var rows = dealRows(eg), slice = rows.slice(0, state.shown);
+    $("count").innerHTML = "مرتّبة بالقيمة · " + num(eg.length) + " عرض · " + (eg[0] ? countryHtml(eg[0], true) : "");
+    $("list").innerHTML = '<div class="slab">أحسن صفقات · أعلى إحصائية بأقل سعر جوه نفس القطعة</div>' +
+      slice.map(dealHtml).join("") +
+      (rows.length > state.shown ? '<button type="button" class="more" id="moreBtn">عرض المزيد · ' + num(rows.length - state.shown) + " كمان</button>" : "");
+    var mb = $("moreBtn");
+    if (mb) mb.addEventListener("click", function () { state.shown += 40; render(); });
+  }
   function renderBoard(eg) {
     var byCode = {};
     eg.forEach(function (o) {
@@ -197,12 +274,23 @@
       b.addEventListener("click", function () { state.type = b.getAttribute("data-type"); render(); });
     });
 
+    // rarity chips: only the tiers the file actually carries, so a tap never lands on an empty list
+    var rars = RAR.filter(function (r) { return all.some(function (o) { return rarityKey(o) === r; }); });
+    $("rar").innerHTML = ['<button class="chip' + (state.rarity === "all" ? " on" : "") + '" data-rarity="all">كل الرتب</button>']
+      .concat(rars.map(function (r) {
+        return '<button class="chip r ' + r + (state.rarity === r ? " on" : "") + '" data-rarity="' + r + '">' + esc(RARITY_AR[r] || r) + "</button>";
+      })).join("");
+    Array.prototype.forEach.call($("rar").querySelectorAll(".chip"), function (b) {
+      b.addEventListener("click", function () { state.rarity = b.getAttribute("data-rarity"); render(); });
+    });
+
     // filter
     var base = state.scope === "eg" ? eg : all;
     var q = state.q.trim().toLowerCase();
     var rows = base.filter(function (o) {
       if (state.item && o.item_code !== state.item) return false;
       if (state.type !== "all" && typeOf(o) !== state.type) return false;
+      if (state.rarity !== "all" && rarityKey(o) !== state.rarity) return false;
       if (!q) return true;
       return (String(o.item_code || "").toLowerCase().indexOf(q) >= 0) ||
         (String(o.item_type || "").toLowerCase().indexOf(q) >= 0) ||
@@ -214,8 +302,11 @@
       var pa = priceOf(a), pb = priceOf(b);
       if (pa == null) return 1; if (pb == null) return -1; return pa - pb;
     });
-    var boardMode = state.scope === "eg" && !state.q.trim() && state.type === "all" && !state.item;
-    if (boardMode) { renderBoard(eg); return; }
+    var landing = state.scope === "eg" && !state.q.trim() && state.type === "all" && state.rarity === "all" && !state.item;
+    if (landing) {
+      if (MODE === "deals") renderDeals(eg); else renderBoard(eg);
+      return;
+    }
     var grouping = !state.q.trim() && state.type === "all";
     var shown = state.scope === "eg" ? rows.length : Math.min(rows.length, state.shown);
     var slice = rows.slice(0, shown);
