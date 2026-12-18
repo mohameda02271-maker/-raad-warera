@@ -102,7 +102,7 @@ footer{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;font-fa
     <div class="brand">RAAD</div>
     <div class="stamp">كل التولز<br>ALL TOOLS</div>
   </div>
-  <div class="sub">ست أدوات في مكان واحد. دوس على اللي عايز تعمله وهنوديك على التول الصح.</div>
+  <div class="sub">سبع أدوات في مكان واحد. دوس على اللي عايز تعمله وهنوديك على التول الصح.</div>
 
   <div class="ask">
     <h1>عايز تعمل ايه؟</h1>
@@ -128,6 +128,8 @@ footer{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;font-fa
       what: "ملف كل دولة: الجيش، الاقتصاد، التحالفات، والخريطة." },
     { id: "misbar", name: "مسبار", en: "MISBAR", url: "../misbar/",
       what: "استكشاف بيانات اللعبة الخام — سيرفر التجربة (Dev)." },
+    { id: "miqsad", name: "مقصد", en: "MIQSAD", url: "../miqsad/",
+      what: "كل قانون بتطلعه الحكومة: بيعمل ايه في اللعبة، وبيقول ايه عن اللي جاي." },
     { id: "funday", name: "فان داي", en: "FUN DAY", url: "../funday/",
       what: "عالم المشاهدة واللعب مع صحابك في نفس الوقت." },
     { id: "game", name: "رعد — حرب العالم", en: "RAAD WAR", url: "https://raad-warera-production.up.railway.app/",
@@ -141,7 +143,8 @@ footer{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;font-fa
     { ic: 'map', tx: "أشوف الدول والخرايط والتحالفات", to: "eye" },
     { ic: 'pad', tx: "أدخل ألعب مع صحابي", to: "game" },
     { ic: 'film', tx: "أقعد مع صحابي نتفرج أو نلعب", to: "funday" },
-    { ic: 'lens', tx: "أبص على بيانات اللعبة الخام", to: "misbar" }
+    { ic: 'lens', tx: "أبص على بيانات اللعبة الخام", to: "misbar" },
+    { ic: 'eye', tx: "أعرف الحكومة ناوية على ايه", to: "miqsad" }
   ];
 
   var ICON = {
@@ -150,6 +153,7 @@ footer{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;font-fa
     map: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
     pad: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="8" width="20" height="10" rx="4"/><path d="M7 11v4M5 13h4M16 12h.01M18.5 14.5h.01"/></svg>',
     film: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>',
     lens: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>'
   };
 

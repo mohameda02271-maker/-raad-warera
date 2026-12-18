@@ -1,0 +1,151 @@
+{
+  "fetchedAt": "2026-12-18T16:49:00Z",
+  "source": "read from the logged-in game session, read-only",
+  "countries": {
+    "6813b6d546e731854c7ac845": {
+      "name": "Egypt",
+      "code": "eg",
+      "laws": [
+        {"id": "6b2554e5295769e7ad4a1914", "l": ["46", "Buy", "Benghazi from", "Libya", "for", "1", "1h2m", "Accepted", "13", "+11", "1"]},
+        {"id": "6b24f3688af98fb164b3f1db", "l": ["54", "Transfer", "4.5k to", "Pakistan", "7h58m", "Rejected", "3", "1", "13", "+11", "2.25k"]},
+        {"id": "6b2362f9295769e7ad5ea472", "l": ["51", "Accept a defensive pact with", "Qatar", "1d", "Rejected", "6", "+4", "12", "+10", "1.47k"]},
+        {"id": "6b235f780ca4131507934583", "l": ["46", "Transfer", "2.7k to", "Nepal", "1d", "Error", "13", "+11", "4", "+2", "1", "1.35k"]},
+        {"id": "6b2275b987644e087f145523", "l": ["54", "Transfer", "3k to", "Nepal", "2d", "Accepted", "13", "+11", "1.5k"]},
+        {"id": "6b21c1139e9b9116d85f38c7", "l": ["46", "Break the defensive pact with", "Qatar", "2d", "Accepted", "13", "+11"]},
+        {"id": "6b21c0e7290ecab4e0160ef0", "l": ["46", "Break the defensive pact with", "Bangladesh", "2d", "Accepted", "13", "+11"]},
+        {"id": "6b21c0c7a7219227332ad2b9", "l": ["46", "Break the defensive pact with", "Laos", "2d", "Accepted", "13", "+11"]},
+        {"id": "6b2192c488957a30a8c30dba", "l": ["46", "Transfer", "2.5k to", "Libya", "2d", "Accepted", "13", "+11", "1.25k"]},
+        {"id": "6b218955b2a979bb3862e9eb", "l": ["46", "Buy", "Benghazi from", "Libya", "for", "1", "2d", "Accepted", "13", "+11", "1"]},
+        {"id": "6b21893fa7219227330eb608", "l": ["46", "Declare war to", "Italy", "2d", "Error", "13", "+11"]},
+        {"id": "6b2161d76e3b1a4c58e179fa", "l": ["56", "Accept a defensive pact with", "Cambodia", "3d", "Accepted", "13", "+11", "2", "2", "1.47k"]},
+        {"id": "6b21530ebf19cc4f2ec8c50e", "l": ["46", "Transfer", "2.5k to", "Libya", "3d", "Accepted", "13", "+11", "1.25k"]},
+        {"id": "6b1ee94535b4bd7c286c23f7", "l": ["46", "Buy", "Southern District from", "Palestine", "for", "1", "4d", "Accepted", "13", "+11", "1"]},
+        {"id": "6b1ed329835dbbc2c5ec57e5", "l": ["46", "Declare war to", "Jordan", "4d", "Error", "13", "+11", "1"]},
+        {"id": "6b1ec1c906a88e5bb9215935", "l": ["46", "Declare war to", "Jordan", "5d", "Accepted", "13", "+11"]},
+        {"id": "6b1eb23cb2a979bb38419529", "l": ["46", "Break the defensive pact with", "Jordan", "5d", "Accepted", "13", "+11"]},
+        {"id": "6b1d5a0d42a75cc628d10241", "l": ["45", "Transfer", "3k to", "Syria", "6d", "Accepted", "13", "+11", "1.5k"]},
+        {"id": "6b1bf2f89323ef354a364b57", "l": ["46", "Declare war to", "Kuwait", "7d", "Accepted", "13", "+11"]},
+        {"id": "6b1aeb453e1b97ff47d32f2a", "l": ["46", "Transfer", "2k to", "Libya", "7d", "Accepted", "13", "+11", "1k"]},
+        {"id": "6b1a65e456b4a74914817df7", "l": ["53", "Accept a defensive pact with", "Brunei", "8d", "Rejected", "6", "+4", "5", "+3", "1.47k"]},
+        {"id": "6b19cc39da15bce92049de78", "l": ["48", "Buy", "Port Sudan", "from", "Sudan", "for", "1", "8d", "Accepted", "13", "+11", "2", "1"]},
+        {"id": "6b196db44943fcbc45b6af49", "l": ["52", "Buy", "Al Karak", "from", "Jordan", "for", "1", "9d", "Error", "13", "+11", "1"]},
+        {"id": "6b18139e98111e47b3b411bf", "l": ["50", "Sponsor", "EGY Sharks as a State Army", "10d", "Accepted", "13", "+11", "1", "2.95k"]},
+        {"id": "6b17b19012ed78a98c66dac3", "l": ["47", "Palestine", "buys", "Southern District for", "1200", "10d", "Accepted", "13", "+11", "1", "7.37k"]},
+        {"id": "6b17949a485288fdff9f9b43", "l": ["44", "Transfer", "1.973 to", "Israel", "10d", "Rejected", "6", "+4", "5", "+3", "9", "+7", "2"]},
+        {"id": "6b173404d03f271c6fd12c0c", "l": ["52", "Transfer", "67 to", "Saudi Arabia", "10d", "Rejected", "2", "13", "+11", "67"]},
+        {"id": "6b1708d39041bf11ef06a72b", "l": ["45", "Declare war to", "Sudan", "10d", "Rejected", "1", "13", "+11"]},
+        {"id": "6b1700a0030f86a051d45a3b", "l": ["56", "Accept a defensive pact with", "East Timor", "10d", "Rejected", "1", "11", "+9", "6", "+4", "1.47k"]},
+        {"id": "6b16e9f111a44dd5b060baf8", "l": ["50", "Sponsor", "Kemet-Core as a State Army", "10d", "Accepted", "13", "+11", "2.95k"]}
+      ],
+      "gov": {
+        "seats": 22,
+        "majority": 12,
+        "parties": [["Decision Makers Party (DMP)", 10], ["JUSTICE_PARTY", 9], ["Al-Umma party (AUP)", 1], ["AL_QIYADA", 1], ["Elite (TUFAN)", 1]],
+        "presidentialElectionIn": "13d",
+        "congressElectionIn": "17d"
+      },
+      "announcements": [
+        {"by": "GuiltyCarrot", "at": "1d", "up": 212, "text": "كله ياخد البيل ويضرب في نيبال ندافع عن عاصمتها ، ولو عامل ميوت لمنشن ال Citizen او لتشانل Announcements فالديسكورد ياريت تشيله عشان بنبعت عليه التعليمات علطول ،يلا يا ابطال مصر"},
+        {"by": "GuiltyCarrot", "at": "1d", "up": 250, "text": "نساعد حلفاءنا في ترينداد يا رجالة عارف البونص قليل بس ده بيفيدنا جدا مستقبلا في العلاقات عايزين نوريهم مصر بتثمن علاقاتها وصداقتها وبردو عينكم ع حرب السعودية نشد فيها لو العدو قرب ونوفر دمج لراوند ٢"},
+        {"by": "Ahmed-Elgohary", "at": "2d", "up": 251, "text": "حرب نيبال مهمة جدا يارجالة، مينفعش نخسر الراوند دى ويعلموا علينا ... خد حبايتك وانزل كسرها على دماغهم"},
+        {"by": "GuiltyCarrot", "at": "2d", "up": 339, "text": "فوقوا يا مصريين! إيطاليا محروقة مننا وناوية تمسح القاهرة، ولو قربت هتحصل ثورات في تبوك وجنوب إسرائيل وإسرائيل هتهجم معاهم لأننا حارقينهم. كله يقلب حربي ويضرب في ليبيا حالا نكسبها ونبعد إيطاليا، وتبرعوا لمصر ووقفوا طلبات العقود عشان الخزنة تقوم، وحاربوا بجد مش سمسرة! القرار قراركم ومصر خط أحمر"}
+      ]
+    },
+    "6813b6d446e731854c7ac7a2": {
+      "name": "Italy",
+      "code": "it",
+      "laws": [
+        {"id": "6b24d4162f9a79af770dfbe9", "l": ["51", "Propose a defensive pact with", "United Arab Emirates", "10h12m", "Accepted", "9", "+7", "904"]},
+        {"id": "6b24ce3da0c73030c48228b5", "l": ["50", "Malta", "buys", "Sicily for", "1.04", "10h37m", "Rejected", "9", "+7", "4.52k"]},
+        {"id": "6b22efd8b94af3fe8aef71f6", "l": ["51", "Transfer", "2.6k to", "France", "1d", "Accepted", "9", "+7", "2.6k"]},
+        {"id": "6b218a22bb323ed7439519d7", "l": ["53", "Declare war to", "Egypt", "2d", "Accepted", "9", "+7"]},
+        {"id": "6b21887f0c9e5f69b09804f2", "l": ["52", "Sponsor", "Astartes as a State Army", "2d", "Accepted", "9", "+7", "1.81k"]},
+        {"id": "6b216a7fce14c2b709ab0a23", "l": ["53", "Accept a defensive pact with", "United Arab Emirates", "3d", "Accepted", "9", "+7", "904"]},
+        {"id": "6b1fe85f3af36d96a20155f1", "l": ["51", "Propose a defensive pact with", "Mongolia", "4d", "Accepted", "9", "+7", "904"]},
+        {"id": "6b1ed9fb1752c7be5be98665", "l": ["51", "Transfer", "3k to", "United Arab Emirates", "4d", "Accepted", "9", "+7", "1.5k"]},
+        {"id": "6b1d9cb1a754cd4ee6b25c44", "l": ["45", "Transfer", "6k to", "Bahrain", "5d", "Accepted", "9", "+7", "3k"]},
+        {"id": "6b1c19ee03694009ab9f7716", "l": ["47", "Transfer", "8k to", "Iraq", "7d", "Accepted", "9", "+7", "4k"]}
+      ]
+    },
+    "6813b6d446e731854c7ac7e5": {
+      "name": "United States",
+      "code": "us",
+      "laws": [
+        {"id": "6b1a2dfea311d8b7ca81580e", "l": ["33", "Accept a defensive pact with", "Taiwan", "8d", "Accepted", "5", "+3", "249"]},
+        {"id": "6b19e1b409a17d69c6f36e90", "l": ["51", "Sponsor", "Mojave Rangers as a State Army", "8d", "Accepted", "5", "+3", "499"]},
+        {"id": "6b18713e299c2cd0a7361724", "l": ["54", "Transfer", "1k to", "Mexico", "9d", "Accepted", "5", "+3", "500"]},
+        {"id": "6b18095907f75425c27f0568", "l": ["51", "Transfer", "1k to", "Mexico", "10d", "Accepted", "5", "+3", "500"]},
+        {"id": "6b16ec3d8ee9474f94439d30", "l": ["54", "Propose peace to", "Iran", "10d", "Accepted", "5", "+3"]},
+        {"id": "6b16ec15b1e2558d2aaaa7fd", "l": ["54", "Propose peace to", "Bolivia", "10d", "Accepted", "5", "+3"]},
+        {"id": "6b16df00f88fe04f6ddf01e1", "l": ["52", "Accept a defensive pact with", "Angola", "11d", "Accepted", "5", "+3", "249"]},
+        {"id": "6b15b4796c82e9dc871b7f6a", "l": ["54", "Transfer", "1k to", "Cuba", "11d", "Accepted", "4", "+2", "1k"]},
+        {"id": "6b14f8d66b7e369fa496c493", "l": ["54", "Break the defensive pact with", "Argentina", "12d", "Accepted", "4", "+2"]},
+        {"id": "6b143314c041855422b690ed", "l": ["54", "Transfer", "1k to", "Cuba", "13d", "Accepted", "4", "+2", "1k"]}
+      ]
+    },
+    "6813b6d446e731854c7ac79c": {
+      "name": "Germany",
+      "code": "de",
+      "laws": [
+        {"id": "6b255ba88ef1f34afbe9eec7", "l": ["52", "Transfer", "25k to", "Serbia", "35m", "23h24m25s", "13", "+11", "1", "12.5k"]},
+        {"id": "6b252a5c8ed472add7f24399", "l": ["53", "Propose a defensive pact with", "Somalia", "4h5m", "19h54m6s", "6", "+4", "2", "15", "+13", "1.15k"]},
+        {"id": "6b2526c61e6fbb9cda50196c", "l": ["52", "Transfer", "25k to", "Serbia", "4h20m", "Accepted", "21", "+19", "1", "12.5k"]},
+        {"id": "6b251213bb292c2add242d9a", "l": ["52", "Set country color to indigo", "5h49m", "18h10m28s", "19", "+17", "1", "4", "+2", "577"]},
+        {"id": "6b25057c5d8f1d0d72f86299", "l": ["52", "Declare war to", "France", "6h42m", "Rejected", "2", "1", "21", "+19"]},
+        {"id": "6b250540bbdd984b064e7d60", "l": ["52", "Declare war to", "Iran", "6h43m", "17h15m45s", "5", "+3", "4", "+2", "14", "+12"]},
+        {"id": "6b240a43c414b8e3eab24427", "l": ["52", "Transfer", "20k to", "Gabon", "1d", "Accepted", "21", "+19", "1", "10k"]},
+        {"id": "6b22ddeeea5e00f3b2d93004", "l": ["52", "Transfer", "20k to", "Serbia", "1d", "Accepted", "21", "+19", "10k"]},
+        {"id": "6b22af2e91ca6bfc6cb60e6d", "l": ["52", "Transfer", "20k to", "Serbia", "2d", "Accepted", "21", "+19", "1", "10k"]},
+        {"id": "6b229e06ad63e0fffa3a2869", "l": ["52", "Declare war to", "Iran", "2d", "Rejected", "7", "+5", "16", "+14"]}
+      ]
+    },
+    "6813b6d546e731854c7ac8cb": {
+      "name": "Saudi Arabia",
+      "code": "sa",
+      "laws": [
+        {"id": "6b23c278ea5e00f3b21e247e", "l": ["54", "Define", "Egypt", "as enemy", "1d", "Accepted", "2", "69"]},
+        {"id": "6b233b22defe59684b41bdb3", "l": ["52", "Propose a defensive pact with", "United Arab Emirates", "1d", "Accepted", "2", "69"]},
+        {"id": "6b22789e52134b9f016124a9", "l": ["54", "Sponsor", "Mitani Guard as a State Army", "2d", "Accepted", "2", "138"]},
+        {"id": "6b215f201220a4ab52e2556c", "l": ["38", "Jordan", "wants peace", "3d", "Accepted", "1"]},
+        {"id": "6b1d8973b649b04072b4a5a6", "l": ["54", "Set government type to", "Autocracy", "5d", "Accepted", "4", "+2", "138"]},
+        {"id": "6b1d7e91a2f0322c8097cec9", "l": ["34", "Propose a defensive pact with", "Romania", "5d", "Rejected", "1", "3", "69"]},
+        {"id": "6b1d7e5042a75cc628dffe27", "l": ["31", "Set government type to", "Provisional", "5d", "Rejected", "1", "2", "138"]},
+        {"id": "6b1d7e45e524300c3b22e3e1", "l": ["31", "Sponsor", "EG Northern 1st Army as a State Army", "5d", "Rejected", "2", "2", "138"]},
+        {"id": "6b1d689ce2b6b6c968457ef4", "l": ["54", "Accept a defensive pact with", "Mongolia", "6d", "Accepted", "4", "+2", "2", "69"]},
+        {"id": "6b1cf5671c7110aa8db3d217", "l": ["31", "Set government type to", "Provisional", "6d", "Rejected", "2", "3", "138"]}
+      ]
+    },
+    "6813b6d546e731854c7ac852": {
+      "name": "Libya",
+      "code": "ly",
+      "laws": [
+        {"id": "6b2558ea3554bf4bdf65745c", "l": ["46", "Egypt", "buys", "Benghazi for", "1", "47m", "Accepted", "8", "+6", "2.77k"]},
+        {"id": "6b22ef944d3c2b549396f0d7", "l": ["45", "Start presidential election", "1d", "Accepted", "8", "+6", "1"]},
+        {"id": "6b22b4861e6fbb9cda73c79b", "l": ["48", "Transfer", "2.7k to", "Nepal", "2d", "Accepted", "8", "+6", "1.35k"]},
+        {"id": "6b22620dce14c2b709fe8560", "l": ["48", "Transfer", "2k to", "Syria", "2d", "Accepted", "8", "+6", "1k"]},
+        {"id": "6b21aa021220a4ab52108b65", "l": ["46", "Sudan", "buys", "Kufra for", "15", "2d", "Rejected", "8", "+6", "2.77k"]},
+        {"id": "6b218b451752c7be5bebc291", "l": ["46", "Egypt", "buys", "Benghazi for", "1", "2d", "Rejected", "2", "2", "8", "+6", "2.77k"]},
+        {"id": "6b216ee6b2a979bb384f610b", "l": ["49", "Transfer", "200.69 to", "Bangladesh", "3d", "Accepted", "8", "+6", "101"]},
+        {"id": "6b20daae0afd83db3d5eec7b", "l": ["48", "Transfer", "200.69 to", "Bangladesh", "3d", "Error", "8", "+6", "1", "5", "+3", "101"]},
+        {"id": "6b1f1b6fb91fb32db65389da", "l": ["56", "Accept a defensive pact with", "Malawi", "4d", "Accepted", "8", "+6", "554"]},
+        {"id": "6b1d6f4985f2295a23fb5482", "l": ["48", "Transfer", "1.6k to", "Syria", "6d", "Accepted", "8", "+6", "1", "800"]}
+      ]
+    },
+    "683ddd2c24b5a2e114af15c7": {
+      "name": "Jordan",
+      "code": "jo",
+      "laws": [
+        {"id": "6b244a36633bd50f96956727", "l": ["38", "Change Market tax to", "5%", "20h3m", "Accepted", "2"]},
+        {"id": "6b244a2c633bd50f9695599d", "l": ["38", "Change Manager tax to", "16%", "20h3m", "Accepted", "2"]},
+        {"id": "6b244a1f4eb33ac599a8617d", "l": ["38", "Change Employee tax to", "15%", "20h3m", "Accepted", "2"]},
+        {"id": "6b21602e9e9b9116d8281978", "l": ["38", "Remove enemy", "3d", "Accepted", "1"]},
+        {"id": "6b215fad73783bd3a206b8f7", "l": ["38", "Change Employee tax to", "0%", "3d", "Accepted", "1"]},
+        {"id": "6b215f8e52134b9f010022b3", "l": ["38", "Change Manager tax to", "0%", "3d", "Accepted", "1"]},
+        {"id": "6b215f5c1220a4ab52e2a3fc", "l": ["38", "Propose peace to", "Maldives", "3d", "Accepted", "1"]},
+        {"id": "6b215f1e568287fbecc7882f", "l": ["38", "Propose peace to", "Saudi Arabia", "3d", "Accepted", "1"]},
+        {"id": "6b215ee66d31484e5965d987", "l": ["38", "Propose peace to", "Iran", "3d", "Accepted", "1"]},
+        {"id": "6b21429bd43af8ea909c0343", "l": ["38", "Start presidential election", "3d", "Accepted", "1"]}
+      ]
+    }
+  }
+}
