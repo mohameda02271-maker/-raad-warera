@@ -66,6 +66,7 @@ h1{margin:13px 0 0;font-size:clamp(27px,7.6vw,40px);line-height:1.26;font-weight
 .stops span.on{color:var(--acc)}
 
 /* stats */
+.ceil{margin:18px 0 0;font-size:10.5px;line-height:1.85;color:var(--dim2);border-right:2px solid rgba(224,179,74,.35);padding-right:9px}
 .blocs{display:flex;gap:7px;flex-wrap:wrap;margin-top:16px}
 .bchip{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;padding:5px 9px;border:1px solid var(--line);color:var(--dim)}
 .bchip b{font-family:var(--mono);font-weight:500;color:var(--ink);font-size:10.5px}
@@ -200,6 +201,7 @@ footer b{color:var(--dim);font-weight:500}
       </div>
     </div>
 
+    <p class="ceil">القراءة دي من الورق الرسمي بس — قوانين وتصويتات وأحداث مسجّلة في اللعبة. مش من التعليمات اللي ورا القوانين.</p>
     <div class="blocs" id="blocs"></div>
     <div class="stats">
       <div><b id="s1">—</b><span>قانون في 10 أيام</span></div>
@@ -234,7 +236,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=7"></script>
+<script src="engine.js?v=8"></script>
 <script>
 (function () {
   "use strict";
@@ -327,7 +329,7 @@ footer b{color:var(--dim);font-weight:500}
         '<div class="meta">' + statusChip(L) +
         (L.votesFor ? '<span class="chip">' + L.votesFor + ' مؤيد</span>' : "") +
         '<span class="chip">' + esc(L.age) + '</span>' +
-        '<span class="chip">' + esc(T.ar) + '</span></div>' +
+        '<span class="chip">' + esc(T.ar) + '</span>' + rateChip(L.type) + '</div>' +
         chainHTML(L) +
         '<div class="duo">' +
         (T.sig ? '<div class="row"><div class="k">القراءة</div><div class="v">' + esc(T.sig) + '</div></div>' : "") +
@@ -404,6 +406,10 @@ footer b{color:var(--dim);font-weight:500}
       if (snap.gov.presidentialElectionIn) g.push('<div class="row"><span class="l">انتخابات رئاسة</span><span class="v">بعد ' + esc(snap.gov.presidentialElectionIn) + '</span></div>');
       if (snap.gov.congressElectionIn) g.push('<div class="row"><span class="l">انتخابات كونجرس</span><span class="v">بعد ' + esc(snap.gov.congressElectionIn) + '</span></div>');
     }
+    if (c._article) {
+      g.push('<div class="slab" style="margin:22px 0 10px">الكلمة الرسمية · مقال مثبّت</div>');
+      g.push('<div class="ann"><div class="who">' + esc(c._article.title || "") + ' · ' + esc(age(c._article.at)) + '</div><p>' + esc(c._article.excerpt) + '</p></div>');
+    }
     if (snap && snap.announcements && snap.announcements.length) {
       g.push('<div class="slab" style="margin:22px 0 10px">إعلانات الحكومة</div>');
       snap.announcements.slice(0, 3).forEach(function (a) {
@@ -432,6 +438,12 @@ footer b{color:var(--dim);font-weight:500}
     }).join("") + '</div>';
     if (C.cap) out += '<div class="cap"><b>سقف اللعبة:</b> ' + esc(C.cap) + '</div>';
     return out;
+  }
+  function rateChip(type) {
+    if (!window.RATES || !window.RATES[type]) return "";
+    var r = window.RATES[type], n = r.ok + r.no;
+    if (n < 8) return "";
+    return '<span class="chip">النوع ده بيتقبل ' + Math.round(r.ok / n * 100) + '% من ' + n + ' قانون في الأرشيف</span>';
   }
   function tflag(L) {
     var code = MIQSAD.codeFor(L.target);
@@ -471,7 +483,11 @@ footer b{color:var(--dim);font-weight:500}
       var names = ids.map(function (p) {
         return api("user.getUserById", { userId: p[1] }).then(function (u) { return [p[0], u.username]; }).catch(function () { return [p[0], ""]; });
       });
-      return Promise.all(names).then(function (list) {
+      var artJob = c.pinnedArticle ? api("article.getArticleById", { articleId: c.pinnedArticle }).then(function (a) {
+        var txt = String(a.content || a.body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        c._article = { title: a.title, at: a.publishedAt || a.createdAt, excerpt: txt.slice(0, 260) };
+      }).catch(function () {}) : Promise.resolve();
+      return Promise.all(names.concat([artJob])).then(function (list) {
         list.forEach(function (n) { if (n[0] === "president") c._president = n[1]; else c._vp = n[1]; });
         CUR = c;
         try { history.replaceState(null, "", "#c=" + cid); } catch (e) {}
@@ -521,6 +537,7 @@ footer b{color:var(--dim);font-weight:500}
   fetch("blocs.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (b) { window.BLOCS = b; }).catch(function () {});
   fetch("laws.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     SNAP = j;
+    try { window.RATES = MIQSAD.baseRates(j); } catch (e) { window.RATES = null; }
     load(hash || EG);
   }).catch(function () {
     SNAP = { fetchedAt: new Date().toISOString(), countries: {} };

@@ -250,6 +250,20 @@
     return L;
   }
 
+
+  function baseRates(snap) {
+    var t = {};
+    Object.keys(snap.countries || {}).forEach(function (cid) {
+      (snap.countries[cid].laws || []).forEach(function (row) {
+        var L = parseLaw(row);
+        if (L.status !== "Accepted" && L.status !== "Rejected") return;
+        var k = L.type; if (!t[k]) t[k] = { ok: 0, no: 0 };
+        if (L.status === "Accepted") t[k].ok++; else t[k].no++;
+      });
+    });
+    return t;
+  }
+
   function fmtAge(d) {
     if (d < 1 / 24) return Math.round(d * 1440) + " دقيقة";
     if (d < 1) return Math.round(d * 24) + " ساعة";
@@ -453,7 +467,7 @@
     };
   }
 
-  var api = { setBlocs: setBlocs, label: label, CHAIN: CHAIN, codeFor: codeFor, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
+  var api = { baseRates: baseRates, setBlocs: setBlocs, label: label, CHAIN: CHAIN, codeFor: codeFor, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MIQSAD = api;
 })(typeof window !== "undefined" ? window : this);
