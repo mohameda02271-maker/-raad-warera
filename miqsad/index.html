@@ -42,7 +42,7 @@ a{color:inherit;text-decoration:none}
 .pick svg{opacity:.55}
 
 /* hero */
-.hero{padding:26px 0 0;animation:fadeUp .6s var(--ease) both}
+.hero{padding:20px 0 0;animation:fadeUp .6s var(--ease) both}
 .kick{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);letter-spacing:.01em}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 55%,transparent);
   animation:pulse 2.6s ease-in-out infinite}
@@ -51,11 +51,11 @@ h1{margin:13px 0 0;font-size:clamp(27px,7.6vw,40px);line-height:1.26;font-weight
   background:linear-gradient(180deg,var(--ink) 30%,color-mix(in srgb,var(--acc) 70%,var(--ink)));
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{margin:12px 0 0;font-size:13.5px;line-height:1.95;color:var(--dim)}
-.conf{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:4px 9px;border:1px solid var(--line);
+.conf{display:inline-flex;align-items:center;gap:6px;margin-top:11px;padding:4px 9px;border:1px solid var(--line);
   font-size:10.5px;color:var(--dim);font-family:var(--mono)}
 
 /* stance rail */
-.rail{margin-top:24px}
+.rail{margin-top:20px}
 .track{position:relative;height:1px;background:var(--line)}
 .track .fill{position:absolute;inset:0 auto 0 0;height:1px;background:linear-gradient(90deg,transparent,var(--acc));width:0;
   transition:width 1s var(--ease) .2s}
@@ -66,19 +66,19 @@ h1{margin:13px 0 0;font-size:clamp(27px,7.6vw,40px);line-height:1.26;font-weight
 .stops span.on{color:var(--acc)}
 
 /* stats */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .stats div{padding:15px 8px 14px;text-align:center;position:relative}
 .stats div+div:before{content:"";position:absolute;inset:14px auto 14px 0;width:1px;background:var(--line)}
 .stats b{display:block;font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1}
 .stats span{display:block;margin-top:7px;font-size:10px;color:var(--dim2)}
 
 /* sections */
-.slab{display:flex;align-items:center;gap:10px;margin:34px 0 14px;font-size:10.5px;letter-spacing:.14em;color:var(--dim2);
+.slab{display:flex;align-items:center;gap:10px;margin:27px 0 11px;font-size:10.5px;letter-spacing:.14em;color:var(--dim2);
   font-family:var(--mono)}
 .slab:after{content:"";flex:1;height:1px;background:var(--line)}
 
 /* last law */
-.last{padding:16px 0 4px;border-bottom:1px solid var(--line)}
+.last{padding:13px 0 3px;border-bottom:1px solid var(--line)}
 .last .t{font-size:19px;font-weight:700;line-height:1.5}
 .last .meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
 .chip{font-family:var(--mono);font-size:10px;padding:3px 8px;border:1px solid var(--line);color:var(--dim)}
@@ -219,7 +219,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=3"></script>
+<script src="engine.js?v=4"></script>
 <script>
 (function () {
   "use strict";
@@ -296,7 +296,7 @@ footer b{color:var(--dim);font-weight:500}
     if (analysis && analysis.laws.length) {
       var L = analysis.laws[0], T = MIQSAD.TYPE[L.type] || MIQSAD.TYPE.other;
       $("last").innerHTML =
-        '<div class="last"><div class="t">' + esc(MIQSAD.label(L)) + '</div>' +
+        '<div class="last"><div class="t">' + tflag(L) + esc(MIQSAD.label(L)) + '</div>' +
         '<div class="mono" style="font-size:10px;color:var(--dim2);margin-top:6px">' + esc(L.body) + '</div>' +
         '<div class="meta">' + statusChip(L) +
         (L.votesFor ? '<span class="chip">' + L.votesFor + ' مؤيد</span>' : "") +
@@ -345,7 +345,7 @@ footer b{color:var(--dim);font-weight:500}
         var T = MIQSAD.TYPE[L.type] || MIQSAD.TYPE.other;
         var A = MIQSAD.AXIS[T.axis] || MIQSAD.AXIS.none;
         return '<button class="law" data-i="' + i + '"><div class="ln"><i class="bar" style="background:' + A.color + '"></i>' +
-          '<div class="bd"><div class="bt">' + esc(MIQSAD.label(L)) + '</div>' +
+          '<div class="bd"><div class="bt">' + tflag(L) + esc(MIQSAD.label(L)) + '</div>' +
           '<div class="sm"><b>' + esc(A.ar) + '</b><span>' + esc(L.age) + '</span>' + statusSm(L) +
           (L.votesFor ? '<span>' + L.votesFor + ' مؤيد</span>' : "") + '</div></div></div>' +
           '<div class="more">' +
@@ -397,6 +397,10 @@ footer b{color:var(--dim);font-weight:500}
     });
   }
 
+  function tflag(L) {
+    var code = MIQSAD.codeFor(L.target);
+    return code ? '<img src="' + flag(code) + '" alt="" style="width:18px;height:12px;object-fit:cover;display:inline-block;vertical-align:-1px;margin-inline-end:7px">' : "";
+  }
   function statusChip(L) {
     if (L.status === "Accepted") return '<span class="chip ok">اتقبل</span>';
     if (L.status === "Rejected") return '<span class="chip no">اترفض</span>';

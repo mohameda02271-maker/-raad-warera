@@ -160,6 +160,21 @@
     "Hungary":"المجر","Bulgaria":"بلغاريا","Albania":"ألبانيا","Ireland":"أيرلندا","Iceland":"آيسلندا","Sicily":"صقلية","Benghazi":"بنغازي","Southern District":"الحي الجنوبي","Port Sudan":"بورتسودان","Al Karak":"الكرك","Kufra":"الكفرة","Tripoli":"طرابلس","Cairo":"القاهرة"
   };
   function arName(n) { return AR[n] || n || ""; }
+  var CODE = { "Egypt":"eg","Italy":"it","Germany":"de","United States":"us","Saudi Arabia":"sa","Libya":"ly","Jordan":"jo",
+    "Nepal":"np","Pakistan":"pk","Israel":"il","France":"fr","Syria":"sy","Kuwait":"kw","Qatar":"qa","United Arab Emirates":"ae",
+    "Bangladesh":"bd","Laos":"la","Cambodia":"kh","Brunei":"bn","Sudan":"sd","Palestine":"ps","Somalia":"so","Serbia":"rs",
+    "Gabon":"ga","Mexico":"mx","Cuba":"cu","Iran":"ir","Bolivia":"bo","Argentina":"ar","Angola":"ao","Taiwan":"tw",
+    "Mongolia":"mn","Bahrain":"bh","Iraq":"iq","Maldives":"mv","Romania":"ro","Malawi":"mw","East Timor":"tl","Turkey":"tr",
+    "Greece":"gr","India":"in","Spain":"es","Brazil":"br","Yemen":"ye","Tunisia":"tn","Algeria":"dz","Morocco":"ma",
+    "Russia":"ru","China":"cn","Japan":"jp","United Kingdom":"gb","Canada":"ca","Australia":"au","Indonesia":"id",
+    "Malaysia":"my","Philippines":"ph","Thailand":"th","Vietnam":"vn","Colombia":"co","Peru":"pe","Chile":"cl",
+    "Venezuela":"ve","Ecuador":"ec","Uruguay":"uy","Paraguay":"py","Portugal":"pt","Netherlands":"nl","Belgium":"be",
+    "Switzerland":"ch","Austria":"at","Poland":"pl","Sweden":"se","Norway":"no","Denmark":"dk","Finland":"fi",
+    "Ukraine":"ua","Georgia":"ge","Armenia":"am","Azerbaijan":"az","Kazakhstan":"kz","Uzbekistan":"uz","Afghanistan":"af",
+    "Oman":"om","Lebanon":"lb","Cyprus":"cy","Malta":"mt","Croatia":"hr","Hungary":"hu","Bulgaria":"bg","Albania":"al",
+    "Ireland":"ie","Iceland":"is" };
+  function codeFor(n) { return CODE[n] || ""; }
+
 
 
   var TAXN = { Employee: "الدخل", Manager: "المدير", Market: "السوق" };
@@ -373,7 +388,7 @@
     };
   }
 
-  var api = { label: label, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
+  var api = { label: label, codeFor: codeFor, parseLaw: parseLaw, arName: arName, analyze: analyze, TYPE: TYPE, AXIS: AXIS, ageDays: ageDays, fmtAge: fmtAge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MIQSAD = api;
 })(typeof window !== "undefined" ? window : this);
