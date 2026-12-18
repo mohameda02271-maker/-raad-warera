@@ -137,12 +137,20 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 footer{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--dim2);line-height:1.9}
 </style>
 <script>
-/* الكود: مفيش صفحة سوق بتتعرض قبل ما يتفتح بكود صح. المقارنة بالهاش في المتصفح، والفتح محفوظ على الجهاز. */
+/* الكود: مفيش صفحة سوق بتتعرض غير لما تيجي من البوابة بنفس اللحظة.
+   الفتح مش بيتخزن في أي مكان: البوابة بتبعت الهاش في اللينك، والصفحة بتشيله من العنوان أول ما تفتح.
+   يعني الريلود أو تاب جديد بيرجع على البوابة تاني. */
 (function () {
   var HASH = "617bbc20a85b00ec2c98edc125bfea205af0fb197de86d09c60aef905ed10c6b";
-  var KEY = "raad_market_key", ok = false;
-  try { ok = localStorage.getItem(KEY) === HASH; } catch (e) {}
-  if (ok) return;
+  var u = new URLSearchParams(location.search);
+  if (u.get("k") === HASH) {
+    try {
+      u.delete("k");
+      var q = u.toString();
+      history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + location.hash);
+    } catch (e) {}
+    return;
+  }
   var next = location.pathname.replace(/^.*\//, "") || "index.html";
   location.replace("gate.html?next=" + encodeURIComponent(next));
 })();

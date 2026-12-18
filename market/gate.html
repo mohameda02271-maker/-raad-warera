@@ -38,7 +38,7 @@ button[disabled]{opacity:.55}
 <div class="box">
   <div class="brand">RAAD · MARKET</div>
   <h1>السوق بكود</h1>
-  <p class="sub">اكتب الكود اللي معاك. الكود بيتحفظ على جهازك، فمش هتكتبه كل مرة.</p>
+  <p class="sub">اكتب الكود اللي معاك. الكود مش بيتحفظ، فكل مرة هتفتح السوق هتكتبه.</p>
 
   <div class="card">
     <label for="code">الكود</label>
@@ -56,7 +56,6 @@ button[disabled]{opacity:.55}
   /* الكود نفسه مش موجود في الصفحة: مخزّن كـ SHA-256 مع ملح. المقارنة بتحصل هنا في المتصفح. */
   var SALT = "raad-market-v1:";
   var HASH = "617bbc20a85b00ec2c98edc125bfea205af0fb197de86d09c60aef905ed10c6b";
-  var KEY = "raad_market_key";
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -86,10 +85,9 @@ button[disabled]{opacity:.55}
         $("go").disabled = false;
         return;
       }
-      try { localStorage.setItem(KEY, h); } catch (e) {}
       $("msg").className = "msg ok";
       $("msg").textContent = "صح — بندخّلك…";
-      setTimeout(function () { location.replace(nextUrl()); }, 350);
+      setTimeout(function () { location.replace(nextUrl() + "?k=" + HASH); }, 350);
     }).catch(function () {
       $("msg").textContent = "المتصفح مش قادر يتحقق — جرّب متصفح تاني";
       $("go").disabled = false;
