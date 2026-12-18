@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080a">
+<title>RAAD · كل التولز</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%2307080a%27/%3E%3Cpath d=%27M4 21l6-11 6 11z%27 fill=%27%23d4a017%27/%3E%3Cpath d=%27M18 21l5-9 5 9z%27 fill=%27%23f0c04a%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#07080a; --panel:#0c0e12; --panel2:#101318; --line:rgba(239,230,210,.10);
+  --ink:#efe6d2; --dim:#8d8577; --dim2:#5f594f;
+  --gold:#d4a017; --gold2:#f0c04a;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,sans-serif;min-height:100vh;
+  background-image:radial-gradient(120% 55% at 50% -8%,rgba(212,160,23,.12),transparent 62%);
+  -webkit-tap-highlight-color:transparent;overflow-x:hidden}
+.wrap{max-width:560px;margin:0 auto;padding:18px 14px 42px;position:relative;z-index:1}
+
+/* a slow gold wash behind the title: one composited layer, no repaint */
+.wrap{background-image:radial-gradient(75% 220px at 50% 0,rgba(212,160,23,.14),transparent 78%);
+  background-repeat:no-repeat;animation:breathe 8s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.5}50%{opacity:1}}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-family:var(--mono);font-size:16px;letter-spacing:.2em;color:var(--gold2);font-weight:700;
+  animation:fadeDown .5s var(--ease) both}
+.stamp{font-family:var(--mono);font-size:9px;color:var(--dim2);letter-spacing:.08em;text-align:end;line-height:1.7;
+  animation:fadeDown .5s var(--ease) .06s both}
+.sub{margin-top:10px;font-size:12px;color:var(--dim);line-height:1.85;animation:fadeUp .55s var(--ease) .1s both}
+
+.ask{margin-top:20px;border:1px solid var(--line);background:linear-gradient(180deg,var(--panel2),var(--panel));
+  padding:17px 14px;position:relative;overflow:hidden;
+  animation:fadeUp .6s var(--ease) .16s both;box-shadow:0 18px 40px -28px rgba(0,0,0,.9)}
+.ask:before{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:linear-gradient(180deg,transparent,var(--gold2),transparent);
+  animation:slide 3.6s ease-in-out infinite}
+@keyframes slide{0%,100%{transform:translateY(-60%)}50%{transform:translateY(60%)}}
+.ask h1{margin:0;font-size:20px;font-weight:700;letter-spacing:0}
+.ask p{margin:6px 0 0;font-size:11.5px;color:var(--dim)}
+
+.needs{display:grid;gap:8px;margin-top:13px}
+.need{display:flex;align-items:center;gap:11px;width:100%;text-align:start;background:var(--panel2);
+  border:1px solid var(--line);border-inline-start:3px solid var(--gold);color:var(--ink);
+  font-family:inherit;font-size:13.5px;font-weight:600;padding:14px 12px;cursor:pointer;line-height:1.4;
+  transition:transform .16s var(--ease),background .16s linear,border-color .16s linear;
+  animation:fadeUp .5s var(--ease) both}
+.need .ic{flex:0 0 auto;width:22px;display:flex;align-items:center;justify-content:center;color:var(--gold2);
+  transition:transform .18s var(--ease)}
+.need .tx{flex:1 1 auto;min-width:0}
+.need .go{flex:0 0 auto;font-family:var(--mono);font-size:10.5px;color:var(--gold2);opacity:.75;
+  transition:opacity .16s linear,transform .18s var(--ease)}
+@media (hover:hover){.need:hover{background:#151a20;border-color:rgba(240,192,74,.5);transform:translateX(-3px)}
+  .need:hover .go{opacity:1;transform:translateX(-3px)}}
+.need:active{transform:scale(.975);background:#1b2129}
+.need.hit{background:var(--gold2);border-color:var(--gold2);color:#0b0b0a;transform:scale(.98)}
+.need.hit .ic,.need.hit .go{color:#0b0b0a;opacity:1}
+.need.hit .ic{transform:scale(1.15)}
+
+.slab{display:flex;align-items:center;justify-content:center;gap:10px;margin:26px 0 10px;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;color:var(--dim2);
+  animation:fadeUp .5s var(--ease) .3s both}
+.slab:before,.slab:after{content:"";height:1px;flex:1;background:var(--line)}
+
+.cards{display:grid;gap:8px}
+.card{display:block;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);
+  padding:13px 12px;position:relative;overflow:hidden;
+  transition:transform .18s var(--ease),border-color .18s linear,background .18s linear;
+  animation:fadeUp .5s var(--ease) both}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(240,192,74,.10) 50%,transparent 60%);
+  transform:translateX(-120%);transition:transform .6s var(--ease)}
+@media (hover:hover){.card:hover{transform:translateY(-2px);border-color:rgba(240,192,74,.45);background:var(--panel2)}
+  .card:hover:before{transform:translateX(120%)}}
+.card:active{transform:scale(.985);background:var(--panel2)}
+.card .hd{display:flex;align-items:center;gap:8px}
+.card .nm{font-size:15px;font-weight:700}
+.card .en{font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--dim2)}
+.card .dot{width:7px;height:7px;border-radius:50%;background:#4fae6a;flex:0 0 auto;margin-inline-start:auto;
+  box-shadow:0 0 0 0 rgba(79,174,106,.55);animation:pulse 2.6s ease-out infinite}
+.card .dot.down{background:#b5342a;box-shadow:none;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,174,106,.5)}70%{box-shadow:0 0 0 7px rgba(79,174,106,0)}100%{box-shadow:0 0 0 0 rgba(79,174,106,0)}}
+.card .what{margin-top:6px;font-size:11.5px;color:var(--dim);line-height:1.75}
+.card .lnk{margin-top:9px;font-family:var(--mono);font-size:9px;color:var(--gold2);letter-spacing:.06em;direction:ltr;text-align:end;opacity:.8}
+
+footer{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;font-family:var(--mono);
+  font-size:9px;letter-spacing:.1em;color:var(--dim2);line-height:1.9;animation:fadeUp .5s var(--ease) .45s both}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .card:before{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">RAAD</div>
+    <div class="stamp">كل التولز<br>ALL TOOLS</div>
+  </div>
+  <div class="sub">ست أدوات في مكان واحد. دوس على اللي عايز تعمله وهنوديك على التول الصح.</div>
+
+  <div class="ask">
+    <h1>عايز تعمل ايه؟</h1>
+    <p>دوس مرة واحدة، مفيش كتابة.</p>
+    <div class="needs" id="needs"></div>
+  </div>
+
+  <div class="slab">كل الأدوات · ALL TOOLS</div>
+  <div class="cards" id="cards"></div>
+
+  <footer id="foot">اللينكات دي متأكد منها كلها شغالة · 18 ديسمبر 2026</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var TOOLS = [
+    { id: "market", name: "سوق الجير", en: "MARKET", url: "../market/",
+      what: "أسعار الجير اللي بيبيعها مصريين، بأرخص سعر وأحسن صفقة لكل قطعة." },
+    { id: "raad", name: "رعد", en: "RAAD", url: "../",
+      what: "حاسبة البيلد والضرر، أرباح المصانع، الرادار، ومعارك اللعبة اللايف." },
+    { id: "eye", name: "عين رع", en: "EYE OF RA", url: "../eye/",
+      what: "ملف كل دولة: الجيش، الاقتصاد، التحالفات، والخريطة." },
+    { id: "misbar", name: "مسبار", en: "MISBAR", url: "../misbar/",
+      what: "استكشاف بيانات اللعبة الخام — سيرفر التجربة (Dev)." },
+    { id: "funday", name: "فان داي", en: "FUN DAY", url: "../funday/",
+      what: "عالم المشاهدة واللعب مع صحابك في نفس الوقت." },
+    { id: "game", name: "رعد — حرب العالم", en: "RAAD WAR", url: "https://raad-warera-production.up.railway.app/",
+      what: "لعبتك الخاصة مع صحابك، من أول التسجيل لحد المعارك." }
+  ];
+
+  // the player's words, not the tool's name: each one lands on exactly one tool
+  var NEEDS = [
+    { ic: 'sword', tx: "أشتري جير وأعرف أسعاره", to: "market" },
+    { ic: 'calc', tx: "أحسب البيلد والضرر بتاعي", to: "raad" },
+    { ic: 'map', tx: "أشوف الدول والخرايط والتحالفات", to: "eye" },
+    { ic: 'pad', tx: "أدخل ألعب مع صحابي", to: "game" },
+    { ic: 'film', tx: "أقعد مع صحابي نتفرج أو نلعب", to: "funday" },
+    { ic: 'lens', tx: "أبص على بيانات اللعبة الخام", to: "misbar" }
+  ];
+
+  var ICON = {
+    sword: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 20l7-7"/><path d="M14 4l6 6-3 3-6-6z"/><path d="M8 13l3 3"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18"/><path d="M8 8h8M8 12h3M14 12h2M8 16h3M14 16h2"/></svg>',
+    map: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    pad: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="8" width="20" height="10" rx="4"/><path d="M7 11v4M5 13h4M16 12h.01M18.5 14.5h.01"/></svg>',
+    film: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+    lens: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>'
+  };
+
+  var byId = {};
+  TOOLS.forEach(function (t) { byId[t.id] = t; });
+
+  document.getElementById("needs").innerHTML = NEEDS.map(function (n, i) {
+    var t = byId[n.to];
+    return '<button type="button" class="need" data-url="' + t.url + '" style="animation-delay:' + (0.2 + i * 0.055).toFixed(3) + 's">' +
+      '<span class="ic">' + ICON[n.ic] + '</span>' +
+      '<span class="tx">' + n.tx + '</span>' +
+      '<span class="go">' + t.name + ' ›</span>' +
+    "</button>";
+  }).join("");
+
+  document.getElementById("cards").innerHTML = TOOLS.map(function (t, i) {
+    return '<a class="card" href="' + t.url + '" style="animation-delay:' + (0.34 + i * 0.05).toFixed(3) + 's">' +
+      '<div class="hd"><span class="nm">' + t.name + '</span><span class="en">' + t.en + '</span><span class="dot"></span></div>' +
+      '<div class="what">' + t.what + '</div>' +
+      '<div class="lnk">' + t.url.replace(/^\.\.\//, "/").replace(/^https:\/\//, "") + '</div>' +
+    "</a>";
+  }).join("");
+
+  // the tap answers before it navigates: the row fills gold for a beat, then the tool opens
+  Array.prototype.forEach.call(document.querySelectorAll(".need"), function (b) {
+    b.addEventListener("click", function () {
+      if (b.dataset.going) return;
+      b.dataset.going = "1";
+      b.classList.add("hit");
+      var url = b.getAttribute("data-url");
+      setTimeout(function () { location.href = url; }, 160);
+    });
+  });
+})();
+</script>
+</body>
+</html>
