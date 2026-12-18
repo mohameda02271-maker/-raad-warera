@@ -219,6 +219,9 @@ footer b{color:var(--dim);font-weight:500}
   <div class="slab">حالة الدولة</div>
   <section class="rows" id="state"></section>
 
+  <div class="slab">الأوامر · مين بيضرب مين فعلاً</div>
+  <section id="orders"></section>
+
   <div class="slab">القوانين · اضغط على أي قانون</div>
   <section id="laws"></section>
 
@@ -236,7 +239,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=8"></script>
+<script src="engine.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -366,6 +369,25 @@ footer b{color:var(--dim);font-weight:500}
     $("state").innerHTML = rows.map(function (r) {
       return '<div class="row"><span class="l">' + esc(r[0]) + '</span><span class="v">' + esc(r[1]) + '</span></div>';
     }).join("");
+
+    // orders-derived relations
+    var rel = window.REL;
+    if (rel && rel.names && rel.against) {
+      var mine = rel.evidence && rel.evidence[cid] ? rel.evidence[cid].length : 0;
+      var ag = Object.keys(rel.against[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.against[cid][k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4);
+      var sa = Object.keys((rel.same || {})[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.same[cid][k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
+      var html = '<div class="rows">';
+      html += '<div class="row"><span class="l">معارك ظهرت فيها الدولة</span><span class="v">' + mine + '</span></div>';
+      ag.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب ضد ' + esc(x[0]) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
+      sa.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب مع ' + esc(x[0]) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
+      html += '</div>';
+      if (mine < 5 || !ag.length) {
+        html += '<p class="ceil" style="margin-top:12px">الدليل رفيع: ' + mine + ' معركة في آخر شهر. الرقم ده مش كفاية لعلاقة مؤكدة.</p>';
+      } else if (sa.length && sa[0][1] <= 2) {
+        html += '<p class="ceil" style="margin-top:12px">الوقوف جنب حد دليله أضعف من الضرب ضده — قوائم أوامر الدول في المعركة قصيرة.</p>';
+      }
+      $("orders").innerHTML = html;
+    } else { $("orders").innerHTML = ""; }
 
     // laws
     if (analysis) {
@@ -534,6 +556,7 @@ footer b{color:var(--dim);font-weight:500}
 
   /* ---------- boot ---------- */
   var hash = (location.hash.match(/c=([a-f0-9]{24})/) || [])[1];
+  fetch("relations.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (x) { window.REL = x; }).catch(function () {});
   fetch("blocs.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (b) { window.BLOCS = b; }).catch(function () {});
   fetch("laws.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     SNAP = j;
