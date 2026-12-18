@@ -42,11 +42,11 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;font-family:inherit;font-size:11.5px;color:var(--dim);background:var(--panel);border:1px solid var(--line);padding:6px 11px;cursor:pointer;white-space:nowrap}
 .chip.on{color:#0b0b0b;background:var(--gold2);border-color:var(--gold2);font-weight:600}
-.row2{display:flex;gap:8px;margin-top:9px;align-items:center}
+.row2{display:flex;gap:8px;margin-top:9px;align-items:center;flex-wrap:wrap}
 .seg{display:flex;border:1px solid var(--line)}
 .seg button{font-family:inherit;font-size:11.5px;color:var(--dim);background:var(--panel);border:0;padding:7px 12px;cursor:pointer}
 .seg button.on{color:var(--gold2);background:rgba(212,160,23,.12)}
-.count{margin-inline-start:auto;font-family:var(--mono);font-size:10px;color:var(--dim2)}
+.count{flex:1 1 100%;margin:7px 0 0;font-family:var(--mono);font-size:10px;color:var(--dim2);text-align:start}
 
 /* ---------- notices ---------- */
 .notice{margin-top:12px;border:1px solid rgba(212,160,23,.4);background:rgba(212,160,23,.07);padding:10px 12px;font-size:11.5px;line-height:1.7;color:var(--ink)}
@@ -136,6 +136,6 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-fa
     SOURCE · gear market (in-game session read) &nbsp;|&nbsp; SNAPSHOT &nbsp;|&nbsp; <span id="foot">—</span>
   </footer>
 </div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
