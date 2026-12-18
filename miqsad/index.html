@@ -488,7 +488,7 @@ footer b{color:var(--dim);font-weight:500}
         c._article = { title: a.title, at: a.publishedAt || a.createdAt, excerpt: txt.slice(0, 260) };
       }).catch(function () {}) : Promise.resolve();
       return Promise.all(names.concat([artJob])).then(function (list) {
-        list.forEach(function (n) { if (n[0] === "president") c._president = n[1]; else c._vp = n[1]; });
+        list.forEach(function (n) { if (!n || !n[0]) return; if (n[0] === "president") c._president = n[1]; else c._vp = n[1]; });
         CUR = c;
         try { history.replaceState(null, "", "#c=" + cid); } catch (e) {}
         render(cid);
