@@ -271,7 +271,11 @@
       return '<button class="chip' + (state.type === t ? " on" : "") + '" data-type="' + t + '">' + (t === "all" ? "كل الأنواع" : TYPE_AR[t]) + "</button>";
     }).join("");
     Array.prototype.forEach.call($("types").querySelectorAll(".chip"), function (b) {
-      b.addEventListener("click", function () { state.type = b.getAttribute("data-type"); render(); });
+      b.addEventListener("click", function () {
+        state.type = b.getAttribute("data-type"); render();
+        var on = $("types").querySelector(".chip.on");
+        if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      });
     });
 
     // rarity chips: only the tiers the file actually carries, so a tap never lands on an empty list
@@ -281,7 +285,11 @@
         return '<button class="chip r ' + r + (state.rarity === r ? " on" : "") + '" data-rarity="' + r + '">' + esc(RARITY_AR[r] || r) + "</button>";
       })).join("");
     Array.prototype.forEach.call($("rar").querySelectorAll(".chip"), function (b) {
-      b.addEventListener("click", function () { state.rarity = b.getAttribute("data-rarity"); render(); });
+      b.addEventListener("click", function () {
+        state.rarity = b.getAttribute("data-rarity"); render();
+        var on = $("rar").querySelector(".chip.on");
+        if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      });
     });
 
     // filter
