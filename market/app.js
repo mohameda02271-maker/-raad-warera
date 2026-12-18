@@ -10,7 +10,7 @@
   var SKILL_AR = { armor: "درع", dodge: "تفادي", precision: "دقة", attack: "هجوم", criticalChance: "كريت", criticalDamages: "ضرر كريت", health: "صحة", hunger: "جوع" };
   var RAR = ["common", "uncommon", "rare", "epic", "legendary"];
   var STALE_MIN = 360;
-  var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "", shown: 150, open: {} };
+  var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "", shown: 150, open: {}, item: null };
   var BATCH = 150;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
@@ -66,6 +66,48 @@
     var b = $("retry"); if (b) b.addEventListener("click", load);
   }
 
+  var TYPE_ORDER = ["chest", "helmet", "pants", "boots", "gloves", "knife", "gun", "rifle", "sniper"];
+
+  function renderBoard(eg) {
+    var byCode = {};
+    eg.forEach(function (o) {
+      var c = o.item_code || "?";
+      (byCode[c] = byCode[c] || []).push(o);
+    });
+    var codes = Object.keys(byCode).sort(function (x, y) {
+      var tx = TYPE_ORDER.indexOf(typeOf({ item_code: x })), ty = TYPE_ORDER.indexOf(typeOf({ item_code: y }));
+      if (tx !== ty) return (tx < 0 ? 99 : tx) - (ty < 0 ? 99 : ty);
+      return x.localeCompare(y);
+    });
+    $("count").textContent = num(codes.length) + " قطعة · " + num(eg.length) + " عرض";
+    if (!codes.length) {
+      $("list").innerHTML = '<div class="state"><b>مفيش عروض مصرية دلوقتي</b><span>الملف مفيهوش عروض من بائعين مصريين.</span></div>';
+      return;
+    }
+    $("list").innerHTML = '<div class="slab">أرخص سعر لكل قطعة · CHEAPEST PER ITEM</div>' + codes.map(function (code) {
+      var list = byCode[code].slice().sort(function (a, b) { return (priceOf(a) == null ? 1e18 : priceOf(a)) - (priceOf(b) == null ? 1e18 : priceOf(b)); });
+      var o = list[0], t = typeOf(o), pr = priceOf(o);
+      var sk = o.skills && typeof o.skills === "object" ? Object.keys(o.skills).map(function (k) {
+        return '<span class="sk">' + esc(SKILL_AR[k] || k) + " +" + esc(o.skills[k]) + "</span>";
+      }).join("") : "";
+      var cond = o.condition == null ? "حالة —" : "حالة " + num(o.condition) + "%";
+      return '<article class="row board" data-code="' + esc(code) + '">' +
+        '<div class="l">' +
+          '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(code) + "</span>" +
+            '<span class="run">' + num(list.length) + " عرض</span></div>" +
+          (sk ? '<div class="skl">' + sk + "</div>" : "") +
+          '<div class="meta"><span class="tag">' + esc(cond) + "</span>" +
+            (o.quantity ? '<span class="tag">×' + num(o.quantity) + "</span>" : "") +
+            '<span class="who">' + esc(o.user_name || "بائع") + "</span></div>" +
+        "</div>" +
+        '<div class="r"><div class="pr">' + (pr == null ? "—" : num(pr, pr < 100 ? 1 : 0)) + '</div><div class="age">أرخص</div></div>' +
+      "</article>";
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".row.board"), function (el) {
+      el.addEventListener("click", function () { state.item = el.getAttribute("data-code"); state.shown = 150; render(); });
+    });
+  }
+
   function render() {
     var d = state.data, all = d.offers;
     var eg = all.filter(function (o) { return String(o.country_code || "").toLowerCase() === "eg"; });
@@ -100,6 +142,7 @@
     var base = state.scope === "eg" ? eg : all;
     var q = state.q.trim().toLowerCase();
     var rows = base.filter(function (o) {
+      if (state.item && o.item_code !== state.item) return false;
       if (state.type !== "all" && typeOf(o) !== state.type) return false;
       if (!q) return true;
       return (String(o.item_code || "").toLowerCase().indexOf(q) >= 0) ||
@@ -112,6 +155,8 @@
       var pa = priceOf(a), pb = priceOf(b);
       if (pa == null) return 1; if (pb == null) return -1; return pa - pb;
     });
+    var boardMode = state.scope === "eg" && !state.q.trim() && state.type === "all" && !state.item;
+    if (boardMode) { renderBoard(eg); return; }
     var grouping = !state.q.trim() && state.type === "all";
     var shown = state.scope === "eg" ? rows.length : Math.min(rows.length, state.shown);
     var slice = rows.slice(0, shown);
@@ -160,7 +205,9 @@
       "</article>";
     }
 
-    $("list").innerHTML = groups.map(function (g) {
+    var bar = state.item ? '<div class="itembar"><button type="button" id="backBtn">كل القطع</button><b>' +
+      esc(TYPE_AR[typeOf({ item_code: state.item })] || "") + " " + esc(state.item) + "</b></div>" : "";
+    $("list").innerHTML = bar + groups.map(function (g) {
       var o = g.o, n = g.items.length;
       if (n === 1) return rowHtml(o, "");
       var open = !!state.open[g.key];
@@ -178,6 +225,8 @@
         render();
       });
     });
+    var bb = $("backBtn");
+    if (bb) bb.addEventListener("click", function () { state.item = null; state.shown = 150; render(); });
     var mb = $("moreBtn");
     if (mb) mb.addEventListener("click", function () { state.shown += BATCH; render(); });
   }
