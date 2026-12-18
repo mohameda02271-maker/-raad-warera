@@ -111,15 +111,15 @@ h1{margin:13px 0 0;font-size:clamp(27px,7.6vw,40px);line-height:1.26;font-weight
 .law{display:block;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);
   padding:13px 0;color:inherit;font-family:inherit;cursor:pointer}
 .law .ln{display:flex;align-items:center;gap:10px}
-.law .bar{flex:0 0 2px;align-self:stretch;min-height:30px;background:var(--dim2)}
-.law .bd{flex:1 1 auto;min-width:0}
+.law .bar{display:none}
+.law .bd{flex:1 1 auto;min-width:0;border-inline-start:2px solid var(--dim2);padding-inline-start:11px}
 .law .bt{font-size:13.5px;font-weight:600;line-height:1.55;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .law .bt img{width:16px;height:11px;object-fit:cover}
 .law .sm{margin-top:4px;font-family:var(--mono);font-size:10px;color:var(--dim2);display:flex;gap:10px;flex-wrap:wrap}
 .law .sm b{font-weight:500;color:var(--dim)}
 .law .more{display:none;margin-top:11px;padding-top:11px;border-top:1px dashed var(--line)}
 .law.open .more{display:block;animation:fadeUp .3s var(--ease) both}
-.law.open .bar{background:var(--acc)}
+
 
 /* government */
 .gov{padding-top:6px}
@@ -219,7 +219,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=4"></script>
+<script src="engine.js?v=5"></script>
 <script>
 (function () {
   "use strict";
@@ -333,7 +333,7 @@ footer b{color:var(--dim);font-weight:500}
       ["سكان نشطين", num(c.currentPopulation)],
       ["كراسي الكونجرس", (gov.congressMembers || []).length || "—"],
       ["الرئيس", c._president || "—"],
-      ["نوع الحكم", gov.govType || c.govType || "—"]
+      ["نوع الحكم", ({federation:"فيدرالية",autocracy:"أوتوقراطية",provisional:"مؤقتة",democracy:"ديمقراطية"})[gov.govType || c.govType] || (gov.govType || c.govType || "—")]
     ];
     $("state").innerHTML = rows.map(function (r) {
       return '<div class="row"><span class="l">' + esc(r[0]) + '</span><span class="v">' + esc(r[1]) + '</span></div>';
@@ -345,7 +345,7 @@ footer b{color:var(--dim);font-weight:500}
         var T = MIQSAD.TYPE[L.type] || MIQSAD.TYPE.other;
         var A = MIQSAD.AXIS[T.axis] || MIQSAD.AXIS.none;
         return '<button class="law" data-i="' + i + '"><div class="ln"><i class="bar" style="background:' + A.color + '"></i>' +
-          '<div class="bd"><div class="bt">' + tflag(L) + esc(MIQSAD.label(L)) + '</div>' +
+          '<div class="bd" style="border-color:' + A.color + '"><div class="bt">' + tflag(L) + esc(MIQSAD.label(L)) + '</div>' +
           '<div class="sm"><b>' + esc(A.ar) + '</b><span>' + esc(L.age) + '</span>' + statusSm(L) +
           (L.votesFor ? '<span>' + L.votesFor + ' مؤيد</span>' : "") + '</div></div></div>' +
           '<div class="more">' +
