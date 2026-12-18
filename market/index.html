@@ -12,7 +12,7 @@
   --ink:#efe6d2; --dim:#8d8577; --dim2:#5f594f;
   --gold:#d4a017; --gold2:#f0c04a; --up:#4fae6a; --down:#b5342a;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-  --common:#8b8f98; --uncommon:#4fae6a; --rare:#3f8ed0; --epic:#9a5cd0; --legendary:#d4a017;
+  --common:#8b8f98; --uncommon:#4fae6a; --rare:#3f8ed0; --epic:#9a5cd0; --legendary:#d4a017; --mythic:#d9484b;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -61,11 +61,13 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 .row.r-rare{border-inline-start-color:var(--rare)}
 .row.r-epic{border-inline-start-color:var(--epic)}
 .row.r-legendary{border-inline-start-color:var(--legendary)}
+.row.r-mythic{border-inline-start-color:var(--mythic)}
 .row .l{flex:1 1 auto;min-width:0}
 .nm{font-size:14px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .code{font-family:var(--mono);font-size:9.5px;color:var(--dim2);letter-spacing:.06em}
 .rar{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;padding:1px 5px;border:1px solid currentColor}
-.rar.common{color:var(--common)} .rar.uncommon{color:var(--uncommon)} .rar.rare{color:var(--rare)} .rar.epic{color:var(--epic)} .rar.legendary{color:var(--legendary)}
+.rar.common{color:var(--common)} .rar.uncommon{color:var(--uncommon)} .rar.rare{color:var(--rare)} .rar.epic{color:var(--epic)} .rar.legendary{color:var(--legendary)} .rar.mythic{color:var(--mythic)}
+.rar.ar{font-family:inherit;letter-spacing:0;text-transform:none;font-size:10px;font-weight:600;padding:1px 6px;background:rgba(255,255,255,.03)}
 .skl{display:flex;gap:5px;margin-top:5px;flex-wrap:nowrap;overflow:hidden}
 .meta{display:flex;gap:9px;margin-top:5px;align-items:center;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
 .who{overflow:hidden;text-overflow:ellipsis;max-width:92px}
@@ -146,6 +148,6 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-fa
     SOURCE · gear market (in-game session read) &nbsp;|&nbsp; SNAPSHOT &nbsp;|&nbsp; <span id="foot">—</span>
   </footer>
 </div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

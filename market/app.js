@@ -8,7 +8,10 @@
   var TYPE_AR = { chest: "صدر", helmet: "خوذة", pants: "بنطلون", boots: "جزمة", gloves: "جوانتي",
     knife: "سكينة", gun: "مسدس", rifle: "بندقية", sniper: "قناصة" };
   var SKILL_AR = { armor: "درع", dodge: "تفادي", precision: "دقة", attack: "هجوم", criticalChance: "كريت", criticalDamages: "ضرر كريت", health: "صحة", hunger: "جوع" };
-  var RAR = ["common", "uncommon", "rare", "epic", "legendary"];
+  /* the game's own ladder, read from its client bundle: common, uncommon, rare,
+     epic, legendary, mythic. Each offer row carries its rarity; nothing is inferred here. */
+  var RAR = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
+  var RARITY_AR = { common: "عادي", uncommon: "غير شائع", rare: "نادر", epic: "ملحمي", legendary: "أسطوري", mythic: "خرافي" };
   var STALE_MIN = 360;
   var state = { data: null, scope: "eg", sort: "cheap", type: "all", q: "", shown: 150, open: {}, item: null };
   var BATCH = 150;
@@ -72,6 +75,17 @@
     return TYPE_AR[it] ? it : (it || t);
   }
   function nameOf(o) { var t = typeOf(o); return (TYPE_AR[t] || t) + " " + (o.item_code && o.item_code !== t ? String(o.item_code).replace(t, "") : ""); }
+  function rarityKey(o) {
+    var r = String(o.rarity || "").toLowerCase();
+    return r || "";
+  }
+  function rarityHtml(o) {
+    var r = rarityKey(o);
+    if (!r) return "";
+    var known = RAR.indexOf(r) >= 0;
+    var label = RARITY_AR[r] || r;
+    return '<span class="rar ar ' + (known ? r : "common") + '" title="' + esc(r.toUpperCase()) + '">' + esc(label) + "</span>";
+  }
   function groupKey(o) { return [o.user_id || o.user_name, o.item_code, priceOf(o)].join("|"); }
   function priceOf(o) { var n = Number(o.price); return isFinite(n) ? n : null; }
 
@@ -138,6 +152,7 @@
         iconHtml(code) +
         '<div class="l">' +
           '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(code) + "</span>" +
+            rarityHtml(o) +
             '<span class="run">' + num(list.length) + " عرض</span></div>" +
           (sk ? '<div class="skl">' + sk + "</div>" : "") +
           '<div class="meta"><span class="tag">' + num(o.condition) + "%</span>" +
@@ -234,11 +249,11 @@
         iconHtml(o.item_code) +
         '<div class="l">' +
           '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(o.item_code || "") + "</span>" +
-            (state.scope === "all" ? countryHtml(o, true) : '<span class="rar ' + rar + '">' + esc(o.rarity || "—") + "</span>") +
+            (state.scope === "all" ? countryHtml(o, true) : rarityHtml(o)) +
             (run ? '<span class="run">' + esc(run) + "</span>" : "") +
           "</div>" +
           (sk ? '<div class="skl">' + sk + "</div>" : "") +
-          '<div class="meta">' + cond +
+          '<div class="meta">' + (state.scope === "all" ? rarityHtml(o) : "") + cond +
             (o.quantity ? '<span class="tag">×' + num(o.quantity) + "</span>" : "") +
             sellerHtml(o) +
           "</div>" +
