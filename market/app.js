@@ -5,7 +5,8 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var TYPE_AR = { chest: "صدر", helmet: "خوذة", pants: "بنطلون", boots: "جزمة", gloves: "جوانتي", knife: "سكينة", sniper: "قناصة" };
+  var TYPE_AR = { chest: "صدر", helmet: "خوذة", pants: "بنطلون", boots: "جزمة", gloves: "جوانتي",
+    knife: "سكينة", gun: "مسدس", rifle: "بندقية", sniper: "قناصة" };
   var SKILL_AR = { armor: "درع", dodge: "تفادي", precision: "دقة", attack: "هجوم", criticalChance: "كريت", criticalDamages: "ضرر كريت", health: "صحة", hunger: "جوع" };
   var RAR = ["common", "uncommon", "rare", "epic", "legendary"];
   var STALE_MIN = 360;
@@ -21,7 +22,15 @@
     var h = Math.round(m / 60); if (h < 24) return "قبل " + h + " ساعة";
     return "قبل " + Math.round(h / 24) + " يوم";
   }
-  function typeOf(o) { return o.item_type || String(o.item_code || "").replace(/[0-9]+$/, ""); }
+  function typeOf(o) {
+    // the collector sends the broad category ("equipment" / "weapon"); the specific
+    // piece is in the item code (chest3 -> chest, gun -> gun). Derive from the code
+    // first and only fall back to item_type.
+    var code = String(o.item_code || "").toLowerCase(), t = code.replace(/[0-9]+$/, "");
+    if (TYPE_AR[t]) return t;
+    var it = String(o.item_type || "").toLowerCase();
+    return TYPE_AR[it] ? it : (it || t);
+  }
   function nameOf(o) { var t = typeOf(o); return (TYPE_AR[t] || t) + " " + (o.item_code && o.item_code !== t ? String(o.item_code).replace(t, "") : ""); }
   function priceOf(o) { var n = Number(o.price); return isFinite(n) ? n : null; }
 
