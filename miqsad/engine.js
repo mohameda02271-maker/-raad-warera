@@ -477,7 +477,7 @@
       aid: aidLaws.length,
       pact: pactLaws.length,
       breaks: breaks.length,
-      breakTargets: breaks.map(function (b) { return b.target; }),
+      breakTargets: laws.filter(function (x) { return x.type === "pact_break"; }).map(function (b) { return b.target; }),
       wars: warLaws.length,
       peace: peaceLaws.length,
       precedents: precedents,
