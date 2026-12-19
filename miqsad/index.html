@@ -215,6 +215,9 @@ footer b{color:var(--dim);font-weight:500}
     </div>
   </section>
 
+  <div class="slab">الأحداث الرسمية · بالتاريخ</div>
+  <section class="rows" id="events"></section>
+
   <div class="slab">آخر قانون</div>
   <section id="last"></section>
 
@@ -247,7 +250,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=20"></script>
+<script src="engine.js?v=21"></script>
 <script>
 (function () {
   "use strict";
@@ -271,7 +274,45 @@ footer b{color:var(--dim);font-weight:500}
     return fetch(u).then(function (r) { if (!r.ok) throw new Error(path + " " + r.status); return r.json(); })
       .then(function (j) { return j.result && j.result.data !== undefined ? j.result.data : j.result; });
   }
+  function nb(n) { return n + (n >= 3 && n <= 10 ? " معارك" : " معركة"); }
+  function times(n) { return n === 1 ? "مرة واحدة" : n === 2 ? "مرتين" : (n >= 3 && n <= 10 ? n + " مرات" : n + " مرة"); }
+  function pacts(n) { return n + (n >= 3 && n <= 10 ? " اتفاقيات دفاع" : " اتفاقية دفاع"); }
+  function blocWhen() { return (window.BLOCS && window.BLOCS.computedAt) ? evWhen(window.BLOCS.computedAt) : "آخر سنابشوت"; }
   function flag(code) { return "https://media.warera.io/images/flags/" + code + ".svg?v=20"; }
+  function evWhen(at) {
+    if (!at) return "";
+    var d = new Date(at.length > 16 ? at : at + ":00Z");
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+  }
+  function evOther(x) {
+    var n = x.o ? (((window.REL || {}).names || {})[x.o] || x.o) : "";
+    return n ? MIQSAD.arName(n) : "";
+  }
+  function evLabel(x) {
+    var n = evOther(x), m = x.m ? num(x.m) : "", a = x.n ? esc(x.n) : "";
+    switch (x.t) {
+      case "warDeclared": return x.d === "i" ? ("اتعلنت عليها حرب من " + esc(n)) : ("أعلنت حرب على " + esc(n));
+      case "peaceMade": case "peace_agreement": return "اتفاق سلام مع " + esc(n);
+      case "defensivePactFormed": return "اتفاقية دفاع مع " + esc(n);
+      case "defensivePactBroken": return "كسرت اتفاقية دفاع مع " + esc(n);
+      case "allianceMemberJoined": return "دخلت تحالف " + a;
+      case "allianceMemberLeft": return "خرجت من تحالف " + a;
+      case "allianceMemberExcluded": return "اتشالت من تحالف " + a;
+      case "allianceFormed": return "تحالف جديد " + a;
+      case "allianceBroken": return "تحالف انتهى " + a;
+      case "countryMoneyTransfer": return x.d === "i" ? ("استلمت " + m + " من " + esc(n)) : ("حوّلت " + m + " لـ " + esc(n));
+      case "regionTransfer": return x.d === "i" ? ("استلمت إقليم من " + esc(n)) : ("نقلت إقليم لـ " + esc(n));
+      case "regionLiberated": return x.d === "i" ? ("حرّرت إقليم من " + esc(n)) : ("خسرت إقليم لصالح " + esc(n));
+      case "newPresident": return "رئيس جديد";
+      case "bankruptcy": return "أفلست";
+      case "revolutionStarted": return "ثورة بدأت";
+      case "revolutionEnded": return "ثورة انتهت";
+      case "systemRevolt": return "انتفاضة ضد النظام";
+      case "financedRevolt": return "موّلت ثورة";
+      default: return esc(x.t);
+    }
+  }
   function age(iso) {
     var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
     if (s < 3600) return Math.round(s / 60) + " دقيقة";
@@ -297,6 +338,10 @@ footer b{color:var(--dim);font-weight:500}
       if (relX && relX.against && relX.names) {
         var ag0 = Object.keys(relX.against[cid] || {}).map(function (k) { return [relX.names[k] || k, relX.against[cid][k], k]; }).sort(function (a, b) { return b[1] - a[1]; });
         if (ag0.length && ag0[0][1] >= 3) ordLine = " الأوامر بتقول إنها بتضرب ضد " + MIQSAD.arName(ag0[0][0]) + " في " + ag0[0][1] + " معارك.";
+        var ra0 = Object.keys((relX.recentAgainst || {})[cid] || {}).map(function (k) { return [relX.names[k] || k, relX.recentAgainst[cid][k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+        if (ra0.length && ra0[0][1] >= 3 && (!ag0.length || ra0[0][0] !== ag0[0][0])) {
+          ordLine += " وفي آخر ٧ أيام أوامرها على " + MIQSAD.arName(ra0[0][0]) + " (" + nb(ra0[0][1]) + ").";
+        }
         var B = window.BLOCS || {};
         var ownBloc = B.countryBloc || {};
         var ownId = ownBloc[cid] || "";
@@ -308,7 +353,7 @@ footer b{color:var(--dim);font-weight:500}
           var isHostile = eb && (hostile.indexOf(eb) >= 0 || hostile.indexOf(ebn) >= 0);
           return !isHostile && eb !== ownId;
         })[0];
-        if (sameBlocHit) disLine = " تناقض: بتضرب ضد " + MIQSAD.arName(sameBlocHit[0]) + " وهي في كتلتها (" + sameBlocHit[1] + " معركة).";
+        if (sameBlocHit) disLine = " تناقض: بتضرب ضد " + MIQSAD.arName(sameBlocHit[0]) + " وهي في كتلتها (" + nb(sameBlocHit[1]) + ").";
         else if (noPact && noPact[1] >= 3) {
           var nbp = ownBloc[noPact[2]] || "";
           var nbpn = (B.names && B.names[nbp]) || "";
@@ -316,7 +361,7 @@ footer b{color:var(--dim);font-weight:500}
           if (bt.indexOf(noPact[0]) >= 0) {
             disLine = " و" + MIQSAD.arName(noPact[0]) + " كانت معاها اتفاقية دفاع، الدولة كسرتها وبعدها الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
           } else {
-            disLine = " " + MIQSAD.arName(noPact[0]) + (nbp ? " في كتلة " + nbpn + " مش معادية" : " من غير كتلة") + " (باكت ١٨ ديسمبر)، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
+            disLine = " " + MIQSAD.arName(noPact[0]) + (nbp ? " في كتلة " + nbpn + " مش معادية" : " من غير كتلة") + " (باكت " + blocWhen() + ")، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
           }
         }
       }
@@ -328,10 +373,30 @@ footer b{color:var(--dim);font-weight:500}
       cf.style.display = "inline-flex";
       cf.textContent = "قوة القراءة " + analysis.read.share + "%" + (analysis.read.contested ? " · فيه اتجاه منافس: " + analysis.read.second : "");
     } else {
-      $("read").textContent = MIQSAD.arName(c.name) + " — مفيش أرشيف قوانين لسه";
-      $("readsub").textContent = "حالة الدولة تحت من الـAPI العام. أرشيف القوانين بيتقرأ من جوه اللعبة، وده لسه متجمّعش للدولة دي.";
-      $("fresh").textContent = "حالة الدولة من API عام · " + new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-      $("conf").style.display = "none";
+      var evs = (window.EV && window.EV.byCountry && window.EV.byCountry[cid]) || [];
+      var tot = (window.EV && window.EV.totals && window.EV.totals[cid]) || { n: evs.length, by: {} };
+      var bt = tot.by || {};
+      var wars = bt.warDeclared || 0, breaks = bt.defensivePactBroken || 0, peaces = bt.peaceMade || 0,
+          alch = (bt.allianceMemberJoined || 0) + (bt.allianceMemberLeft || 0) + (bt.allianceMemberExcluded || 0),
+          big = null;
+      evs.forEach(function (x) { if (x.t === "countryMoneyTransfer" && x.d === "o" && (!big || (x.m || 0) > (big.m || 0))) big = x; });
+      if (evs.length) {
+        var bits = [];
+        if (wars) bits.push("أعلنت حرب " + times(wars));
+        if (breaks) bits.push("كسرت " + pacts(breaks));
+        if (alch) bits.push("غيّرت تحالفها " + times(alch));
+        if (peaces) bits.push("عملت سلام " + times(peaces));
+        if (big) bits.push("حوّلت " + num(big.m) + " لـ " + evOther(big));
+        $("read").textContent = MIQSAD.arName(c.name) + " — القراية من الأحداث الرسمية";
+        $("readsub").textContent = "آخر " + (window.EV.days || 30) + " يوم: " + bits.join(" · ") + ".";
+        $("fresh").textContent = "مفيش أرشيف قوانين للدولة دي · " + tot.n + " حدث رسمي · آخر قراءة " + evWhen(window.EV.fetchedAt);
+        $("conf").style.display = "none";
+      } else {
+        $("read").textContent = MIQSAD.arName(c.name) + " — مفيش أرشيف قوانين ولا أحداث";
+        $("readsub").textContent = "حالة الدولة تحت من الـAPI العام. مفيش قوانين متجمّعة للدولة دي، ومفيش أحداث رسمية في آخر " + ((window.EV && window.EV.days) || 30) + " يوم.";
+        $("fresh").textContent = "حالة الدولة من API عام · " + new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+        $("conf").style.display = "none";
+      }
     }
 
     // rail
@@ -354,6 +419,7 @@ footer b{color:var(--dim);font-weight:500}
     $("cov").textContent = "الأرشيف: " + Object.keys(snapC.countries).length + " دولة · " +
       Object.keys(snapC.countries).reduce(function (a, k) { return a + snapC.countries[k].laws.length; }, 0) + " قانون · آخر قراءة " +
       snapTime() + " · الأوامر: " + (relC ? relC.battles + " معركة (" + relC.window.from.slice(0, 10) + " → " + relC.window.to.slice(0, 10) + ")" : "غير متاحة") +
+      " · الأحداث: " + (window.EV ? window.EV.count + " حدث (" + window.EV.window.from.slice(0, 10) + " → " + window.EV.window.to.slice(0, 10) + ")" : "غير متاحة") +
       " · " + (181 - Object.keys(snapC.countries).length) + " دولة بدون أرشيف قوانين.";
     if ($("covtop")) $("covtop").textContent = $("cov").textContent;
 
@@ -446,12 +512,12 @@ footer b{color:var(--dim);font-weight:500}
       flags.sort(function (a, b) { return b[1] - a[1]; });
       var html = "";
       flags.slice(0, 5).forEach(function (f) {
-        html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(R.names[f[0]] || f[0])) + ' — ' + esc(f[2]) + '</span><span class="v">' + f[1] + ' معركة</span></div>';
+        html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(R.names[f[0]] || f[0])) + ' — ' + esc(f[2]) + '</span><span class="v">' + nb(f[1]) + '</span></div>';
       });
       if (!flags.length) html = '<div class="row"><span class="l">مفيش خلاف: كل ضرب متسق مع باكت اللعبة</span><span class="v">0</span></div>';
       html += '<p class="ceil" style="margin-top:12px">' + (flags.length ? 'الخلاف معناه إن الأوامر بتحط دولة الباكت مش شايفاها عدو. هنا الأوامر بترجح على الباكت. ' : '') +
         'على مستوى البيانات كلها: ' + gAll + ' حالة من ' + (R.battles || 0) + ' معركة، منهم ' + gSame + ' ضرب جوه نفس الكتلة. ' +
-        'كتلة الدولة هنا من سنابشوت ١٨ ديسمبر، مش من وقت المعركة، فالحالة بتتقرأ كسؤال مش كتناقض مثبت.</p>';
+        'كتلة الدولة هنا من سنابشوت ' + blocWhen() + '، مش من وقت المعركة، فالحالة بتتقرأ كسؤال مش كتناقض مثبت.</p>';
       el.innerHTML = html;
     })();
 
@@ -487,21 +553,62 @@ footer b{color:var(--dim);font-weight:500}
     // orders-derived relations
     var rel = window.REL;
     if (rel && rel.names && rel.against) {
-      var mine = rel.evidence && rel.evidence[cid] ? rel.evidence[cid].length : 0;
-      var ag = Object.keys(rel.against[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.against[cid][k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4);
-      var sa = Object.keys((rel.same || {})[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.same[cid][k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
+      var by = (rel.battlesBy || {})[cid] || {};
+      var mine = by.n || 0, mine7 = by.n7 || 0;
+      var ra = (rel.recentAgainst || {})[cid] || {}, rs = (rel.recentSame || {})[cid] || {};
+      var ag = Object.keys(rel.against[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.against[cid][k], ra[k] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4);
+      var sa = Object.keys((rel.same || {})[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.same[cid][k], rs[k] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
+      var wk = function (n) { return n > 0 ? '<i style="font-style:normal;color:var(--dim2);font-size:11px;margin-inline-start:6px">' + n + ' في آخر ٧ أيام</i>' : ''; };
       var html = '<div class="rows">';
-      html += '<div class="row"><span class="l">معارك ظهرت فيها الدولة</span><span class="v">' + mine + '</span></div>';
-      ag.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
-      sa.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب مع ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + x[1] + ' معركة</span></div>'; });
+      html += '<div class="row"><span class="l">معارك ظهرت فيها الدولة</span><span class="v">' + nb(mine) + wk(mine7) + '</span></div>';
+      ag.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + nb(x[1]) + wk(x[2]) + '</span></div>'; });
+      sa.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب مع ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + nb(x[1]) + wk(x[2]) + '</span></div>'; });
       html += '</div>';
+      var lastB = (rel.lastAt || {})[cid];
+      html += '<p class="ceil" style="margin-top:10px">' + (lastB ? 'آخر أمر ظهر للدولة: ' + evWhen(lastB) + ' · ' : '') +
+        'النافذة: ' + rel.battles + ' معركة من ' + rel.window.from.slice(0, 10) + ' لـ ' + rel.window.to.slice(0, 10) + ' · اتقرأت ' + evWhen(rel.computedAt) + ' من الـAPI العام.</p>';
       if (mine < 5 || !ag.length) {
-        html += '<p class="ceil" style="margin-top:12px">الدليل رفيع: ' + mine + ' معركة في آخر شهر. الرقم ده مش كفاية لعلاقة مؤكدة.</p>';
+        html += '<p class="ceil" style="margin-top:8px">الدليل رفيع: ' + nb(mine) + ' في النافذة. الرقم ده مش كفاية لعلاقة مؤكدة.</p>';
       } else if (sa.length && sa[0][1] <= 2) {
-        html += '<p class="ceil" style="margin-top:12px">الوقوف جنب حد دليله أضعف من الضرب ضده — قوائم أوامر الدول في المعركة قصيرة.</p>';
+        html += '<p class="ceil" style="margin-top:8px">الوقوف جنب حد دليله أضعف من الضرب ضده — قوائم أوامر الدول في المعركة قصيرة.</p>';
       }
       $("orders").innerHTML = html;
     } else { $("orders").innerHTML = ""; }
+
+    // dated official events (public API, all countries)
+    (function () {
+      var el = $("events");
+      if (!el) return;
+      var EV = window.EV;
+      if (!EV || !EV.byCountry) { el.innerHTML = '<div class="row"><span class="l">مفيش بيانات أحداث</span><span class="v">—</span></div>'; return; }
+      var list = EV.byCountry[cid] || [];
+      var shown = list.slice(0, 8);
+      var nonT = shown.filter(function (x) { return x.t !== "countryMoneyTransfer"; }).length;
+      if (nonT < 3) {
+        var extra = list.filter(function (x) { return x.t !== "countryMoneyTransfer" && shown.indexOf(x) < 0; }).slice(0, 3 - nonT);
+        if (extra.length) shown = shown.slice(0, 8 - extra.length).concat(extra);
+      }
+      var tot = (EV.totals || {})[cid] || { n: list.length };
+      var h = '<div class="rows">';
+      h += '<div class="row"><span class="l">أحداث رسمية في آخر ' + (EV.days || 30) + ' يوم</span><span class="v">' + tot.n + '</span></div>';
+      var groups = [];
+      shown.forEach(function (x) {
+        var key = [x.t, x.o || "", x.d || "", x.m || "", x.n || ""].join("|");
+        var g = null;
+        for (var gi = 0; gi < groups.length; gi++) if (groups[gi].key === key) { g = groups[gi]; break; }
+        if (g) g.n++; else groups.push({ key: key, x: x, n: 1 });
+      });
+      groups.forEach(function (g) {
+        h += '<div class="row"><span class="l">' + evLabel(g.x) +
+          (g.n > 1 ? ' <i style="font-style:normal;color:var(--dim2);font-size:11px">×' + g.n + '</i>' : '') +
+          '</span><span class="v">' + evWhen(g.x.at) + '</span></div>';
+      });
+      h += '</div>';
+      if (!list.length) h += '<p class="ceil" style="margin-top:10px">مفيش أحداث مسجّلة للدولة دي في النافذة — مش معناه إنها ساكنة، معناه مفيش حدث رسمي مسجّل.</p>';
+      h += '<p class="ceil" style="margin-top:10px">الأحداث دي مسجّلة في اللعبة ومتأرّخة: تحالفات، حروب، سلام، اتفاقيات دفاع، تحويلات. مفيش هنا نية — فيه اللي حصل وبس. النافذة: ' +
+        EV.window.from.slice(0, 10) + ' → ' + EV.window.to.slice(0, 10) + ' · ' + EV.count + ' حدث لكل الدول · آخر قراءة ' + evWhen(EV.fetchedAt) + '.</p>';
+      el.innerHTML = h;
+    })();
 
     // laws
     if (analysis) {
@@ -557,6 +664,7 @@ footer b{color:var(--dim);font-weight:500}
     // footer
     $("foot").innerHTML = '<b>مصادر:</b> حالة الدولة والخزينة والضرايب والحروب من الـAPI العام للعبة (api2.warera.io) · ' +
       'القوانين والتصويتات والإعلانات مقروءة من واجهة اللعبة بأرشيف ' + snapTime() + ' · ' +
+      'الأحداث الرسمية وأوامر المعارك من الـAPI العام (event.getEventsPaginated · battle.getBattles) · ' +
       'أرقام الميكانيكا (٢٤ ساعة تصويت، ٥٠٪ أغلبية، سقف ضريبة ٤٥٪، بونص ١٠٪) من gameConfig الرسمي.<br>' +
       '<b>اللي الداتا مش بتقوله:</b> نية الرئيس الحقيقية، ولا اللي بيحصل في الكونجرس قبل التصويت، ولا اللي بيتقال في الديسكورد. ' +
       'القراءة فوق استنتاج من القوانين، مش تصريح من الحكومة.';
@@ -670,12 +778,17 @@ footer b{color:var(--dim);font-weight:500}
 
   /* ---------- boot ---------- */
   var hash = (location.hash.match(/c=([a-f0-9]{24})/) || [])[1];
-  fetch("relations.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (x) { window.REL = x; }).catch(function () {});
-  fetch("blocs.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (b) { window.BLOCS = b; }).catch(function () {});
-  fetch("laws.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
-    SNAP = j;
-    try { window.RATES = MIQSAD.baseRates(j); } catch (e) { window.RATES = null; }
-    load(hash || EG);
+  function jget(path) { return fetch(path, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(path); return r.json(); }); }
+  Promise.all([
+    jget("relations.json").then(function (x) { window.REL = x; }).catch(function () {}),
+    jget("blocs.json").then(function (b) { window.BLOCS = b; }).catch(function () {}),
+    jget("events.json").then(function (e) { window.EV = e; }).catch(function () {})
+  ]).then(function () {
+    return fetch("laws.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      SNAP = j;
+      try { window.RATES = MIQSAD.baseRates(j); } catch (e) { window.RATES = null; }
+      load(hash || EG);
+    });
   }).catch(function () {
     SNAP = { fetchedAt: new Date().toISOString(), countries: {} };
     load(hash || EG);
