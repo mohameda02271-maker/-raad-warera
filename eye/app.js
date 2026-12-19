@@ -127,7 +127,7 @@
     var laws = (c.laws || []).map(function (l) { return '<div class="ev">• ' + esc(l) + "</div>"; }).join("");
     return '<div class="ccard"><div class="top"><span class="nm">' + esc(c.name_ar || c.name_en || c.id) + '</span>' +
       '<span class="cd">' + esc((c.name_en || "").slice(0, 3).toUpperCase()) + '</span>' +
-      (c.moved ? '<span class="tag war">تحرك</span>' : "") +
+      (c.moved ? '<span class="tag war" title="نشاط ملحوظ: يشمل أحلاف الدفاع وتغيير التحالف">تحرك</span>' : "") +
       '<span class="tr">' + bal + '<small>خزينة</small></span></div>' +
       (laws ? '<div class="meta">' + laws + "</div>" : '<div class="meta" style="color:var(--dim2)">مفيش حدث مسجّل في 24 ساعة</div>') +
       (asof ? '<div class="meta" style="color:var(--dim2)">الرصيد لقطة الساعة ' + esc(asof) + "</div>" : "") +
@@ -147,17 +147,18 @@
     var st = d.stats || {};
     var head = '<div class="kpis">' +
       kpi("COUNTRIES · دول", num(st.countries), "في التقرير") +
-      kpi("MOVED · اتحركت", num(st.moved), "في آخر 24 ساعة") +
+      kpi("NOTABLE · نشاط ملحوظ", num(st.moved), "آخر 24 ساعة · شامل أحلاف الدفاع وتغيير التحالف") +
       kpi("EVENTS · أحداث", num(st.events_24h), "منهم " + num(st.notable_events) + " مهم") +
       kpi("TREASURY · خزينة", num(st.treasury_known), "دولة رصيدها مقروء") +
       "</div>" +
       '<div class="note"><b>اليوم ' + esc(d.date) + "</b> · اتولد " +
       (d.generated_at ? new Date(d.generated_at).toLocaleString("en-GB") : "—") +
-      " · الخزينة من لقطة ترتيب الثروة · الأحداث من فيد الأحداث آخر 24 ساعة</div>";
+      " · الخزينة من لقطة ترتيب الثروة · الأحداث من فيد الأحداث آخر 24 ساعة" +
+      " · «نشاط ملحوظ» بيشمل أحلاف الدفاع وتغيير التحالف، مش أحداث بس</div>";
     var blocks = (d.alliances || []).map(function (a) {
       var moved = (a.countries || []).filter(function (c) { return c.moved; }).length;
       return '<div class="card" style="margin-top:12px"><div class="ahd"><div class="ah1"><span class="an">' + esc(a.name) + '</span>' +
-        '<span class="ac">ALLIANCE</span></div><div class="ah2"><span>' + num(moved) + ' دولة اتحركت</span>' +
+        '<span class="ac">ALLIANCE</span></div><div class="ah2"><span>' + num(moved) + ' دولة عندها نشاط ملحوظ</span>' +
         '<span>' + num(a.member_count) + ' عضو</span></div></div>' +
         (a.countries || []).map(repCountry).join("") + "</div>";
     }).join("");
