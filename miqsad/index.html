@@ -400,9 +400,9 @@ footer b{color:var(--dim);font-weight:500}
     }
 
     // rail
-    var stop = analysis ? analysis.read.stop : 2;
-    $("fill").style.width = (stop / 5 * 100) + "%";
-    $("mark").style.right = "calc(" + (stop / 5 * 100) + "% - 4px)";
+    var stop = analysis ? analysis.read.stop : -1;
+    $("fill").style.width = stop < 0 ? "0%" : (stop / 5 * 100) + "%";
+    $("mark").style.right = stop < 0 ? "0" : "calc(" + (stop / 5 * 100) + "% - 4px)";
     Array.prototype.forEach.call($("stops").children, function (el, i) { el.className = i === stop ? "on" : ""; });
 
     // stats
