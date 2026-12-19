@@ -195,7 +195,7 @@ footer b{color:var(--dim);font-weight:500}
     <p class="ceil" id="covtop" style="margin-top:8px"></p>
     <div class="conf" id="conf" style="display:none"></div>
 
-    <div class="rail">
+    <div class="rail" id="rail">
       <div class="track"><div class="fill" id="fill"></div><div class="mark" id="mark" style="right:0"></div></div>
       <div class="stops" id="stops">
         <span>تهدئة</span><span>تحالف</span><span>دعم</span><span>توسع</span><span>فك ارتباط</span><span>تصعيد</span>
@@ -401,6 +401,7 @@ footer b{color:var(--dim);font-weight:500}
 
     // rail
     var stop = analysis ? analysis.read.stop : -1;
+    $("rail").style.display = analysis ? "" : "none";
     $("fill").style.width = stop < 0 ? "0%" : (stop / 5 * 100) + "%";
     $("mark").style.right = stop < 0 ? "0" : "calc(" + (stop / 5 * 100) + "% - 4px)";
     Array.prototype.forEach.call($("stops").children, function (el, i) { el.className = i === stop ? "on" : ""; });
