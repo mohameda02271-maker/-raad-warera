@@ -244,7 +244,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=13"></script>
+<script src="engine.js?v=14"></script>
 <script>
 (function () {
   "use strict";
@@ -387,7 +387,12 @@ footer b{color:var(--dim);font-weight:500}
       bhtml += '<div class="row"><span class="l">قوانين حرب/عداء</span><span class="v">' + bh.wars + '</span></div>';
       bhtml += '</div>';
       if (bh.precedents && bh.precExample) {
-        var pn = esc(MIQSAD.arName(bh.precExample.target)), pd = esc(bh.precExample.days);
+        var pn = esc(MIQSAD.arName(bh.precExample.target));
+        var pd = esc(String(bh.precExample.days))
+          .replace(/(\d+)h(\d+)m/, "$1 ساعة و$2 دقيقة")
+          .replace(/(\d+)h/, "$1 ساعة")
+          .replace(/(\d+)m/, "$1 دقيقة")
+          .replace(/(\d+)d/, "$1 أيام");
         bhtml += '<p class="ceil" style="margin-top:12px">' + (bh.precedents === 1
           ? 'سابقة واحدة موثّقة: كسر ميثاق مع ' + pn + '، وبعدها ' + pd + ' حرب عليها — حالة واحدة، مش نمط.'
           : bh.precedents + ' سوابق موثّقة، أقربها: كسر ميثاق مع ' + pn + '، وبعدها ' + pd + ' حرب عليها.') + '</p>';
