@@ -423,9 +423,9 @@
     if (breaks.length && precedents) {
       preds.push({
         kind: "chain",
-        title: "بعد كسر الميثاق بتيجي الحرب",
+        title: "بعد كسر الميثاق: حرب على نفس البلد",
         body: "آخر مرة كسرت " + country + " ميثاق مع دولة، أعلنت عليها حرب في نفس اليوم (" + arName(precExample.target) + "، " + precExample.days + "). آخر كسر: " + arName(breaks[0].target) + " (" + breaks[0].age + ").",
-        conf: precedents + " مرة من " + precedents + " حصل كده",
+        conf: precedents === 1 ? "حالة واحدة موثّقة — مش نمط" : precedents + " حالات موثّقة",
         why: "التسلسل: كسر اتفاقية ← إعلان حرب على نفس الدولة"
       });
     }

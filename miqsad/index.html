@@ -192,6 +192,7 @@ footer b{color:var(--dim);font-weight:500}
     <div class="kick"><span class="dot"></span><span id="fresh">بيقرأ…</span></div>
     <h1 id="read">—</h1>
     <p class="sub" id="readsub"></p>
+    <p class="ceil" id="covtop" style="margin-top:8px"></p>
     <div class="conf" id="conf" style="display:none"></div>
 
     <div class="rail">
@@ -243,7 +244,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=11"></script>
+<script src="engine.js?v=12"></script>
 <script>
 (function () {
   "use strict";
@@ -293,13 +294,19 @@ footer b{color:var(--dim);font-weight:500}
       if (relX && relX.against && relX.names) {
         var ag0 = Object.keys(relX.against[cid] || {}).map(function (k) { return [relX.names[k] || k, relX.against[cid][k], k]; }).sort(function (a, b) { return b[1] - a[1]; });
         if (ag0.length && ag0[0][1] >= 3) ordLine = " الأوامر بتقول إنها بتضرب ضد " + MIQSAD.arName(ag0[0][0]) + " في " + ag0[0][1] + " معارك.";
-        var hostile = (analysis.blocSummary && analysis.blocSummary.hostile) || [];
-        var ownBloc = (window.BLOCS && window.BLOCS.countryBloc) || {};
+        var B = window.BLOCS || {};
+        var ownBloc = B.countryBloc || {};
         var ownId = ownBloc[cid] || "";
+        var hostile = ((B.hostileOf && B.hostileOf[cid]) || []).map(function (a) { return (B.names && B.names[a]) || a; });
         var sameBlocHit = ag0.filter(function (x) { return ownBloc[x[2]] === ownId && ownId; })[0];
-        var noPact = ag0.filter(function (x) { return hostile.indexOf(relX.names[x[2]]) < 0 && ownBloc[x[2]] !== ownId; })[0];
+        var noPact = ag0.filter(function (x) {
+          var eb = ownBloc[x[2]] || "";
+          var ebn = (B.names && B.names[eb]) || eb;
+          var isHostile = eb && (hostile.indexOf(eb) >= 0 || hostile.indexOf(ebn) >= 0);
+          return !isHostile && eb !== ownId;
+        })[0];
         if (sameBlocHit) disLine = " تناقض: بتضرب ضد " + MIQSAD.arName(sameBlocHit[0]) + " وهي في كتلتها (" + sameBlocHit[1] + " معركة).";
-        else if (noPact && noPact[1] >= 3) disLine = " " + MIQSAD.arName(noPact[0]) + " مش في كتلة معادية، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
+        else if (noPact && noPact[1] >= 3) disLine = " " + MIQSAD.arName(noPact[0]) + " مش في كتلة معادية بحسب باكت اللعبة، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
       }
       $("readsub").textContent = analysis.read.sub + ordLine + disLine +
         (analysis.blocSummary && analysis.blocSummary.own && analysis.blocSummary.aidOwn > 0 && analysis.blocSummary.aidHostile === 0
@@ -336,6 +343,7 @@ footer b{color:var(--dim);font-weight:500}
       Object.keys(snapC.countries).reduce(function (a, k) { return a + snapC.countries[k].laws.length; }, 0) + " قانون · آخر قراءة " +
       snapTime() + " · الأوامر: " + (relC ? relC.battles + " معركة (" + relC.window.from.slice(0, 10) + " → " + relC.window.to.slice(0, 10) + ")" : "غير متاحة") +
       " · " + (181 - Object.keys(snapC.countries).length) + " دولة بدون أرشيف قوانين.";
+    if ($("covtop")) $("covtop").textContent = $("cov").textContent;
 
     // blocs
     if (analysis && analysis.blocSummary && analysis.blocSummary.own) {
