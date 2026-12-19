@@ -48,6 +48,49 @@ def iso(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def pact_followup(events, n_countries, now, days=7):
+    """Pact breaks with a full `days` of observable follow-up; pairs, not events."""
+    brk, war = defaultdict(list), defaultdict(list)
+    for e in events:
+        d = e.get("data") or {}
+        t = d.get("type")
+        at = e.get("createdAt") or ""
+        if t == "warDeclared" and d.get("attackerCountry") and d.get("defenderCountry"):
+            war[tuple(sorted([d["attackerCountry"], d["defenderCountry"]]))].append(at)
+        elif t == "defensivePactBroken":
+            cs = d.get("countries") or []
+            if len(cs) == 2:
+                brk[tuple(sorted(cs))].append(at)
+
+    def ts(x):
+        return datetime.datetime.strptime(x[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+
+    def gap(a, b):
+        return (ts(b) - ts(a)).total_seconds() / 86400
+
+    cut = now - datetime.timedelta(days=days)
+    elig = {}
+    for pair, times in brk.items():
+        keep = [t for t in times if ts(t) <= cut]
+        if keep:
+            elig[pair] = keep
+    hits = [p for p, times in elig.items() if any(0 <= gap(b, w) <= days for b in times for w in war.get(p, []))]
+    total_pairs = n_countries * (n_countries - 1) // 2
+    base = len({p for p, times in war.items() if any(gap(w, now.strftime("%Y-%m-%dT%H:%M:%SZ")) <= days for w in times)})
+    return {
+        "followUpDays": days,
+        "pairs": len(elig),
+        "breakEvents": sum(len(v) for v in elig.values()),
+        "pairsWithWar": len(hits),
+        "rate": round(len(hits) / len(elig) * 100, 1) if elig else None,
+        "noWarPercent": round((1 - len(hits) / len(elig)) * 100) if elig else None,
+        "baseRatePairs": base,
+        "totalPairs": total_pairs,
+        "baseRate": round(base / total_pairs * 100, 2) if total_pairs else None,
+        "note": "unique country pairs; only breaks with a full follow-up window; wars counted once per pair",
+    }
+
+
 def arg(flag, default):
     return int(sys.argv[sys.argv.index(flag) + 1]) if flag in sys.argv else default
 
@@ -284,6 +327,7 @@ def main():
         "counts": dict(counts),
         "byCountry": {k: v[:45] for k, v in per.items()},
         "totals": totals,
+        "pactBreak": pact_followup(events, len(countries), NOW),
     }
 
     json.dump(relations, open("relations.json", "w"), ensure_ascii=False, separators=(",", ":"))

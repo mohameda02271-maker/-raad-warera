@@ -250,7 +250,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=21"></script>
+<script src="engine.js?v=22"></script>
 <script>
 (function () {
   "use strict";
@@ -608,6 +608,12 @@ footer b{color:var(--dim);font-weight:500}
       if (!list.length) h += '<p class="ceil" style="margin-top:10px">مفيش أحداث مسجّلة للدولة دي في النافذة — مش معناه إنها ساكنة، معناه مفيش حدث رسمي مسجّل.</p>';
       h += '<p class="ceil" style="margin-top:10px">الأحداث دي مسجّلة في اللعبة ومتأرّخة: تحالفات، حروب، سلام، اتفاقيات دفاع، تحويلات. مفيش هنا نية — فيه اللي حصل وبس. النافذة: ' +
         EV.window.from.slice(0, 10) + ' → ' + EV.window.to.slice(0, 10) + ' · ' + EV.count + ' حدث لكل الدول · آخر قراءة ' + evWhen(EV.fetchedAt) + '.</p>';
+      var pb = EV.pactBreak;
+      if (pb && pb.pairs) {
+        h += '<p class="ceil" style="margin-top:8px">كسر اتفاقية الدفاع على مستوى اللعبة: ' + pb.pairs + ' زوج دول (' + pb.breakEvents + ' حالة كسر) كلهم قدامهم ' + pb.followUpDays + ' أيام كاملة متابعة. ' +
+          pb.pairsWithWar + ' زوج منهم (' + pb.rate + '%) حصل بينهم وبين نفس الدولة حرب في الأسبوع اللي بعدها. للمقارنة: ' + pb.baseRate + '% من كل أزواج الدول (' + pb.totalPairs + ') بدأت حرب في آخر ' + pb.followUpDays + ' أيام. ' +
+          'نسبة الحرب بعد الكسر أعلى من المعدل العام، بس ' + pb.noWarPercent + '% من الحالات مفيش حرب — ده ارتباط في السجل، مش توقع.</p>';
+      }
       el.innerHTML = h;
     })();
 
