@@ -201,6 +201,10 @@ footer b{color:var(--dim);font-weight:500}
       </div>
     </div>
 
+    <div class="slab" style="margin-top:22px">الأوامر · مين بيضرب مين فعلاً</div>
+    <section id="orders"></section>
+
+    <p class="ceil" id="cov" style="margin-top:10px"></p>
     <p class="ceil">القراءة دي من الورق الرسمي بس — قوانين وتصويتات وأحداث مسجّلة في اللعبة. مش من التعليمات اللي ورا القوانين.</p>
     <div class="blocs" id="blocs"></div>
     <div class="stats">
@@ -213,14 +217,14 @@ footer b{color:var(--dim);font-weight:500}
   <div class="slab">آخر قانون</div>
   <section id="last"></section>
 
+  <div class="slab">ملف السلوك</div>
+  <section class="rows" id="behaviour"></section>
+
   <div class="slab">اللي جاي على الأرجح</div>
   <section id="preds"></section>
 
   <div class="slab">حالة الدولة</div>
   <section class="rows" id="state"></section>
-
-  <div class="slab">الأوامر · مين بيضرب مين فعلاً</div>
-  <section id="orders"></section>
 
   <div class="slab">القوانين · اضغط على أي قانون</div>
   <section id="laws"></section>
@@ -239,7 +243,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=9"></script>
+<script src="engine.js?v=11"></script>
 <script>
 (function () {
   "use strict";
@@ -285,7 +289,19 @@ footer b{color:var(--dim);font-weight:500}
     // hero
     if (analysis) {
       $("read").textContent = analysis.read.headline;
-      $("readsub").textContent = analysis.read.sub +
+      var relX = window.REL, ordLine = "", disLine = "";
+      if (relX && relX.against && relX.names) {
+        var ag0 = Object.keys(relX.against[cid] || {}).map(function (k) { return [relX.names[k] || k, relX.against[cid][k], k]; }).sort(function (a, b) { return b[1] - a[1]; });
+        if (ag0.length && ag0[0][1] >= 3) ordLine = " الأوامر بتقول إنها بتضرب ضد " + MIQSAD.arName(ag0[0][0]) + " في " + ag0[0][1] + " معارك.";
+        var hostile = (analysis.blocSummary && analysis.blocSummary.hostile) || [];
+        var ownBloc = (window.BLOCS && window.BLOCS.countryBloc) || {};
+        var ownId = ownBloc[cid] || "";
+        var sameBlocHit = ag0.filter(function (x) { return ownBloc[x[2]] === ownId && ownId; })[0];
+        var noPact = ag0.filter(function (x) { return hostile.indexOf(relX.names[x[2]]) < 0 && ownBloc[x[2]] !== ownId; })[0];
+        if (sameBlocHit) disLine = " تناقض: بتضرب ضد " + MIQSAD.arName(sameBlocHit[0]) + " وهي في كتلتها (" + sameBlocHit[1] + " معركة).";
+        else if (noPact && noPact[1] >= 3) disLine = " " + MIQSAD.arName(noPact[0]) + " مش في كتلة معادية، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
+      }
+      $("readsub").textContent = analysis.read.sub + ordLine + disLine +
         (analysis.blocSummary && analysis.blocSummary.own && analysis.blocSummary.aidOwn > 0 && analysis.blocSummary.aidHostile === 0
           ? " وكل تحويلاتها جوه كتلتها (" + analysis.blocSummary.own + ") — مفيش قرش رايح لكتلة معادية." : "");
       $("fresh").textContent = "قراءة " + analysis.stats.total + " قانون · أرشيف " + snapTime();
@@ -314,6 +330,13 @@ footer b{color:var(--dim);font-weight:500}
       $("s1").textContent = "—"; $("s2").textContent = "—"; $("s3").textContent = "—";
     }
 
+    // coverage stamps
+    var relC = window.REL, snapC = SNAP;
+    $("cov").textContent = "الأرشيف: " + Object.keys(snapC.countries).length + " دولة · " +
+      Object.keys(snapC.countries).reduce(function (a, k) { return a + snapC.countries[k].laws.length; }, 0) + " قانون · آخر قراءة " +
+      snapTime() + " · الأوامر: " + (relC ? relC.battles + " معركة (" + relC.window.from.slice(0, 10) + " → " + relC.window.to.slice(0, 10) + ")" : "غير متاحة") +
+      " · " + (181 - Object.keys(snapC.countries).length) + " دولة بدون أرشيف قوانين.";
+
     // blocs
     if (analysis && analysis.blocSummary && analysis.blocSummary.own) {
       var bs = analysis.blocSummary;
@@ -340,6 +363,25 @@ footer b{color:var(--dim);font-weight:500}
     } else {
       $("last").innerHTML = '<div class="last"><div class="t" style="color:var(--dim)">مفيش قانون متسجل</div></div>';
     }
+
+    // behaviour profile
+    var bh = analysis && analysis.behaviour;
+    if (bh) {
+      var bhtml = '<div class="rows">';
+      bhtml += '<div class="row"><span class="l">قوانين في النافذة (4 أيام)</span><span class="v">' + bh.laws + '</span></div>';
+      bhtml += '<div class="row"><span class="l">تحويلات مالية</span><span class="v">' + bh.aid + '</span></div>';
+      bhtml += '<div class="row"><span class="l">اتفاقيات دفاع</span><span class="v">' + bh.pact + '</span></div>';
+      bhtml += '<div class="row"><span class="l">كسر اتفاقيات</span><span class="v">' + bh.breaks + '</span></div>';
+      bhtml += '<div class="row"><span class="l">قوانين حرب/عداء</span><span class="v">' + bh.wars + '</span></div>';
+      bhtml += '</div>';
+      if (bh.precedents && bh.precExample) {
+        bhtml += '<p class="ceil" style="margin-top:12px">كسر الميثاق سبق الحرب ' + bh.precedents + ' مرة: ' + esc(MIQSAD.arName(bh.precExample.target)) + '، ' + esc(bh.precExample.days) + '.</p>';
+      }
+      if (bh.laws < 5) {
+        bhtml += '<p class="ceil" style="margin-top:12px">لسه مش معروف: ' + bh.laws + ' قانون بس في النافذة، مش كفاية لملف سلوك. الملف بيتحسّن مع الأرشيف.</p>';
+      }
+      $("behaviour").innerHTML = bhtml;
+    } else { $("behaviour").innerHTML = '<div class="row"><span class="l">لسه مش معروف</span><span class="v">—</span></div>'; }
 
     // predictions
     if (analysis) {

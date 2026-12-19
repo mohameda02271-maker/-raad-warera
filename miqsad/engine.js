@@ -411,7 +411,7 @@
     var precedents = 0, precExample = null;
     for (var i = 0; i < laws.length; i++) {
       if (laws[i].type !== "pact_break") continue;
-      for (var j = i + 1; j < Math.min(i + 4, laws.length); j++) {
+      for (var j = i - 1; j >= Math.max(0, i - 3); j--) {
         if (laws[j].type === "war" && laws[j].target === laws[i].target) {
           precedents++;
           if (!precExample) precExample = { target: laws[i].target, days: laws[i].age };
@@ -472,7 +472,19 @@
       };
     }
 
+    var behaviour = {
+      laws: nowLaws.length,
+      aid: aidLaws.length,
+      pact: pactLaws.length,
+      breaks: breaks.length,
+      wars: warLaws.length,
+      peace: peaceLaws.length,
+      precedents: precedents,
+      precExample: precExample ? { target: precExample.target, days: precExample.days } : null
+    };
+
     return {
+      behaviour: behaviour,
       blocSummary: blocSummary,
       country: country,
       laws: laws,
