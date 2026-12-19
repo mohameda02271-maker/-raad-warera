@@ -244,7 +244,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=12"></script>
+<script src="engine.js?v=13"></script>
 <script>
 (function () {
   "use strict";
@@ -306,7 +306,11 @@ footer b{color:var(--dim);font-weight:500}
           return !isHostile && eb !== ownId;
         })[0];
         if (sameBlocHit) disLine = " تناقض: بتضرب ضد " + MIQSAD.arName(sameBlocHit[0]) + " وهي في كتلتها (" + sameBlocHit[1] + " معركة).";
-        else if (noPact && noPact[1] >= 3) disLine = " " + MIQSAD.arName(noPact[0]) + " مش في كتلة معادية بحسب باكت اللعبة، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
+        else if (noPact && noPact[1] >= 3) {
+          var nbp = ownBloc[noPact[2]] || "";
+          var nbpn = (B.names && B.names[nbp]) || "";
+          disLine = " " + MIQSAD.arName(noPact[0]) + (nbp ? " في كتلة " + nbpn + " مش معادية، بس الأوامر بتضرب ضدها " : " مش في أي كتلة، بس الأوامر بتضرب ضدها ") + noPact[1] + " مرات.";
+        }
       }
       $("readsub").textContent = analysis.read.sub + ordLine + disLine +
         (analysis.blocSummary && analysis.blocSummary.own && analysis.blocSummary.aidOwn > 0 && analysis.blocSummary.aidHostile === 0
@@ -383,7 +387,10 @@ footer b{color:var(--dim);font-weight:500}
       bhtml += '<div class="row"><span class="l">قوانين حرب/عداء</span><span class="v">' + bh.wars + '</span></div>';
       bhtml += '</div>';
       if (bh.precedents && bh.precExample) {
-        bhtml += '<p class="ceil" style="margin-top:12px">كسر الميثاق سبق الحرب ' + bh.precedents + ' مرة: ' + esc(MIQSAD.arName(bh.precExample.target)) + '، ' + esc(bh.precExample.days) + '.</p>';
+        var pn = esc(MIQSAD.arName(bh.precExample.target)), pd = esc(bh.precExample.days);
+        bhtml += '<p class="ceil" style="margin-top:12px">' + (bh.precedents === 1
+          ? 'سابقة واحدة موثّقة: كسر ميثاق مع ' + pn + '، وبعدها ' + pd + ' حرب عليها — حالة واحدة، مش نمط.'
+          : bh.precedents + ' سوابق موثّقة، أقربها: كسر ميثاق مع ' + pn + '، وبعدها ' + pd + ' حرب عليها.') + '</p>';
       }
       if (bh.laws < 5) {
         bhtml += '<p class="ceil" style="margin-top:12px">لسه مش معروف: ' + bh.laws + ' قانون بس في النافذة، مش كفاية لملف سلوك. الملف بيتحسّن مع الأرشيف.</p>';
