@@ -244,7 +244,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=14"></script>
+<script src="engine.js?v=15"></script>
 <script>
 (function () {
   "use strict";
@@ -403,12 +403,17 @@ footer b{color:var(--dim);font-weight:500}
       $("behaviour").innerHTML = bhtml;
     } else { $("behaviour").innerHTML = '<div class="row"><span class="l">لسه مش معروف</span><span class="v">—</span></div>'; }
 
+    function arDur(t) {
+      return String(t).replace(/(\d+)h(\d+)m/g, "$1 ساعة و$2 دقيقة").replace(/(\d+)h/g, "$1 ساعة")
+        .replace(/(\d+)d/g, "$1 أيام");
+    }
+
     // predictions
     if (analysis) {
       $("preds").innerHTML = analysis.predictions.slice(0, 4).map(function (p) {
         return '<div class="pred"><div class="hd"><div class="ti">' + esc(p.title) + '</div>' +
-          '<div class="cf">' + esc(p.conf) + '</div></div>' +
-          '<p>' + esc(p.body) + '</p>' + (p.why ? '<div class="why">' + esc(p.why) + '</div>' : "") + '</div>';
+          '<div class="cf">' + arDur(esc(p.conf)) + '</div></div>' +
+          '<p>' + arDur(esc(p.body)) + '</p>' + (p.why ? '<div class="why">' + arDur(esc(p.why)) + '</div>' : "") + '</div>';
       }).join("");
     } else {
       $("preds").innerHTML = '<div class="pred"><p>مفيش قوانين مقروءة للدولة دي، فمفيش توقّع. اللي تحت حالة الدولة بس.</p></div>';
