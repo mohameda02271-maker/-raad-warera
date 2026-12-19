@@ -221,6 +221,9 @@ footer b{color:var(--dim);font-weight:500}
   <div class="slab">ملف السلوك</div>
   <section class="rows" id="behaviour"></section>
 
+  <div class="slab">خلاف الأوامر مع الباكت</div>
+  <section class="rows" id="clash"></section>
+
   <div class="slab">اللي جاي على الأرجح</div>
   <section id="preds"></section>
 
@@ -244,7 +247,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=16"></script>
+<script src="engine.js?v=17"></script>
 <script>
 (function () {
   "use strict";
@@ -407,6 +410,44 @@ footer b{color:var(--dim);font-weight:500}
       return String(t).replace(/(\d+)h(\d+)m/g, "$1 ساعة و$2 دقيقة").replace(/(\d+)h/g, "$1 ساعة")
         .replace(/(\d+)d/g, "$1 أيام");
     }
+
+    // orders vs pacts disagreement
+    (function () {
+      var R = window.REL, BB = window.BLOCS || {}, el = $("clash");
+      if (!el) return;
+      if (!R || !R.against) { el.innerHTML = '<div class="row"><span class="l">مفيش بيانات أوامر</span><span class="v">—</span></div>'; return; }
+      var cb = BB.countryBloc || {}, nm = BB.names || {};
+      function flagOf(k, e, n) {
+        var own = cb[k] || "", eb = cb[e] || "", ebn = nm[eb] || "";
+        var host = ((BB.hostileOf && BB.hostileOf[k]) || []).map(function (a) { return nm[a] || a; });
+        var h = eb && (host.indexOf(eb) >= 0 || host.indexOf(ebn) >= 0);
+        if (eb && eb === own) return [e, n, "في كتلتك", 1];
+        if (!h) return [e, n, eb ? ("في كتلة " + ebn) : "من غير كتلة", 0];
+        return null;
+      }
+      var gAll = 0, gSame = 0;
+      Object.keys(R.against).forEach(function (k) {
+        Object.keys(R.against[k]).forEach(function (e) {
+          var n = R.against[k][e]; if (n < 3) return;
+          var f = flagOf(k, e, n); if (!f) return;
+          gAll++; if (f[3]) gSame++;
+        });
+      });
+      var flags = [];
+      Object.keys(R.against[cid] || {}).forEach(function (e) {
+        var n = R.against[cid][e]; if (n < 3) return;
+        var f = flagOf(cid, e, n); if (f) flags.push(f);
+      });
+      flags.sort(function (a, b) { return b[1] - a[1]; });
+      var html = "";
+      flags.slice(0, 5).forEach(function (f) {
+        html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(R.names[f[0]] || f[0])) + ' — ' + esc(f[2]) + '</span><span class="v">' + f[1] + ' معركة</span></div>';
+      });
+      if (!flags.length) html = '<div class="row"><span class="l">مفيش خلاف: كل ضرب متسق مع باكت اللعبة</span><span class="v">0</span></div>';
+      html += '<p class="ceil" style="margin-top:12px">' + (flags.length ? 'الخلاف معناه إن الأوامر بتحط دولة الباكت مش شايفاها عدو. هنا الأوامر بترجح على الباكت. ' : '') +
+        'على مستوى البيانات كلها: ' + gAll + ' خلاف من ' + (R.battles || 0) + ' معركة، منهم ' + gSame + ' ضرب جوه نفس الكتلة.</p>';
+      el.innerHTML = html;
+    })();
 
     // predictions
     if (analysis) {
