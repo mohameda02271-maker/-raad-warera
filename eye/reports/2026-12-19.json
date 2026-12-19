@@ -1,0 +1,2668 @@
+{
+ "date": "2026-12-19",
+ "generated_at": "2026-12-19T18:00:04Z",
+ "source": {
+  "treasury": "countryWealth ranking snapshot",
+  "events": "api2 event feed, last 24h"
+ },
+ "alliances": [
+  {
+   "id": "6a935ce802f2f04bc1213e54",
+   "name": "The Emerald Accord",
+   "member_count": 17,
+   "countries": [
+    {
+     "id": "683ddd2c24b5a2e114af15c5",
+     "name_en": "Iceland",
+     "name_ar": "آيسلندا",
+     "treasury": {
+      "balance": 296861.7,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac7fe",
+     "name_en": "Ireland",
+     "name_ar": "أيرلندا",
+     "treasury": {
+      "balance": 210704.52,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7a6",
+     "name_en": "Switzerland",
+     "name_ar": "سويسرا",
+     "treasury": {
+      "balance": 127083.08,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac808",
+     "name_en": "Canada",
+     "name_ar": "كندا",
+     "treasury": {
+      "balance": 47690.95,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع المكسيك",
+      "ميثاق دفاعي مع أمريكا",
+      "إفلاس",
+      "انتهى الميثاق الدفاعي مع تايوان",
+      "انتهى الميثاق الدفاعي مع كولومبيا",
+      "انتهى الميثاق الدفاعي مع السودان",
+      "انتهى الميثاق الدفاعي مع أمريكا",
+      "انتهى الميثاق الدفاعي مع أنغولا",
+      "انتهى الميثاق الدفاعي مع سويسرا",
+      "انتهى الميثاق الدفاعي مع المكسيك",
+      "انتهى الميثاق الدفاعي مع سنغافورة",
+      "انتهى الميثاق الدفاعي مع أيرلندا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7e5",
+     "name_en": "United States",
+     "name_ar": "أمريكا",
+     "treasury": {
+      "balance": 42409.77,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع كندا",
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac85f",
+     "name_en": "Colombia",
+     "name_ar": "كولومبيا",
+     "treasury": {
+      "balance": 39750.22,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انتهى الميثاق الدفاعي مع كندا",
+      "حوّل 500 إلى ساحل العاج"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac890",
+     "name_en": "Greenland",
+     "name_ar": "غرينلاند",
+     "treasury": {
+      "balance": 38857.82,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15d5",
+     "name_en": "Myanmar",
+     "name_ar": "ميانمار",
+     "treasury": {
+      "balance": 35484.14,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع أنغولا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac82c",
+     "name_en": "Philippines",
+     "name_ar": "الفلبين",
+     "treasury": {
+      "balance": 32357.21,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac7f8",
+     "name_en": "Mexico",
+     "name_ar": "المكسيك",
+     "treasury": {
+      "balance": 32069.7,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع كندا",
+      "استلم 150 من هندوراس",
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac823",
+     "name_en": "South Korea",
+     "name_ar": "كوريا الجنوبية",
+     "treasury": {
+      "balance": 26477.56,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac871",
+     "name_en": "Singapore",
+     "name_ar": "سنغافورة",
+     "treasury": {
+      "balance": 20874.73,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15d9",
+     "name_en": "Malaysia",
+     "name_ar": "ماليزيا",
+     "treasury": {
+      "balance": 15394.22,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8ac",
+     "name_en": "Panama",
+     "name_ar": "بنما",
+     "treasury": {
+      "balance": 11882.6,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "فقد إقليماً لصالح كوستاريكا",
+      "سلام مع نيكاراغوا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac874",
+     "name_en": "Sudan",
+     "name_ar": "السودان",
+     "treasury": {
+      "balance": 9400.15,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac826",
+     "name_en": "Taiwan",
+     "name_ar": "تايوان",
+     "treasury": {
+      "balance": 5434.83,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15b7",
+     "name_en": "Angola",
+     "name_ar": "أنغولا",
+     "treasury": {
+      "balance": 3910.25,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع ميانمار",
+      "انتهى الميثاق الدفاعي مع كندا"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6a80cb6969124c83cce08934",
+   "name": "HAMMER",
+   "member_count": 19,
+   "countries": [
+    {
+     "id": "6813b6d446e731854c7ac79e",
+     "name_en": "United Kingdom",
+     "name_ar": "بريطانيا",
+     "treasury": {
+      "balance": 112758.67,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف",
+      "حوّل 6.000k إلى تشاد"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15c1",
+     "name_en": "Israel",
+     "name_ar": "إسرائيل",
+     "treasury": {
+      "balance": 73986.98,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac889",
+     "name_en": "Bahamas",
+     "name_ar": "الباهاما",
+     "treasury": {
+      "balance": 56593.33,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac802",
+     "name_en": "Norway",
+     "name_ar": "النرويج",
+     "treasury": {
+      "balance": 52112.43,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف",
+      "حوّل 5.000k إلى فنزويلا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac899",
+     "name_en": "Jamaica",
+     "name_ar": "جامايكا",
+     "treasury": {
+      "balance": 45089.5,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac80b",
+     "name_en": "Finland",
+     "name_ar": "فنلندا",
+     "treasury": {
+      "balance": 44268.61,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac79a",
+     "name_en": "France",
+     "name_ar": "فرنسا",
+     "treasury": {
+      "balance": 39996.53,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف",
+      "حوّل 4.000k إلى بوركينا فاسو",
+      "حوّل 4.000k إلى بوركينا فاسو"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7ac",
+     "name_en": "Austria",
+     "name_ar": "النمسا",
+     "treasury": {
+      "balance": 22898.22,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8a6",
+     "name_en": "Iran",
+     "name_ar": "إيران",
+     "treasury": {
+      "balance": 20952.38,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "أعلن الحرب على أفريقيا الوسطى",
+      "ميثاق دفاعي مع الرأس الأخضر",
+      "انطرد من تحالف",
+      "ميثاق دفاعي مع بوركينا فاسو",
+      "أعلن الحرب على بنغلاديش",
+      "حوّل 2.000k إلى بوركينا فاسو"
+     ]
+    },
+    {
+     "id": "69614d0e5d798a861630c58e",
+     "name_en": "Vatican",
+     "name_ar": "الفاتيكان",
+     "treasury": {
+      "balance": 15947.43,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac858",
+     "name_en": "Venezuela",
+     "name_ar": "فنزويلا",
+     "treasury": {
+      "balance": 13625.08,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف",
+      "استلم 5.000k من النرويج"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac86b",
+     "name_en": "Moldova",
+     "name_ar": "مولدوفا",
+     "treasury": {
+      "balance": 11421.07,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af1603",
+     "name_en": "Somalia",
+     "name_ar": "الصومال",
+     "treasury": {
+      "balance": 9486.8,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7f5",
+     "name_en": "Albania",
+     "name_ar": "ألبانيا",
+     "treasury": {
+      "balance": 7917.66,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f49",
+     "name_en": "Cape Verde",
+     "name_ar": "الرأس الأخضر",
+     "treasury": {
+      "balance": 7774.72,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "ميثاق دفاعي مع إيران",
+      "انطرد من تحالف",
+      "اتعلى عليه إعلان حرب من إسبانيا"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15d3",
+     "name_en": "Madagascar",
+     "name_ar": "مدغشقر",
+     "treasury": {
+      "balance": 5640.01,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع إريتريا",
+      "انضم لتحالف"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac896",
+     "name_en": "Haiti",
+     "name_ar": "هايتي",
+     "treasury": {
+      "balance": 5450.74,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8bb",
+     "name_en": "Belize",
+     "name_ar": "بليز",
+     "treasury": {
+      "balance": 5167.31,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف",
+      "ميثاق دفاعي مع بوركينا فاسو"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f37",
+     "name_en": "Burkina Faso",
+     "name_ar": "بوركينا فاسو",
+     "treasury": {
+      "balance": 3992.82,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "انضم لتحالف",
+      "انطرد من تحالف",
+      "استلم 4.000k من فرنسا",
+      "ميثاق دفاعي مع إيران",
+      "ميثاق دفاعي مع بليز",
+      "استلم 4.000k من فرنسا",
+      "استلم 2.000k من إيران"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6a29edc6ee031e842c839766",
+   "name": "Southern Maritime Defence",
+   "member_count": 26,
+   "countries": [
+    {
+     "id": "683ddd2c24b5a2e114af15cd",
+     "name_en": "Laos",
+     "name_ar": "لاوس",
+     "treasury": {
+      "balance": 77187.93,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15d1",
+     "name_en": "Sri Lanka",
+     "name_ar": "سريلانكا",
+     "treasury": {
+      "balance": 47963.0,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac829",
+     "name_en": "Indonesia",
+     "name_ar": "إندونيسيا",
+     "treasury": {
+      "balance": 43774.42,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af1609",
+     "name_en": "Thailand",
+     "name_ar": "تايلاند",
+     "treasury": {
+      "balance": 41943.53,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15cb",
+     "name_en": "United Korea",
+     "name_ar": "United Korea",
+     "treasury": {
+      "balance": 27871.41,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af1606",
+     "name_en": "Syria",
+     "name_ar": "سوريا",
+     "treasury": {
+      "balance": 18387.88,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.500k إلى مصر"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af1600",
+     "name_en": "Palestine",
+     "name_ar": "فلسطين",
+     "treasury": {
+      "balance": 16466.35,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8da",
+     "name_en": "Pakistan",
+     "name_ar": "باكستان",
+     "treasury": {
+      "balance": 14205.61,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع قطر"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac87d",
+     "name_en": "Australia",
+     "name_ar": "أستراليا",
+     "treasury": {
+      "balance": 13091.75,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى مصر",
+      "ميثاق دفاعي مع جنوب أفريقيا",
+      "حوّل 3.000k إلى مصر"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac880",
+     "name_en": "New Zealand",
+     "name_ar": "نيوزيلندا",
+     "treasury": {
+      "balance": 12884.95,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f56",
+     "name_en": "East Timor",
+     "name_ar": "تيمور الشرقية",
+     "treasury": {
+      "balance": 12097.26,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "696a81da63e2489f47e5a28e",
+     "name_en": "Mauritius",
+     "name_ar": "موريشيوس",
+     "treasury": {
+      "balance": 10900.74,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "696a81da63e2489f47e5a28a",
+     "name_en": "Comoros",
+     "name_ar": "جزر القمر",
+     "treasury": {
+      "balance": 10289.58,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f6a",
+     "name_en": "Nepal",
+     "name_ar": "نيبال",
+     "treasury": {
+      "balance": 8787.5,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 2.000k إلى مصر",
+      "حوّل 100 إلى موريتانيا"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5eed",
+     "name_en": "Mauritania",
+     "name_ar": "موريتانيا",
+     "treasury": {
+      "balance": 7523.23,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.144k إلى مصر",
+      "استلم 100 من نيبال"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8a0",
+     "name_en": "Suriname",
+     "name_ar": "سورينام",
+     "treasury": {
+      "balance": 5504.15,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac845",
+     "name_en": "Egypt",
+     "name_ar": "مصر",
+     "treasury": {
+      "balance": 4122.23,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 2.000k من نيبال",
+      "استلم 3.144k من موريتانيا",
+      "استلم 1.104k من بنين",
+      "استلم 700 من قطر",
+      "استلم 3.000k من أستراليا",
+      "استلم 3.000k من أستراليا",
+      "استلم 1.000k من مالاوي",
+      "استلم 3.500k من سوريا",
+      "استلم 1.716k من بنين"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15c9",
+     "name_en": "Cambodia",
+     "name_ar": "كمبوديا",
+     "treasury": {
+      "balance": 3659.75,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac883",
+     "name_en": "Fiji",
+     "name_ar": "فيجي",
+     "treasury": {
+      "balance": 3071.43,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac852",
+     "name_en": "Libya",
+     "name_ar": "ليبيا",
+     "treasury": {
+      "balance": 2990.72,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "رئيس جديد"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f25",
+     "name_en": "Benin",
+     "name_ar": "بنين",
+     "treasury": {
+      "balance": 2580.07,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.104k إلى مصر",
+      "حوّل 1.716k إلى مصر"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f4f",
+     "name_en": "Brunei",
+     "name_ar": "بروناي",
+     "treasury": {
+      "balance": 2305.49,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.69 إلى المالديف",
+      "اتعلى عليه إعلان حرب من المالديف"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f46",
+     "name_en": "Malawi",
+     "name_ar": "مالاوي",
+     "treasury": {
+      "balance": 2091.04,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.000k إلى مصر"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f63",
+     "name_en": "Vanuatu",
+     "name_ar": "فانواتو",
+     "treasury": {
+      "balance": 1897.51,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8dd",
+     "name_en": "Qatar",
+     "name_ar": "قطر",
+     "treasury": {
+      "balance": 311.5,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 700 إلى مصر",
+      "ميثاق دفاعي مع باكستان"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15b9",
+     "name_en": "Bangladesh",
+     "name_ar": "بنغلاديش",
+     "treasury": {
+      "balance": 298.5,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "اتعلى عليه إعلان حرب من إيران"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6ad07878db6875d36c404c09",
+   "name": "We're Incompetent and Poor Economically",
+   "member_count": 19,
+   "countries": [
+    {
+     "id": "6813b6d446e731854c7ac7b8",
+     "name_en": "Lithuania",
+     "name_ar": "ليتوانيا",
+     "treasury": {
+      "balance": 66391.36,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 4.000k إلى اليونان",
+      "حوّل 3.000k إلى بلغاريا",
+      "حوّل 5.000k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7b0",
+     "name_en": "Czechia",
+     "name_ar": "التشيك",
+     "treasury": {
+      "balance": 56501.57,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 10 إلى ألمانيا",
+      "حوّل 5.000k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7ae",
+     "name_en": "Poland",
+     "name_ar": "بولندا",
+     "treasury": {
+      "balance": 51047.76,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى اليونان",
+      "حوّل 3.000k إلى الكاميرون"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac835",
+     "name_en": "Uruguay",
+     "name_ar": "أوروغواي",
+     "treasury": {
+      "balance": 48527.2,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 2.500k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac805",
+     "name_en": "Slovakia",
+     "name_ar": "سلوفاكيا",
+     "treasury": {
+      "balance": 36326.48,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5ef5",
+     "name_en": "Cameroon",
+     "name_ar": "الكاميرون",
+     "treasury": {
+      "balance": 33745.76,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 3.000k من بولندا"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f76",
+     "name_en": "São Tomé and Príncipe",
+     "name_ar": "ساو تومي وبرينسيبي",
+     "treasury": {
+      "balance": 22537.12,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 800 إلى اليونان"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7bc",
+     "name_en": "Croatia",
+     "name_ar": "كرواتيا",
+     "treasury": {
+      "balance": 17452.04,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى هنغاريا",
+      "حوّل 2.000k إلى بلغاريا",
+      "حوّل 3.000k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f31",
+     "name_en": "Equatorial Guinea",
+     "name_ar": "غينيا الاستوائية",
+     "treasury": {
+      "balance": 8690.31,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع غامبيا"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5ee9",
+     "name_en": "Mali",
+     "name_ar": "مالي",
+     "treasury": {
+      "balance": 7826.36,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "أعلن الحرب على سيراليون",
+      "حوّل 1.000k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7b2",
+     "name_en": "Hungary",
+     "name_ar": "هنغاريا",
+     "treasury": {
+      "balance": 7592.88,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 3.000k من كرواتيا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7e8",
+     "name_en": "Greece",
+     "name_ar": "اليونان",
+     "treasury": {
+      "balance": 5727.61,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 800 من ساو تومي وبرينسيبي",
+      "استلم 2.900k من بلغاريا",
+      "استلم 3.000k من بولندا",
+      "استلم 1.000k من كوبا",
+      "استلم 4.000k من ليتوانيا",
+      "استلم 2.089k من قيرغيزستان",
+      "استلم 1.500k من Turkiye",
+      "نقل إقليم مع بلغاريا مقابل 67"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7be",
+     "name_en": "Bulgaria",
+     "name_ar": "بلغاريا",
+     "treasury": {
+      "balance": 4968.94,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 2.900k إلى اليونان",
+      "نقل إقليم مع اليونان مقابل 67",
+      "استلم 3.000k من ليتوانيا",
+      "استلم 2.500k من أوروغواي",
+      "استلم 1.500k من كوبا",
+      "استلم 1.867k من قيرغيزستان",
+      "استلم 2.000k من كرواتيا",
+      "استلم 3.000k من كرواتيا",
+      "استلم 3.000k من أوزبكستان",
+      "استلم 1.700k من Turkiye",
+      "استلم 2.500k من قيرغيزستان",
+      "استلم 5.000k من التشيك",
+      "استلم 2.000k من كوبا",
+      "استلم 1.000k من مالي",
+      "استلم 5.000k من ليتوانيا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7eb",
+     "name_en": "Turkiye",
+     "name_ar": "Turkiye",
+     "treasury": {
+      "balance": 4792.14,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.500k إلى اليونان",
+      "حوّل 1.700k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac886",
+     "name_en": "Cuba",
+     "name_ar": "كوبا",
+     "treasury": {
+      "balance": 4712.36,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.000k إلى اليونان",
+      "حوّل 1.500k إلى بلغاريا",
+      "حوّل 2.000k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8c4",
+     "name_en": "Kyrgyzstan",
+     "name_ar": "قيرغيزستان",
+     "treasury": {
+      "balance": 4537.51,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 2.089k إلى اليونان",
+      "اتعلى عليه إعلان حرب من روسيا",
+      "حوّل 1.867k إلى بلغاريا",
+      "حوّل 2.500k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8c1",
+     "name_en": "Uzbekistan",
+     "name_ar": "أوزبكستان",
+     "treasury": {
+      "balance": 3441.71,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "اتعلى عليه إعلان حرب من روسيا",
+      "حوّل 3.000k إلى بلغاريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac842",
+     "name_en": "Cyprus",
+     "name_ar": "قبرص",
+     "treasury": {
+      "balance": 1551.59,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8d1",
+     "name_en": "Azerbaijan",
+     "name_ar": "أذربيجان",
+     "treasury": {
+      "balance": 1192.41,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    }
+   ]
+  },
+  {
+   "id": "6aef92059647f44cbbefe14b",
+   "name": "T.I.L.T.",
+   "member_count": 18,
+   "countries": [
+    {
+     "id": "6873d0ea1758b40e712b5f3d",
+     "name_en": "Malta",
+     "name_ar": "مالطا",
+     "treasury": {
+      "balance": 47899.58,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 650 إلى اليمن"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7a4",
+     "name_en": "Belgium",
+     "name_ar": "بلجيكا",
+     "treasury": {
+      "balance": 47538.21,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 6.000k إلى أندورا",
+      "حوّل 5.000k إلى نيجيريا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7ef",
+     "name_en": "Denmark",
+     "name_ar": "الدنمارك",
+     "treasury": {
+      "balance": 40579.93,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8c8",
+     "name_en": "Tajikistan",
+     "name_ar": "طاجيكستان",
+     "treasury": {
+      "balance": 26910.09,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac865",
+     "name_en": "Ukraine",
+     "name_ar": "أوكرانيا",
+     "treasury": {
+      "balance": 25661.18,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac7fb",
+     "name_en": "Luxembourg",
+     "name_ar": "لوكسمبورغ",
+     "treasury": {
+      "balance": 23640.15,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f1f",
+     "name_en": "Sierra Leone",
+     "name_ar": "سيراليون",
+     "treasury": {
+      "balance": 22723.77,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 150 إلى ليبيريا",
+      "اتعلى عليه إعلان حرب من مالي",
+      "نقل إقليم مع ليبيريا مقابل 50",
+      "حرّر إقليماً من ليبيريا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7a0",
+     "name_en": "Netherlands",
+     "name_ar": "هولندا",
+     "treasury": {
+      "balance": 16521.39,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 5.000k إلى اليمن",
+      "حوّل 5.000k إلى نيجيريا",
+      "حوّل 7.500k إلى نيجيريا",
+      "سلام مع اليابان"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f73",
+     "name_en": "Zambia",
+     "name_ar": "زامبيا",
+     "treasury": {
+      "balance": 15777.11,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.000k إلى اليمن",
+      "حوّل 1.000k إلى نيجيريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac820",
+     "name_en": "China",
+     "name_ar": "الصين",
+     "treasury": {
+      "balance": 10449.67,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "سلام مع كازاخستان",
+      "سلام مع روسيا",
+      "سلام مع الهند"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f79",
+     "name_en": "Liberia",
+     "name_ar": "ليبيريا",
+     "treasury": {
+      "balance": 7685.93,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 150 من سيراليون",
+      "نقل إقليم مع سيراليون مقابل 50",
+      "فقد إقليماً لصالح سيراليون"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f34",
+     "name_en": "Ivory Coast",
+     "name_ar": "ساحل العاج",
+     "treasury": {
+      "balance": 6675.68,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 500 من كولومبيا",
+      "حوّل 2.500k إلى ترينيداد وتوباغو"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15bb",
+     "name_en": "Bhutan",
+     "name_ar": "بوتان",
+     "treasury": {
+      "balance": 6077.56,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.000k إلى اليمن"
+     ]
+    },
+    {
+     "id": "687eab339142f76907295e4e",
+     "name_en": "Andorra",
+     "name_ar": "أندورا",
+     "treasury": {
+      "balance": 3561.78,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 6.000k من بلجيكا",
+      "حوّل 1.437k إلى نيجيريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8a3",
+     "name_en": "Trinidad and Tobago",
+     "name_ar": "ترينيداد وتوباغو",
+     "treasury": {
+      "balance": 2498.93,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 2.500k من ساحل العاج"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac877",
+     "name_en": "South Sudan",
+     "name_ar": "جنوب السودان",
+     "treasury": {
+      "balance": 1858.23,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af160f",
+     "name_en": "Yemen",
+     "name_ar": "اليمن",
+     "treasury": {
+      "balance": 1704.12,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 1.000k من زامبيا",
+      "استلم 1.000k من بوتان",
+      "استلم 650 من مالطا",
+      "فقد إقليماً لصالح إثيوبيا",
+      "استلم 5.000k من هولندا",
+      "نقل إقليم مع كينيا مقابل 100",
+      "حوّل 3.000k إلى نيجيريا"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15fa",
+     "name_en": "Nigeria",
+     "name_ar": "نيجيريا",
+     "treasury": {
+      "balance": 1494.48,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 5.000k من بلجيكا",
+      "استلم 5.000k من هولندا",
+      "استلم 7.500k من هولندا",
+      "استلم 1.000k من زامبيا",
+      "استلم 1.437k من أندورا",
+      "استلم 3.000k من اليمن"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6af05947f6d148886978a65a",
+   "name": "Dumb Idiots Gaining Global Authority",
+   "member_count": 9,
+   "countries": [
+    {
+     "id": "6813b6d446e731854c7ac79c",
+     "name_en": "Germany",
+     "name_ar": "ألمانيا",
+     "treasury": {
+      "balance": 153173.55,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 25.000k إلى صربيا",
+      "استلم 10 من التشيك",
+      "حوّل 25.000k إلى صربيا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7ba",
+     "name_en": "Serbia",
+     "name_ar": "صربيا",
+     "treasury": {
+      "balance": 51527.65,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 4.000k من البوسنة",
+      "استلم 25.000k من ألمانيا",
+      "استلم 3.000k من الكويت",
+      "استلم 25.000k من ألمانيا",
+      "استلم 1.400k من مقدونيا الشمالية",
+      "استلم 3.000k من الغابون"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15f7",
+     "name_en": "Namibia",
+     "name_ar": "ناميبيا",
+     "treasury": {
+      "balance": 20470.44,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "نقل إقليم مع جنوب أفريقيا مقابل 1"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac814",
+     "name_en": "Montenegro",
+     "name_ar": "الجبل الأسود",
+     "treasury": {
+      "balance": 17685.08,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac80e",
+     "name_en": "Bosnia",
+     "name_ar": "البوسنة",
+     "treasury": {
+      "balance": 14132.09,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 4.000k إلى صربيا"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5ef7",
+     "name_en": "Gabon",
+     "name_ar": "الغابون",
+     "treasury": {
+      "balance": 12816.47,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى صربيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac817",
+     "name_en": "Kosovo",
+     "name_ar": "كوسوفو",
+     "treasury": {
+      "balance": 7421.66,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8e0",
+     "name_en": "Kuwait",
+     "name_ar": "الكويت",
+     "treasury": {
+      "balance": 2709.29,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى صربيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac811",
+     "name_en": "North Macedonia",
+     "name_ar": "مقدونيا الشمالية",
+     "treasury": {
+      "balance": 1782.07,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.400k إلى صربيا"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6a2966e8f0f195d344d5158c",
+   "name": "MEOW",
+   "member_count": 16,
+   "countries": [
+    {
+     "id": "6813b6d546e731854c7ac832",
+     "name_en": "Argentina",
+     "name_ar": "الأرجنتين",
+     "treasury": {
+      "balance": 87316.53,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac83f",
+     "name_en": "Peru",
+     "name_ar": "بيرو",
+     "treasury": {
+      "balance": 34774.26,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع نيكاراغوا",
+      "ميثاق دفاعي مع جورجيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8d4",
+     "name_en": "Armenia",
+     "name_ar": "أرمينيا",
+     "treasury": {
+      "balance": 27220.23,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع غينيا",
+      "حوّل 3.000k إلى روسيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac838",
+     "name_en": "Paraguay",
+     "name_ar": "باراغواي",
+     "treasury": {
+      "balance": 20994.12,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8af",
+     "name_en": "Nicaragua",
+     "name_ar": "نيكاراغوا",
+     "treasury": {
+      "balance": 18806.64,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع بيرو",
+      "سلام مع بنما",
+      "حوّل 1.200k إلى روسيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac83c",
+     "name_en": "Chile",
+     "name_ar": "تشيلي",
+     "treasury": {
+      "balance": 16276.25,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac82f",
+     "name_en": "Brazil",
+     "name_ar": "البرازيل",
+     "treasury": {
+      "balance": 14587.81,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.800k إلى روسيا"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15bf",
+     "name_en": "Georgia",
+     "name_ar": "جورجيا",
+     "treasury": {
+      "balance": 10377.74,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع غينيا",
+      "ميثاق دفاعي مع بيرو"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac868",
+     "name_en": "Russia",
+     "name_ar": "روسيا",
+     "treasury": {
+      "balance": 6882.18,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "سلام مع الصين",
+      "أعلن الحرب على أوزبكستان",
+      "أعلن الحرب على قيرغيزستان",
+      "استلم 3.000k من أرمينيا",
+      "استلم 1.000k من السلفادور",
+      "استلم 1.800k من البرازيل",
+      "استلم 1.200k من نيكاراغوا",
+      "استلم 1.000k من هندوراس"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8b2",
+     "name_en": "El Salvador",
+     "name_ar": "السلفادور",
+     "treasury": {
+      "balance": 6805.66,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 1.000k إلى روسيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8a9",
+     "name_en": "Costa Rica",
+     "name_ar": "كوستاريكا",
+     "treasury": {
+      "balance": 5051.07,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حرّر إقليماً من بنما",
+      "ميثاق دفاعي مع غينيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8b5",
+     "name_en": "Honduras",
+     "name_ar": "هندوراس",
+     "treasury": {
+      "balance": 4782.66,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 150 إلى المكسيك",
+      "حوّل 1.000k إلى روسيا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac855",
+     "name_en": "Ecuador",
+     "name_ar": "الإكوادور",
+     "treasury": {
+      "balance": 3654.83,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f40",
+     "name_en": "Rwanda",
+     "name_ar": "رواندا",
+     "treasury": {
+      "balance": 2282.81,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8b8",
+     "name_en": "Guatemala",
+     "name_ar": "غواتيمالا",
+     "treasury": {
+      "balance": 2152.66,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f2b",
+     "name_en": "Guinea",
+     "name_ar": "غينيا",
+     "treasury": {
+      "balance": 1940.35,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع جورجيا",
+      "ميثاق دفاعي مع أرمينيا",
+      "ميثاق دفاعي مع كوستاريكا"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6af8c5903fd2dbec091ae186",
+   "name": "FAFO",
+   "member_count": 11,
+   "countries": [
+    {
+     "id": "6873d0ea1758b40e712b5f43",
+     "name_en": "Burundi",
+     "name_ar": "بوروندي",
+     "treasury": {
+      "balance": 94753.01,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac848",
+     "name_en": "Morocco",
+     "name_ar": "المغرب",
+     "treasury": {
+      "balance": 78762.51,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af1612",
+     "name_en": "South Africa",
+     "name_ar": "جنوب أفريقيا",
+     "treasury": {
+      "balance": 27852.95,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى كينيا",
+      "نقل إقليم مع ناميبيا مقابل 1",
+      "ميثاق دفاعي مع أستراليا"
+     ]
+    },
+    {
+     "id": "6adf5d1d58ce8dc7669676bb",
+     "name_en": "Maldives",
+     "name_ar": "المالديف",
+     "treasury": {
+      "balance": 12448.89,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع كينيا",
+      "استلم 1.69 من بروناي",
+      "أعلن الحرب على بروناي"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f70",
+     "name_en": "Botswana",
+     "name_ar": "بتسوانا",
+     "treasury": {
+      "balance": 8144.25,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f6d",
+     "name_en": "Zimbabwe",
+     "name_ar": "زمبابوي",
+     "treasury": {
+      "balance": 4157.88,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac86e",
+     "name_en": "Kenya",
+     "name_ar": "كينيا",
+     "treasury": {
+      "balance": 3790.21,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع المالديف",
+      "استلم 3.000k من جنوب أفريقيا",
+      "نقل إقليم مع اليمن مقابل 100"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15bd",
+     "name_en": "Ethiopia",
+     "name_ar": "إثيوبيا",
+     "treasury": {
+      "balance": 3040.18,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حرّر إقليماً من اليمن"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f59",
+     "name_en": "Eswatini",
+     "name_ar": "اسواتيني",
+     "treasury": {
+      "balance": 2421.2,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5ef3",
+     "name_en": "Uganda",
+     "name_ar": "أوغندا",
+     "treasury": {
+      "balance": 2284.77,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f1c",
+     "name_en": "Guinea-Bissau",
+     "name_ar": "غينيا بيساو",
+     "treasury": {
+      "balance": 747.61,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    }
+   ]
+  },
+  {
+   "id": "6b1c7079e62bd6e3a70af4fd",
+   "name": "ANVIL",
+   "member_count": 11,
+   "countries": [
+    {
+     "id": "6813b6d446e731854c7ac7f2",
+     "name_en": "Sweden",
+     "name_ar": "السويد",
+     "treasury": {
+      "balance": 128697.27,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 10.000k إلى جيبوتي",
+      "حوّل 12.000k إلى جيبوتي"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7aa",
+     "name_en": "Portugal",
+     "name_ar": "البرتغال",
+     "treasury": {
+      "balance": 21426.26,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 8.000k إلى جيبوتي"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f28",
+     "name_en": "DR Congo",
+     "name_ar": "الكونغو الديمقراطية",
+     "treasury": {
+      "balance": 19714.27,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac85c",
+     "name_en": "Bolivia",
+     "name_ar": "بوليفيا",
+     "treasury": {
+      "balance": 14904.78,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8ce",
+     "name_en": "Kazakhstan",
+     "name_ar": "كازاخستان",
+     "treasury": {
+      "balance": 13058.62,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "سلام مع الصين"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f7c",
+     "name_en": "Chad",
+     "name_ar": "تشاد",
+     "treasury": {
+      "balance": 9021.93,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 6.000k من بريطانيا",
+      "استلم 7.000k من رومانيا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7b6",
+     "name_en": "Romania",
+     "name_ar": "رومانيا",
+     "treasury": {
+      "balance": 8017.05,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.322k إلى جيبوتي",
+      "حوّل 7.000k إلى تشاد"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5ef1",
+     "name_en": "Niger",
+     "name_ar": "النيجر",
+     "treasury": {
+      "balance": 7000.43,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f16",
+     "name_en": "Djibouti",
+     "name_ar": "جيبوتي",
+     "treasury": {
+      "balance": 5005.62,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 10.000k من السويد",
+      "استلم 8.000k من البرتغال",
+      "استلم 3.322k من رومانيا",
+      "استلم 12.000k من السويد"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8be",
+     "name_en": "Turkmenistan",
+     "name_ar": "تركمانستان",
+     "treasury": {
+      "balance": 2490.53,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac7a8",
+     "name_en": "Spain",
+     "name_ar": "إسبانيا",
+     "treasury": {
+      "balance": 2254.57,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "أعلن الحرب على الرأس الأخضر"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6a2965afbc253b28fcf0d1c7",
+   "name": "P.A.S.T.A.",
+   "member_count": 17,
+   "countries": [
+    {
+     "id": "6813b6d546e731854c7ac862",
+     "name_en": "India",
+     "name_ar": "الهند",
+     "treasury": {
+      "balance": 43476.68,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع الإمارات",
+      "سلام مع الصين"
+     ]
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15c3",
+     "name_en": "Iraq",
+     "name_ar": "العراق",
+     "treasury": {
+      "balance": 35115.79,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 3.000k إلى إيطاليا"
+     ]
+    },
+    {
+     "id": "696a81da63e2489f47e5a28c",
+     "name_en": "Liechtenstein",
+     "name_ar": "Liechtenstein",
+     "treasury": {
+      "balance": 25835.04,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac8d7",
+     "name_en": "Afghanistan",
+     "name_ar": "أفغانستان",
+     "treasury": {
+      "balance": 22108.5,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15d7",
+     "name_en": "Mongolia",
+     "name_ar": "منغوليا",
+     "treasury": {
+      "balance": 20531.33,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac7a2",
+     "name_en": "Italy",
+     "name_ar": "إيطاليا",
+     "treasury": {
+      "balance": 16864.02,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 2.500k من سلوفينيا",
+      "استلم 3.000k من العراق"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7c0",
+     "name_en": "Latvia",
+     "name_ar": "لاتفيا",
+     "treasury": {
+      "balance": 15449.55,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d446e731854c7ac7b4",
+     "name_en": "Slovenia",
+     "name_ar": "سلوفينيا",
+     "treasury": {
+      "balance": 14931.64,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "حوّل 2.500k إلى إيطاليا"
+     ]
+    },
+    {
+     "id": "6813b6d446e731854c7ac7e2",
+     "name_en": "Estonia",
+     "name_ar": "إستونيا",
+     "treasury": {
+      "balance": 13969.2,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f19",
+     "name_en": "Eritrea",
+     "name_ar": "إريتريا",
+     "treasury": {
+      "balance": 10013.38,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع مدغشقر",
+      "حوّل 500 إلى البحرين",
+      "ميثاق دفاعي مع الإمارات"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac84e",
+     "name_en": "Tunisia",
+     "name_ar": "تونس",
+     "treasury": {
+      "balance": 9037.52,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15fd",
+     "name_en": "Oman",
+     "name_ar": "عُمان",
+     "treasury": {
+      "balance": 1005.76,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع الإمارات"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac89c",
+     "name_en": "Puerto Rico",
+     "name_ar": "Puerto Rico",
+     "treasury": {
+      "balance": 894.22,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15b5",
+     "name_en": "United Arab Emirates",
+     "name_ar": "الإمارات",
+     "treasury": {
+      "balance": 283.25,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "ميثاق دفاعي مع إريتريا",
+      "ميثاق دفاعي مع الهند",
+      "ميثاق دفاعي مع عُمان"
+     ]
+    },
+    {
+     "id": "687eab339142f76907295e50",
+     "name_en": "Bahrain",
+     "name_ar": "البحرين",
+     "treasury": {
+      "balance": 129.55,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "استلم 500 من إريتريا"
+     ]
+    },
+    {
+     "id": "6813b6d546e731854c7ac8cb",
+     "name_en": "Saudi Arabia",
+     "name_ar": "السعودية",
+     "treasury": {
+      "balance": 79.15,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "683ddd2c24b5a2e114af15cf",
+     "name_en": "Lebanon",
+     "name_ar": "لبنان",
+     "treasury": {
+      "balance": 22.7,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    }
+   ]
+  },
+  {
+   "id": "6b1dbc2be62bd6e3a76b06e9",
+   "name": "B.O.T.S.",
+   "member_count": 3,
+   "countries": [
+    {
+     "id": "6813b6d546e731854c7ac84b",
+     "name_en": "Algeria",
+     "name_ar": "الجزائر",
+     "treasury": {
+      "balance": 112204.51,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac893",
+     "name_en": "Guyana",
+     "name_ar": "غيانا",
+     "treasury": {
+      "balance": 18774.04,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f4c",
+     "name_en": "Congo",
+     "name_ar": "الكونغو",
+     "treasury": {
+      "balance": 9604.25,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    }
+   ]
+  },
+  {
+   "id": "6aefaef7789ef9885aafe881",
+   "name": "The 🥚 🍆 🥚 Alliance",
+   "member_count": 4,
+   "countries": [
+    {
+     "id": "683ddd2c24b5a2e114af15db",
+     "name_en": "Mozambique",
+     "name_ar": "موزمبيق",
+     "treasury": {
+      "balance": 24475.52,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6813b6d546e731854c7ac81d",
+     "name_en": "Japan",
+     "name_ar": "اليابان",
+     "treasury": {
+      "balance": 7842.48,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": true,
+     "laws": [
+      "سلام مع هولندا"
+     ]
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f5c",
+     "name_en": "Lesotho",
+     "name_ar": "ليسوتو",
+     "treasury": {
+      "balance": 6083.77,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    },
+    {
+     "id": "6873d0ea1758b40e712b5f3a",
+     "name_en": "Tanzania",
+     "name_ar": "تنزانيا",
+     "treasury": {
+      "balance": 3230.52,
+      "as_of": "2026-12-19T18:00:04Z",
+      "source": "ranking_snapshot"
+     },
+     "moved": false,
+     "laws": []
+    }
+   ]
+  }
+ ],
+ "unaligned": [
+  {
+   "id": "683ddd2c24b5a2e114af15c7",
+   "name_en": "Jordan",
+   "name_ar": "الأردن",
+   "treasury": {
+    "balance": 9199.72,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6873d0ea1758b40e712b5ee7",
+   "name_en": "Gambia",
+   "name_ar": "غامبيا",
+   "treasury": {
+    "balance": 53124.79,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": true,
+   "laws": [
+    "ميثاق دفاعي مع غينيا الاستوائية"
+   ]
+  },
+  {
+   "id": "683ddd2c24b5a2e114af160c",
+   "name_en": "Vietnam",
+   "name_ar": "فيتنام",
+   "treasury": {
+    "balance": 39221.19,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6873d0ea1758b40e712b5f67",
+   "name_en": "Papua New Guinea",
+   "name_ar": "بابوا غينيا الجديدة",
+   "treasury": {
+    "balance": 1219.45,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6873d0ea1758b40e712b5eef",
+   "name_en": "Senegal",
+   "name_ar": "السنغال",
+   "treasury": {
+    "balance": 31834.31,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6873d0ea1758b40e712b5eeb",
+   "name_en": "Ghana",
+   "name_ar": "غانا",
+   "treasury": {
+    "balance": 25980.55,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6813b6d546e731854c7ac87a",
+   "name_en": "Belarus",
+   "name_ar": "بيلاروسيا",
+   "treasury": {
+    "balance": 2134.99,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6873d0ea1758b40e712b5f2e",
+   "name_en": "Central Africa",
+   "name_ar": "أفريقيا الوسطى",
+   "treasury": {
+    "balance": 12972.07,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": true,
+   "laws": [
+    "اتعلى عليه إعلان حرب من إيران",
+    "انطرد من تحالف"
+   ]
+  },
+  {
+   "id": "6873d0ea1758b40e712b5f60",
+   "name_en": "Solomon Islands",
+   "name_ar": "جزر سليمان",
+   "treasury": {
+    "balance": 216104.63,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6873d0ea1758b40e712b5f22",
+   "name_en": "Togo",
+   "name_ar": "توجو",
+   "treasury": {
+    "balance": 13462.54,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  },
+  {
+   "id": "6813b6d546e731854c7ac88d",
+   "name_en": "Dominican Republic",
+   "name_ar": "الدومينيكان",
+   "treasury": {
+    "balance": 1598.35,
+    "as_of": "2026-12-19T18:00:04Z",
+    "source": "ranking_snapshot"
+   },
+   "moved": false,
+   "laws": []
+  }
+ ],
+ "stats": {
+  "countries": 181,
+  "moved": 111,
+  "events_24h": 201,
+  "notable_events": 125,
+  "treasury_known": 181
+ }
+}
