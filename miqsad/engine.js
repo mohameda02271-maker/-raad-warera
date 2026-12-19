@@ -420,7 +420,7 @@
       }
     }
     var breaks = nowLaws.filter(function (x) { return x.type === "pact_break"; });
-    if (breaks.length && precedents) {
+    if (breaks.length && precedents >= 2) {
       preds.push({
         kind: "chain",
         title: "بعد كسر الميثاق: حرب على نفس البلد",

@@ -247,7 +247,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=17"></script>
+<script src="engine.js?v=18"></script>
 <script>
 (function () {
   "use strict";
@@ -312,7 +312,7 @@ footer b{color:var(--dim);font-weight:500}
         else if (noPact && noPact[1] >= 3) {
           var nbp = ownBloc[noPact[2]] || "";
           var nbpn = (B.names && B.names[nbp]) || "";
-          disLine = " " + MIQSAD.arName(noPact[0]) + (nbp ? " في كتلة " + nbpn + " مش معادية، بس الأوامر بتضرب ضدها " : " مش في أي كتلة، بس الأوامر بتضرب ضدها ") + noPact[1] + " مرات.";
+          disLine = " " + MIQSAD.arName(noPact[0]) + (nbp ? " في كتلة " + nbpn + " مش معادية" : " من غير كتلة") + " (باكت ١٨ ديسمبر)، بس الأوامر بتضرب ضدها " + noPact[1] + " مرات.";
         }
       }
       $("readsub").textContent = analysis.read.sub + ordLine + disLine +
@@ -445,7 +445,8 @@ footer b{color:var(--dim);font-weight:500}
       });
       if (!flags.length) html = '<div class="row"><span class="l">مفيش خلاف: كل ضرب متسق مع باكت اللعبة</span><span class="v">0</span></div>';
       html += '<p class="ceil" style="margin-top:12px">' + (flags.length ? 'الخلاف معناه إن الأوامر بتحط دولة الباكت مش شايفاها عدو. هنا الأوامر بترجح على الباكت. ' : '') +
-        'على مستوى البيانات كلها: ' + gAll + ' خلاف من ' + (R.battles || 0) + ' معركة، منهم ' + gSame + ' ضرب جوه نفس الكتلة.</p>';
+        'على مستوى البيانات كلها: ' + gAll + ' حالة من ' + (R.battles || 0) + ' معركة، منهم ' + gSame + ' ضرب جوه نفس الكتلة. ' +
+        'كتلة الدولة هنا من سنابشوت ١٨ ديسمبر، مش من وقت المعركة، فالحالة بتتقرأ كسؤال مش كتناقض مثبت.</p>';
       el.innerHTML = html;
     })();
 
