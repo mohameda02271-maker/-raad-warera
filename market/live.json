@@ -1,0 +1,155 @@
+{
+ "captured_at": "2026-12-20T13:15:41Z",
+ "captured_at_cairo": "2026-12-20 15:15",
+ "source": "warera equipment market, Egypt view",
+ "mode": "manual browser pass (single session, no script, no sweep)",
+ "view": "sorted New; prices shown tax-inclusive (0% Egypt market tax); every visible offer priced 1.5",
+ "offers_captured": 12,
+ "coverage_note": "only the first screen of the Egypt equipment offers was reachable: the list rendered 12 offers and its LOAD MORE did not append further offers in this session. This is not a full-market snapshot.",
+ "note_ar": "دي العروض اللي على السوق دلوقتي فعلاً من أول شاشة، مش القائمة الكاملة: قايمة اللعبة رجّعت 12 عرض بس في الجلسة دي، و«LOAD MORE» مفتوحش عروض أكتر.",
+ "fields": [
+  "item",
+  "stat",
+  "rarity_pct",
+  "durability_pct",
+  "seller",
+  "seller_country",
+  "price_tax_incl",
+  "listed_age",
+  "raw"
+ ],
+ "rows": [
+  {
+   "item": "knife",
+   "stat": "24",
+   "rarity_pct": "1%",
+   "durability_pct": "100%",
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "21m",
+   "raw": "24|1%|100%|AhmedElshora|21m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "knife",
+   "stat": "28",
+   "rarity_pct": "1%",
+   "durability_pct": "100%",
+   "seller": "Adnan07o",
+   "seller_country": "Libya",
+   "price_tax_incl": "1.5",
+   "listed_age": "21m",
+   "raw": "28|1%|100%|Adnan07o|21m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "knife",
+   "stat": "23",
+   "rarity_pct": "3%",
+   "durability_pct": "100%",
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "20m",
+   "raw": "23|3%|100%|AhmedElshora|20m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "knife",
+   "stat": "21",
+   "rarity_pct": "3%",
+   "durability_pct": "100%",
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "20m",
+   "raw": "21|3%|100%|AhmedElshora|20m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "knife",
+   "stat": "22",
+   "rarity_pct": "3%",
+   "durability_pct": "100%",
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "20m",
+   "raw": "22|3%|100%|AhmedElshora|20m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "helmet1",
+   "stat": null,
+   "rarity_pct": "1%",
+   "durability_pct": "100%",
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "19m",
+   "raw": "1%|100%|AhmedElshora|19m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "helmet1",
+   "stat": null,
+   "rarity_pct": "1%",
+   "durability_pct": "100%",
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "19m",
+   "raw": "1%|100%|AhmedElshora|19m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "gloves1",
+   "stat": null,
+   "rarity_pct": "2%",
+   "durability_pct": "100%",
+   "seller": "user_92BL12",
+   "seller_country": "Palestine",
+   "price_tax_incl": "1.5",
+   "listed_age": "18m",
+   "raw": "2%|100%|user_92BL12|18m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "chest1",
+   "stat": "1",
+   "rarity_pct": "100%",
+   "durability_pct": null,
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "18m",
+   "raw": "1|100%|AhmedElshora|18m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "chest1",
+   "stat": "2",
+   "rarity_pct": "100%",
+   "durability_pct": null,
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "18m",
+   "raw": "2|100%|AhmedElshora|18m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "chest1",
+   "stat": "3",
+   "rarity_pct": "100%",
+   "durability_pct": null,
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "18m",
+   "raw": "3|100%|AhmedElshora|18m|1.5|tax incl.|BUY|1.5"
+  },
+  {
+   "item": "chest1",
+   "stat": "3",
+   "rarity_pct": "100%",
+   "durability_pct": null,
+   "seller": "AhmedElshora",
+   "seller_country": "Egypt",
+   "price_tax_incl": "1.5",
+   "listed_age": "18m",
+   "raw": "3|100%|AhmedElshora|18m|1.5|tax incl.|BUY|1.5"
+  }
+ ]
+}

@@ -94,6 +94,59 @@
   function groupKey(o) { return [o.user_id || o.user_name, o.item_code, priceOf(o)].join("|"); }
   function priceOf(o) { var n = Number(o.price); return isFinite(n) ? n : null; }
 
+  /* --- live strip -----------------------------------------------------------
+     A small manual capture (live.json) sits above the snapshot list: what is on
+     the Egyptian equipment market right now, from the first screen only. It is a
+     separate file on purpose so the big snapshot is never touched or trimmed. */
+  function snapshotDate() {
+    var g = state.data && state.data.generated_at;
+    if (!g) return "";
+    var t = Date.parse(g); if (!isFinite(t)) return "";
+    try { return new Date(t).toLocaleDateString("ar-EG", { day: "numeric", month: "long" }); } catch (e) { return ""; }
+  }
+  function liveRowHtml(r) {
+    var code = String(r.item || "").toLowerCase();
+    var meta = ITEMS[code] || null;
+    var skill = meta ? meta[0] : "";
+    var tier = meta && RAR.indexOf(meta[3]) >= 0 ? meta[3] : "common";
+    var t = typeOf({ item_code: code });
+    var pr = Number(String(r.price_tax_incl == null ? "" : r.price_tax_incl).replace(/[^0-9.]/g, ""));
+    var sk = (skill && r.stat) ? '<span class="sk">' + esc(SKILL_AR[skill] || skill) + " +" + esc(r.stat) + "</span>"
+                                : (r.stat ? '<span class="sk">' + esc(r.stat) + "</span>" : "");
+    var pct = r.rarity_pct ? '<span class="tag">أعلى ' + esc(r.rarity_pct) + "</span>" : "";
+    var cond = '<span class="tag">' + esc(r.durability_pct || "—") + "</span>";
+    return '<article class="row r-' + tier + '">' +
+      iconHtml(code) +
+      '<div class="l">' +
+        '<div class="nm">' + esc(TYPE_AR[t] || t) + ' <span class="code">' + esc(code) + "</span>" + rarityHtml({ rarity: tier }) + "</div>" +
+        '<div class="skl">' + sk + pct + "</div>" +
+        '<div class="meta">' + cond + sellerHtml({ user_name: r.seller }) + "</div>" +
+      "</div>" +
+      '<div class="r"><div class="pr">' + (isFinite(pr) ? num(pr, 1) : "—") + "</div>" +
+        '<div class="age">' + esc(r.listed_age || "") + "</div></div>" +
+    "</article>";
+  }
+  function renderLive() {
+    var box = $("liveStrip"); if (!box) return;
+    fetch("live.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("live.json " + r.status);
+      return r.json();
+    }).then(function (d) {
+      var rows = Array.isArray(d.rows) ? d.rows : (Array.isArray(d.offers) ? d.offers : []);
+      if (!rows.length) { box.innerHTML = ""; return; }
+      var when = d.captured_at_cairo || d.captured_at || "";
+      var snap = snapshotDate();
+      box.innerHTML = '<div class="livewrap">' +
+        '<div class="livehead"><span class="lvdot"></span><b>على السوق الآن</b>' +
+          '<span class="lvcount">' + num(rows.length) + " عرض</span>" +
+          '<span class="lvtime">آخر التقاط: ' + esc(when) + " (القاهرة)</span></div>" +
+        '<div class="livenote">' + esc(d.note_ar || "دي العروض اللي على السوق دلوقتي، مش القائمة الكاملة.") +
+          (snap ? " القايمة الكاملة تحت من سنابشوت " + esc(snap) + "." : "") + "</div>" +
+        rows.map(liveRowHtml).join("") +
+      "</div>";
+    }).catch(function () { box.innerHTML = ""; });
+  }
+
   function load() {
     $("list").innerHTML = '<div class="state"><b>بتحميل السوق…</b><span>ملف البيانات بيتقري من نفس المجلد</span></div>';
     var done = false;
@@ -404,5 +457,6 @@
       render();
     });
   });
+  renderLive();
   load();
 })();
