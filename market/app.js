@@ -135,13 +135,16 @@
       var rows = Array.isArray(d.rows) ? d.rows : (Array.isArray(d.offers) ? d.offers : []);
       if (!rows.length) { box.innerHTML = ""; return; }
       var when = d.captured_at_cairo || d.captured_at || "";
+      // the heading says it is one capture, not a feed: no live dot, and the time is in the title
+      var whenShort = String(when).replace(/^\d{4}-\d{2}-\d{2}[ T]/, "");
       var snap = snapshotDate();
       box.innerHTML = '<div class="livewrap">' +
-        '<div class="livehead"><span class="lvdot"></span><b>على السوق الآن</b>' +
+        '<div class="livehead"><b>آخر التقاط من السوق</b>' +
           '<span class="lvcount">' + num(rows.length) + " عرض</span>" +
-          '<span class="lvtime">آخر التقاط: ' + esc(when) + " (القاهرة)</span></div>" +
+          '<span class="lvtime">' + esc(whenShort) + " (القاهرة)</span></div>" +
         '<div class="livenote">' + esc(d.note_ar || "دي العروض اللي على السوق دلوقتي، مش القائمة الكاملة.") +
-          (snap ? " القايمة الكاملة تحت من سنابشوت " + esc(snap) + "." : "") + "</div>" +
+          (snap ? " القايمة الكاملة تحت من سنابشوت " + esc(snap) + "." : "") +
+          (when ? " وقت الالتقاط: " + esc(when) + " (القاهرة)." : "") + "</div>" +
         rows.map(liveRowHtml).join("") +
       "</div>";
     }).catch(function () { box.innerHTML = ""; });
