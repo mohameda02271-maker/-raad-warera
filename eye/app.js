@@ -93,7 +93,10 @@
      file itself: {date, generated_at, source, stats, alliances[{id,name,
      member_count,countries[{id,name_en,name_ar,treasury{balance,as_of,source},
      moved,laws[]}]}], unaligned[]}. Nothing is derived here - if the file says
-     moved, it shows moved. */
+     moved, it shows moved. The KPI headline is stats.moved_material (material
+     movement: no defense pacts, no alliance-membership changes) with
+     stats.moved_notable underneath; reports before 2026-12-20 carry only
+     stats.moved, so the card falls back to it and says what it includes. */
   function repGet(url) {
     return fetch(url, { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status + " " + url);
@@ -147,7 +150,10 @@
     var st = d.stats || {};
     var head = '<div class="kpis">' +
       kpi("COUNTRIES · دول", num(st.countries), "في التقرير") +
-      kpi("NOTABLE · نشاط ملحوظ", num(st.moved), "آخر 24 ساعة · شامل أحلاف الدفاع وتغيير التحالف") +
+      kpi("MOVED · حركة مادية", num(st.moved_material != null ? st.moved_material : st.moved),
+          st.moved_material != null
+            ? "آخر 24 ساعة · بلا أحلاف الدفاع وتغيير التحالف · معاهم " + num(st.moved_notable != null ? st.moved_notable : st.moved)
+            : "آخر 24 ساعة · " + num(st.moved) + " شامل أحلاف الدفاع وتغيير التحالف") +
       kpi("EVENTS · أحداث", num(st.events_24h), "منهم " + num(st.notable_events) + " مهم") +
       kpi("TREASURY · خزينة", num(st.treasury_known), "دولة رصيدها مقروء") +
       "</div>" +
