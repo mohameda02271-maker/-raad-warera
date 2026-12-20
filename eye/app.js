@@ -148,12 +148,15 @@
         return '<button class="day' + (x === r.date ? " on" : "") + '" data-day="' + esc(x) + '">' + esc(x) + "</button>";
       }).join("") + "</div>";
     var st = d.stats || {};
+    /* 2026-12-20 onward: headline is material movement, the notable count sits underneath.
+       Earlier reports only carry stats.moved (any notable event), so they keep their own label. */
+    var movedKpi = st.moved_material != null
+      ? kpi("MOVED · حركة مادية", num(st.moved_material),
+            "آخر 24 ساعة · بلا أحلاف الدفاع وتغيير التحالف · معاهم " + num(st.moved_notable != null ? st.moved_notable : st.moved))
+      : kpi("NOTABLE · نشاط ملحوظ", num(st.moved), "آخر 24 ساعة · شامل أحلاف الدفاع وتغيير التحالف");
     var head = '<div class="kpis">' +
       kpi("COUNTRIES · دول", num(st.countries), "في التقرير") +
-      kpi("MOVED · حركة مادية", num(st.moved_material != null ? st.moved_material : st.moved),
-          st.moved_material != null
-            ? "آخر 24 ساعة · بلا أحلاف الدفاع وتغيير التحالف · معاهم " + num(st.moved_notable != null ? st.moved_notable : st.moved)
-            : "آخر 24 ساعة · " + num(st.moved) + " شامل أحلاف الدفاع وتغيير التحالف") +
+      movedKpi +
       kpi("EVENTS · أحداث", num(st.events_24h), "منهم " + num(st.notable_events) + " مهم") +
       kpi("TREASURY · خزينة", num(st.treasury_known), "دولة رصيدها مقروء") +
       "</div>" +
