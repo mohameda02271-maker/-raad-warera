@@ -1,0 +1,53 @@
+{
+ "generatedAt": "2026-12-19T22:13:10Z",
+ "asofDays": 30,
+ "horizonDays": 7,
+ "dev": [
+  {
+   "T": "2026-12-12T22:13:10Z",
+   "eligible": 111,
+   "abstained": 70,
+   "withFutureActivity": 110,
+   "noFutureActivity": 1,
+   "targetA": {
+    "withAnyNewOpponent": 103,
+    "baseRate": 92.8,
+    "alwaysNoAccuracy": 7.2
+   },
+   "targetB": {
+    "pactBreakSamples": 188,
+    "ofWhichNewCounterparty": 181,
+    "namedNewOpponentHits": 16,
+    "namedNewOpponentRate": 8.8,
+    "anyFightWithCounterparty": 19,
+    "anyFightWithCounterpartyRate": 10.1,
+    "randomNonOpponentNull": 8.54
+   }
+  },
+  {
+   "T": "2026-12-05T22:13:10Z",
+   "eligible": 105,
+   "abstained": 76,
+   "withFutureActivity": 78,
+   "noFutureActivity": 27,
+   "targetA": {
+    "withAnyNewOpponent": 28,
+    "baseRate": 26.7,
+    "alwaysNoAccuracy": 73.3
+   },
+   "targetB": {
+    "pactBreakSamples": 141,
+    "ofWhichNewCounterparty": 127,
+    "namedNewOpponentHits": 0,
+    "namedNewOpponentRate": 0.0,
+    "anyFightWithCounterparty": 6,
+    "anyFightWithCounterpartyRate": 4.3,
+    "randomNonOpponentNull": 0.25
+   }
+  }
+ ],
+ "holdout": {
+  "T": "2026-11-28T22:13:10Z",
+  "status": "reserved, not evaluated"
+ }
+}
