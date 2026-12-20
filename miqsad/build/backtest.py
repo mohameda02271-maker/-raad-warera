@@ -100,7 +100,7 @@ def main():
     report = {"generatedAt": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "asofDays": asof_days,
               "horizonDays": horizon, "minBattles": min_battles, "points": []}
 
-    for t_days in (7, 14, 21):
+    for t_days in (8, 15, 22):
         T = NOW - datetime.timedelta(days=t_days)
         past = [r for r in rows if T - datetime.timedelta(days=asof_days) <= r[0] < T]
         recent = [r for r in rows if T - datetime.timedelta(days=7) <= r[0] < T]
@@ -137,6 +137,18 @@ def main():
             global_top.update(opp_all[c])
         g1 = global_top.most_common(1)[0][0] if global_top else None
 
+        # third method: the opponent of the country's most recent battle before T
+        last_opp = {}
+        for when, a, d in past:  # past is oldest-first; keep the latest per country
+            for x in a:
+                if d:
+                    best = max(d, key=lambda y: (opp_all[x][y], y))
+                    last_opp[x] = best
+            for y in d:
+                if a:
+                    best = max(a, key=lambda x: (opp_all[y][x], x))
+                    last_opp[y] = best
+        l_hit = sum(1 for c in active if last_opp.get(c) in fut_opp[c])
         m_hit = sum(1 for c in active if opp_all[c].most_common(1) and opp_all[c].most_common(1)[0][0] in fut_opp[c])
         m3_hit = sum(1 for c in active if {k for k, _ in opp_all[c].most_common(3)} & fut_opp[c])
         r_hit = sum(1 for c in active if opp_recent[c] and opp_recent[c].most_common(1)[0][0] in fut_opp[c])
@@ -154,7 +166,8 @@ def main():
             "eligibleCountries": len(eligible),
             "abstained": 181 - len(eligible),
             "withFutureActivity": len(active),
-            "modelTop1": m_hit, "modelTop3": m3_hit, "recencyTop1": r_hit, "globalTop1": g_hit,
+            "modelTop1": m_hit, "modelTop3": m3_hit, "recencyTop1": r_hit, "globalTop1": g_hit, "lastOppTop1": l_hit,
+            "lastOppRate": round(l_hit / len(active) * 100, 1) if active else None,
             "modelRate": round(m_hit / len(active) * 100, 1) if active else None,
             "modelTop3Rate": round(m3_hit / len(active) * 100, 1) if active else None,
             "recencyRate": round(r_hit / len(active) * 100, 1) if active else None,
@@ -172,7 +185,9 @@ def main():
         g = sum(p["globalTop1"] for p in report["points"])
         e = sum(p["eligibleCountries"] for p in report["points"])
         dif = sum(p.get("differ", 0) for p in report["points"])
-        report["totals"] = {"differCases": dif,"observations": n, "eligible": e,
+        lo = sum(p["lastOppTop1"] for p in report["points"])
+        report["totals"] = {"differCases": dif, "lastOppTop1": lo,
+                            "lastOppRate": round(lo / n * 100, 1) if n else None,"observations": n, "eligible": e,
                             "modelTop1": m, "modelTop3": m3, "recencyTop1": r, "globalTop1": g,
                             "modelRate": round(m / n * 100, 1) if n else None,
                             "modelTop3Rate": round(m3 / n * 100, 1) if n else None,

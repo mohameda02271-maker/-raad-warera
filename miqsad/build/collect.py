@@ -164,7 +164,7 @@ def main():
     week_cut = NOW - datetime.timedelta(days=7)
     same, against = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(int))
     rsame, ragainst = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(int))
-    last_at, evidence = {}, defaultdict(list)
+    last_at, evidence, last_opp = {}, defaultdict(list), {}
     battles_by, battles_by7 = defaultdict(int), defaultdict(int)
 
     def sides(b):
@@ -193,6 +193,10 @@ def main():
                     ragainst[x][y] += 1
                     ragainst[y][x] += 1
         for x in a + d:
+            if x not in last_opp:
+                other = d if x in a else a
+                if other:
+                    last_opp[x] = max(other, key=lambda y: (against[x][y], y))
             battles_by[x] += 1
             if recent:
                 battles_by7[x] += 1
@@ -215,6 +219,20 @@ def main():
         "recentSame": top(rsame), "recentAgainst": top(ragainst),
         "lastAt": last_at,
         "battlesBy": {k: {"n": v, "n7": battles_by7.get(k, 0)} for k, v in battles_by.items()},
+        "lastOpp": last_opp,
+        # measured by build/backtest.py (run 2026-12-20); re-run it to refresh these numbers
+        "forecast": {
+            "evaluatedAt": "2026-12-20",
+            "n": 245,
+            "methods": [
+                {"key": "window", "ar": "\u0623\u0648\u0627\u0645\u0631 30 \u064a\u0648\u0645", "rate": 60.0},
+                {"key": "recent", "ar": "\u0622\u062e\u0631 7 \u0623\u064a\u0627\u0645", "rate": 65.7},
+                {"key": "last", "ar": "\u0622\u062e\u0631 \u0645\u0639\u0631\u0643\u0629", "rate": 39.6}
+            ],
+            "top3Rate": 89.8,
+            "minBattles": 5,
+            "note": "as-of backtest, fully observed follow-up windows; only country-dates with future activity",
+        },
         "evidence": {k: v for k, v in evidence.items()},
     }
 
