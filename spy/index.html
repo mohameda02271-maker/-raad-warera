@@ -160,6 +160,61 @@ document.getElementById('gSave').onclick=()=>{
 document.getElementById('gClear').onclick=()=>{ localStorage.removeItem(K); gKey.value=''; paintKey(); };
 paintKey();
 
+
+// --- Gemini model resolution: ask the API which models this key can use, then
+// fall back through known-good ones instead of dying on a retired model name.
+const MODEL_KEY='spy_gemini_model';
+const PREFERRED=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite','gemini-4-neon','gemini-helium','gemini-4-carbon'];
+let modelCache=null;
+async function listModels(key){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));
+  if(!r.ok) return null;
+  const j=await r.json().catch(()=>null);
+  if(!j||!Array.isArray(j.models)) return null;
+  return j.models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent'))
+                 .map(m=>(m.name||'').replace(/^models\//,''));
+}
+async function modelOrder(key){
+  if(modelCache) return modelCache;
+  const saved=localStorage.getItem(MODEL_KEY);
+  let live=null;
+  try{ live=await listModels(key); }catch(_){}
+  let order;
+  if(live&&live.length){
+    order=PREFERRED.filter(m=>live.includes(m));
+    if(!order.length){ const any=live.find(m=>/flash|helium|neon|carbon/.test(m)); if(any) order=[any]; }
+    if(saved&&live.includes(saved)) order=[saved,...order.filter(m=>m!==saved)];
+  } else {
+    order=saved?[saved,...PREFERRED.filter(m=>m!==saved)]:PREFERRED.slice();
+  }
+  modelCache=order;
+  return order;
+}
+async function geminiGenerate(key,prompt){
+  const order=await modelOrder(key);
+  let lastReason='مفيش موديل متاح للمفتاح ده.';
+  for(const model of order.slice(0,4)){
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(key),
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+    const j=await r.json().catch(()=>null);
+    if(r.ok){
+      const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text;
+      if(t){ localStorage.setItem(MODEL_KEY,model); return {ok:true,text:t,model}; }
+      lastReason='Gemini رجّع رد فاضي من '+model+'. جرّب تاني.';
+      continue;
+    }
+    const msg=(j&&j.error&&j.error.message)||('HTTP '+r.status);
+    const retired=/no longer available|not found|deprecated|unsupported/i.test(msg)||r.status===404;
+    if(r.status===400||r.status===403){
+      return {ok:false,reason:'المفتاح مرفوض — اتأكد إنه مفتاح Gemini صح وإنه مفعّل. <span style="color:var(--dim)">'+msg.slice(0,140)+'</span>'};
+    }
+    lastReason='<span style="color:var(--dim)">'+msg.slice(0,140)+'</span>';
+    if(!retired) return {ok:false,reason:lastReason};
+    localStorage.removeItem(MODEL_KEY); modelCache=null;
+  }
+  return {ok:false,reason:lastReason};
+}
+
 const aiBtn=document.getElementById('aiBtn'), aiOut=document.getElementById('aiOut');
 function aiSay(html){ aiOut.style.display='block'; aiOut.innerHTML=html; }
 aiBtn.onclick=async()=>{
@@ -170,15 +225,9 @@ aiBtn.onclick=async()=>{
   const rows=withCurve.map(c=>`${c.name}: بيل ${c.buffed}, ديبف ${c.debuffed}, متوقع6س ${fmt(c.est6)}, أعلى ساعة بيل ${c.peakHour}:00, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
   const prompt=`انت محلل عسكري في لعبة WarEra. عندي أرقام حقيقية من الـAPI دلوقتي (الساعة ${nowH}:00 بتوقيت القاهرة):\n${rows}\nمصر: بيل ${eg.buffed}, ديبف ${eg.debuffed}, متوقع6س ${fmt(eg.est6)}, أعلى ساعة ${eg.peakHour}:00.\nاكتب 4 نقاط قصيرة بالمصري: امتى مصر تهجم وامتى تدافع، ومين أخطر دولة في الـ6 ساعات الجاية وليه. استخدم الأرقام دي بس ومتخترعش أرقام.`;
   try{
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
-    const j=await r.json().catch(()=>null);
-    if(!r.ok){
-      const msg=(j&&j.error&&j.error.message)||('HTTP '+r.status);
-      aiSay('<b style="color:var(--deb)">التحليل ما اشتغلش.</b><br>'+ (r.status===400||r.status===403 ? 'المفتاح مرفوض — اتأكد إنه مفتاح Gemini صح وإنه مفعّل. ' : '') + '<span style="color:var(--dim)">'+msg.slice(0,160)+'</span>');
-    } else {
-      const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text;
-      aiSay(t ? '<b>AI:</b><br>'+t.replace(/\n/g,'<br>') : 'Gemini رجّع رد فاضي. جرّب تاني.');
-    }
+    const res=await geminiGenerate(key,prompt);
+    if(res.ok){ aiSay('<b>AI:</b><br>'+res.text.replace(/\n/g,'<br>')); }
+    else aiSay('<b style="color:var(--deb)">التحليل ما اشتغلش.</b><br>'+res.reason);
   }catch(e){ aiSay('<b style="color:var(--deb)">مش قادر أوصل لـGemini.</b><br><span style="color:var(--dim)">'+e.message.slice(0,120)+'</span>'); }
   aiBtn.disabled=false; aiBtn.textContent='تحليل بالـAI';
 };
