@@ -16,6 +16,30 @@ users=[]
 for line in open(os.path.join(STATE,'users.jsonl')):
     try: users.append(json.loads(line))
     except Exception: pass
+import glob, gzip
+HIST=os.path.join(HERE,'history')
+days=[]
+for hp in sorted(glob.glob(os.path.join(HIST,'*.json.gz'))):
+    try:
+        with gzip.open(hp,'rt') as f: days.append(json.load(f))
+    except Exception: pass
+measured={}
+for i in range(1,len(days)):
+    prev,cur=days[i-1],days[i]
+    for pid,rec in cur['players'].items():
+        p0=prev['players'].get(pid)
+        if not p0: continue
+        w0,w1=p0[0] or 0,rec[0] or 0
+        measured[pid]=(w1-w0) if w1>=w0 else w1
+pill_curve={}
+for d in days:
+    for pid,rec in d['players'].items():
+        ps,cidx=rec[1],rec[3]
+        if ps is None or cidx is None or cidx<0: continue
+        w=measured.get(pid, rec[0] or 0) or 1
+        c=countries[cidx]['id']
+        cur=pill_curve.setdefault(c,[0.0]*24)
+        cur[int(ps)%24]+=w
 by_country={}
 for u in users: by_country.setdefault(u['country'],[]).append(u)
 CAIRO=timezone(timedelta(hours=2))
@@ -26,7 +50,8 @@ def user_state(u):
 def expected6(u):
     w=u.get('weekly') or 0
     if w<=0: return 0.0
-    r=w/elapsed_h
+    md=measured.get(u.get('id'))
+    r=(md/24.0) if md else w/elapsed_h
     buffed,debuffed,be,de=user_state(u)
     hb=min(6.0,max(0.0,(be-now).total_seconds()/3600)) if buffed else 0.0
     hd=min(6.0-hb,max(0.0,(de-now).total_seconds()/3600)) if debuffed else 0.0
@@ -51,21 +76,28 @@ for c in countries:
         be=parse(u['buffEnd']); st=be-timedelta(hours=BUFF_H)
         h=st.astimezone(CAIRO).hour
         hist[h]=hist.get(h,0)+(u.get('weekly') or 0)
-    peak=max(hist.items(), key=lambda kv: kv[1])[0] if hist else None
+    curve=pill_curve.get(c['id'])
+    peak=None; peakShare=None
+    if curve and sum(curve)>0:
+        peak=max(range(24), key=lambda h: curve[h]); peakShare=round(curve[peak]/sum(curve)*100,1)
+    else:
+        peak=max(hist.items(), key=lambda kv: kv[1])[0] if hist else None
     avg_player = (crawled_w/len(us)) if us else (weekly_country/c['pop'] if c['pop'] else 0)
     rows.append({'id':c['id'],'name':c['name'],'code':c['code'],'pop':c['pop'],
         'weekly':weekly_country,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
         'wars':len(c['wars']),'crawled':len(us),'coverage':round(cov*100,1),
         'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
-        'est6':round(est6),'adj':round(adj,2),'peakHour':peak,
+        'est6':round(est6),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
+        'curve':[round(v/(max(curve) or 1),3) for v in curve] if curve else None,
+        'basis':('measured' if measured else 'rate'),
         'top':sorted([{'id':u['id'],'name':u['name'],'weekly':u.get('weekly') or 0,'atk':u.get('atk'),
                        'state':('buff' if user_state(u)[0] else 'debuff' if user_state(u)[1] else 'idle'),
                        'end':(u.get('buffEnd') if user_state(u)[0] else u.get('debuffEnd') if user_state(u)[1] else None),
                        'hp':u.get('hp'),'hpMax':u.get('hpMax'),'lvl':u.get('level')} for u in us],
                       key=lambda x:-x['weekly'])[:25]})
 rows.sort(key=lambda r:-r['est6'])
-snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),'countriesCrawled':sum(1 for r in rows if r['crawled']),
+snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),'historyDays':len(days),'measuredPlayers':len(measured),'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'countries':rows}
 json.dump(snap,open(os.path.join(OUT,'snapshot.json'),'w'),ensure_ascii=False,separators=(',',':'))

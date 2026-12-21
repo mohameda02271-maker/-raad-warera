@@ -96,7 +96,7 @@ document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
 document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${c.crawled?c.buffed+'/'+c.debuffed:'—'}</td></tr>`).join('');
 const share=eg.buffShare;
 document.getElementById('ai').innerHTML=`<b>${share}%</b> من دمج مصر اللي بيتعمل حالياً جاي من لاعيبة على البيل. متوسط اللاعب ${fmt(eg.avgPlayer)} في الأسبوع، وأعلى ساعة بيل عند ${eg.peakHour}:00 بتوقيت القاهرة.`;
-document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
+document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
 </script>
 </body>
 </html>
