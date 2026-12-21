@@ -44,6 +44,8 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 .p .tm{font-size:10.5px;color:var(--dim);min-width:44px;text-align:left}
 .ai{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:13.5px;color:#d9d9e0}
 .ai b{color:var(--gold)}
+.aibtn{width:100%;margin-top:10px;background:linear-gradient(160deg,#2a2110,#17171c);color:var(--gold);border:1px solid #3a2f14;border-radius:14px;padding:13px;font-size:14px;font-weight:700;font-family:inherit}
+.aibtn:disabled{opacity:.5}
 .note{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.6}
 .clock{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .crow{display:flex;align-items:center;gap:8px;padding:5px 0}
@@ -83,6 +85,7 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 
 <h2>قراءة</h2>
 <div class="ai" id="ai"></div>
+<button id="aiBtn" class="aibtn">تحليل بالـAI</button>
 <div class="note" id="note"></div>
 </div>
 <script src="data.js"></script>
@@ -123,6 +126,21 @@ if(open.length){ const top=open[0];
 lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${eg.peakHour}:00.`);
 document.getElementById('ai').innerHTML=lines.join('<br>');
 document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
+
+document.getElementById('aiBtn').onclick=async()=>{
+  const btn=document.getElementById('aiBtn'), box=document.getElementById('ai');
+  const key=localStorage.getItem('raad_gemini_key')||'';
+  if(!key){ box.innerHTML+='<br><span style="color:var(--deb)">محتاج مفتاح Gemini — سجّله مرة واحدة في رعد وهو شغال هنا كمان.</span>'; return; }
+  btn.disabled=true; btn.textContent='بيحلل...';
+  const rows=withCurve.map(c=>`${c.name}: بيل ${c.buffed}, ديبف ${c.debuffed}, متوقع6س ${fmt(c.est6)}, أعلى ساعة بيل ${c.peakHour}:00, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
+  const prompt=`انت محلل عسكري في لعبة WarEra. عندي أرقام حقيقية من الـAPI دلوقتي (الساعة ${nowH}:00 بتوقيت القاهرة):\n${rows}\nمصر: بيل ${eg.buffed}, ديبف ${eg.debuffed}, متوقع6س ${fmt(eg.est6)}, أعلى ساعة ${eg.peakHour}:00.\nاكتب 4 نقاط قصيرة بالمصري: امتى مصر تهجم وامتى تدافع، ومين أخطر دولة في الـ6 ساعات الجاية وليه. استخدم الأرقام دي بس ومتخترعش أرقام.`;
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+    const j=await r.json(); const t=j?.candidates?.[0]?.content?.parts?.[0]?.text||'مفيش رد';
+    box.innerHTML+='<hr style="border:0;border-top:1px solid #2a2a32;margin:10px 0"><b>AI:</b><br>'+t.replace(/\n/g,'<br>');
+  }catch(e){ box.innerHTML+='<br><span style="color:var(--deb)">التحليل فشل: '+e.message+'</span>'; }
+  btn.disabled=false; btn.textContent='تحليل بالـAI تاني';
+};
 </script>
 </body>
 </html>
