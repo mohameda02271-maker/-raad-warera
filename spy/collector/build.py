@@ -12,10 +12,12 @@ def parse(t):
     if not t: return None
     return datetime.fromisoformat(t.replace('Z','+00:00'))
 countries=json.load(open(os.path.join(STATE,'countries.json')))
-users=[]
+users_by_id={}
 for line in open(os.path.join(STATE,'users.jsonl')):
-    try: users.append(json.loads(line))
+    try:
+        r=json.loads(line); users_by_id[r['id']]=r
     except Exception: pass
+users=list(users_by_id.values())
 import glob, gzip
 HIST=os.path.join(HERE,'history')
 days=[]

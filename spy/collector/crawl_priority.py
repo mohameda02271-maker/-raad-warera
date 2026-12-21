@@ -22,16 +22,22 @@ def slim_user(u):
 order=json.loads(os.environ.get('ORDER','[]')) or [c['id'] for c in sorted(cs.values(), key=lambda c:-c['weekly'])]
 eg=[c for c in cs.values() if c['code']=='eg'][0]['id']
 order=[eg]+[x for x in order if x!=eg]
-done=set()
+REFRESH=os.environ.get('REFRESH','0')=='1'
+last={}
 if os.path.exists(USERS):
     for line in open(USERS):
-        try: done.add(json.loads(line)['id'])
+        try:
+            r=json.loads(line); last[r['id']]=r
         except Exception: pass
-ids=[]
+allids=[]
 for cid in order:
     p=os.path.join(STATE,'ids',cid+'.json')
-    if os.path.exists(p): ids += [(i,cid) for i in json.load(open(p)) if i not in done]
-todo=[i for i,_ in ids]
+    if os.path.exists(p): allids += [(i,cid) for i in json.load(open(p))]
+if REFRESH:
+    todo=[i for i,_ in allids]
+    todo.sort(key=lambda i: (1 if i in last else 0))
+else:
+    todo=[i for i,_ in allids if i not in last]
 print('todo',len(todo),'in',len(order),'countries', flush=True)
 t0=time.time(); deadline=t0+BUDGET; n=[0]; errs=[0]
 fh=open(USERS,'a')
