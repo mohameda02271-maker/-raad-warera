@@ -17,7 +17,8 @@ def slim_user(u):
       'atk':at.get('total'),'hp':round(he.get('currentBarValue') or 0,1),'hpMax':he.get('total'),
       'hunger':round(hu.get('currentBarValue') or 0,1),'hungerMax':hu.get('total'),
       'buffEnd':b.get('buffEndAt'),'debuffEnd':b.get('debuffEndAt'),
-      'lastConn':(u.get('dates') or {}).get('lastConnectionAt'),'active':u.get('isActive')}
+      'lastConn':(u.get('dates') or {}).get('lastConnectionAt'),'active':u.get('isActive'),
+      'fetchedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
 # priority: Egypt first, then top weekly damage countries
 order=json.loads(os.environ.get('ORDER','[]')) or [c['id'] for c in sorted(cs.values(), key=lambda c:-c['weekly'])]
 eg=[c for c in cs.values() if c['code']=='eg'][0]['id']
@@ -35,7 +36,7 @@ for cid in order:
     if os.path.exists(p): allids += [(i,cid) for i in json.load(open(p))]
 if REFRESH:
     todo=[i for i,_ in allids]
-    todo.sort(key=lambda i: (-(last.get(i,{}).get('weekly') or 0), 0 if i in last else 1))
+    todo.sort(key=lambda i: ((last.get(i,{}).get('fetchedAt') or ''), -(last.get(i,{}).get('weekly') or 0)))
 else:
     todo=[i for i,_ in allids if i not in last]
 print('todo',len(todo),'in',len(order),'countries', flush=True)
