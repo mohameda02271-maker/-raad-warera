@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Turn state/ into data/snapshot.json for the page."""
+import json, os
+from datetime import datetime, timezone, timedelta
+HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
+OUT=os.path.join(HERE,'data'); os.makedirs(OUT,exist_ok=True)
+now=datetime.now(timezone.utc)
+BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
+def parse(t):
+    if not t: return None
+    return datetime.fromisoformat(t.replace('Z','+00:00'))
+countries=json.load(open(os.path.join(STATE,'countries.json')))
+users=[]
+for line in open(os.path.join(STATE,'users.jsonl')):
+    try: users.append(json.loads(line))
+    except Exception: pass
+by_country={}
+for u in users: by_country.setdefault(u['country'],[]).append(u)
+CAIRO=timezone(timedelta(hours=2))
+def user_state(u):
+    be=parse(u.get('buffEnd')); de=parse(u.get('debuffEnd'))
+    buffed = bool(be and be>now); debuffed = bool(de and de>now and not buffed)
+    return buffed, debuffed, be, de
+def expected6(u):
+    w=u.get('weekly') or 0
+    if w<=0: return 0.0
+    r=w/168.0
+    buffed,debuffed,be,de=user_state(u)
+    hb=min(6.0,max(0.0,(be-now).total_seconds()/3600)) if buffed else 0.0
+    hd=min(6.0-hb,max(0.0,(de-now).total_seconds()/3600)) if debuffed else 0.0
+    hn=6.0-hb-hd
+    return r*(hb*BUFF_MULT+hd*DEBUFF_MULT+hn)
+rows=[]
+for c in countries:
+    us=by_country.get(c['id'],[])
+    weekly_country=c['weekly'] or 0
+    crawled_w=sum(u.get('weekly') or 0 for u in us)
+    buffed=[u for u in us if user_state(u)[0]]
+    debuffed=[u for u in us if user_state(u)[1]]
+    neutral=len(us)-len(buffed)-len(debuffed)
+    raw6=sum(expected6(u) for u in us)
+    cov=(crawled_w/weekly_country) if weekly_country else 0
+    scale=(weekly_country/crawled_w) if crawled_w>0 else 1.0
+    est6=raw6*scale if us else weekly_country/28.0
+    adj=(est6/(weekly_country/28.0)) if weekly_country else 1.0
+    # pill clock: hour of pill start (Cairo), weighted by weekly damage
+    hist={}
+    for u in buffed:
+        be=parse(u['buffEnd']); st=be-timedelta(hours=BUFF_H)
+        h=st.astimezone(CAIRO).hour
+        hist[h]=hist.get(h,0)+(u.get('weekly') or 0)
+    peak=max(hist.items(), key=lambda kv: kv[1])[0] if hist else None
+    avg_player = (crawled_w/len(us)) if us else (weekly_country/c['pop'] if c['pop'] else 0)
+    rows.append({'id':c['id'],'name':c['name'],'code':c['code'],'pop':c['pop'],
+        'weekly':weekly_country,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
+        'wars':len(c['wars']),'crawled':len(us),'coverage':round(cov*100,1),
+        'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,
+        'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
+        'est6':round(est6),'adj':round(adj,2),'peakHour':peak,
+        'top':sorted([{'id':u['id'],'name':u['name'],'weekly':u.get('weekly') or 0,'atk':u.get('atk'),
+                       'state':('buff' if user_state(u)[0] else 'debuff' if user_state(u)[1] else 'idle'),
+                       'end':(u.get('buffEnd') if user_state(u)[0] else u.get('debuffEnd') if user_state(u)[1] else None),
+                       'hp':u.get('hp'),'hpMax':u.get('hpMax'),'lvl':u.get('level')} for u in us],
+                      key=lambda x:-x['weekly'])[:25]})
+rows.sort(key=lambda r:-r['est6'])
+snap={'generated':now.isoformat(),'players':len(users),'countriesCrawled':sum(1 for r in rows if r['crawled']),
+      'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
+      'countries':rows}
+json.dump(snap,open(os.path.join(OUT,'snapshot.json'),'w'),ensure_ascii=False,separators=(',',':'))
+print('players',len(users),'countries crawled',snap['countriesCrawled'])
+for r in rows[:5]: print(r['name'], 'pop',r['pop'],'weekly',round(r['weekly']/1e6,1),'M cov',r['coverage'],'%','buff',r['buffed'],'deb',r['debuffed'],'est6',round(r['est6']/1e6,1),'M adj',r['adj'],'peak',r['peakHour'])
+eg=[r for r in rows if r['code']=='eg'][0]
+print('EGYPT', json.dumps({k:eg[k] for k in ('pop','weekly','crawled','coverage','avgPlayer','buffed','debuffed','neutral','buffShare','est6','adj','peakHour')},ensure_ascii=False))
+print('top egypt', [(t['name'],t['weekly'],t['state']) for t in eg['top'][:6]])

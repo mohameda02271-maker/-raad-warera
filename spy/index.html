@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الجاسوس المصري</title>
+<style>
+:root{--bg:#08080a;--card:#121216;--line:#22222a;--gold:#d9b45b;--txt:#f2f2f4;--dim:#8a8a96;--buff:#39d98a;--deb:#ff5c5c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:460px;margin:0 auto;padding:14px 14px 40px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 14px}
+.brand{font-weight:800;font-size:19px;letter-spacing:.2px}
+.brand span{color:var(--gold)}
+.stamp{font-size:11px;color:var(--dim);text-align:left;line-height:1.3}
+.hero{background:linear-gradient(160deg,#1a1408,#121216 60%);border:1px solid #2e2611;border-radius:18px;padding:16px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:-60% -30% auto auto;width:220px;height:220px;background:radial-gradient(circle,rgba(217,180,91,.18),transparent 70%)}
+.lbl{font-size:12px;color:var(--dim);letter-spacing:.4px}
+.big{font-size:44px;font-weight:800;color:var(--gold);line-height:1.05;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.big small{font-size:15px;color:var(--dim);font-weight:600;margin-inline-start:6px}
+.sub{font-size:12px;color:var(--dim)}
+.pills{display:flex;gap:8px;margin-top:14px}
+.pill{flex:1;background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:9px 8px;text-align:center}
+.pill b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.pill i{font-style:normal;font-size:11px;color:var(--dim)}
+.b b1{color:var(--buff)}.d b1{color:var(--deb)}
+h2{font-size:13px;color:var(--dim);font-weight:600;margin:22px 2px 8px;letter-spacing:.3px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--dim);font-weight:600;font-size:11px;text-align:right;padding:0 6px 6px}
+td{padding:9px 6px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+td.n{font-weight:700}
+tr.eg td{background:rgba(217,180,91,.07)}
+tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+.tag{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-inline-start:4px}
+.players{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.p:first-child{border-top:0}
+.dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+.buff{background:var(--buff);box-shadow:0 0 8px var(--buff)}.debuff{background:var(--deb)}
+.p .nm{flex:1;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p .dm{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.p .tm{font-size:10.5px;color:var(--dim);min-width:44px;text-align:left}
+.ai{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:13.5px;color:#d9d9e0}
+.ai b{color:var(--gold)}
+.note{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">الجاسوس <span>المصري</span></div>
+  <div class="stamp" id="stamp"></div>
+</header>
+
+<div class="hero">
+  <div class="lbl">متوقع مصر في الـ6 ساعات الجاية</div>
+  <div class="big" id="eg6">—<small>دمج</small></div>
+  <div class="sub" id="egsub"></div>
+  <div class="pills">
+    <div class="pill b"><b><b1 id="egb">—</b1></b><i>على بيل دلوقتي</i></div>
+    <div class="pill d"><b><b1 id="egd">—</b1></b><i>على ديبف</i></div>
+    <div class="pill"><b id="egn">—</b><i>من غير حاجة</i></div>
+  </div>
+</div>
+
+<h2>أقوى لاعيبة مصر دلوقتي</h2>
+<div class="players" id="players"></div>
+
+<h2>مقارنة الدول — متوقع الـ6 ساعات</h2>
+<table id="tbl"><thead><tr><th>الدولة</th><th>متوقع 6س</th><th>الأسبوع</th><th>بيل</th></tr></thead><tbody></tbody></table>
+
+<h2>قراءة</h2>
+<div class="ai" id="ai"></div>
+<div class="note" id="note"></div>
+</div>
+<script src="data.js"></script>
+<script>
+const S=window.SNAP, C=S.countries, eg=C.find(c=>c.code==='eg');
+const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':Math.round(n);
+document.getElementById('stamp').innerHTML='بيانات API حقيقية<br>'+new Date(S.generated).toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
+document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
+document.getElementById('egsub').textContent=`${fmt(eg.weekly)} في الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`;
+document.getElementById('egb').textContent=eg.buffed;
+document.getElementById('egd').textContent=eg.debuffed;
+document.getElementById('egn').textContent=eg.neutral;
+const now=Date.now();
+document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
+  const t=p.end?Math.max(0,(new Date(p.end)-now)/36e5):0;
+  return `<div class="p"><span class="dot ${p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?t.toFixed(1)+'س':''}</span></div>`}).join('');
+document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${c.crawled?c.buffed+'/'+c.debuffed:'—'}</td></tr>`).join('');
+const share=eg.buffShare;
+document.getElementById('ai').innerHTML=`<b>${share}%</b> من دمج مصر اللي بيتعمل حالياً جاي من لاعيبة على البيل. متوسط اللاعب ${fmt(eg.avgPlayer)} في الأسبوع، وأعلى ساعة بيل عند ${eg.peakHour}:00 بتوقيت القاهرة.`;
+document.getElementById('note').textContent=`محسوب من API وار إيرا العامة: ${S.players} لاعب مسحوبين. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
+</script>
+</body>
+</html>
