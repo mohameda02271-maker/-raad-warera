@@ -35,7 +35,7 @@ for cid in order:
     if os.path.exists(p): allids += [(i,cid) for i in json.load(open(p))]
 if REFRESH:
     todo=[i for i,_ in allids]
-    todo.sort(key=lambda i: (1 if i in last else 0))
+    todo.sort(key=lambda i: (-(last.get(i,{}).get('weekly') or 0), 0 if i in last else 1))
 else:
     todo=[i for i,_ in allids if i not in last]
 print('todo',len(todo),'in',len(order),'countries', flush=True)
