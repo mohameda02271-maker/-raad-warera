@@ -3896,6 +3896,46 @@ function askPreset(type){
   sendAi();
 }
 
+// Gemini model resolution: 2.5-flash is retired; ask the API what this key can use,
+// then fall back instead of failing on a dead model name.
+const RAAD_MODELS=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite','gemini-4-neon','gemini-helium','gemini-4-carbon'];
+let raadModelCache=null;
+async function raadModelOrder(gKey){
+  if(raadModelCache) return raadModelCache;
+  const saved=localStorage.getItem('raad_gemini_model');
+  let live=null;
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':gKey}});
+    if(r.ok){ const j=await r.json(); if(j&&Array.isArray(j.models)) live=j.models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>(m.name||'').replace(/^models\//,'')); }
+  }catch(_){}
+  let order;
+  if(live&&live.length){
+    order=RAAD_MODELS.filter(m=>live.includes(m));
+    if(!order.length){ const any=live.find(m=>/flash|helium|neon|carbon/.test(m)); if(any) order=[any]; }
+    if(saved&&live.includes(saved)) order=[saved,...order.filter(m=>m!==saved)];
+  } else order=saved?[saved,...RAAD_MODELS.filter(m=>m!==saved)]:RAAD_MODELS.slice();
+  raadModelCache=order; return order;
+}
+async function raadGemini(gKey, body){
+  const order=await raadModelOrder(gKey);
+  for(const model of order.slice(0,4)){
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+      method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':gKey}, body:JSON.stringify(body)});
+    if(res.ok){
+      const data=await res.json().catch(()=>null);
+      const reply=data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if(reply){ localStorage.setItem('raad_gemini_model',model); return reply; }
+      continue;
+    }
+    if(res.status===400||res.status===403) return null;
+    const j=await res.json().catch(()=>null);
+    const msg=(j&&j.error&&j.error.message)||'';
+    if(!(/no longer available|not found|deprecated|unsupported/i.test(msg)||res.status===404)) return null;
+    localStorage.removeItem('raad_gemini_model'); raadModelCache=null;
+  }
+  return null;
+}
+
 async function sendAi(){
   const txt = $('aiInput').value.trim();
   if(!txt) return;
@@ -3908,15 +3948,9 @@ async function sendAi(){
   }
   try{
     const context = `${$('badgePlayer').textContent}, ${$('dashFactory').textContent}, AvgHit:${$('outAvgHit').textContent}. Real findings: ${advisorText('all')}`;
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gKey },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `You are RAAD (رعد), an expert WarEra tactical & economic advisor. Answer concisely in Arabic based on player stats (${context}): ${txt}` }] }]
-      })
+    const reply = await raadGemini(gKey, {
+      contents: [{ parts: [{ text: `You are RAAD (رعد), an expert WarEra tactical & economic advisor. Answer concisely in Arabic based on player stats (${context}): ${txt}` }] }]
     });
-    const data = await res.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     appendMsg(reply || builtInAdvisor(txt), 'ai');
   }catch(e){
     appendMsg(builtInAdvisor(txt), 'ai');
