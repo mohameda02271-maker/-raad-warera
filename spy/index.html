@@ -45,6 +45,13 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 .ai{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:13.5px;color:#d9d9e0}
 .ai b{color:var(--gold)}
 .note{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.6}
+.clock{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.crow{display:flex;align-items:center;gap:8px;padding:5px 0}
+.crow .cn{width:82px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip{display:flex;gap:1px;flex:1;direction:ltr}
+.cell{flex:1;height:16px;border-radius:2px;background:#1a1a20}
+.cell.on{background:var(--gold)}
+.cell.now{outline:1px solid #fff8}
 </style>
 </head>
 <body>
@@ -71,6 +78,9 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 <h2>مقارنة الدول — متوقع الـ6 ساعات</h2>
 <table id="tbl"><thead><tr><th>الدولة</th><th>متوقع 6س</th><th>الأسبوع</th><th>بيل</th></tr></thead><tbody></tbody></table>
 
+<h2>ساعة البيل — توزيع بداية البيل على اليوم (القاهرة)</h2>
+<div class="clock" id="clock"></div>
+
 <h2>قراءة</h2>
 <div class="ai" id="ai"></div>
 <div class="note" id="note"></div>
@@ -94,8 +104,24 @@ document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
   const t=p.end?Math.max(0,(new Date(p.end)-now)/36e5):0;
   return `<div class="p"><span class="dot ${p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?t.toFixed(1)+'س':''}</span></div>`}).join('');
 document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${c.crawled?c.buffed+'/'+c.debuffed:'—'}</td></tr>`).join('');
+const nowH=parseInt(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}));
+const withCurve=C.filter(c=>c.curve).sort((a,b)=>b.est6-a.est6).slice(0,8);
+document.getElementById('clock').innerHTML=withCurve.map(c=>{
+  const cells=c.curve.map((v,i)=>{
+    const cls='cell'+(v>=0.35?' on':'')+(i===nowH?' now':'');
+    return `<span class="${cls}" style="opacity:${0.25+v*0.75}"></span>`}).join('');
+  return `<div class="crow"><span class="cn">${c.name}</span><span class="strip">${cells}</span></div>`}).join('')
+  +`<div class="crow" style="color:var(--dim);font-size:10px;justify-content:space-between;direction:ltr;padding-inline-start:90px"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>`;
 const share=eg.buffShare;
-document.getElementById('ai').innerHTML=`<b>${share}%</b> من دمج مصر اللي بيتعمل حالياً جاي من لاعيبة على البيل. متوسط اللاعب ${fmt(eg.avgPlayer)} في الأسبوع، وأعلى ساعة بيل عند ${eg.peakHour}:00 بتوقيت القاهرة.`;
+const inWindow=c=>{const p=c.peakHour; return p!=null && ((nowH-p+24)%24)<=7};
+const open=withCurve.filter(c=>c.code!=='eg'&&inWindow(c));
+const lines=[];
+lines.push(`<b>${share}%</b> من دمج مصر دلوقتي جاي من لاعيبة على البيل.`);
+if(open.length){ const top=open[0];
+  lines.push(`دلوقتي في نافذة البيل: ${open.slice(0,3).map(c=>c.name).join('، ')} — أعلى توقع ${top.name} بـ${fmt(top.est6)} في 6 ساعات.`);
+} else lines.push('مفيش دولة كبيرة في نافذة البيل دلوقتي.');
+lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${eg.peakHour}:00.`);
+document.getElementById('ai').innerHTML=lines.join('<br>');
 document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
 </script>
 </body>
