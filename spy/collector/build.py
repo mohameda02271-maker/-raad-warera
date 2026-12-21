@@ -5,6 +5,8 @@ from datetime import datetime, timezone, timedelta
 HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
 OUT=os.path.join(HERE,'data'); os.makedirs(OUT,exist_ok=True)
 now=datetime.now(timezone.utc)
+week_start=(now - timedelta(days=now.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
+elapsed_h=max((now-week_start).total_seconds()/3600.0, 0.25)
 BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
 def parse(t):
     if not t: return None
@@ -24,7 +26,7 @@ def user_state(u):
 def expected6(u):
     w=u.get('weekly') or 0
     if w<=0: return 0.0
-    r=w/168.0
+    r=w/elapsed_h
     buffed,debuffed,be,de=user_state(u)
     hb=min(6.0,max(0.0,(be-now).total_seconds()/3600)) if buffed else 0.0
     hd=min(6.0-hb,max(0.0,(de-now).total_seconds()/3600)) if debuffed else 0.0
@@ -41,8 +43,8 @@ for c in countries:
     raw6=sum(expected6(u) for u in us)
     cov=(crawled_w/weekly_country) if weekly_country else 0
     scale=(weekly_country/crawled_w) if crawled_w>0 else 1.0
-    est6=raw6*scale if us else weekly_country/28.0
-    adj=(est6/(weekly_country/28.0)) if weekly_country else 1.0
+    est6=raw6*scale if us else (weekly_country/elapsed_h)*6.0
+    adj=(est6/((weekly_country/elapsed_h)*6.0)) if weekly_country else 1.0
     # pill clock: hour of pill start (Cairo), weighted by weekly damage
     hist={}
     for u in buffed:
@@ -63,7 +65,7 @@ for c in countries:
                        'hp':u.get('hp'),'hpMax':u.get('hpMax'),'lvl':u.get('level')} for u in us],
                       key=lambda x:-x['weekly'])[:25]})
 rows.sort(key=lambda r:-r['est6'])
-snap={'generated':now.isoformat(),'players':len(users),'countriesCrawled':sum(1 for r in rows if r['crawled']),
+snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'countries':rows}
 json.dump(snap,open(os.path.join(OUT,'snapshot.json'),'w'),ensure_ascii=False,separators=(',',':'))

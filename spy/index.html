@@ -85,7 +85,7 @@ const st=document.getElementById('stamp');
 st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API وار إيرا';
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
-document.getElementById('egsub').textContent=`${fmt(eg.weekly)} في الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`;
+document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`;
 document.getElementById('egb').textContent=eg.buffed;
 document.getElementById('egd').textContent=eg.debuffed;
 document.getElementById('egn').textContent=eg.neutral;
@@ -96,7 +96,7 @@ document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
 document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${c.crawled?c.buffed+'/'+c.debuffed:'—'}</td></tr>`).join('');
 const share=eg.buffShare;
 document.getElementById('ai').innerHTML=`<b>${share}%</b> من دمج مصر اللي بيتعمل حالياً جاي من لاعيبة على البيل. متوسط اللاعب ${fmt(eg.avgPlayer)} في الأسبوع، وأعلى ساعة بيل عند ${eg.peakHour}:00 بتوقيت القاهرة.`;
-document.getElementById('note').textContent=`محسوب من API وار إيرا العامة: ${S.players} لاعب مسحوبين. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
+document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
 </script>
 </body>
 </html>
