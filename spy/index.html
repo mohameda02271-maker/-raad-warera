@@ -46,6 +46,11 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 .ai b{color:var(--gold)}
 .aibtn{width:100%;margin-top:10px;background:linear-gradient(160deg,#2a2110,#17171c);color:var(--gold);border:1px solid #3a2f14;border-radius:14px;padding:13px;font-size:14px;font-weight:700;font-family:inherit}
 .aibtn:disabled{opacity:.5}
+.keyrow{display:flex;gap:8px;align-items:center}
+.keyrow input{flex:1;background:#0d0d10;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px;font-family:inherit;font-size:13px;direction:ltr}
+.mini{background:#241c0c;color:var(--gold);border:1px solid #3a2f14;border-radius:10px;padding:11px 14px;font-family:inherit;font-size:13px;font-weight:700}
+.mini.ghost{background:transparent;color:var(--dim);border-color:var(--line)}
+.keystate{font-size:11.5px;color:var(--dim);margin-top:8px}
 .note{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.6}
 .clock{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .crow{display:flex;align-items:center;gap:8px;padding:5px 0}
@@ -86,6 +91,17 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 <h2>قراءة</h2>
 <div class="ai" id="ai"></div>
 <button id="aiBtn" class="aibtn">تحليل بالـAI</button>
+<div class="ai" id="aiOut" style="display:none"></div>
+
+<h2>مفتاح Gemini</h2>
+<div class="clock">
+  <div class="keyrow">
+    <input id="gKey" type="password" placeholder="AIza..." autocomplete="off">
+    <button id="gSave" class="mini">حفظ</button>
+    <button id="gClear" class="mini ghost">مسح</button>
+  </div>
+  <div class="keystate" id="gState"></div>
+</div>
 <div class="note" id="note"></div>
 </div>
 <script src="data.js"></script>
@@ -127,19 +143,44 @@ lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت اله
 document.getElementById('ai').innerHTML=lines.join('<br>');
 document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
 
-document.getElementById('aiBtn').onclick=async()=>{
-  const btn=document.getElementById('aiBtn'), box=document.getElementById('ai');
-  const key=localStorage.getItem('raad_gemini_key')||'';
-  if(!key){ box.innerHTML+='<br><span style="color:var(--deb)">محتاج مفتاح Gemini — سجّله مرة واحدة في رعد وهو شغال هنا كمان.</span>'; return; }
-  btn.disabled=true; btn.textContent='بيحلل...';
+const K='raad_gemini_key';
+const gState=document.getElementById('gState'), gKey=document.getElementById('gKey');
+function paintKey(){
+  const k=localStorage.getItem(K)||'';
+  gState.innerHTML = k
+    ? 'المفتاح محفوظ على الجهاز ده ('+k.slice(0,4)+'…'+k.slice(-4)+') — التحليل شغال.'
+    : 'مفيش مفتاح محفوظ. حطه هنا مرة واحدة وهيتحفظ على الجهاز ده.';
+  gKey.placeholder = k ? 'مفتاح جديد (لو عايز تغيّره)' : 'AIza...';
+}
+document.getElementById('gSave').onclick=()=>{
+  const v=gKey.value.trim();
+  if(!v){ gState.textContent='اكتب المفتاح الأول.'; return; }
+  localStorage.setItem(K,v); gKey.value=''; paintKey();
+};
+document.getElementById('gClear').onclick=()=>{ localStorage.removeItem(K); gKey.value=''; paintKey(); };
+paintKey();
+
+const aiBtn=document.getElementById('aiBtn'), aiOut=document.getElementById('aiOut');
+function aiSay(html){ aiOut.style.display='block'; aiOut.innerHTML=html; }
+aiBtn.onclick=async()=>{
+  const key=localStorage.getItem(K)||'';
+  if(!key){ aiSay('<span style="color:var(--deb)">محتاج مفتاح Gemini — حطه في خانة المفتاح تحت.</span>'); return; }
+  aiBtn.disabled=true; aiBtn.textContent='بيحلل...';
+  aiSay('بيحلل الأرقام...');
   const rows=withCurve.map(c=>`${c.name}: بيل ${c.buffed}, ديبف ${c.debuffed}, متوقع6س ${fmt(c.est6)}, أعلى ساعة بيل ${c.peakHour}:00, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
   const prompt=`انت محلل عسكري في لعبة WarEra. عندي أرقام حقيقية من الـAPI دلوقتي (الساعة ${nowH}:00 بتوقيت القاهرة):\n${rows}\nمصر: بيل ${eg.buffed}, ديبف ${eg.debuffed}, متوقع6س ${fmt(eg.est6)}, أعلى ساعة ${eg.peakHour}:00.\nاكتب 4 نقاط قصيرة بالمصري: امتى مصر تهجم وامتى تدافع، ومين أخطر دولة في الـ6 ساعات الجاية وليه. استخدم الأرقام دي بس ومتخترعش أرقام.`;
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
-    const j=await r.json(); const t=j?.candidates?.[0]?.content?.parts?.[0]?.text||'مفيش رد';
-    box.innerHTML+='<hr style="border:0;border-top:1px solid #2a2a32;margin:10px 0"><b>AI:</b><br>'+t.replace(/\n/g,'<br>');
-  }catch(e){ box.innerHTML+='<br><span style="color:var(--deb)">التحليل فشل: '+e.message+'</span>'; }
-  btn.disabled=false; btn.textContent='تحليل بالـAI تاني';
+    const j=await r.json().catch(()=>null);
+    if(!r.ok){
+      const msg=(j&&j.error&&j.error.message)||('HTTP '+r.status);
+      aiSay('<b style="color:var(--deb)">التحليل ما اشتغلش.</b><br>'+ (r.status===400||r.status===403 ? 'المفتاح مرفوض — اتأكد إنه مفتاح Gemini صح وإنه مفعّل. ' : '') + '<span style="color:var(--dim)">'+msg.slice(0,160)+'</span>');
+    } else {
+      const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text;
+      aiSay(t ? '<b>AI:</b><br>'+t.replace(/\n/g,'<br>') : 'Gemini رجّع رد فاضي. جرّب تاني.');
+    }
+  }catch(e){ aiSay('<b style="color:var(--deb)">مش قادر أوصل لـGemini.</b><br><span style="color:var(--dim)">'+e.message.slice(0,120)+'</span>'); }
+  aiBtn.disabled=false; aiBtn.textContent='تحليل بالـAI';
 };
 </script>
 </body>
