@@ -266,7 +266,7 @@ def main():
         hostile_of[c["_id"]] = sorted({h for h in hs if h and h != own})
 
     joined = [{"c": cid, "to": a, "toName": bloc_names.get(a, "")} for cid, a in country_bloc.items()
-              if old_bloc.get(cid) != a and cid in old_bloc]
+              if old_bloc.get(cid) != a]
     left = [{"c": cid, "from": a, "fromName": bloc_names.get(a, "")} for cid, a in old_bloc.items()
             if cid not in country_bloc]
 
