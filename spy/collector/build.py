@@ -85,7 +85,7 @@ for c in countries:
     avg_player = (crawled_w/len(us)) if us else (weekly_country/c['pop'] if c['pop'] else 0)
     rows.append({'id':c['id'],'name':c['name'],'code':c['code'],'pop':c['pop'],
         'weekly':weekly_country,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
-        'wars':len(c['wars']),'crawled':len(us),'coverage':round(cov*100,1),
+        'wars':len(c['wars']),'crawled':len(us),'coverage':round(min(cov,1.0)*100,1),
         'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
         'est6':round(est6),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
