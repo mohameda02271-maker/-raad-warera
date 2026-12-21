@@ -108,6 +108,8 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 <script>
 const S=window.SNAP, C=S.countries, eg=C.find(c=>c.code==='eg');
 const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':Math.round(n);
+const h12=h=>{h=((Math.round(h)%24)+24)%24;const suf=h<12?'ص':'م';let x=h%12;if(x===0)x=12;return x+' '+suf;};
+const clock12=iso=>{if(!iso)return '';const d=new Date(iso);const s=d.toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false});let p2=s.split(':');let hh=Number(p2[0]),mm=p2[1];const suf=hh<12?'ص':'م';let x=hh%12;if(x===0)x=12;return x+':'+mm+' '+suf;};
 const ageMin=(Date.now()-new Date(S.generated))/60000;
 const ageTxt=ageMin<1?'دلوقتي':ageMin<60?Math.round(ageMin)+' دقيقة':(ageMin/60).toFixed(1)+' ساعة';
 const st=document.getElementById('stamp');
@@ -120,8 +122,7 @@ document.getElementById('egd').textContent=eg.debuffed;
 document.getElementById('egn').textContent=eg.neutral;
 const now=Date.now();
 document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
-  const t=p.end?Math.max(0,(new Date(p.end)-now)/36e5):0;
-  return `<div class="p"><span class="dot ${p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?t.toFixed(1)+'س':''}</span></div>`}).join('');
+  return `<div class="p"><span class="dot ${p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?clock12(p.end):''}</span></div>`}).join('');
 document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${c.crawled?c.buffed+'/'+c.debuffed:'—'}</td></tr>`).join('');
 const nowH=parseInt(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}));
 const withCurve=C.filter(c=>c.curve).sort((a,b)=>b.est6-a.est6).slice(0,8);
@@ -139,7 +140,7 @@ lines.push(`<b>${share}%</b> من دمج مصر دلوقتي جاي من لاع�
 if(open.length){ const top=open[0];
   lines.push(`دلوقتي في نافذة البيل: ${open.slice(0,3).map(c=>c.name).join('، ')} — أعلى توقع ${top.name} بـ${fmt(top.est6)} في 6 ساعات.`);
 } else lines.push('مفيش دولة كبيرة في نافذة البيل دلوقتي.');
-lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${eg.peakHour}:00.`);
+lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${h12(eg.peakHour)}.`);
 document.getElementById('ai').innerHTML=lines.join('<br>');
 document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
 
@@ -222,11 +223,14 @@ aiBtn.onclick=async()=>{
   if(!key){ aiSay('<span style="color:var(--deb)">محتاج مفتاح Gemini — حطه في خانة المفتاح تحت.</span>'); return; }
   aiBtn.disabled=true; aiBtn.textContent='بيحلل...';
   aiSay('بيحلل الأرقام...');
-  const rows=withCurve.map(c=>`${c.name}: بيل ${c.buffed}, ديبف ${c.debuffed}, متوقع6س ${fmt(c.est6)}, أعلى ساعة بيل ${c.peakHour}:00, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
-  const prompt=`انت محلل عسكري في لعبة WarEra. عندي أرقام حقيقية من الـAPI دلوقتي (الساعة ${nowH}:00 بتوقيت القاهرة):\n${rows}\nمصر: بيل ${eg.buffed}, ديبف ${eg.debuffed}, متوقع6س ${fmt(eg.est6)}, أعلى ساعة ${eg.peakHour}:00.\nاكتب 4 نقاط قصيرة بالمصري: امتى مصر تهجم وامتى تدافع، ومين أخطر دولة في الـ6 ساعات الجاية وليه. استخدم الأرقام دي بس ومتخترعش أرقام.`;
+  const rows=withCurve.map(c=>`${c.name}: على بيل ${c.buffed}, على ديبف ${c.debuffed}, متوقع 6 ساعات ${fmt(c.est6)}, بداية البيل بتاعتهم ${h12(c.peakHour)}, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
+  const prompt=`أرقام من API وار إيرا، دلوقتي ${h12(nowH)} بتوقيت القاهرة:\n${rows}\nمصر: ${eg.buffed} على بيل، ${eg.debuffed} على ديبف، متوقع ${fmt(eg.est6)} دمج في الـ6 ساعات الجاية، بداية البيل ${h12(eg.peakHour)}.\n\nاكتب بالمصري سطرين بس، من غير أي مقدمة أو وصف لنفسك:\nالسطر الأول: يعني إيه الأرقام دي لمصر دلوقتي.\nالسطر التاني: توصية واحدة — نهجم على مين أو نعمل ثورة إمتى، وليه، وفي أي ساعة.\nاستخدم الأرقام اللي فوق بس ومتخترعش أي رقم. ممنوع نجوم أو ماركداون أو قوائم أو عناوين. الوقت بنظام 12 ساعة بص/م.`;
   try{
     const res=await geminiGenerate(key,prompt);
-    if(res.ok){ aiSay('<b>AI:</b><br>'+res.text.replace(/\n/g,'<br>')); }
+    if(res.ok){
+      const clean=res.text.replace(/[*_`#>]/g,'').replace(/\n{2,}/g,'\n').trim();
+      aiSay('<b>AI:</b><br>'+clean.replace(/\n/g,'<br>'));
+    }
     else aiSay('<b style="color:var(--deb)">التحليل ما اشتغلش.</b><br>'+res.reason);
   }catch(e){ aiSay('<b style="color:var(--deb)">مش قادر أوصل لـGemini.</b><br><span style="color:var(--dim)">'+e.message.slice(0,120)+'</span>'); }
   aiBtn.disabled=false; aiBtn.textContent='تحليل بالـAI';
