@@ -6,7 +6,27 @@ from api import call
 HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
 USERS=os.path.join(STATE,'users.jsonl'); BUDGET=float(os.environ.get('BUDGET','100'))
 WORKERS=int(os.environ.get('WORKERS','12')); _lock=threading.Lock()
-cs={c['id']:c for c in json.load(open(os.path.join(STATE,'countries.json')))}
+def _load_countries():
+    path=os.path.join(STATE,'countries.json')
+    try:
+        raw=call('country.getAllCountries')['result']['data']
+        slim=[]
+        for c in raw:
+            r=c.get('rankings') or {}
+            slim.append({'id':c['_id'],'name':c['name'],'code':c.get('code'),
+              'pop':c.get('currentPopulation',0),
+              'weekly':(r.get('weeklyCountryDamages') or {}).get('value',0),
+              'weeklyRank':(r.get('weeklyCountryDamages') or {}).get('rank'),
+              'damages':(r.get('countryDamages') or {}).get('value',0),
+              'wealth':(r.get('countryWealth') or {}).get('value',0),
+              'alliance':c.get('allianceId'),'wars':c.get('warsWith') or [],
+              'pacts':c.get('defensivePacts') or [],'unrest':c.get('unrest'),'gov':c.get('govType')})
+        json.dump(slim, open(path,'w'), ensure_ascii=False)
+        return slim
+    except Exception as e:
+        print('country refresh failed, using cached:', str(e)[:120], flush=True)
+        return json.load(open(path))
+cs={c['id']:c for c in _load_countries()}
 def slim_user(u):
     sk=u.get('skills') or {}; at=sk.get('attack') or {}; he=sk.get('health') or {}
     hu=sk.get('hunger') or {}; b=u.get('buffs') or {}

@@ -144,7 +144,7 @@ if(open.length){ const top=open[0];
 } else lines.push('مفيش دولة كبيرة في نافذة البيل دلوقتي.');
 lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${h12(eg.peakHour)}.`);
 document.getElementById('ai').innerHTML=lines.join('<br>');
-document.getElementById('note').textContent=`الأساس: دمج الأسبوع الحالي من ${new Date(S.weekStart).toLocaleString('ar-EG',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${S.elapsedHours} ساعة) — بنحوّله لمعدل بالساعة، مش متوسط أسبوع كامل. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة. أي رقم مكتوب جنبه «تقدير» محسوب من دمج الدولة الأسبوعي قبل ما نسحب لاعيبتها.`;
+document.getElementById('note').textContent=`الأساس: دمج كل لاعب من بداية الأسبوع (${S.elapsedHours} ساعة) بنحوّله لمعدل بالساعة، ودمج الدولة = مجموع دمج لاعيبتها — أحدث من رقم الدولة الرسمي في الـAPI اللي بيتأخر ساعات. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`;
 
 const K='raad_gemini_key';
 const gState=document.getElementById('gState'), gKey=document.getElementById('gKey');

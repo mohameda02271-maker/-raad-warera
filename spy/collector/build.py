@@ -72,16 +72,17 @@ def expected6(u):
 rows=[]
 for c in countries:
     us=by_country.get(c['id'],[])
-    weekly_country=c['weekly'] or 0
+    api_weekly=c['weekly'] or 0
     crawled_w=sum(u.get('weekly') or 0 for u in us)
+    weekly_country=crawled_w or api_weekly
     buffed=[u for u in us if user_state(u)[0]]
     debuffed=[u for u in us if user_state(u)[1]]
     neutral=len(us)-len(buffed)-len(debuffed)
     raw6=sum(expected6(u) for u in us)
-    cov=(crawled_w/weekly_country) if weekly_country else 0
-    scale=(weekly_country/crawled_w) if crawled_w>0 else 1.0
-    est6=raw6*scale if us else (weekly_country/elapsed_h)*6.0
-    adj=(est6/((weekly_country/elapsed_h)*6.0)) if weekly_country else 1.0
+    cov=(len(us)/c['pop']) if c.get('pop') else 0
+    est6=raw6 if us else (api_weekly/elapsed_h)*6.0
+    base6=(crawled_w/elapsed_h)*6.0
+    adj=(est6/base6) if base6 else 1.0
     # pill clock: hour of pill start (Cairo), weighted by weekly damage
     hist={}
     for u in buffed:
@@ -96,7 +97,7 @@ for c in countries:
         peak=max(hist.items(), key=lambda kv: kv[1])[0] if hist else None
     avg_player = (crawled_w/len(us)) if us else (weekly_country/c['pop'] if c['pop'] else 0)
     rows.append({'id':c['id'],'name':c['name'],'code':c['code'],'pop':c['pop'],
-        'weekly':weekly_country,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
+        'weekly':weekly_country,'apiWeekly':api_weekly,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
         'wars':len(c['wars']),'crawled':len(us),'coverage':round(min(cov,1.0)*100,1),
         'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
