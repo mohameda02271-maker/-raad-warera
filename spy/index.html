@@ -127,7 +127,7 @@ st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API �
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
 document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
-document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
+document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${Math.min(eg.crawled,eg.pop)}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
 const pillCell=c=>{if(!c.crawled)return '—';if(c.buffed+c.debuffed===0&&c.unknown)return '<span class="tag">؟'+c.unknown+'</span>';return c.buffed+'/'+c.debuffed+(c.unknown?'<span class="tag">؟'+c.unknown+'</span>':'');};
 document.getElementById('egb').textContent=eg.buffed;
 document.getElementById('egd').textContent=eg.debuffed;
@@ -156,7 +156,8 @@ document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="
 Array.prototype.forEach.call(document.querySelectorAll('tr.rw'),r=>{
   r.addEventListener('click',()=>{const d=document.querySelector('tr.det[data-for="'+r.getAttribute('data-id')+'"]'); if(d) d.style.display=d.style.display==='none'?'table-row':'none';});
 });
-document.getElementById('intelnote').innerHTML=`معلومات عين رع: التحالف والخزينة والحروب من قراءة ${S.intelAsOf?clock12(S.intelAsOf):'—'} · الأسماء العربية وآخر القوانين من تقرير ${S.reportDate||'—'}${S.reportAsOf?' ('+clock12(S.reportAsOf)+')':''}. اضغط على أي دولة تشوف التفاصيل.`;
+const intelAge=S.intelAsOf?Math.round((Date.now()-new Date(S.intelAsOf))/60000):null;
+document.getElementById('intelnote').innerHTML=`معلومات عين رع: التحالف والخزينة والحروب من قراءة ${S.intelAsOf?clock12(S.intelAsOf):'—'}${intelAge!=null?' (عمرها '+intelAge+' دقيقة)':''} · الأسماء العربية وآخر القوانين من تقرير ${S.reportDate||'—'}${S.reportAsOf?' ('+clock12(S.reportAsOf)+')':''}. اضغط على أي دولة تشوف التفاصيل.`;
 const nowH=parseInt(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}));
 const withCurve=C.filter(c=>c.curve).sort((a,b)=>b.est6-a.est6).slice(0,8);
 document.getElementById('clock').innerHTML=withCurve.map(c=>{
