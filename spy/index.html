@@ -126,7 +126,7 @@ const st=document.getElementById('stamp');
 st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API وار إيرا';
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
-document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
+document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين بينهم '+Math.round(S.measuredMinHours||6)+' ساعة على الأقل':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
 document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${Math.min(eg.crawled,eg.pop)}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
 const pillCell=c=>{if(!c.crawled)return '—';if(c.buffed+c.debuffed===0&&c.unknown)return '<span class="tag">؟'+c.unknown+'</span>';return c.buffed+'/'+c.debuffed+(c.unknown?'<span class="tag">؟'+c.unknown+'</span>':'');};
 document.getElementById('egb').textContent=eg.buffed;

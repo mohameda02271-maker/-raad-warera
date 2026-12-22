@@ -49,7 +49,12 @@ if os.path.exists(OBS):
             try: r=json.loads(line)
             except Exception: continue
             add_point(r['i'],r.get('t'),r.get('w'))
-measured={}   # player -> damage per hour, from two of our own observations >=6h apart
+measured={}   # player -> damage per hour, from two of our own observations far enough apart
+# A six-hour window in the middle of a war wave measures the wave, not the player: those
+# rates swung the country projection by 50% within half an hour. So the window has to
+# cover at least a quarter of the week so far (never less than six hours): early in the
+# week six hours is all anyone can have, and later the bar rises with the week.
+MIN_WINDOW=max(6.0, elapsed_h/4.0)
 for pid,points in _seq.items():
     ts=sorted(points)
     if len(ts)<2: continue
@@ -57,7 +62,7 @@ for pid,points in _seq.items():
     # hour (everyone asleep) is not that player's real output.
     t0,t1=ts[0],ts[-1]
     hrs=(t1-t0)/3600.0
-    if hrs>=6.0:
+    if hrs>=MIN_WINDOW:
         w0,w1=points[t0],points[t1]
         dmg=(w1-w0) if w1>=w0 else w1
         measured[pid]=dmg/hrs
@@ -189,7 +194,7 @@ for c in countries:
                       key=lambda x:-x['weekly'])[:25]})
 rows.sort(key=lambda r:-r['est6'])
 snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),
-      'historyDays':len(days),'measuredPlayers':len(measured),'seededPlayers':sum(1 for u in users if u.get('seed')),
+      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'seededPlayers':sum(1 for u in users if u.get('seed')),
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'intelAsOf':intel_asof,'reportDate':report_date,'reportAsOf':report_asof,
