@@ -28,10 +28,21 @@ for line in open(USERS):
     last[r['id']]=r
 todo=[r for r in last.values() if r.get('seed')]
 if ORDER: todo=[r for r in todo if r.get('country') in ORDER]
-def rank(r):
-    c=cs.get(r.get('country')) or {}
-    return (0 if c.get('code')=='eg' else 1, -(c.get('weekly') or 0), -(r.get('weekly') or 0))
-todo.sort(key=rank)
+# Order by rank tier across countries: every country's biggest player first, then every
+# country's second, and so on. The country comparison is driven by each country's top
+# players, so this makes every country's number real far sooner than finishing one
+# country's roster at a time. Egypt's own tier always leads.
+from collections import defaultdict
+groups=defaultdict(list)
+for r in todo: groups[r.get('country')].append(r)
+for c in groups: groups[c].sort(key=lambda r:-(r.get('weekly') or 0))
+cs_order=sorted(groups, key=lambda c: (0 if (cs.get(c) or {}).get('code')=='eg' else 1, -((cs.get(c) or {}).get('weekly') or 0)))
+todo=[]; k=0
+while True:
+    tier=[groups[c][k] for c in cs_order if k<len(groups[c])]
+    if not tier: break
+    tier.sort(key=lambda r:-(r.get('weekly') or 0))
+    todo+=tier; k+=1
 print('seeded todo',len(todo),flush=True)
 t0=time.time(); deadline=t0+BUDGET; n=[0]; errs=[0]
 fh=open(USERS,'a')
