@@ -176,7 +176,7 @@ if(open.length){ const top=open[0];
 } else lines.push('مفيش دولة كبيرة في نافذة البيل دلوقتي.');
 lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${h12(eg.peakHour)}.`);
 document.getElementById('ai').innerHTML=lines.join('<br>');
-document.getElementById('note').textContent=`الأساس: دمج كل لاعب من بداية الأسبوع (${S.elapsedHours} ساعة) بنحوّله لمعدل بالساعة، ودمج الدولة = مجموع دمج لاعيبتها — أحدث من رقم الدولة الرسمي في الـAPI اللي بيتأخر ساعات. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. ؟ = لاعيبة لسه ما اتقريوش في الجولة الحالية، أرقامهم من آخر قراءة. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`;
+document.getElementById('note').textContent=`الأساس: دمج كل لاعب من بداية الأسبوع (${S.elapsedHours} ساعة) بنحوّله لمعدل بالساعة، ودمج الدولة = مجموع دمج لاعيبتها — أحدث من رقم الدولة الرسمي في الـAPI اللي بيتأخر ساعات. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. ؟ = لاعيبة لسه ما اتقريوش في الجولة الحالية، أرقامهم من آخر قراءة. معدل أي لاعب مقفول عند ${S.rateCap||3}× معدله الأسبوعي${S.ratesCapped?' ('+S.ratesCapped+' لاعب اتقفل النهاردة)':''}. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`;
 
 const K='raad_gemini_key';
 const gState=document.getElementById('gState'), gKey=document.getElementById('gKey');

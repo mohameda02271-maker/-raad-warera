@@ -9,6 +9,9 @@ now=datetime.now(timezone.utc)
 week_start=(now - timedelta(days=now.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
 elapsed_h=max((now-week_start).total_seconds()/3600.0, 0.25)
 BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
+# no single player's measured rate may run further than this past their own week rate:
+# a burst inside one window would otherwise be extrapolated for six more hours
+RATE_CAP=3.0
 def parse(t):
     if not t: return None
     return datetime.fromisoformat(t.replace('Z','+00:00'))
@@ -91,11 +94,16 @@ def buff_end(u):
     if s=='buff': return u.get('buffEnd')
     if s=='debuff': return u.get('debuffEnd')
     return None
+rates_capped=0
 def expected6(u):
+    global rates_capped
     w=u.get('weekly') or 0
     if w<=0: return 0.0
+    wr=w/elapsed_h
     md=measured.get(u.get('id'))
-    r=md if md else w/elapsed_h
+    r=md if md else wr
+    if md and r>RATE_CAP*wr:
+        r=RATE_CAP*wr; rates_capped+=1
     s=user_state(u)
     hb=hd=0.0
     if s=='buff':
@@ -194,7 +202,7 @@ for c in countries:
                       key=lambda x:-x['weekly'])[:25]})
 rows.sort(key=lambda r:-r['est6'])
 snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),
-      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'seededPlayers':sum(1 for u in users if u.get('seed')),
+      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'seededPlayers':sum(1 for u in users if u.get('seed')),
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'intelAsOf':intel_asof,'reportDate':report_date,'reportAsOf':report_asof,
