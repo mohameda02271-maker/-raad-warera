@@ -42,7 +42,11 @@ def save(obs):
     n=0
     with gzip.open(tmp,'wt') as f:
         for pid in sorted(obs):
-            for t in sorted(obs[pid]):
+            ts=sorted(obs[pid])
+            # the measured basis only ever uses a player's oldest and newest reading, so
+            # keep the two ends and drop the middle: the log stays small across commits.
+            if len(ts)>4: ts=ts[:2]+ts[-2:]
+            for t in ts:
                 r=obs[pid][t]
                 if t<cut: continue
                 rec={'i':pid,'t':t,'w':r.get('w'),'c':r.get('c')}
