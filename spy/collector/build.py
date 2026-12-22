@@ -77,6 +77,7 @@ for c in countries:
     api_weekly=c['weekly'] or 0
     crawled_w=sum(u.get('weekly') or 0 for u in us)
     weekly_country=crawled_w or api_weekly
+    measured_w=sum((u.get('weekly') or 0) for u in us if u.get('id') in measured)
     buffed=[u for u in us if user_state(u)[0]]
     debuffed=[u for u in us if user_state(u)[1]]
     neutral=len(us)-len(buffed)-len(debuffed)
@@ -105,7 +106,7 @@ for c in countries:
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
         'est6':round(est6),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
         'curve':[round(v/(max(curve) or 1),3) for v in curve] if curve else None,
-        'basis':('measured' if measured else 'rate'),
+        'basis':('measured' if (crawled_w and measured_w>=0.2*crawled_w) else 'rate'),
         'top':sorted([{'id':u['id'],'name':u['name'],'weekly':u.get('weekly') or 0,'atk':u.get('atk'),
                        'state':('buff' if user_state(u)[0] else 'debuff' if user_state(u)[1] else 'idle'),
                        'end':(u.get('buffEnd') if user_state(u)[0] else u.get('debuffEnd') if user_state(u)[1] else None),
