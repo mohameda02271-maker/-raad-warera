@@ -25,14 +25,24 @@ for hp in sorted(glob.glob(os.path.join(HIST,'*.json.gz'))):
     try:
         with gzip.open(hp,'rt') as f: days.append(json.load(f))
     except Exception: pass
-measured={}
-for i in range(1,len(days)):
-    prev,cur=days[i-1],days[i]
-    for pid,rec in cur['players'].items():
-        p0=prev['players'].get(pid)
-        if not p0: continue
-        w0,w1=p0[0] or 0,rec[0] or 0
-        measured[pid]=(w1-w0) if w1>=w0 else w1
+measured={}   # player -> damage per hour, from two of our own observations >=30 min apart
+_seq={}
+for line in open(os.path.join(STATE,'users.jsonl')):
+    try: r=json.loads(line)
+    except Exception: continue
+    fa=r.get('fetchedAt')
+    if not fa: continue
+    try: t=datetime.strptime(fa,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()
+    except Exception: continue
+    _seq.setdefault(r['id'],[]).append((t, r.get('weekly') or 0))
+for pid,rows in _seq.items():
+    rows.sort()
+    if len(rows)<2: continue
+    (t0,w0),(t1,w1)=rows[-2],rows[-1]
+    hrs=(t1-t0)/3600.0
+    if hrs>=0.5:
+        dmg=(w1-w0) if w1>=w0 else w1
+        measured[pid]=dmg/hrs
 pill_curve={}
 for d in days:
     for pid,rec in d['players'].items():
@@ -53,7 +63,7 @@ def expected6(u):
     w=u.get('weekly') or 0
     if w<=0: return 0.0
     md=measured.get(u.get('id'))
-    r=(md/24.0) if md else w/elapsed_h
+    r=md if md else w/elapsed_h
     buffed,debuffed,be,de=user_state(u)
     hb=min(6.0,max(0.0,(be-now).total_seconds()/3600)) if buffed else 0.0
     hd=min(6.0-hb,max(0.0,(de-now).total_seconds()/3600)) if debuffed else 0.0
