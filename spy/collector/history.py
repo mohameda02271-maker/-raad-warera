@@ -6,7 +6,7 @@ Atomic (tmp + rename), merged with what is already there: a failed run can only 
 import json, os, gzip, tempfile
 from datetime import datetime, timezone, timedelta
 HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
-HIST=os.path.join(HERE,'history'); os.makedirs(HIST,exist_ok=True)
+HIST=os.path.join(os.path.dirname(HERE),'history'); os.makedirs(HIST,exist_ok=True)
 BUFF_H=8.0; DEBUFF_H=15.5; CAIRO=timezone(timedelta(hours=2))
 def parse(t): return datetime.fromisoformat(t.replace('Z','+00:00')) if t else None
 def hour_of(dt):

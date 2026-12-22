@@ -1,1 +1,4 @@
 state/
+data/
+history/
+__pycache__/

@@ -4,7 +4,7 @@ import json, os, glob, gzip
 from datetime import datetime, timezone, timedelta
 HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
 SPY=os.path.dirname(HERE)
-OUT=os.path.join(HERE,'data'); os.makedirs(OUT,exist_ok=True)
+OUT=os.path.join(SPY,'data'); os.makedirs(OUT,exist_ok=True)
 now=datetime.now(timezone.utc)
 week_start=(now - timedelta(days=now.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
 elapsed_h=max((now-week_start).total_seconds()/3600.0, 0.25)
