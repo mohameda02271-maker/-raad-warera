@@ -30,13 +30,16 @@ def main():
         be=parse(u.get('buffEnd')); de=parse(u.get('debuffEnd'))
         ps=round(hour_of(be-timedelta(hours=BUFF_H)),2) if be else None
         ds=round(hour_of(de-timedelta(hours=DEBUFF_H)),2) if de else None
+        prev=old['players'].get(u['id'])
         fa=u.get('fetchedAt')
-        try:
-            fe=int(datetime.strptime(fa,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()) if fa else int(now.timestamp())
-        except Exception:
+        if fa:
+            try: fe=int(datetime.strptime(fa,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp())
+            except Exception: fe=int(now.timestamp())
+        elif prev and len(prev)>4 and prev[4]:
+            fe=prev[4]   # a row restored from the log has no fetch time of its own; keep the real one we had
+        else:
             fe=int(now.timestamp())
         rec=[u.get('weekly') or 0, ps, ds, idx.get(u.get('country'),-1), fe]
-        prev=old['players'].get(u['id'])
         if prev:
             if prev[1] is not None and ps is None: rec[1]=prev[1]
             if prev[2] is not None and ds is None: rec[2]=prev[2]

@@ -38,7 +38,7 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 .p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
 .p:first-child{border-top:0}
 .dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
-.buff{background:var(--buff);box-shadow:0 0 8px var(--buff)}.debuff{background:var(--deb)}
+.buff{background:var(--buff);box-shadow:0 0 8px var(--buff)}.debuff{background:var(--deb)}.unk{background:#4a4a55}
 .p .nm{flex:1;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .p .dm{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .p .tm{font-size:10.5px;color:var(--dim);min-width:44px;text-align:left}
@@ -118,14 +118,15 @@ st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API �
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
 document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
-document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`;
+document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
+const pillCell=c=>{if(!c.crawled)return '—';if(c.buffed+c.debuffed===0&&c.unknown)return '<span class="tag">؟ '+c.unknown+' لسه</span>';return c.buffed+'/'+c.debuffed+(c.unknown?'<span class="tag">؟'+c.unknown+'</span>':'');};
 document.getElementById('egb').textContent=eg.buffed;
 document.getElementById('egd').textContent=eg.debuffed;
 document.getElementById('egn').textContent=eg.neutral;
 const now=Date.now();
 document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
-  return `<div class="p"><span class="dot ${p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?clock12(p.end):''}</span></div>`}).join('');
-document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${c.crawled?c.buffed+'/'+c.debuffed:'—'}</td></tr>`).join('');
+  return `<div class="p"><span class="dot ${p.state==='unknown'?'unk':p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?clock12(p.end):''}</span></div>`}).join('');
+document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr>`).join('');
 const nowH=parseInt(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}));
 const withCurve=C.filter(c=>c.curve).sort((a,b)=>b.est6-a.est6).slice(0,8);
 document.getElementById('clock').innerHTML=withCurve.map(c=>{
@@ -144,7 +145,7 @@ if(open.length){ const top=open[0];
 } else lines.push('مفيش دولة كبيرة في نافذة البيل دلوقتي.');
 lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${h12(eg.peakHour)}.`);
 document.getElementById('ai').innerHTML=lines.join('<br>');
-document.getElementById('note').textContent=`الأساس: دمج كل لاعب من بداية الأسبوع (${S.elapsedHours} ساعة) بنحوّله لمعدل بالساعة، ودمج الدولة = مجموع دمج لاعيبتها — أحدث من رقم الدولة الرسمي في الـAPI اللي بيتأخر ساعات. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`;
+document.getElementById('note').textContent=`الأساس: دمج كل لاعب من بداية الأسبوع (${S.elapsedHours} ساعة) بنحوّله لمعدل بالساعة، ودمج الدولة = مجموع دمج لاعيبتها — أحدث من رقم الدولة الرسمي في الـAPI اللي بيتأخر ساعات. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. ؟ = لاعيبة لسه ما اتقريوش في الجولة الحالية، أرقامهم من آخر قراءة. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`;
 
 const K='raad_gemini_key';
 const gState=document.getElementById('gState'), gKey=document.getElementById('gKey');
@@ -225,7 +226,7 @@ aiBtn.onclick=async()=>{
   if(!key){ aiSay('<span style="color:var(--deb)">محتاج مفتاح Gemini — حطه في خانة المفتاح تحت.</span>'); return; }
   aiBtn.disabled=true; aiBtn.textContent='بيحلل...';
   aiSay('بيحلل الأرقام...');
-  const rows=withCurve.map(c=>`${c.name}: على بيل ${c.buffed}, على ديبف ${c.debuffed}, متوقع 6 ساعات ${fmt(c.est6)}, بداية البيل بتاعتهم ${h12(c.peakHour)}, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
+  const rows=withCurve.map(c=>`${c.name}: على بيل ${c.buffed}, على ديبف ${c.debuffed}${c.unknown?', لسه ما اتقريوش '+c.unknown:''}, متوقع 6 ساعات ${fmt(c.est6)}, بداية البيل بتاعتهم ${h12(c.peakHour)}, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
   const prompt=`أرقام من API وار إيرا، دلوقتي ${h12(nowH)} بتوقيت القاهرة:\n${rows}\nمصر: ${eg.buffed} على بيل، ${eg.debuffed} على ديبف، متوقع ${fmt(eg.est6)} دمج في الـ6 ساعات الجاية، بداية البيل ${h12(eg.peakHour)}.\n\nاكتب بالمصري سطرين بس، من غير أي مقدمة أو وصف لنفسك:\nالسطر الأول: يعني إيه الأرقام دي لمصر دلوقتي.\nالسطر التاني: توصية واحدة — نهجم على مين أو نعمل ثورة إمتى، وليه، وفي أي ساعة.\nاستخدم الأرقام اللي فوق بس ومتخترعش أي رقم. ممنوع نجوم أو ماركداون أو قوائم أو عناوين. الوقت بنظام 12 ساعة بص/م.`;
   try{
     const res=await geminiGenerate(key,prompt);

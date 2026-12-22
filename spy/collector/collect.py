@@ -43,7 +43,8 @@ def slim_user(u):
         'hp': round(he.get('currentBarValue') or 0, 1), 'hpMax': he.get('total'),
         'hunger': round(hu.get('currentBarValue') or 0, 1), 'hungerMax': hu.get('total'),
         'buffEnd': b.get('buffEndAt'), 'debuffEnd': b.get('debuffEndAt'),
-        'lastConn': (u.get('dates') or {}).get('lastConnectionAt'), 'active': u.get('isActive')}
+        'lastConn': (u.get('dates') or {}).get('lastConnectionAt'), 'active': u.get('isActive'),
+        'fetchedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
 
 if __name__ == '__main__':
     t0 = time.time(); deadline = t0 + BUDGET
