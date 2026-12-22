@@ -69,9 +69,10 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 </header>
 
 <div class="hero">
-  <div class="lbl">متوقع مصر في الـ6 ساعات الجاية</div>
+  <div class="lbl">توقّع مصر في الـ6 ساعات الجاية</div>
   <div class="big" id="eg6">—<small>دمج</small></div>
   <div class="sub" id="egsub"></div>
+  <div class="sub" id="egbasis" style="margin-top:4px;color:#6f6f7a"></div>
   <div class="pills">
     <div class="pill b"><b><b1 id="egb">—</b1></b><i>على بيل دلوقتي</i></div>
     <div class="pill d"><b><b1 id="egd">—</b1></b><i>على ديبف</i></div>
@@ -116,6 +117,7 @@ const st=document.getElementById('stamp');
 st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API وار إيرا';
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
+document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
 document.getElementById('egsub').textContent=`${fmt(eg.weekly)} من بداية الأسبوع · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${eg.crawled}/${eg.pop} لاعب مسحوبين`;
 document.getElementById('egb').textContent=eg.buffed;
 document.getElementById('egd').textContent=eg.debuffed;
@@ -168,7 +170,7 @@ const MODEL_KEY='spy_gemini_model';
 const PREFERRED=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite','gemini-4-neon','gemini-helium','gemini-4-carbon'];
 let modelCache=null;
 async function listModels(key){
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});
   if(!r.ok) return null;
   const j=await r.json().catch(()=>null);
   if(!j||!Array.isArray(j.models)) return null;
@@ -195,8 +197,8 @@ async function geminiGenerate(key,prompt){
   const order=await modelOrder(key);
   let lastReason='مفيش موديل متاح للمفتاح ده.';
   for(const model of order.slice(0,4)){
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(key),
-      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
+      {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
     const j=await r.json().catch(()=>null);
     if(r.ok){
       const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text;
