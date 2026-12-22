@@ -22,6 +22,15 @@ def _load_countries():
               'alliance':c.get('allianceId'),'wars':c.get('warsWith') or [],
               'pacts':c.get('defensivePacts') or [],'unrest':c.get('unrest'),'gov':c.get('govType')})
         json.dump(slim, open(path,'w'), ensure_ascii=False)
+        # alliance names for the country intel (the same fields EYE OF RA reads)
+        try:
+            aids=sorted({c['alliance'] for c in slim if c['alliance']})
+            al=call('alliance.getByIds',{'ids':aids})['result']['data'] or []
+            json.dump({'fetchedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
+                       'alliances':[{'id':a.get('_id'),'name':a.get('name'),'scheme':a.get('scheme')} for a in al]},
+                      open(os.path.join(STATE,'intel.json'),'w'), ensure_ascii=False)
+        except Exception as e:
+            print('alliance fetch failed, using cached:', str(e)[:100], flush=True)
         return slim
     except Exception as e:
         print('country refresh failed, using cached:', str(e)[:120], flush=True)

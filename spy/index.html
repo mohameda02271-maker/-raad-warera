@@ -36,6 +36,12 @@ td.n{font-weight:700}
 tr.eg td{background:rgba(217,180,91,.07)}
 tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 .tag{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-inline-start:4px}
+.stc{display:inline-block;font-size:9.5px;border:1px solid;border-radius:5px;padding:0 4px;margin-inline-start:4px;vertical-align:1px;font-weight:600}
+tr.rw{cursor:pointer}
+tr.det td{padding:0;border-top:0}
+.dbox{padding:8px 10px 10px;font-size:12px;color:#c9c9d2;line-height:1.75;background:#0d0d11}
+.dbox b{color:var(--gold);font-weight:600;margin-inline-end:5px}
+.dbox .dr{display:block}
 .players{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
 .p:first-child{border-top:0}
@@ -87,6 +93,7 @@ tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 
 <h2>مقارنة الدول — متوقع الـ6 ساعات</h2>
 <table id="tbl"><thead><tr><th>الدولة</th><th>متوقع 6س</th><th>الأسبوع</th><th>بيل</th></tr></thead><tbody></tbody></table>
+<div class="note" id="intelnote"></div>
 
 <h2>ساعة البيل — توزيع بداية البيل على اليوم (القاهرة)</h2>
 <div class="clock" id="clock"></div>
@@ -128,7 +135,28 @@ document.getElementById('egn').textContent=eg.neutral;
 const now=Date.now();
 document.getElementById('players').innerHTML=eg.top.slice(0,6).map(p=>{
   return `<div class="p"><span class="dot ${p.state==='unknown'?'unk':p.state}"></span><span class="nm">${p.name}</span><span class="dm">${fmt(p.weekly)}</span><span class="tm">${p.end?clock12(p.end):''}</span></div>`}).join('');
-document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="${c.code==='eg'?'eg':''}"><td>${c.name}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr>`).join('');
+const STC={ally:'#39d98a',hostile:'#ff5c5c',neutral:'#8a8a96'};
+const STT={ally:'حليف',hostile:'معادي',neutral:'محايد'};
+const stChip=c=>{
+  const i=c.i||{}; if(c.code==='eg') return '<span class="stc" style="color:var(--gold);border-color:var(--gold)">مصر</span>';
+  const col=STC[i.st]||STC.neutral;
+  return `<span class="stc" style="color:${col};border-color:${col}">${STT[i.st]||STT.neutral}${i.dw?' ⚔':''}</span>`;
+};
+const intelBox=c=>{
+  const i=c.i||{}; const wars=(i.w&&i.w.length)?i.w.join('، '):'مفيش';
+  return `<div class="dbox">
+    <span class="dr"><b>التحالف</b>${i.al||'بدون تحالف'}</span>
+    <span class="dr"><b>الموقف مع مصر</b>${c.code==='eg'?'مصر':(STT[i.st]||STT.neutral)+(i.dw?' — في حرب مباشرة مع تحالفنا':'')}</span>
+    <span class="dr"><b>الخزينة</b>${fmt(i.tr||0)}</span>
+    <span class="dr"><b>حروب</b>${wars}${i.wp?' · '+i.wp+' ميثاق دفاعي':''}</span>
+    ${(i.law&&i.law.length)?`<span class="dr"><b>آخر قوانين</b>${i.law.join(' · ')}</span>`:''}
+  </div>`;
+};
+document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="rw ${c.code==='eg'?'eg':''}" data-id="${c.id}"><td>${(c.i&&c.i.ar)||c.name}${stChip(c)}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr><tr class="det" data-for="${c.id}" style="display:none"><td colspan="4">${intelBox(c)}</td></tr>`).join('');
+Array.prototype.forEach.call(document.querySelectorAll('tr.rw'),r=>{
+  r.addEventListener('click',()=>{const d=document.querySelector('tr.det[data-for="'+r.getAttribute('data-id')+'"]'); if(d) d.style.display=d.style.display==='none'?'table-row':'none';});
+});
+document.getElementById('intelnote').innerHTML=`معلومات عين رع: التحالف والخزينة والحروب من قراءة ${S.intelAsOf?clock12(S.intelAsOf):'—'} · الأسماء العربية وآخر القوانين من تقرير ${S.reportDate||'—'}${S.reportAsOf?' ('+clock12(S.reportAsOf)+')':''}. اضغط على أي دولة تشوف التفاصيل.`;
 const nowH=parseInt(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}));
 const withCurve=C.filter(c=>c.curve).sort((a,b)=>b.est6-a.est6).slice(0,8);
 document.getElementById('clock').innerHTML=withCurve.map(c=>{
@@ -228,8 +256,8 @@ aiBtn.onclick=async()=>{
   if(!key){ aiSay('<span style="color:var(--deb)">محتاج مفتاح Gemini — حطه في خانة المفتاح تحت.</span>'); return; }
   aiBtn.disabled=true; aiBtn.textContent='بيحلل...';
   aiSay('بيحلل الأرقام...');
-  const rows=withCurve.map(c=>`${c.name}: على بيل ${c.buffed}, على ديبف ${c.debuffed}${c.unknown?', لسه ما اتقريوش '+c.unknown:''}, متوقع 6 ساعات ${fmt(c.est6)}, بداية البيل بتاعتهم ${h12(c.peakHour)}, ${c.buffShare??'?'}% من دمجهم من البيل`).join('\n');
-  const prompt=`أرقام من API وار إيرا، دلوقتي ${h12(nowH)} بتوقيت القاهرة:\n${rows}\nمصر: ${eg.buffed} على بيل، ${eg.debuffed} على ديبف، متوقع ${fmt(eg.est6)} دمج في الـ6 ساعات الجاية، بداية البيل ${h12(eg.peakHour)}.\n\nاكتب بالمصري سطرين بس، من غير أي مقدمة أو وصف لنفسك:\nالسطر الأول: يعني إيه الأرقام دي لمصر دلوقتي.\nالسطر التاني: توصية واحدة — نهجم على مين أو نعمل ثورة إمتى، وليه، وفي أي ساعة.\nاستخدم الأرقام اللي فوق بس ومتخترعش أي رقم. ممنوع نجوم أو ماركداون أو قوائم أو عناوين. الوقت بنظام 12 ساعة بص/م.`;
+  const rows=withCurve.map(c=>{const i=c.i||{};return `${c.name}: على بيل ${c.buffed}, على ديبف ${c.debuffed}${c.unknown?', لسه ما اتقريوش '+c.unknown:''}, متوقع 6 ساعات ${fmt(c.est6)}, بداية البيل بتاعتهم ${h12(c.peakHour)}, ${c.buffShare??'?'}% من دمجهم من البيل, الموقف مع مصر: ${c.code==='eg'?'مصر':(STT[i.st]||'محايد')+(i.dw?' (حرب مباشرة)':'')}, التحالف: ${i.al||'بدون'}, الخزينة: ${fmt(i.tr||0)}, حروبهم: ${(i.w||[]).join('، ')||'مفيش'}`}).join('\n');
+  const prompt=`أرقام من API وار إيرا، دلوقتي ${h12(nowH)} بتوقيت القاهرة:\n${rows}\nمصر: ${eg.buffed} على بيل، ${eg.debuffed} على ديبف، متوقع ${fmt(eg.est6)} دمج في الـ6 ساعات الجاية، بداية البيل ${h12(eg.peakHour)}.\n\nاكتب بالمصري سطرين بس، من غير أي مقدمة أو وصف لنفسك:\nالسطر الأول: يعني إيه الأرقام دي لمصر دلوقتي.\nالسطر التاني: توصية واحدة — نهجم على مين أو نعمل ثورة إمتى، وليه، وفي أي ساعة.\nاستخدم الأرقام اللي فوق بس ومتخترعش أي رقم. التوصية لازم تسمّي دولة معادية بالتحديد (معادي أو في حرب مباشرة) وتقول نهجم عليها ليه، ومتوصيش بدولة حليفة. ممنوع نجوم أو ماركداون أو قوائم أو عناوين. الوقت بنظام 12 ساعة بص/م.`;
   try{
     const res=await geminiGenerate(key,prompt);
     if(res.ok){

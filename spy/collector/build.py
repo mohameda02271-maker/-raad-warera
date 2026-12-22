@@ -99,6 +99,50 @@ def expected6(u):
         de=parse(u.get('debuffEnd')); hd=min(6.0,max(0.0,(de-now).total_seconds()/3600)) if de else 0.0
     hn=6.0-hb-hd
     return r*(hb*BUFF_MULT+hd*DEBUFF_MULT+hn)
+# ---- country intel, read from the sources EYE OF RA already uses: the live country
+# fields (alliance, wars, defensive pacts, countryWealth treasury) and its newest daily
+# report (Arabic names + the laws it logged). Nothing here is computed by the game.
+INTEL=os.path.join(STATE,'intel.json')
+intel_asof=None; alname={}
+if os.path.exists(INTEL):
+    try:
+        d=json.load(open(INTEL))
+        intel_asof=d.get('fetchedAt')
+        for a in d.get('alliances') or []: alname[a['id']]=a.get('name')
+    except Exception: pass
+report={}; report_date=None; report_asof=None
+try:
+    EYEDIR=os.path.join(os.path.dirname(SPY),'eye','reports')
+    reps=sorted(glob.glob(os.path.join(EYEDIR,'20*.json')))
+    if reps:
+        rd=json.load(open(reps[-1]))
+        report_date=rd.get('date'); report_asof=rd.get('generated_at')
+        for a in rd.get('alliances') or []:
+            for x in a.get('countries') or []: report[x['id']]=x
+        for x in rd.get('unaligned') or []: report[x['id']]=x
+except Exception: pass
+names={c['id']:c.get('name') for c in countries}
+_eg=[c for c in countries if c.get('code')=='eg']
+_eg=_eg[0] if _eg else None
+stance={}
+if _eg:
+    eg_members={x['id'] for x in countries if x.get('alliance') and x.get('alliance')==_eg.get('alliance')}
+    eg_pacts=set(_eg.get('pacts') or [])
+    at_war=set(_eg.get('wars') or [])
+    for x in countries:
+        if x['id'] in eg_members: at_war |= set(x.get('wars') or [])
+    for c in countries:
+        if c['id']==_eg['id'] or c['id'] in eg_members or c['id'] in eg_pacts:
+            stance[c['id']]='ally'
+        else:
+            bloc={x['id'] for x in countries if c.get('alliance') and x.get('alliance')==c['alliance']} or {c['id']}
+            stance[c['id']]='hostile' if (bloc & at_war) else 'neutral'
+def intel_of(c):
+    r=report.get(c['id']) or {}
+    return {'al':alname.get(c.get('alliance')) or None,'st':stance.get(c['id'],'neutral'),
+            'tr':c.get('wealth'),'w':[names.get(i) or i for i in (c.get('wars') or [])][:5],
+            'wp':len(c.get('pacts') or []),'ar':r.get('name_ar'),'law':(r.get('laws') or [])[:2],
+            'dw':1 if (c['id'] in at_war and stance.get(c['id'])!='ally') else 0}
 rows=[]
 for c in countries:
     us=by_country.get(c['id'],[])
@@ -137,6 +181,7 @@ for c in countries:
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
         'est6':round(est6),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
         'curve':[round(v/(max(curve) or 1),3) for v in curve] if curve else None,
+        'i':intel_of(c),
         'basis':('measured' if (crawled_w and measured_w>=0.2*crawled_w) else 'rate'),
         'top':sorted([{'id':u['id'],'name':u['name'],'weekly':u.get('weekly') or 0,'atk':u.get('atk'),
                        'state':user_state(u),'end':buff_end(u),
@@ -147,6 +192,7 @@ snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHou
       'historyDays':len(days),'measuredPlayers':len(measured),'seededPlayers':sum(1 for u in users if u.get('seed')),
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
+      'intelAsOf':intel_asof,'reportDate':report_date,'reportAsOf':report_asof,
       'countries':rows}
 json.dump(snap,open(os.path.join(OUT,'snapshot.json'),'w'),ensure_ascii=False,separators=(',',':'))
 print('players',len(users),'seeded',snap['seededPlayers'],'measured',len(measured),'historyDays',len(days))
