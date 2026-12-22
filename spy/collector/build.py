@@ -38,9 +38,11 @@ for line in open(os.path.join(STATE,'users.jsonl')):
 for pid,rows in _seq.items():
     rows.sort()
     if len(rows)<2: continue
-    (t0,w0),(t1,w1)=rows[-2],rows[-1]
+    # longest window we have, not the last two looks: a rate measured across a quiet
+    # hour (everyone asleep) is not that player's real output.
+    (t0,w0),(t1,w1)=rows[0],rows[-1]
     hrs=(t1-t0)/3600.0
-    if hrs>=0.5:
+    if hrs>=6.0:
         dmg=(w1-w0) if w1>=w0 else w1
         measured[pid]=dmg/hrs
 pill_curve={}

@@ -55,8 +55,12 @@ for cid in order:
     p=os.path.join(STATE,'ids',cid+'.json')
     if os.path.exists(p): allids += [(i,cid) for i in json.load(open(p))]
 if REFRESH:
+    HOT=float(os.environ.get('HOT_WEEKLY','1000000'))
+    def tier(i):
+        w=last.get(i,{}).get('weekly') or 0
+        return 0 if w>=HOT else 1
     todo=[i for i,_ in allids]
-    todo.sort(key=lambda i: ((last.get(i,{}).get('fetchedAt') or ''), -(last.get(i,{}).get('weekly') or 0)))
+    todo.sort(key=lambda i: (tier(i), last.get(i,{}).get('fetchedAt') or ''))
 else:
     todo=[i for i,_ in allids if i not in last]
 print('todo',len(todo),'in',len(order),'countries', flush=True)
