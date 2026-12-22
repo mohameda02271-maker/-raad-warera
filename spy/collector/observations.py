@@ -10,7 +10,7 @@ weekly value shows a real read happened in the few minutes before that commit).
   python3 observations.py            # append readings from state/users.jsonl, prune, save
   python3 observations.py --restore  # rebuild state/users.jsonl from the log (newest row per player)
 """
-import json, os, gzip, sys, tempfile
+import json, os, gzip, sys, tempfile, glob
 from datetime import datetime, timezone
 HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
 SPY=os.path.dirname(HERE)
@@ -69,16 +69,32 @@ def append_state(obs):
     return added
 
 def restore(obs):
-    p=os.path.join(STATE,'users.jsonl')
+    """Rebuild state/users.jsonl after a wipe. The newest history day file holds the whole
+    roster with each player's last known weekly damage and country; the observation log
+    fills in anyone it knows who is missing. Rows carry seed:1 and no fetchedAt, so the
+    page shows their pill state as unknown and nothing is ever stamped with a fake time."""
+    rows={}
+    cs=[]
+    p=os.path.join(STATE,'countries.json')
+    if os.path.exists(p): cs=json.load(open(p))
+    days=sorted(glob.glob(os.path.join(SPY,'history','*.json.gz')))
+    if days:
+        with gzip.open(days[-1],'rt') as f: d=json.load(f)
+        for pid,rec in d.get('players',{}).items():
+            i=rec[3] if len(rec)>3 else None
+            rows[pid]={'id':pid,'name':None,
+                'country':cs[i]['id'] if (cs and i is not None and 0<=i<len(cs)) else None,
+                'weekly':rec[0] or 0,'fetchedAt':None,'seed':1}
+    for pid,m in obs.items():
+        t=max(m); r=m[t]
+        rows.setdefault(pid,{'id':pid,'name':None,'country':r.get('c'),'weekly':r.get('w') or 0,'fetchedAt':None,'seed':1})
     os.makedirs(STATE,exist_ok=True)
-    fd,tmp=tempfile.mkstemp(dir=STATE); os.close(fd); n=0
+    fd,tmp=tempfile.mkstemp(dir=STATE); os.close(fd)
     with open(tmp,'w') as f:
-        for pid in sorted(obs):
-            t=max(obs[pid]); r=obs[pid][t]
-            f.write(json.dumps({'id':pid,'name':None,'country':r.get('c'),'weekly':r.get('w') or 0,
-                'fetchedAt':iso(t),'seed':1},ensure_ascii=False)+'\n'); n+=1
+        for pid in sorted(rows):
+            f.write(json.dumps(rows[pid],ensure_ascii=False)+'\n')
     os.replace(tmp,p)
-    return n
+    return len(rows)
 
 if __name__=='__main__':
     obs=load()
