@@ -53,12 +53,11 @@ if os.path.exists(OBS):
             except Exception: continue
             add_point(r['i'],r.get('t'),r.get('w'))
 measured={}   # player -> damage per hour, from two of our own observations far enough apart
-# A six-hour window in the middle of a war wave measures the wave, not the player: those
-# rates swung the country projection by 50% within half an hour. So the window has to
-# cover at least a quarter of the week so far (never less than six hours): early in the
-# week six hours is all anyone can have, later the bar rises with the week, and it
-# stops at a day so the measured basis does not disappear by Sunday.
-MIN_WINDOW=min(24.0, max(6.0, elapsed_h/4.0))
+# A six-hour window in the middle of a war wave measures the wave, not the player.
+# Half a day is the bar: long enough that no single burst can fill it, short enough that
+# most players still have one, and fixed rather than growing with the week (a growing
+# bar only shrank coverage - it moved Egypt's number by nothing at all).
+MIN_WINDOW=12.0
 for pid,points in _seq.items():
     ts=sorted(points)
     if len(ts)<2: continue
