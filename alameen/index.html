@@ -17,25 +17,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05040d;color:#fff;
   -webkit-text-size-adjust:100%}
 #wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   background:radial-gradient(120% 90% at 50% 0%,#1a0b3d 0%,#07050f 60%,#04030a 100%)}
-#stagebox{position:relative;width:min(100vw,calc(100vh * 16 / 9));height:min(100vh,calc(100vw * 9 / 16));
-  overflow:hidden;background:#08061a;box-shadow:0 0 0 2px #241a52,0 18px 60px rgba(0,0,0,.8)}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stagebox{position:fixed;inset:0;overflow:hidden;background:#08061a}
+canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #game{image-rendering:pixelated;image-rendering:crisp-edges}
 #fx{pointer-events:none}
 
 /* ---------- شريط علوي ---------- */
-.chip{display:inline-flex;align-items:center;gap:.35em;background:rgba(9,7,26,.72);
+.chip{display:inline-flex;align-items:center;gap:.35em;background:rgba(9,7,26,.72);color:#fff;
   border:2px solid rgba(44,232,255,.3);border-radius:calc(var(--u)*2.2);padding:.24em .5em;
-  font-size:calc(var(--u)*2.15);font-weight:800;line-height:1.3;white-space:nowrap;
+  font-size:clamp(10px,2.2vh,15px);font-weight:800;line-height:1.3;white-space:nowrap;
   box-shadow:0 2px 0 rgba(0,0,0,.55),inset 0 0 12px rgba(44,232,255,.08)}
 .chip b{color:var(--gold);font-weight:900}
 .chip .dot{width:.6em;height:.6em;border-radius:50%;background:var(--mint);
   box-shadow:0 0 8px var(--mint);flex:0 0 auto}
 .chip .dot.off{background:#6b6486;box-shadow:none}
 #top{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;
-  align-items:flex-start;gap:6px;padding:1.1% 1.3%;pointer-events:none;flex-wrap:wrap}
+  align-items:flex-start;gap:6px;padding:6px 8px;pointer-events:none;flex-wrap:wrap;
+  background:linear-gradient(to bottom,rgba(6,4,16,.72) 0%,rgba(6,4,16,.35) 60%,rgba(6,4,16,0) 100%)}
 #top,#dock{max-width:100vw}
-#title{font-size:calc(var(--u)*3.1);font-weight:900;letter-spacing:.2px;line-height:1.05;
+#title{font-size:clamp(13px,3.1vh,24px);font-weight:900;letter-spacing:.2px;line-height:1.05;
   color:#fff;text-shadow:0 2px 0 #4a0b2a,0 0 16px rgba(255,61,154,.5)}
 #title small{display:block;font-size:.44em;font-weight:800;color:#c9c3ea;
   text-shadow:none;letter-spacing:.6px;margin-top:.25em}
@@ -89,28 +89,50 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ev:active{background:#2a1f6b}
 .hint{color:#8f89b8;font-size:clamp(10px,2.7vw,13px);font-weight:600;line-height:1.55;margin:2px 0 0}
 
-#toast{position:absolute;left:50%;bottom:16%;transform:translate(-50%,10px);z-index:35;
+#toast{position:absolute;left:50%;bottom:24%;transform:translate(-50%,10px);z-index:35;
   background:rgba(9,7,26,.94);border:2px solid var(--pink);border-radius:11px;padding:.55em .85em;
   font-size:clamp(11px,3.2vw,16px);font-weight:900;opacity:0;transition:.25s;pointer-events:none;
   box-shadow:0 0 22px rgba(255,61,154,.35);max-width:88vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 
 #start{position:fixed;inset:0;z-index:40;display:grid;place-items:center;text-align:center;padding:6%;
-  background:radial-gradient(90% 80% at 50% 42%,rgba(122,77,255,.5) 0%,rgba(6,4,16,.94) 68%)}
-#start .card{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,16px);max-width:34em}
-#start h1{margin:0;font-size:clamp(22px,7vw,52px);font-weight:900;line-height:1.02;
+  background:radial-gradient(90% 80% at 50% 42%,rgba(60,30,130,.62) 0%,rgba(4,3,10,.96) 70%)}
+#start .card{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.2vh,18px);max-width:32em;
+  background:linear-gradient(180deg,rgba(14,9,34,.92) 0%,rgba(8,6,20,.94) 100%);
+  border:2px solid rgba(255,61,154,.42);border-radius:18px;
+  padding:clamp(14px,3.2vh,30px) clamp(16px,4vw,36px);
+  box-shadow:0 24px 70px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)}
+#start h1{margin:0 0 .1em;font-size:clamp(22px,7vw,52px);font-weight:900;line-height:1.06;
   text-shadow:0 3px 0 #4a0b2a,0 0 26px rgba(255,61,154,.65),0 0 60px rgba(122,77,255,.6)}
-#start h1 em{display:block;font-style:normal;color:var(--gold);font-size:.46em;letter-spacing:3px;
+#start h1 em{display:block;font-style:normal;color:var(--gold);font-size:.42em;letter-spacing:2px;
   text-shadow:0 2px 0 #4a2a00,0 0 18px rgba(255,207,107,.5);margin-top:.4em}
-#start p{margin:0;color:#cdc7ef;font-size:clamp(11px,3.3vw,16px);font-weight:700;line-height:1.7}
+#start p{margin:0;color:#cdc7ef;font-size:clamp(11px,3.3vw,16px);font-weight:700;line-height:1.75;max-width:28em}
 #start .go{margin-top:.2em;font-size:clamp(14px,4.4vw,22px);padding:.62em 1.5em;border-radius:13px}
 @media (orientation:portrait){
-  #wrap{justify-content:center;gap:10px;padding:14px 0}
-  #top{position:static;width:100%;padding:0 8px;pointer-events:auto}
-  #dock{position:static;width:100%;background:none;padding:0 8px}
-  #stagebox{width:100vw}
   .panel{max-height:min(52vh,460px)}
   #start{padding:8% 6%}
+}
+#rotate{position:fixed;inset:0;z-index:60;display:none;place-items:center;text-align:center;padding:8%;
+  background:radial-gradient(90% 70% at 50% 40%,#1c0f45 0%,#06040f 70%)}
+body.portrait #rotate{display:grid}
+body.portrait #start,body.portrait #dock,body.portrait #top{display:none}
+#rotate .ph{width:64px;height:104px;border:4px solid var(--cyan);border-radius:12px;margin:0 auto 18px;
+  box-shadow:0 0 24px rgba(44,232,255,.35);position:relative;animation:tilt 2.2s ease-in-out infinite}
+#rotate .ph:after{content:"";position:absolute;left:50%;bottom:6px;width:16px;height:3px;border-radius:2px;
+  background:rgba(255,255,255,.55);transform:translateX(-50%)}
+@keyframes tilt{0%,45%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
+#rotate h3{margin:0 0 8px;font-size:clamp(20px,6vw,34px);font-weight:900;
+  text-shadow:0 2px 0 #4a0b2a,0 0 20px rgba(255,61,154,.5)}
+#rotate p{margin:0;color:#cdc7ef;font-weight:700;font-size:clamp(12px,3.6vw,17px);line-height:1.7}
+@media (max-height:480px){
+  .panel{max-height:92vh;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .panel h2{margin-bottom:6px;font-size:14px}
+  .panel .body{gap:5px}
+  .ev,.song,.up{font-size:13px;padding:.42em .55em;border-radius:8px}
+  .hint{font-size:11px}
+  #start h1{font-size:clamp(20px,5.2vh,34px)}
+  #start p{font-size:clamp(11px,2.9vh,15px)}
+  #start .go{font-size:clamp(14px,4vh,20px)}
 }
 </style>
 </head>
@@ -119,6 +141,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   <div id="top">
       <div id="title">الأقزام في العلمين<small>FUN DAY · شط العلمين · ليلة صيف</small></div>
       <div id="stats">
+        <button class="chip" id="btnFull" style="pointer-events:auto;cursor:pointer;color:#fff;font-family:inherit">ملء الشاشة</button>
         <div class="chip"><span class="dot off" id="dotAudio"></span><span id="nowPlaying">مفيش أغنية</span></div>
         <div class="chip">الإيقاع <b id="bpm">—</b></div>
         <div class="chip">الجمهور <b id="mood">هادي</b></div>
@@ -165,6 +188,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
       <button class="btn" id="btnCloseEvents" style="margin-top:2px">قفل</button>
     </div>
   </div>
+
+  <div id="rotate"><div><div class="ph"></div><h3>لفّ الموبايل</h3>
+    <p>اللعبة بتتفرج بالعرض. لفّ الموبايل على جنبه وهتبدأ على طول.</p></div></div>
 
   <div id="start">
     <div class="card">
@@ -303,11 +329,11 @@ function crowdRow(y,x0,x1,n){
     CROWD.push(mkDwarf(x+rnd(-7,7),y+rnd(-4,4),y));
   }
 }
-crowdRow(244,16,626,21);
-crowdRow(264,4,636,23);
-crowdRow(288,2,638,23);
-crowdRow(314,8,632,21);
-crowdRow(340,18,622,17);
+crowdRow(226,16,626,20);
+crowdRow(244,4,636,22);
+crowdRow(264,2,638,22);
+crowdRow(284,8,632,21);
+crowdRow(306,18,622,18);
 CROWD.sort((a,b)=>a.y-b.y);
 
 /* ============ الصوت ============ */
@@ -473,7 +499,7 @@ const SKYC=mk(W,HORIZON+6);
   hg.addColorStop(0,'rgba(255,120,90,.24)'); hg.addColorStop(1,'rgba(255,120,90,0)');
   s.fillStyle=hg; s.fillRect(280,40,360,70);
   // قمر
-  const mx=566,my=34;
+  const mx=498,my=48;
   const mg=s.createRadialGradient(mx,my,6,mx,my,52);
   mg.addColorStop(0,'rgba(255,250,225,.30)'); mg.addColorStop(1,'rgba(255,250,225,0)');
   s.fillStyle=mg; s.fillRect(mx-52,my-52,104,104);
@@ -515,7 +541,7 @@ function drawSea(){
     const t=i/11, yy=y0+2+Math.pow(t,1.4)*70;
     const w=(4+t*22)*(0.7+0.3*Math.sin(S.t*1.4+i*1.3));
     g.globalAlpha=.10+.09*Math.sin(S.t*2+i);
-    rect(g,556-w/2+Math.sin(S.t*1.1+i)*2,yy,w,1+ (t>0.6?1:0),'#d6f0ff');
+    rect(g,498-w/2+Math.sin(S.t*1.1+i)*2,yy,w,1+ (t>0.6?1:0),'#d6f0ff');
   }
   g.globalAlpha=1;
   // موج بمنظور
@@ -1267,6 +1293,7 @@ function loop(ts){
   requestAnimationFrame(loop);
   const dt=Math.min(0.05,((ts-lastT)||16)/1000); lastT=ts;
   S.t+=dt;
+  if(document.body.classList.contains('portrait')) return;
   updateAudio(dt);
   if(S.started){
     for(const d of CROWD) updateDwarf(d,dt);
@@ -1334,13 +1361,35 @@ $('stagebox').addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(t==='drop'&&e.dataTransfer&&e.dataTransfer.files.length) addFiles(e.dataTransfer.files).then(()=>closePanels());
 }));
-function layout(){
-  const sb=$('stagebox'), w=sb.clientWidth||640;
-  document.documentElement.style.setProperty('--u',(w/100)+'px');
+function fitCanvas(){
+  const vw=innerWidth, vh=innerHeight;
+  const s=Math.max(vw/W, vh/H);              // cover: مفيش فراغات
+  const dw=W*s, dh=H*s;
+  const ox=Math.round((vw-dw)/2);
+  const oy=Math.round((vh-dh)*0.32);         // نقص من السما أكتر من الأرض
+  for(const c of [gcv,fcv]){
+    c.style.width=dw+'px'; c.style.height=dh+'px';
+    c.style.left=ox+'px'; c.style.top=oy+'px';
+  }
+  document.documentElement.style.setProperty('--u',(dw/100)+'px');
+  const portrait=vh>vw;
+  document.body.classList.toggle('portrait',portrait);
 }
-layout();
-addEventListener('resize',layout);
-addEventListener('orientationchange',()=>setTimeout(layout,180));
+fitCanvas();
+addEventListener('resize',fitCanvas);
+addEventListener('orientationchange',()=>setTimeout(fitCanvas,200));
+if(window.visualViewport) visualViewport.addEventListener('resize',()=>setTimeout(fitCanvas,120));
+$('btnFull').addEventListener('click',async()=>{
+  try{
+    if(!document.fullscreenElement){
+      if(!document.documentElement.requestFullscreen) throw 0;
+      await document.documentElement.requestFullscreen();
+      if(screen.orientation&&screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{});
+    } else { await document.exitFullscreen(); }
+    setTimeout(fitCanvas,250);
+  }catch(e){ toast('المتصفح ده مش بيسمح بملء الشاشة، لفّ الموبايل بس'); }
+});
+if(!document.documentElement.requestFullscreen) $('btnFull').style.display='none';
 window.__g={S,triggerEvent,startDrop,hitDrop,BUBBLES,CROWD,closePanels,openPanel};
 requestAnimationFrame(loop);
 setTimeout(()=>{ if(!S.started) sayAt(320,300,'مستنيينك يا دي جي',3); },2200);
