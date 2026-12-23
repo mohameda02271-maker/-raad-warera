@@ -100,10 +100,30 @@ def restore(obs):
     os.replace(tmp,p)
     return len(rows)
 
+def compact_state(limit=60000):
+    """state/users.jsonl grows a line per fetch. Every reading is already in the log, so
+    past a size threshold keep only each player's newest row: the file stays small and
+    the crawl's start-up read stays fast."""
+    p=os.path.join(STATE,'users.jsonl')
+    if not os.path.exists(p): return 0
+    n=sum(1 for _ in open(p))
+    if n<=limit: return n
+    last={}
+    for line in open(p):
+        try: r=json.loads(line)
+        except Exception: continue
+        last[r['id']]=line
+    fd,tmp=tempfile.mkstemp(dir=STATE); os.close(fd)
+    with open(tmp,'w') as f:
+        for pid in last: f.write(last[pid])
+    os.replace(tmp,p)
+    return len(last)
+
 if __name__=='__main__':
     obs=load()
     if '--restore' in sys.argv:
         print('restored state rows:',restore(obs)); sys.exit(0)
     added=append_state(obs)
+    compacted=compact_state()
     rows=save(obs)
-    print(f'observations: +{added} new readings, {rows} rows, {len(obs)} players, {os.path.getsize(LOG)//1024} KB')
+    print(f'observations: +{added} new readings, {rows} rows, {len(obs)} players, {os.path.getsize(LOG)//1024} KB; state rows {compacted}')
