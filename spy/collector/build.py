@@ -56,8 +56,9 @@ measured={}   # player -> damage per hour, from two of our own observations far 
 # A six-hour window in the middle of a war wave measures the wave, not the player: those
 # rates swung the country projection by 50% within half an hour. So the window has to
 # cover at least a quarter of the week so far (never less than six hours): early in the
-# week six hours is all anyone can have, and later the bar rises with the week.
-MIN_WINDOW=max(6.0, elapsed_h/4.0)
+# week six hours is all anyone can have, later the bar rises with the week, and it
+# stops at a day so the measured basis does not disappear by Sunday.
+MIN_WINDOW=min(24.0, max(6.0, elapsed_h/4.0))
 for pid,points in _seq.items():
     ts=sorted(points)
     if len(ts)<2: continue
