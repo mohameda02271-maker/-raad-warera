@@ -251,7 +251,7 @@ footer b{color:var(--dim);font-weight:500}
   </div>
 </div>
 
-<script src="engine.js?v=26"></script>
+<script src="engine.js?v=27"></script>
 <script>
 (function () {
   "use strict";
@@ -285,6 +285,12 @@ footer b{color:var(--dim);font-weight:500}
     var d = new Date(at.length > 16 ? at : at + ":00Z");
     if (isNaN(d.getTime())) return "";
     return d.toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+  }
+  function evTime(at) {
+    if (!at) return "";
+    var d = new Date(at.length > 16 ? at : at + ":00Z");
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
   }
   function evOther(x) {
     var n = x.o ? (((window.REL || {}).names || {})[x.o] || x.o) : "";
@@ -592,7 +598,7 @@ footer b{color:var(--dim);font-weight:500}
       html += '</div>';
       if (fc && fc.methods) {
         html += '<p class="ceil" style="margin-top:8px">الأرقام دي نسبة إصابة لكل طريقة (الخصم اللي قالته كان من اللي الدولة ضربتهم فعلًا) — مش احتمال إن حرب معينة تحصل.</p>';
-        html += '<p class="ceil" style="margin-top:6px">الحساب على ' + fc.n + ' حالة (اختبار ' + fc.evaluatedAt + ')، وكلها لدول عندها معركة واحدة على الأقل في الأسبوع اللي بعدها — يعني الدول اللي مبتضربش مش داخلة في النسبة. أول ٣ خصوم في ' + fc.top3Rate + '%. الأداة مساعدة للقرار، مش القرار.</p>';
+        html += '<p class="ceil" style="margin-top:6px">الحساب على ' + fc.n + ' حالة، آخر حساب ' + evWhen(fc.evaluatedAt) + ' ' + evTime(fc.evaluatedAt) + ' — بيتحسب مع كل تحديث، وكلها لدول عندها معركة واحدة على الأقل في الأسبوع اللي بعدها — يعني الدول اللي مبتضربش مش داخلة في النسبة. أول ٣ خصوم في ' + fc.top3Rate + '%. الأداة مساعدة للقرار، مش القرار.</p>';
       }
       var lastB = (rel.lastAt || {})[cid];
       html += '<p class="ceil" style="margin-top:10px">' + (lastB ? 'آخر أمر ظهر للدولة: ' + evWhen(lastB) + ' · ' : '') +
