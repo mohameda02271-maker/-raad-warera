@@ -100,17 +100,32 @@ measured={}   # player -> damage per hour, from two of our own observations far 
 # most players still have one, and fixed rather than growing with the week (a growing
 # bar only shrank coverage - it moved Egypt's number by nothing at all).
 MIN_WINDOW=12.0
+POST_ROLL_WINDOW=2.0
 for pid,points in _seq.items():
     ts=sorted(points)
     if len(ts)<2: continue
+    # a weekly roll splits one series into two: readings before it and readings after it
+    # sit on different counters, so only a single unbroken stretch may be measured
+    segs=[[ts[0]]]
+    for k in range(1,len(ts)):
+        if points[ts[k]]<points[ts[k-1]]: segs.append([ts[k]])
+        else: segs[-1].append(ts[k])
+    # newest stretch with enough points to measure; the stretch since a roll is short by
+    # definition, and two clean hours there beat a week of mixed counters
+    pick=None
+    for i in range(len(segs)-1,-1,-1):
+        if len(segs[i])>=2:
+            pick=(i,segs[i]); break
+    if not pick: continue
+    idx,seg=pick
     # longest window we have, not the last two looks: a rate measured across a quiet
-    # hour (everyone asleep) is not that player's real output.
-    t0,t1=ts[0],ts[-1]
+    # hour (everyone asleep) is not that player's real output
+    t0,t1=seg[0],seg[-1]
     hrs=(t1-t0)/3600.0
-    if hrs>=MIN_WINDOW:
-        w0,w1=points[t0],points[t1]
-        dmg=(w1-w0) if w1>=w0 else w1
-        measured[pid]=dmg/hrs
+    need=MIN_WINDOW if idx==0 else POST_ROLL_WINDOW
+    if hrs>=need:
+        dmg=points[t1]-points[t0]
+        if dmg>=0: measured[pid]=dmg/hrs
 pill_curve={}
 for d in days:
     for pid,rec in d['players'].items():
