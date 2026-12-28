@@ -5,6 +5,11 @@ from datetime import datetime, timezone, timedelta
 HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state')
 SPY=os.path.dirname(HERE)
 OUT=os.path.join(SPY,'data'); os.makedirs(OUT,exist_ok=True)
+PREV_EST6={}
+LASTGOOD=os.path.join(STATE,'est6_lastgood.json')
+try:
+    PREV_EST6=json.load(open(LASTGOOD))
+except Exception: pass
 now=datetime.now(timezone.utc)
 cal_start=(now - timedelta(days=now.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
 # The game's weekly counters do not roll at the same minute as our calendar week, so a bare
@@ -156,9 +161,6 @@ def expected6(u):
     w=u.get('weekly') or 0
     if w<=0: return 0.0
     eff=elapsed_h
-    if ROLL_FRESH:
-        pk=PEAK.get(u.get('id')) or w
-        if pk and w>=0.5*pk: eff=max(eff,PREV_ELAPSED)
     wr=w/eff
     md=measured.get(u.get('id'))
     r=md if md else wr
@@ -232,6 +234,12 @@ for c in countries:
     raw6=sum(expected6(u) for u in us)
     cov=(len(us)/c['pop']) if c.get('pop') else 0
     est6=raw6 if us else (api_weekly/elapsed_h)*6.0
+    # a counter that restarted minutes ago cannot support a six-hour projection: the number
+    # would be built from a sliver of a week (or from last week's rows), so we keep the last
+    # projection we could actually measure and say so, instead of publishing a swing
+    est6_raw=None
+    if ROLL_FRESH and PREV_EST6.get(c['id']):
+        est6_raw=est6; est6=PREV_EST6[c['id']]
     base6=(crawled_w/elapsed_h)*6.0
     adj=(est6/base6) if base6 else 1.0
     # pill clock: hour of pill start (Cairo), weighted by weekly damage
@@ -253,6 +261,7 @@ for c in countries:
         'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,'unknown':unknown,
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
         'est6':round(est6),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
+        **({'est6raw':round(est6_raw)} if est6_raw is not None else {}),
         'curve':[round(v/(max(curve) or 1),3) for v in curve] if curve else None,
         'i':intel_of(c),
         'basis':('measured' if (crawled_w and measured_w>=0.2*crawled_w) else 'rate'),
@@ -261,6 +270,9 @@ for c in countries:
                        'hp':u.get('hp'),'hpMax':u.get('hpMax'),'lvl':u.get('level')} for u in us],
                       key=lambda x:-x['weekly'])[:25]})
 rows.sort(key=lambda r:-r['est6'])
+if not ROLL_FRESH:
+    try: json.dump({r['id']:r['est6'] for r in rows if r.get('est6')}, open(LASTGOOD,'w'))
+    except Exception: pass
 snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),
       'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'est6Provisional':elapsed_h<MIN_WINDOW,'seededPlayers':sum(1 for u in users if u.get('seed')),
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
