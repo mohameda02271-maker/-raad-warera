@@ -47,7 +47,7 @@ except Exception: pass
 # that has not dropped is still on the old counter, so it keeps the old window; a row that
 # has dropped is measured from the roll.
 _cal_prev_h=max((now-(cal_start-timedelta(days=7))).total_seconds()/3600.0,0.25)
-ROLL_FRESH = elapsed_h < 12.0
+ROLL_FRESH = elapsed_h < 24.0
 _prev_ok = _prev_elapsed if (_prev_elapsed and _prev_elapsed>=12.0) else None
 PREV_ELAPSED = _prev_ok or _cal_prev_h
 BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
@@ -101,6 +101,8 @@ measured={}   # player -> damage per hour, from two of our own observations far 
 # bar only shrank coverage - it moved Egypt's number by nothing at all).
 MIN_WINDOW=12.0
 POST_ROLL_WINDOW=2.0
+SEG_START={}
+DROP_AT=0
 for pid,points in _seq.items():
     ts=sorted(points)
     if len(ts)<2: continue
@@ -108,8 +110,12 @@ for pid,points in _seq.items():
     # sit on different counters, so only a single unbroken stretch may be measured
     segs=[[ts[0]]]
     for k in range(1,len(ts)):
-        if points[ts[k]]<points[ts[k-1]]: segs.append([ts[k]])
-        else: segs[-1].append(ts[k])
+        # a real restart never climbs back over the level it fell from; a single bad read
+        # does, so only a drop the series does not recover from starts a new counter
+        if points[ts[k]]<points[ts[k-1]] and max(points[t] for t in ts[k:])<points[ts[k-1]]:
+            segs.append([ts[k]])
+        else:
+            segs[-1].append(ts[k])
     # newest stretch with enough points to measure; the stretch since a roll is short by
     # definition, and two clean hours there beat a week of mixed counters
     pick=None
@@ -118,6 +124,8 @@ for pid,points in _seq.items():
             pick=(i,segs[i]); break
     if not pick: continue
     idx,seg=pick
+    SEG_START[pid]=(seg[0], idx)
+    if idx>0: DROP_AT=max(DROP_AT, seg[0])
     # longest window we have, not the last two looks: a rate measured across a quiet
     # hour (everyone asleep) is not that player's real output
     t0,t1=seg[0],seg[-1]
@@ -126,6 +134,12 @@ for pid,points in _seq.items():
     if hrs>=need:
         dmg=points[t1]-points[t0]
         if dmg>=0: measured[pid]=dmg/hrs
+# a weekly roll leaves every country's counter at a different age for a while: the ones we
+# crawl often are hours into the new counter, the big ones still hold last week's total.
+# Twelve hours is not enough for that to settle, so the carried projection stands for a
+# full day, by which time every row we hold has been read at least once on the new counter.
+if DROP_AT:
+    print('newest counter restart', datetime.fromtimestamp(DROP_AT,timezone.utc).isoformat())
 pill_curve={}
 for d in days:
     for pid,rec in d['players'].items():
@@ -169,13 +183,24 @@ def buff_end(u):
     return None
 rates_capped=0
 PEAK={}
+LAST={}
 for pid,pts in _seq.items():
-    if pts: PEAK[pid]=max(pts.values())
+    if pts:
+        PEAK[pid]=max(pts.values()); LAST[pid]=max(pts)
+_roll_epoch=_reset_at.timestamp() if _reset_at else None
 def expected6(u):
     global rates_capped
     w=u.get('weekly') or 0
     if w<=0: return 0.0
+    # the window has to match the age of the counter behind this row: a series we have
+    # seen restart is counted from that restart, a series that never restarted in our
+    # history keeps the long window (it may be older than anything we hold)
     eff=elapsed_h
+    ss=SEG_START.get(u.get('id'))
+    if ss is None or ss[1]==0:
+        eff=max(eff,PREV_ELAPSED)
+    else:
+        eff=max((now.timestamp()-ss[0])/3600.0,0.25)
     wr=w/eff
     md=measured.get(u.get('id'))
     r=md if md else wr
@@ -289,7 +314,7 @@ if not ROLL_FRESH:
     try: json.dump({r['id']:r['est6'] for r in rows if r.get('est6')}, open(LASTGOOD,'w'))
     except Exception: pass
 snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),
-      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'est6Provisional':elapsed_h<MIN_WINDOW,'seededPlayers':sum(1 for u in users if u.get('seed')),
+      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'est6Provisional':ROLL_FRESH,'seededPlayers':sum(1 for u in users if u.get('seed')),
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'intelAsOf':intel_asof,'reportDate':report_date,'reportAsOf':report_asof,
