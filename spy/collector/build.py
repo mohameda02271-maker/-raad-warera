@@ -26,15 +26,25 @@ if _prev.get('resetAt'):
     try: _reset_at=datetime.fromisoformat(_prev['resetAt'])
     except Exception: _reset_at=None
 _prev_total=_prev.get('total') or 0
+_prev_elapsed=_prev.get('elapsed')
 if _reset_at and _reset_at < cal_start - timedelta(days=8): _reset_at=None
 if _prev_total and _wt and _wt < 0.5*_prev_total:
     _reset_at=now
     print('week reset detected: world total', _prev_total, '->', _wt)
-try:
-    json.dump({'resetAt':(_reset_at.isoformat() if _reset_at else None),'total':_wt,'checked':now.isoformat()},open(RESETF,'w'))
-except Exception: pass
 week_start=_reset_at if _reset_at else cal_start - timedelta(days=7)
 elapsed_h=max((now-week_start).total_seconds()/3600.0, 0.25)
+try:
+    json.dump({'resetAt':(_reset_at.isoformat() if _reset_at else None),'total':_wt,
+               'elapsed':round(elapsed_h,3),'prevElapsed':_prev_elapsed,'checked':now.isoformat()},open(RESETF,'w'))
+except Exception: pass
+# just after a roll our records are a mix: players we re-crawled hold a counter that
+# restarted minutes ago, players we have not reached still hold last week's number. A row
+# that has not dropped is still on the old counter, so it keeps the old window; a row that
+# has dropped is measured from the roll.
+_cal_prev_h=max((now-(cal_start-timedelta(days=7))).total_seconds()/3600.0,0.25)
+ROLL_FRESH = elapsed_h < 12.0
+_prev_ok = _prev_elapsed if (_prev_elapsed and _prev_elapsed>=12.0) else None
+PREV_ELAPSED = _prev_ok or _cal_prev_h
 BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
 # no single player's measured rate may run further than this past their own week rate:
 # a burst inside one window would otherwise be extrapolated for six more hours
@@ -107,6 +117,22 @@ for d in days:
         cur[int(ps)%24]+=w
 by_country={}
 for u in users: by_country.setdefault(u['country'],[]).append(u)
+# fallback rate for a player we have not measured across a full window: the median of
+# the measured rates in their own country, so a weekly counter that has just rolled (or a
+# record still holding last week's number) cannot invent a rate from a tiny elapsed window.
+def _median(xs):
+    xs=sorted(xs); n=len(xs)
+    if not n: return None
+    return xs[n//2] if n%2 else (xs[n//2-1]+xs[n//2])/2.0
+cty_med={}
+for cid,uls in by_country.items():
+    vals=[measured[u['id']] for u in uls if measured.get(u['id'])]
+    # a country with only a handful of measured players is not a sample: one whale would
+    # set the rate for everyone else in it, so small countries fall back to the world median
+    if len(vals)>=20:
+        m=_median(vals)
+        if m: cty_med[cid]=m
+_all_med=_median(list(measured.values()))
 CAIRO=timezone(timedelta(hours=2))
 def user_state(u):
     """'buff' / 'debuff' / 'idle' from a fresh read; 'unknown' for a row restored from
@@ -122,14 +148,21 @@ def buff_end(u):
     if s=='debuff': return u.get('debuffEnd')
     return None
 rates_capped=0
+PEAK={}
+for pid,pts in _seq.items():
+    if pts: PEAK[pid]=max(pts.values())
 def expected6(u):
     global rates_capped
     w=u.get('weekly') or 0
     if w<=0: return 0.0
-    wr=w/elapsed_h
+    eff=elapsed_h
+    if ROLL_FRESH:
+        pk=PEAK.get(u.get('id')) or w
+        if pk and w>=0.5*pk: eff=max(eff,PREV_ELAPSED)
+    wr=w/eff
     md=measured.get(u.get('id'))
     r=md if md else wr
-    if md and r>RATE_CAP*wr:
+    if eff>=MIN_WINDOW and r>RATE_CAP*wr:
         r=RATE_CAP*wr; rates_capped+=1
     s=user_state(u)
     hb=hd=0.0
@@ -229,7 +262,7 @@ for c in countries:
                       key=lambda x:-x['weekly'])[:25]})
 rows.sort(key=lambda r:-r['est6'])
 snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),
-      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'seededPlayers':sum(1 for u in users if u.get('seed')),
+      'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'est6Provisional':elapsed_h<MIN_WINDOW,'seededPlayers':sum(1 for u in users if u.get('seed')),
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'intelAsOf':intel_asof,'reportDate':report_date,'reportAsOf':report_asof,
