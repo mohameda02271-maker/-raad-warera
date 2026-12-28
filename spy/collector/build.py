@@ -6,7 +6,34 @@ HERE=os.path.dirname(os.path.abspath(__file__)); STATE=os.path.join(HERE,'state'
 SPY=os.path.dirname(HERE)
 OUT=os.path.join(SPY,'data'); os.makedirs(OUT,exist_ok=True)
 now=datetime.now(timezone.utc)
-week_start=(now - timedelta(days=now.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
+cal_start=(now - timedelta(days=now.weekday())).replace(hour=0,minute=0,second=0,microsecond=0)
+# The game's weekly counters do not roll at the same minute as our calendar week, so a bare
+# "hours since Monday 00:00" denominator inflates every rate, and the 6h projection with it,
+# for the first hours of each Monday. Anchor the window to the last world total we actually
+# saw drop; until a drop is observed, stay on the previous week's window.
+RESETF=os.path.join(STATE,'weekreset.json')
+_prev={}
+try:
+    _prev=json.load(open(RESETF))
+except Exception: pass
+def _world_total():
+    try:
+        return sum((c.get('weekly') or 0) for c in json.load(open(os.path.join(STATE,'countries.json'))))
+    except Exception: return 0
+_wt=_world_total()
+_reset_at=None
+if _prev.get('resetAt'):
+    try: _reset_at=datetime.fromisoformat(_prev['resetAt'])
+    except Exception: _reset_at=None
+_prev_total=_prev.get('total') or 0
+if _reset_at and _reset_at < cal_start - timedelta(days=8): _reset_at=None
+if _prev_total and _wt and _wt < 0.5*_prev_total:
+    _reset_at=now
+    print('week reset detected: world total', _prev_total, '->', _wt)
+try:
+    json.dump({'resetAt':(_reset_at.isoformat() if _reset_at else None),'total':_wt,'checked':now.isoformat()},open(RESETF,'w'))
+except Exception: pass
+week_start=_reset_at if _reset_at else cal_start - timedelta(days=7)
 elapsed_h=max((now-week_start).total_seconds()/3600.0, 0.25)
 BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
 # no single player's measured rate may run further than this past their own week rate:
