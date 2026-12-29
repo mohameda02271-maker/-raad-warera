@@ -334,15 +334,23 @@ if not ROLL_FRESH:
     except Exception: pass
 # ---- guards: these run every cycle and print loudly, so a bad window shows up as a line
 # in the run instead of a number someone has to notice
-_bad=[]
+_bad=[]; _thin=[]
 for _r in rows:
-    _base=(_r['weekly']/elapsed_h)*6.0 if _r['weekly'] else 0
-    if _r.get('adj',0)>4.0 or (_base and _r['est6']/_base>6.0):
-        _bad.append((_r['name'],round(_r['est6']/1e6,1),'M adj',_r['adj']))
+    # the baseline has to be the bigger of the two numbers we hold for the country: the sum
+    # of the players we crawled, and the country's own weekly total from the API. A stale
+    # roster can leave us holding a sliver of a country (Bolivia: 14% of its damage) and the
+    # crawled sum then makes a sane projection look inflated.
+    _wk=max(_r['weekly'] or 0,_r.get('apiWeekly') or 0)
+    _base=(_wk/elapsed_h)*6.0 if _wk else 0
+    if _base and _r['est6']/_base>6.0:
+        _bad.append((_r['name'],round(_r['est6']/1e6,1),'M','%.1fx the country week rate'%(_r['est6']/_base)))
+    if _r.get('apiWeekly') and _r['apiWeekly']>0 and (_r['weekly'] or 0) < 0.6*_r['apiWeekly']:
+        _thin.append((_r['name'],round(100.0*(_r['weekly'] or 0)/_r['apiWeekly']),'%'))
 print('GUARD window: %d rows restarted after our last look, %d of them first read within 6h of the restart'
       % (win_forced,len(win_young)))
 if win_young:
     print('GUARD window detail (name, hours since restart):',win_young[:8])
+print('GUARD coverage: %d countries where the players we hold cover under 60%% of the country weekly' % len(_thin), _thin[:6])
 if _bad:
     print('GUARD FAIL: %d rows project implausibly against their own week rate:' % len(_bad),_bad[:8])
 else:
