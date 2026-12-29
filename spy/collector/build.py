@@ -48,8 +48,9 @@ except Exception: pass
 # has dropped is measured from the roll.
 _cal_prev_h=max((now-(cal_start-timedelta(days=7))).total_seconds()/3600.0,0.25)
 ROLL_FRESH = elapsed_h < 24.0
-_prev_ok = _prev_elapsed if (_prev_elapsed and _prev_elapsed>=12.0) else None
-PREV_ELAPSED = _prev_ok or _cal_prev_h
+# the window for a row whose counter never restarted in our history: the calendar week
+# before this one. Never the marker's own elapsed, which after a roll is the new counter.
+PREV_ELAPSED = _cal_prev_h
 BUFF_H=8.0; DEBUFF_H=15.5; BUFF_MULT=1.6; DEBUFF_MULT=0.4
 # no single player's measured rate may run further than this past their own week rate:
 # a burst inside one window would otherwise be extrapolated for six more hours
