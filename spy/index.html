@@ -129,7 +129,7 @@ st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API �
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
 document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين بينهم '+Math.round(S.measuredMinHours||6)+' ساعة على الأقل':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
-document.getElementById('egsub').textContent=`${fmt(eg.weekly)} ضرر الدولة في ${S.elapsedHours} ساعة · بنشوف ${eg.covDamage!=null?Math.round(eg.covDamage)+'%':'—'} منه · ${Math.min(eg.crawled,eg.pop)}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
+document.getElementById('egsub').textContent=`${fmt(eg.weekly)} ضرر الدولة في ${S.elapsedHours} ساعة · بنشوف ${eg.covDamage!=null?Math.min(100,Math.round(eg.covDamage))+'%':'—'} منه · ${Math.min(eg.crawled,eg.pop)}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
 const pillCell=c=>{if(!c.crawled)return '—';if(c.buffed+c.debuffed===0&&c.unknown)return '<span class="tag">؟'+c.unknown+'</span>';return c.buffed+'/'+c.debuffed+(c.unknown?'<span class="tag">؟'+c.unknown+'</span>':'');};
 document.getElementById('egb').textContent=eg.buffed;
 document.getElementById('egd').textContent=eg.debuffed;
@@ -154,7 +154,7 @@ const intelBox=c=>{
     ${(i.law&&i.law.length)?`<span class="dr"><b>آخر قوانين</b>${i.law.join(' · ')}</span>`:''}
   </div>`;
 };
-document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="rw ${c.code==='eg'?'eg':''}" data-id="${c.id}"><td>${(c.i&&c.i.ar)||c.name}${stChip(c)}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}${c.est6==null?'':(c.covDamage!=null?'<small>'+Math.round(c.covDamage)+'% متابَع</small>':'')}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr><tr class="det" data-for="${c.id}" style="display:none"><td colspan="4">${intelBox(c)}</td></tr>`).join('');
+document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="rw ${c.code==='eg'?'eg':''}" data-id="${c.id}"><td>${(c.i&&c.i.ar)||c.name}${stChip(c)}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}${c.est6==null?'':(c.covDamage!=null?'<small>'+Math.min(100,Math.round(c.covDamage))+'% متابَع</small>':'')}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr><tr class="det" data-for="${c.id}" style="display:none"><td colspan="4">${intelBox(c)}</td></tr>`).join('');
 Array.prototype.forEach.call(document.querySelectorAll('tr.rw'),r=>{
   r.addEventListener('click',()=>{const d=document.querySelector('tr.det[data-for="'+r.getAttribute('data-id')+'"]'); if(d) d.style.display=d.style.display==='none'?'table-row':'none';});
 });
