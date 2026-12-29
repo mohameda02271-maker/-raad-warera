@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261217-1119";
+const BUILD = "20261229-2158";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -3405,7 +3405,50 @@ on("cPill", "change", () => { sim.pill = Number($("cPill").value); if (state.pla
 on("cBattle", "change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
 
 /* ---------- الدولة: war room --------------------------------------------- */
-const war = { rows: [], country: null, busy: false };
+const war = { rows: [], country: null, busy: false, cal: 0, calMeasured: 0, feedHits: 0, feedBattles: 0 };
+
+/* ---------- expected damage per hit --------------------------------------
+   The card shows how many hits are available; he wants what they are worth.
+   WarEra publishes the damage of a hit but never the formula behind it, so the
+   damage here is an estimate and every number that comes out of it is stamped
+   «تقدير». The base is the same buildopt hit model the build tab uses (attack
+   total × precision/crit). That model ran about 20% under what real hits did on
+   the Dev server (measured 29 Dec 2026: 539 hits read from 73 live battles gave
+   a median of 1.21× the model), so it is scaled by a factor measured from those
+   hits, and the factor is recomputed on every load from the alliance's own
+   hitters whenever at least three of them appear in the live hit feed. */
+const HIT_CAL = 1.21;
+function medianOf(a) {
+  const s = [...a].sort((x, y) => x - y);
+  if (!s.length) return 0;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+/* battle.getBattles carries the last hits of every live round: each one has the
+   user and the damage it actually did, which is the only real per-hit number the
+   API publishes. One request, cached 30 s, shared with the battles tab. */
+async function liveHits() {
+  const out = { byUser: new Map(), hits: 0, battles: 0 };
+  const list = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
+  const items = (list && list.items) || [];
+  out.battles = items.length;
+  items.forEach((b) => {
+    const cr = b.currentRound || {};
+    ["attacker", "defender"].forEach((side) => {
+      const hs = (cr[side] && cr[side].lastHits) || [];
+      hs.forEach((h) => {
+        if (!h || !h.user || h.damages == null) return;
+        const k = String(h.user);
+        const cur = out.byUser.get(k) || { n: 0, dmg: 0 };
+        cur.n += 1;
+        cur.dmg += Number(h.damages) || 0;
+        out.byUser.set(k, cur);
+        out.hits += 1;
+      });
+    });
+  });
+  return out;
+}
 
 function hpPerHitOf(cfg, u) {
   const sk = u.skills || {};
@@ -3431,7 +3474,8 @@ function readyRow(cfg, u) {
     id: u._id, name: u.username || String(u._id).slice(-6), level: Number((u.leveling && u.leveling.level) || 0),
     hp, hpMax, hpPct: hpMax ? Math.round((hp / hpMax) * 100) : 0,
     hg, hgMax, hgPct: hgMax ? Math.round((hg / hgMax) * 100) : 0,
-    pill, last, idleDays, perHit: hm.perHit, attack: hm.ap.apiTotal, hits, ready: hits * hm.perHit,
+    pill, last, idleDays, perHit: hm.perHit, formula: hm.perHit, attack: hm.ap.apiTotal, hits,
+    ready: hits * hm.perHit, exp: hits * hm.perHit, measured: null,
   };
 }
 
@@ -3480,7 +3524,20 @@ async function loadWar() {
       if (hint) hint.innerHTML = `<span class="loader"></span> قرأ ${read} من ${ids.length}`;
       renderWar();
     }
-    war.rows.sort((a, b) => b.ready - a.ready);
+    /* expected damage: a player's own measured hits when he is in the live feed,
+       otherwise the model × the factor measured from that same feed */
+    const feed = await liveHits();
+    const ratios = [];
+    war.rows.forEach((r) => {
+      const m = feed.byUser.get(String(r.id));
+      if (m && m.n >= 3 && r.formula > 0) { r.measured = m.dmg / m.n; ratios.push(r.measured / r.formula); }
+    });
+    war.cal = ratios.length >= 3 ? Math.min(3, Math.max(0.5, medianOf(ratios))) : HIT_CAL;
+    war.calMeasured = ratios.length;
+    war.feedHits = feed.hits;
+    war.feedBattles = feed.battles;
+    war.rows.forEach((r) => { r.exp = r.hits * (r.measured != null ? r.measured : r.formula * war.cal); });
+    war.rows.sort((a, b) => b.exp - a.exp);
     renderWar();
     if (hint) hint.textContent = `${num(war.rows.length)} لاعب · ${esc(c.name || "")}`;
   } catch (e) {
@@ -3499,6 +3556,8 @@ function renderWar() {
   if (!rows.length) { body.innerHTML = '<div class="hint">لسه مفيش لاعبين مقروءين.</div>'; if (rbody) rbody.innerHTML = ""; return; }
   const total = rows.reduce((t, r) => t + r.ready, 0);
   const hits = rows.reduce((t, r) => t + r.hits, 0);
+  const dmg = rows.reduce((t, r) => t + (r.exp == null ? r.ready : r.exp), 0);
+  const perHitAvg = hits > 0 ? dmg / hits : 0;
   const atkTotal = rows.reduce((t, r) => t + r.attack, 0);
   const buff = rows.filter((r) => r.pill.txt === "باف").length;
   const deb = rows.filter((r) => r.pill.txt === "ديبف").length;
@@ -3508,27 +3567,29 @@ function renderWar() {
   body.innerHTML = `
     <div class="hero">
       <div>
-        <div class="cap">ضربات متاحة دلوقتي · ${num(rows.length)} لاعب مقروء${war.country && war.country.name ? " · " + esc(war.country.name) : ""}</div>
-        <div class="big">${num(hits)}<small>ضربة</small></div>
+        <div class="cap">الضرر المتوقع دلوقتي · ${num(rows.length)} لاعب مقروء${war.country && war.country.name ? " · " + esc(war.country.name) : ""}</div>
+        <div class="big">${big(dmg)}<small>ضرر · تقدير</small></div>
+        <div class="hint" style="margin-top:6px">من ${num(hits)} ضربة متاحة · متوسط الضربة ${num(perHitAvg)} · ${num(idle.length)} غايبين ٣ أيام+</div>
         <div class="segbar"><i class="seg-b" style="width:${pct(buff).toFixed(1)}%"></i><i class="seg-d" style="width:${pct(deb).toFixed(1)}%"></i><i class="seg-n" style="width:${pct(none).toFixed(1)}%"></i></div>
         <div class="segleg"><span><i class="seg-b"></i>باف <b class="mono">${num(buff)}</b></span><span><i class="seg-d"></i>ديبف <b class="mono">${num(deb)}</b></span><span><i class="seg-n"></i>بدون <b class="mono">${num(none)}</b></span></div>
       </div>
       <div class="kpis">
         <div class="kpi"><small>ضربات متاحة</small><b>${num(hits)}</b><div class="sub">من الصحة الحالية</div></div>
+        <div class="kpi"><small>ضرر الضربة</small><b>${num(perHitAvg)}</b><div class="sub">متوسط الضربة · تقدير</div></div>
         <div class="kpi"><small>قوة الهجوم</small><b>${big(atkTotal)}</b><div class="sub">مجموع قوة هجوم اللاعبين من الـAPI</div></div>
-        <div class="kpi"><small>غايبين 3 أيام+</small><b>${num(idle.length)}</b><div class="sub">آخر اتصال من الـ API</div></div>
       </div>
     </div>`;
   if (rbody) {
-    rbody.innerHTML = `<div class="hint" style="margin-bottom:6px">الضربات المتاحة = صحة اللاعب ÷ تكلفة الضربة من إعدادات المعركة. ضرر الضربة الواحدة مش منشور في الـAPI، فمفيش رقم ضرر محسوب هنا.</div>
+    const note = `<b>الضرر المتوقع = الضربات المتاحة × ضرر الضربة.</b> اللعبة مش بتنشر ضرر الضربة الواحدة، فمحسوب من قوة الهجوم والدقة والكريت × معامل مقاس على ${num(war.feedHits)} ضربة حقيقية من ${num(war.feedBattles)} معركة شغالة${war.calMeasured ? `، ومنهم ${num(war.calMeasured)} لاعب من الفريق ده متقاسين من ضرباتهم نفسها` : ""}. تقدير للمقارنة، مش وعد ضرر.`;
+    rbody.innerHTML = `<div class="hint" style="margin-bottom:6px">${note}</div>
       ${rows.map((r, i) => `<div class="ready">
         <span class="pos">${i + 1}</span>
         <span class="nm"><span class="n">${esc(r.name)}</span><span class="pos">L${r.level}</span><span class="badge ${r.pill.cls}">${r.pill.txt}${r.pill.mins ? " " + r.pill.mins + "د" : ""}</span></span>
         <span class="hpc"><span class="micro"><i style="width:${Math.max(0, Math.min(100, r.hpPct))}%"></i></span><span class="micro hg"><i style="width:${Math.max(0, Math.min(100, r.hgPct))}%"></i></span><small>${num(r.hpPct)}% · ${num(r.hgPct)}%</small></span>
-        <span class="hit">${num(r.hits)} ضربة · هجوم ${num(r.attack)}<br><span style="color:var(--dim2)">${ago(r.last)}</span></span>
-        <span class="rdy">${num(r.hits)}</span>
+        <span class="hit">هجوم ${num(r.attack)}<br><span style="color:var(--dim2)">${ago(r.last)}</span></span>
+        <span class="rdy">${big(r.exp == null ? r.ready : r.exp)}<i class="rdysub">${num(r.hits)} ضربة</i></span>
       </div>`).join("")}`;
-    if (rhint) rhint.innerHTML = `<b class="mono">${num(rows.length)}</b> لاعب · ${num(hits)} ضربة`;
+    if (rhint) rhint.innerHTML = `<b class="mono">${num(rows.length)}</b> لاعب · ${num(hits)} ضربة · ${big(dmg)} ضرر`;
   }
 }
 
