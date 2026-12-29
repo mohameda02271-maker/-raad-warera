@@ -183,6 +183,8 @@ def buff_end(u):
     if s=='debuff': return u.get('debuffEnd')
     return None
 rates_capped=0
+win_forced=0   # rows whose counter restarted after we last saw them
+win_young=[]   # those we first read within 6h of that restart: their window had to be forced up
 PEAK={}
 LAST={}
 for pid,pts in _seq.items():
@@ -190,7 +192,7 @@ for pid,pts in _seq.items():
         PEAK[pid]=max(pts.values()); LAST[pid]=max(pts)
 _roll_epoch=_reset_at.timestamp() if _reset_at else None
 def expected6(u):
-    global rates_capped
+    global rates_capped, win_forced, win_young
     w=u.get('weekly') or 0
     if w<=0: return 0.0
     # the window has to match the age of the counter behind this row: a series we have
@@ -205,7 +207,11 @@ def expected6(u):
         # the new one. That first look can come days later for a row we had not re-crawled,
         # so the window is at least the week so far; the age of our own first reading would
         # divide a whole week of damage by a few minutes and inflate the row 20x.
-        eff=max((now.timestamp()-ss[0])/3600.0,elapsed_h,0.25)
+        _seg_h=(now.timestamp()-ss[0])/3600.0
+        if _seg_h < elapsed_h-1.0:
+            win_forced+=1
+            if _seg_h < 6.0: win_young.append((u.get('name'),round(_seg_h,2)))
+        eff=max(_seg_h,elapsed_h,0.25)
     wr=w/eff
     md=measured.get(u.get('id'))
     r=md if md else wr
@@ -326,8 +332,24 @@ rows.sort(key=lambda r:-r['est6'])
 if not ROLL_FRESH:
     try: json.dump({r['id']:r['est6'] for r in rows if r.get('est6')}, open(LASTGOOD,'w'))
     except Exception: pass
+# ---- guards: these run every cycle and print loudly, so a bad window shows up as a line
+# in the run instead of a number someone has to notice
+_bad=[]
+for _r in rows:
+    _base=(_r['weekly']/elapsed_h)*6.0 if _r['weekly'] else 0
+    if _r.get('adj',0)>4.0 or (_base and _r['est6']/_base>6.0):
+        _bad.append((_r['name'],round(_r['est6']/1e6,1),'M adj',_r['adj']))
+print('GUARD window: %d rows restarted after our last look, %d of them first read within 6h of the restart'
+      % (win_forced,len(win_young)))
+if win_young:
+    print('GUARD window detail (name, hours since restart):',win_young[:8])
+if _bad:
+    print('GUARD FAIL: %d rows project implausibly against their own week rate:' % len(_bad),_bad[:8])
+else:
+    print('GUARD ok: no implausible projection across %d rows' % len(rows))
 snap={'generated':now.isoformat(),'weekStart':week_start.isoformat(),'elapsedHours':round(elapsed_h,2),'players':len(users),
       'historyDays':len(days),'measuredPlayers':len(measured),'measuredMinHours':round(MIN_WINDOW,1),'rateCap':RATE_CAP,'ratesCapped':rates_capped,'est6Provisional':ROLL_FRESH,'seededPlayers':sum(1 for u in users if u.get('seed')),
+      'guards':{'windowForced':win_forced,'windowYoung':len(win_young),'implausible':[b[0] for b in _bad]},
       'countriesCrawled':sum(1 for r in rows if r['crawled']),
       'params':{'buffHours':BUFF_H,'debuffHours':DEBUFF_H,'buffMult':BUFF_MULT,'debuffMult':DEBUFF_MULT},
       'intelAsOf':intel_asof,'reportDate':report_date,'reportAsOf':report_asof,
