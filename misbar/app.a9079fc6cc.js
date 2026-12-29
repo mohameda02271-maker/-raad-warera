@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261229-2158";
+const BUILD = "20261229-2201";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -3418,6 +3418,7 @@ const war = { rows: [], country: null, busy: false, cal: 0, calMeasured: 0, feed
    hits, and the factor is recomputed on every load from the alliance's own
    hitters whenever at least three of them appear in the live hit feed. */
 const HIT_CAL = 1.21;
+const SHRINK_HITS = 4;
 function medianOf(a) {
   const s = [...a].sort((x, y) => x - y);
   if (!s.length) return 0;
@@ -3530,13 +3531,18 @@ async function loadWar() {
     const ratios = [];
     war.rows.forEach((r) => {
       const m = feed.byUser.get(String(r.id));
-      if (m && m.n >= 3 && r.formula > 0) { r.measured = m.dmg / m.n; ratios.push(r.measured / r.formula); }
+      if (m && m.n >= 3 && r.formula > 0) { r.measured = m.dmg / m.n; r.nMeasured = m.n; ratios.push(r.measured / r.formula); }
     });
     war.cal = ratios.length >= 3 ? Math.min(3, Math.max(0.5, medianOf(ratios))) : HIT_CAL;
     war.calMeasured = ratios.length;
     war.feedHits = feed.hits;
     war.feedBattles = feed.battles;
-    war.rows.forEach((r) => { r.exp = r.hits * (r.measured != null ? r.measured : r.formula * war.cal); });
+    /* a measured player keeps his own real per-hit, but a handful of hits is a
+       thin sample, so it is shrunk toward the model until there are more of them */
+    war.rows.forEach((r) => {
+      const base = r.formula * war.cal;
+      r.exp = r.hits * (r.measured == null ? base : (r.nMeasured * r.measured + SHRINK_HITS * base) / (r.nMeasured + SHRINK_HITS));
+    });
     war.rows.sort((a, b) => b.exp - a.exp);
     renderWar();
     if (hint) hint.textContent = `${num(war.rows.length)} لاعب · ${esc(c.name || "")}`;
@@ -3580,7 +3586,9 @@ function renderWar() {
       </div>
     </div>`;
   if (rbody) {
-    const note = `<b>الضرر المتوقع = الضربات المتاحة × ضرر الضربة.</b> اللعبة مش بتنشر ضرر الضربة الواحدة، فمحسوب من قوة الهجوم والدقة والكريت × معامل مقاس على ${num(war.feedHits)} ضربة حقيقية من ${num(war.feedBattles)} معركة شغالة${war.calMeasured ? `، ومنهم ${num(war.calMeasured)} لاعب من الفريق ده متقاسين من ضرباتهم نفسها` : ""}. تقدير للمقارنة، مش وعد ضرر.`;
+    const note = war.feedHits
+      ? `<b>الضرر المتوقع = الضربات المتاحة × ضرر الضربة.</b> اللعبة مش بتنشر ضرر الضربة الواحدة، فمحسوب من قوة الهجوم والدقة والكريت × معامل مقاس على ${num(war.feedHits)} ضربة حقيقية من ${num(war.feedBattles)} معركة شغالة${war.calMeasured ? `، ومنهم ${num(war.calMeasured)} لاعب من الفريق ده متقاسين من ضرباتهم نفسها` : ""}. تقدير للمقارنة، مش وعد ضرر.`
+      : `<b>الضرر المتوقع = الضربات المتاحة × ضرر الضربة.</b> اللعبة مش بتنشر ضرر الضربة الواحدة، فمحسوب من قوة الهجوم والدقة والكريت × معامل مقاس على ضربات حقيقية يوم ٢٩ ديسمبر. تقدير للمقارنة، مش وعد ضرر.`;
     rbody.innerHTML = `<div class="hint" style="margin-bottom:6px">${note}</div>
       ${rows.map((r, i) => `<div class="ready">
         <span class="pos">${i + 1}</span>
