@@ -79,6 +79,14 @@ Things the Dev API does **not** expose (checked by probing, not assumed): any pi
   that moment", **not** "no pill taken today" — the block says so in words.
 - Do not reintroduce any public file that records a player's buff/pill state.
 
+## Expected damage on the readiness card (29 Dec 2026)
+- He asked for the damage, not the hit count: «انا عايز اعرف فيه دامج قد اي زي متوقع مش كام ضربه» (app chat 29 Dec 21:51). The الحلف card now leads with «الضرر المتوقع» = available hits × expected damage per hit, and every player row shows his own expected damage.
+- **The game never publishes damage per hit.** The base is the page's buildopt hit model (attack total × precision/crit), scaled by `HIT_CAL` (1.21). That factor was measured, not guessed: the last hits of every live round in `battle.getBattles` carry the damage each hit actually did, and over 539 hits from 73 live battles on 29 Dec the model ran about 20% under the real damage (median ratio 1.21, weighted 1.66 — the spread per player is wide, so treat a single row as ±50% and a whole card as ±20%).
+- The card recomputes the factor on every load from the alliance's own hitters when three or more of them appear in the live feed, and uses a player's own measured per-hit (shrunk toward the model, `SHRINK_HITS`) when he has at least three real hits there. The note under the card says how many real hits and battles the number was measured on.
+- Damage per hit is NOT proportional to attack power alone: measured ratios of real damage to attack power ran from 0.24 to 31 across 96 players (buffs/debuffs and gear move it). Do not "simplify" this into hits × attack × constant.
+- Still hits-only: the battle intel card (`renderIntelBattle`) shows available hits per side; it has `ready` per row already and can take the same treatment if he asks.
+- `ver.txt` and the hashed `app.<md5-10>.js` name are the cache-bust pair: edit `app.js`, bump `BUILD` to the same stamp as `ver.txt`, re-copy to the new hash name, and update the `<script src>` in every page.
+
 ## Build/simulation basis
 - The build plan and hit model are derived from the API's own skill tables (`gameConfig`), the player's skill totals, `battle.healthCost` and market prices. The obfuscated `buildopt` worker is the starting point for the simulation logic; its code is not shipped and is not credited publicly (public credit is the official WarEra API).
 - **Numbers are checked against the Dev API, never against RAAD.** Where the game and the simulation disagree, the game wins and the page says so.
