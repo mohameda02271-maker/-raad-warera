@@ -201,7 +201,11 @@ def expected6(u):
     if ss is None or ss[1]==0:
         eff=max(eff,PREV_ELAPSED)
     else:
-        eff=max((now.timestamp()-ss[0])/3600.0,0.25)
+        # the counter restarted between our last look at the old one and our first look at
+        # the new one. That first look can come days later for a row we had not re-crawled,
+        # so the window is at least the week so far; the age of our own first reading would
+        # divide a whole week of damage by a few minutes and inflate the row 20x.
+        eff=max((now.timestamp()-ss[0])/3600.0,elapsed_h,0.25)
     wr=w/eff
     md=measured.get(u.get('id'))
     r=md if md else wr
@@ -273,6 +277,14 @@ for c in countries:
     neutral=states.get('idle',0)
     unknown=states.get('unknown',0)
     raw6=sum(expected6(u) for u in us)
+    if os.environ.get('DEBUG_EST6') and c.get('code')=='eg':
+        dbg=sorted(((expected6(u),u) for u in us),key=lambda x:-x[0])[:10]
+        for _v,_u in dbg:
+            _w=_u.get('weekly') or 0; _ss=SEG_START.get(_u.get('id'))
+            _eff=elapsed_h
+            if _ss is None or _ss[1]==0: _eff=max(_eff,PREV_ELAPSED)
+            else: _eff=max((now.timestamp()-_ss[0])/3600.0,0.25)
+            print('DBG',_u.get('name'),'est6 %.0f'%_v,'weekly %.0f'%_w,'wr %.0f'%(_w/_eff if _eff else 0),'meas %.0f'%(measured.get(_u.get('id')) or 0),'eff %.2f'%_eff,'seg',_ss,'state',user_state(_u))
     cov=(len(us)/c['pop']) if c.get('pop') else 0
     est6=raw6 if us else (api_weekly/elapsed_h)*6.0
     # a counter that restarted minutes ago cannot support a six-hour projection: the number
