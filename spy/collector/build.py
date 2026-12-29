@@ -150,8 +150,29 @@ for d in days:
         c=countries[cidx]['id']
         cur=pill_curve.setdefault(c,[0.0]*24)
         cur[int(ps)%24]+=w
-by_country={}
-for u in users: by_country.setdefault(u['country'],[]).append(u)
+# who belongs to which country: the roster files are the truth we just refreshed, so a row
+# left behind by a player who moved away is not counted for his old country any more
+_idsc={}
+_idsdir=os.path.join(STATE,'ids')
+if os.path.isdir(_idsdir):
+    for fn in os.listdir(_idsdir):
+        if not fn.endswith('.json'): continue
+        cid=fn[:-5]
+        try: lst=json.load(open(os.path.join(_idsdir,fn)))
+        except Exception: continue
+        for pid in lst: _idsc[pid]=cid
+_have={fn[:-5] for fn in os.listdir(_idsdir) if fn.endswith('.json')} if os.path.isdir(_idsdir) else set()
+by_country={}; _orphans=0
+for u in users:
+    cid=_idsc.get(u['id'])
+    if cid is None:
+        # not on any roster we hold: he moved away, or joined a country we have not listed.
+        # If we do hold a list for the country his row names, he is not in it any more.
+        if u.get('country') in _have:
+            _orphans+=1; continue
+        cid=u.get('country')
+    by_country.setdefault(cid,[]).append(u)
+print('players off every roster: %d (not counted for any country)' % _orphans)
 # fallback rate for a player we have not measured across a full window: the median of
 # the measured rates in their own country, so a weekly counter that has just rolled (or a
 # record still holding last week's number) cannot invent a rate from a tiny elapsed window.
@@ -274,7 +295,11 @@ for c in countries:
     us=by_country.get(c['id'],[])
     api_weekly=c['weekly'] or 0
     crawled_w=sum(u.get('weekly') or 0 for u in us)
-    weekly_country=crawled_w or api_weekly
+    # the country total is the game's own number: it counts damage done for the country,
+    # which includes fighters we do not track. Our crawled sum is a sliver of it for most
+    # countries, so it is published as coverage, never in the total's place.
+    weekly_country=api_weekly or crawled_w
+    cov_damage=round(100.0*crawled_w/api_weekly,1) if api_weekly else None
     measured_w=sum((u.get('weekly') or 0) for u in us if u.get('id') in measured)
     states={}
     for u in us: states[user_state(u)]=states.get(user_state(u),0)+1
@@ -301,6 +326,15 @@ for c in countries:
         est6_raw=est6; est6=PREV_EST6[c['id']]
     base6=(crawled_w/elapsed_h)*6.0
     adj=(est6/base6) if base6 else 1.0
+    # a country's counter counts damage done FOR it, and its players can fight for someone
+    # else. Where the players we hold project more than four times what the country itself
+    # has been doing all week, we are not measuring that country's war: publish no number
+    # and mark the row thin instead of putting a figure on it.
+    thin=None
+    if api_weekly and us:
+        _cap6=(api_weekly/elapsed_h)*6.0
+        if _cap6 and est6>4.0*_cap6:
+            thin=est6; est6=None
     # pill clock: hour of pill start (Cairo), weighted by weekly damage
     hist={}
     for u in buffed:
@@ -315,11 +349,12 @@ for c in countries:
         peak=max(hist.items(), key=lambda kv: kv[1])[0] if hist else None
     avg_player = (crawled_w/len(us)) if us else (weekly_country/c['pop'] if c['pop'] else 0)
     rows.append({'id':c['id'],'name':c['name'],'code':c['code'],'pop':c['pop'],
-        'weekly':weekly_country,'apiWeekly':api_weekly,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
+        'weekly':weekly_country,'apiWeekly':api_weekly,'crawledWeekly':crawled_w,'covDamage':cov_damage,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
         'wars':len(c['wars']),'crawled':len(us),'coverage':round(min(cov,1.0)*100,1),
         'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,'unknown':unknown,
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
-        'est6':round(est6),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
+        'est6':(round(est6) if est6 is not None else None),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,
+        **({'est6raw':round(thin)} if thin is not None else {}),
         **({'est6raw':round(est6_raw)} if est6_raw is not None else {}),
         'curve':[round(v/(max(curve) or 1),3) for v in curve] if curve else None,
         'i':intel_of(c),
@@ -328,7 +363,7 @@ for c in countries:
                        'state':user_state(u),'end':buff_end(u),
                        'hp':u.get('hp'),'hpMax':u.get('hpMax'),'lvl':u.get('level')} for u in us],
                       key=lambda x:-x['weekly'])[:25]})
-rows.sort(key=lambda r:-r['est6'])
+rows.sort(key=lambda r:(r['est6'] is None,-(r['est6'] or 0)))
 if not ROLL_FRESH:
     try: json.dump({r['id']:r['est6'] for r in rows if r.get('est6')}, open(LASTGOOD,'w'))
     except Exception: pass
@@ -342,7 +377,7 @@ for _r in rows:
     # crawled sum then makes a sane projection look inflated.
     _wk=max(_r['weekly'] or 0,_r.get('apiWeekly') or 0)
     _base=(_wk/elapsed_h)*6.0 if _wk else 0
-    if _base and _r['est6']/_base>6.0:
+    if _base and _r['est6'] is not None and _r['est6']/_base>6.0:
         _bad.append((_r['name'],round(_r['est6']/1e6,1),'M','%.1fx the country week rate'%(_r['est6']/_base)))
     if _r.get('apiWeekly') and _r['apiWeekly']>0 and (_r['weekly'] or 0) < 0.6*_r['apiWeekly']:
         _thin.append((_r['name'],round(100.0*(_r['weekly'] or 0)/_r['apiWeekly']),'%'))

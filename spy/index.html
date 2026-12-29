@@ -33,6 +33,8 @@ td:last-child{white-space:nowrap}
 th{color:var(--dim);font-weight:600;font-size:11px;text-align:right;padding:0 6px 6px}
 td{padding:9px 6px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 td.n{font-weight:700}
+th small{display:block;font-size:9px;font-weight:500;opacity:.75;margin-top:1px}
+td.n small{display:block;font-size:9px;font-weight:500;color:var(--dim)}
 tr.eg td{background:rgba(217,180,91,.07)}
 tr.eg td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
 .tag{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-inline-start:4px}
@@ -92,7 +94,7 @@ tr.det td{padding:0;border-top:0}
 <div class="players" id="players"></div>
 
 <h2>مقارنة الدول — متوقع الـ6 ساعات</h2>
-<table id="tbl"><thead><tr><th>الدولة</th><th>متوقع 6س</th><th>الأسبوع</th><th>بيل</th></tr></thead><tbody></tbody></table>
+<table id="tbl"><thead><tr><th>الدولة</th><th>متوقع 6س<br><small>من متابَعين</small></th><th>الأسبوع<br><small>رقم الدولة</small></th><th>بيل</th></tr></thead><tbody></tbody></table>
 <div class="note" id="intelnote"></div>
 
 <h2>ساعة البيل — توزيع بداية البيل على اليوم (القاهرة)</h2>
@@ -117,7 +119,7 @@ tr.det td{padding:0;border-top:0}
 <script src="data.js"></script>
 <script>
 const S=window.SNAP, C=S.countries, eg=C.find(c=>c.code==='eg');
-const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':Math.round(n);
+const fmt=n=>n==null?'—':n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':Math.round(n);
 const h12=h=>{h=((Math.round(h)%24)+24)%24;const suf=h<12?'ص':'م';let x=h%12;if(x===0)x=12;return x+' '+suf;};
 const clock12=iso=>{if(!iso)return '';const d=new Date(iso);const s=d.toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false});let p2=s.split(':');let hh=Number(p2[0]),mm=p2[1];const suf=hh<12?'ص':'م';let x=hh%12;if(x===0)x=12;return x+':'+mm+' '+suf;};
 const ageMin=(Date.now()-new Date(S.generated))/60000;
@@ -127,7 +129,7 @@ st.innerHTML='<b>البيانات عمرها '+ageTxt+'</b><br>مسح من API �
 if(ageMin>45) st.classList.add('stale');
 document.getElementById('eg6').innerHTML=fmt(eg.est6)+'<small>دمج</small>';
 document.getElementById('egbasis').textContent=`توقّع مش قياس · أساسه ${(S.measuredPlayers?Math.round(S.measuredPlayers/S.players*100)+'% من اللاعبين عندهم قراءتين بينهم '+Math.round(S.measuredMinHours||6)+' ساعة على الأقل':'معدل الأسبوع')} · آخر قراءة قبل ${ageTxt}`;
-document.getElementById('egsub').textContent=`${fmt(eg.weekly)} على مدى ${S.elapsedHours} ساعة · متوسط اللاعب ${fmt(eg.avgPlayer)} · ${Math.min(eg.crawled,eg.pop)}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
+document.getElementById('egsub').textContent=`${fmt(eg.weekly)} ضرر الدولة في ${S.elapsedHours} ساعة · بنشوف ${eg.covDamage!=null?Math.round(eg.covDamage)+'%':'—'} منه · ${Math.min(eg.crawled,eg.pop)}/${eg.pop} لاعب مسحوبين`+(eg.unknown?` · ${eg.unknown} لسه ما اتقريوش`:'');
 const pillCell=c=>{if(!c.crawled)return '—';if(c.buffed+c.debuffed===0&&c.unknown)return '<span class="tag">؟'+c.unknown+'</span>';return c.buffed+'/'+c.debuffed+(c.unknown?'<span class="tag">؟'+c.unknown+'</span>':'');};
 document.getElementById('egb').textContent=eg.buffed;
 document.getElementById('egd').textContent=eg.debuffed;
@@ -152,14 +154,14 @@ const intelBox=c=>{
     ${(i.law&&i.law.length)?`<span class="dr"><b>آخر قوانين</b>${i.law.join(' · ')}</span>`:''}
   </div>`;
 };
-document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="rw ${c.code==='eg'?'eg':''}" data-id="${c.id}"><td>${(c.i&&c.i.ar)||c.name}${stChip(c)}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr><tr class="det" data-for="${c.id}" style="display:none"><td colspan="4">${intelBox(c)}</td></tr>`).join('');
+document.querySelector('#tbl tbody').innerHTML=C.slice(0,12).map(c=>`<tr class="rw ${c.code==='eg'?'eg':''}" data-id="${c.id}"><td>${(c.i&&c.i.ar)||c.name}${stChip(c)}${c.crawled?'':'<span class="tag">تقدير</span>'}</td><td class="n">${fmt(c.est6)}${c.est6==null?'':(c.covDamage!=null?'<small>'+Math.round(c.covDamage)+'% متابَع</small>':'')}</td><td>${fmt(c.weekly)}</td><td>${pillCell(c)}</td></tr><tr class="det" data-for="${c.id}" style="display:none"><td colspan="4">${intelBox(c)}</td></tr>`).join('');
 Array.prototype.forEach.call(document.querySelectorAll('tr.rw'),r=>{
   r.addEventListener('click',()=>{const d=document.querySelector('tr.det[data-for="'+r.getAttribute('data-id')+'"]'); if(d) d.style.display=d.style.display==='none'?'table-row':'none';});
 });
 const intelAge=S.intelAsOf?Math.round((Date.now()-new Date(S.intelAsOf))/60000):null;
 document.getElementById('intelnote').innerHTML=`معلومات عين رع: التحالف والخزينة والحروب من قراءة ${S.intelAsOf?clock12(S.intelAsOf):'—'}${intelAge!=null?' (عمرها '+intelAge+' دقيقة)':''} · الأسماء العربية وآخر القوانين من تقرير ${S.reportDate||'—'}${S.reportAsOf?' ('+clock12(S.reportAsOf)+')':''}. اضغط على أي دولة تشوف التفاصيل.`;
 const nowH=parseInt(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}));
-const withCurve=C.filter(c=>c.curve).sort((a,b)=>b.est6-a.est6).slice(0,8);
+const withCurve=C.filter(c=>c.curve&&c.est6!=null).sort((a,b)=>b.est6-a.est6).slice(0,8);
 document.getElementById('clock').innerHTML=withCurve.map(c=>{
   const cells=c.curve.map((v,i)=>{
     const cls='cell'+(v>=0.35?' on':'')+(i===nowH?' now':'');
@@ -176,7 +178,7 @@ if(open.length){ const top=open[0];
 } else lines.push('مفيش دولة كبيرة في نافذة البيل دلوقتي.');
 lines.push(inWindow(eg) ? 'مصر جوّه نافذتها — ده وقت الهجوم مش وقت الدفاع.' : `نافذة مصر بتبدأ ${h12(eg.peakHour)}.`);
 document.getElementById('ai').innerHTML=lines.join('<br>');
-document.getElementById('note').textContent=`الأساس: دمج كل لاعب على مدى ${S.elapsedHours} ساعة بنحوّله لمعدل بالساعة، ودمج الدولة = مجموع دمج لاعيبتها — أحدث من رقم الدولة الرسمي في الـAPI اللي بيتأخر ساعات. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. ؟ = لاعيبة لسه ما اتقريوش في الجولة الحالية، أرقامهم من آخر قراءة. معدل أي لاعب مقفول عند ${S.rateCap||3}× معدله الأسبوعي${S.ratesCapped?' ('+S.ratesCapped+' لاعب اتقفل النهاردة)':''}. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`+(S.est6Provisional?' التوقع المعروض هو آخر توقع مقيس قبل تدوير الأسبوع (عداد الأسبوع لسه جديد) — الأرقام الأساسية اللي فوق محدّثة.':'');
+document.getElementById('note').textContent=`الأساس: رقم الأسبوع لكل دولة هو رقم اللعبة نفسها — كل الضرر اللي اتعمل لصالح الدولة، سواء من لاعيبتها أو من مقاتلين تانيين. التوقّع بتاع الـ6 ساعات محسوب من اللاعبين اللي بنتابعهم بس، والرقم الصغير تحته بيقول إحنا شايفين كام في المية من ضرر الدولة: ١٠٠% يعني بنشوف كل لاعيبتها، و١٨% زي البرتغال يعني التوقّع مبني على سُدس الدولة. لو النسبة صغيرة جدًا أو الرقم مش موجود، بنسيب التوقّع فاضي بدل ما نحط رقم مش صح. ${S.players} لاعب مسحوبين · سجل ${S.historyDays} يوم. ؟ = لاعيبة لسه ما اتقريوش في الجولة الحالية، أرقامهم من آخر قراءة. معدل أي لاعب مقفول عند ${S.rateCap||3}× معدله الأسبوعي${S.ratesCapped?' ('+S.ratesCapped+' لاعب اتقفل النهاردة)':''}. البيل +60% لمدة 8 ساعات، الديبف −60% لمدة 15.5 ساعة.`+(S.est6Provisional?' التوقع المعروض هو آخر توقع مقيس قبل تدوير الأسبوع (عداد الأسبوع لسه جديد) — الأرقام الأساسية اللي فوق محدّثة.':'');
 
 const K='raad_gemini_key';
 const gState=document.getElementById('gState'), gKey=document.getElementById('gKey');

@@ -42,7 +42,9 @@ def members(cid, budget_end):
         cur = d.get('nextCursor')
         if not cur or not d.get('items'):
             break
-    return out
+    # a list cut short by the clock is not the country's roster: the caller keeps what we
+    # already hold instead of replacing it with a partial read
+    return out if time.time() < budget_end else None
 
 
 def main():
@@ -72,9 +74,12 @@ def main():
                 old = []
         got = members(c['id'], deadline)
         if got is None:
-            print(f"{c.get('code') or c['id']}: fetch failed, kept {len(old)}", flush=True)
+            print(f"{c.get('code') or c['id']}: fetch incomplete, kept {len(old)}", flush=True)
             continue
-        merged = list(dict.fromkeys(list(old) + list(got)))
+        # the endpoint pages to the end, so a complete list IS the roster: replacing it is
+        # what drops players who moved away. Unioning kept them for ever, which is how a
+        # country ends up crediting damage to fighters who left weeks ago.
+        merged = list(dict.fromkeys(list(got)))
         if len(merged) != len(old):
             json.dump(merged, open(path, 'w'))
         print(f"{c.get('code') or c['id']}: members {len(got)}, was {len(old)}, now {len(merged)} (+{len(merged) - len(old)})", flush=True)
