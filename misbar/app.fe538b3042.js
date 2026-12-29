@@ -896,7 +896,7 @@ async function loadBest() {
         <div>
           <div class="cap">أعلى صافي ربح لكل نقطة إنتاج</div>
           <div class="big"><bdi dir="ltr">${num(best.perPP, 3)}</bdi><small>لكل نقطة</small></div>
-          <div class="hint" style="margin-top:8px">${itemIcon(best.code, esc(best.code))} · سعره <bdi dir="ltr">${num(best.price, 4)}</bdi> · مواد <bdi dir="ltr">${num(best.cost, 4)}</bdi> · ${num(best.pp)} نقطة للوحدة</div>
+          <div class="hint" style="margin-top:8px">${itemIcon(best.code, esc(itemName(best.code)))} · سعره <bdi dir="ltr">${num(best.price, 4)}</bdi> · مواد <bdi dir="ltr">${num(best.cost, 4)}</bdi> · ${num(best.pp)} نقطة للوحدة</div>
         </div>
       </div>
       <div class="kpis" style="margin-top:14px">
@@ -904,7 +904,7 @@ async function loadBest() {
         <div class="kpi"><small>منتجات مقارنة</small><b>${num(rows.length)}</b><div class="sub">بسعر ووصفة</div></div>
         <div class="kpi"><small>صافي الوحدة</small><b><bdi dir="ltr">${num(best.net, 3)}</bdi></b><div class="sub">سعر − مواد</div></div>
       </div>
-      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${itemIcon(r.code, esc(r.code))}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
+      <div class="rows" style="margin-top:14px">${top.map((r, i) => `<div class="r"><span>${itemIcon(r.code, esc(itemName(r.code)))}</span><b><bdi dir="ltr">${num(r.perPP, 3)}</bdi><i>لكل نقطة · سعر ${num(r.price, 3)} · مواد ${num(r.cost, 3)} · ${num(r.pp)} نقطة</i></b></div>`).join("")}</div>
       <div class="note" style="margin-top:12px">الصافي = سعر السوق − تكلفة المواد الخام بأسعار السوق نفسها، والوصفة من إعدادات الإنتاج في الـ API.</div>`;
     if (hint) hint.textContent = `أساس السعر: السوق الحالي`;
   } catch (e) {
@@ -1085,6 +1085,34 @@ function slotIcon(kind) {
   const d = SLOT_ICONS[kind] || "";
   return `<svg class="gic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 }
+/* ---------- أسماء عربية لكل حاجة على الشاشة ------------------------------
+   الكود الإنجليزي للقطعة مكانه «مصدر الأرقام» المطوي، مش الكارت. اسم واحد
+   لكل قطعة في كل الصفحات، من الدالة دي بس. */
+const ITEM_AR = {
+  knife: "سكينة", gun: "مسدس", rifle: "بندقية", sniper: "قناصة", tank: "دبابة",
+  lightAmmo: "ذخيرة خفيفة", ammo: "ذخيرة", heavyAmmo: "ذخيرة ثقيلة",
+  bread: "خبز", steak: "ستيك", cookedFish: "سمك مطبوخ", fish: "سمك",
+  grain: "قمح", iron: "حديد", steel: "صلب", wood: "خشب", concrete: "أسمنت",
+  limestone: "حجر جيري", livestock: "مواشي", oil: "زيت", petroleum: "بترول",
+  coca: "كوكا", cocain: "حبة كوكايين", paper: "ورق", scraps: "خردة",
+  lead: "رصاص", jet: "فحم", toolScraps: "خردة أدوات", toolbox: "صندوق أدوات",
+  woodenCase: "صندوق خشب", case1: "صندوق عادي", case2: "صندوق مميز",
+};
+const ITEM_TIERS = {
+  helmet: "خوذة", chest: "درع صدر", pants: "بنطالون", boots: "جزمة", gloves: "جوانتي",
+  hammer: "شاكوش", pickaxe: "فأس تعدين", sickle: "منجل", skillet: "طاسة",
+  caliper: "فرجار", flask: "دورق",
+};
+function itemName(code) {
+  const c = String(code || "");
+  if (ITEM_AR[c]) return ITEM_AR[c];
+  const m = c.match(/^([a-zA-Z]+?)(\d)$/);
+  if (m && ITEM_TIERS[m[1]]) return `${ITEM_TIERS[m[1]]} ${m[2]}`;
+  return c;
+}
+const BATTLE_TYPE_AR = { resistance: "مقاومة", battle: "معركة", invasion: "غزو" };
+const battleTypeAr = (t) => BATTLE_TYPE_AR[String(t || "")] || "معركة";
+
 function gearCard() {
   const gear = state.gear || {};
   const slots = [["weapon", "السلاح", "weapon"], ["helmet", "الخوذة", "helmet"], ["gloves", "الجوانتي", "gloves"], ["chest", "الصدر", "chest"], ["pants", "البنطالون", "pants"], ["boots", "الجزمة", "boots"]];
@@ -1094,9 +1122,9 @@ function gearCard() {
   const gearVal = Number(w.equipments || 0) + Number(w.weapons || 0);
   const head = `<div class="card-title"><span class="t">الفلوس والجير</span><span class="hint">${num(have.length)} من ${num(slots.length)} ملبوس</span></div>
     <div class="kpis" style="margin-bottom:12px">
-      <div class="kpi"><small>الفلوس</small><b><bdi dir="ltr">${big(money)}</bdi></b><div class="sub">stats.wealth.money</div></div>
-      <div class="kpi"><small>قيمة الجير</small><b><bdi dir="ltr">${big(gearVal)}</bdi></b><div class="sub">equipments + weapons</div></div>
-      <div class="kpi"><small>الجودة الأعلى</small><b>${have.length ? (gearSummary(gear).top ? (RARITY[gearSummary(gear).top] || {}).ar || "—" : "—") : "—"}</b><div class="sub">من rarity القطعة</div></div>
+      <div class="kpi"><small>الفلوس</small><b><bdi dir="ltr">${big(money)}</bdi></b><div class="sub">من ملف اللاعب</div></div>
+      <div class="kpi"><small>قيمة الجير</small><b><bdi dir="ltr">${big(gearVal)}</bdi></b><div class="sub">قيمة القطع المتلبّسة</div></div>
+      <div class="kpi"><small>الجودة الأعلى</small><b>${have.length ? (gearSummary(gear).top ? (RARITY[gearSummary(gear).top] || {}).ar || "—" : "—") : "—"}</b><div class="sub">من جودة القطعة</div></div>
     </div>`;
   const rows = slots.map(([k, label, icon]) => {
     const it = gear[k];
@@ -1104,12 +1132,12 @@ function gearCard() {
     if (!it) return `<div class="r slot-empty"><span>${head()}<i>فاضي — مفيش قطعة متلبّسة</i></span><b><i>مش ملبوس</i></b></div>`;
     const sk = Object.entries(it.skills || {}).map(([kk, vv]) => `${SKILL_LABELS[kk] || kk} +${num(vv)}`).join(" · ") || "بدون بونص";
     const cond = it.maxState ? Math.round((Number(it.state || 0) / Number(it.maxState)) * 100) : null;
-    return `<div class="r"><span>${head(" " + rarBadge(it.code))}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></span><b>${esc(it.code || "—")}<i>${rarityOf(it.code) || "بدون جودة"}</i></b></div>`;
+    return `<div class="r"><span>${head(" " + rarBadge(it.code))}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></span><b>${esc(it.code ? itemName(it.code) : "—")}<i>${rarityOf(it.code) || "بدون جودة"}</i></b></div>`;
   }).join("");
   return `<div class="card">
     ${head}
     ${rows}
-    <div class="note" style="margin-top:10px">جودة كل قطعة من جدول اللعبة الرسمي (common / uncommon / rare / epic / legendary / mythic) = <span class="rar common">أساسي</span> <span class="rar uncommon">أخضر</span> <span class="rar rare">أزرق</span> <span class="rar epic">بنفسجي</span> <span class="rar legendary">دهبي</span> <span class="rar mythic">أحمر</span>، وهي نفس سلّم buildopt (basic / green / blue / purple / gold / red).</div>
+    <div class="note" style="margin-top:10px">جودة كل قطعة من جدول اللعبة الرسمي، من الأقل للأعلى: <span class="rar common">أساسي</span> <span class="rar uncommon">أخضر</span> <span class="rar rare">أزرق</span> <span class="rar epic">بنفسجي</span> <span class="rar legendary">دهبي</span> <span class="rar mythic">أحمر</span>.</div>
   </div>`;
 }
 async function muCountersCard(u) {
@@ -1612,7 +1640,7 @@ function renderIntelCountry(d) {
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)}<i>${num(m.members)} عضو${m.rank ? " · #" + num(m.rank) : ""} · ${num(m.inside)} لاعب من الوحدة في القايمة</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات في اللاعبين المقروئين.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">المعارك الشغالة</span><span class="hint">الضرر التراكمي في كل معركة</span></div>
-    ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(b.type)}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
+    ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(battleTypeAr(b.type))}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز ${estTag("نفس الحساب")}</span></div>
     <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${num(r.hits)}<i>ضربة متاحة · هجوم ${num(r.attack)}</i></b></div>`).join("")}</div>
@@ -2370,7 +2398,10 @@ async function loadAllianceCard(force) {
       Object.assign(alc.data, { partialError: "قراءة الأعضاء ما تمتش: " + humanErr(e) });
       alcRender();
     } else {
-      body.innerHTML = `<div class="hint">قراءة كارت الحلف فشلت: ${esc(humanErr(e))}. جرّب «اقرا الحلف» تاني.</div>`;
+      const noAl = String((e && e.message) || "") === NO_ALLIANCE_MSG;
+      body.innerHTML = noAl
+        ? `<div class="hint">${esc(NO_ALLIANCE_MSG)} اكتب اسم أي حلف في «حلف بالاسم» فوق، واقرا كارت الحلف بتاعه من هناك.</div>`
+        : `<div class="hint">قراءة كارت الحلف فشلت: ${esc(humanErr(e))}. جرّب «اقرا الحلف» تاني.</div>`;
     }
   } finally { alc.busy = false; }
 }
@@ -2729,6 +2760,7 @@ async function loadRadar(q) {
    بيتقفل برّه: بنقول إن الحلف مقدرناش نقراه والصفحة شغالة. */
 const GATE_TRY = { eg: null, alliance: null };
 
+const NO_ALLIANCE_MSG = "مصر مش في حلف على سيرفر المطورين دلوقتي، ودولتك كمان مش في حلف.";
 async function allianceOfEgypt() {
   const list = await trpc("country.getAllCountries");
   const arr = Array.isArray(list) ? list : [];
@@ -2743,11 +2775,21 @@ async function allianceOfEgypt() {
   if (!eg) throw new Error("مفيش دولة مصر في قايمة الدول.");
   const cd = await trpc("country.getCountryById", { countryId: eg._id });
   const doc = (cd && (cd.country || cd)) || {};
-  if (!doc.allianceId) throw new Error("مصر مش في حلف.");
-  const a = await trpc("alliance.getById", { allianceId: doc.allianceId });
+  /* Egypt can leave its alliance on the dev server (29 Dec 2026: no alliance).
+     The tool then follows the viewer's own country alliance, and says plainly
+     when neither has one instead of failing with a raw error. */
+  let allianceId = doc.allianceId ? String(doc.allianceId) : "";
+  let basis = "مصر";
+  if (!allianceId && state.viewerCountry && String(state.viewerCountry) !== String(eg._id)) {
+    const vd = await trpc("country.getCountryById", { countryId: state.viewerCountry });
+    const vdoc = (vd && (vd.country || vd)) || {};
+    if (vdoc.allianceId) { allianceId = String(vdoc.allianceId); basis = "دولتك"; }
+  }
+  if (!allianceId) throw new Error(NO_ALLIANCE_MSG);
+  const a = await trpc("alliance.getById", { allianceId });
   const members = ((a && a.memberCountries) || []).map((m) => String(m.country || m));
   if (!members.length) throw new Error("قايمة الحلف فاضية.");
-  return { id: doc.allianceId, name: (a && a.name) || "", members, egypt: eg._id };
+  return { id: allianceId, name: (a && a.name) || "", members, egypt: eg._id, basis };
 }
 
 function gateShow(html) {
@@ -2879,7 +2921,11 @@ async function gate(who) {
   } catch (e) {
     /* fail safe: a failed alliance read must never lock the owner out */
     gateAllow();
-    gateNotice(`<b>ملاحظة:</b> مقدرناش نقرا حلف مصر دلوقتي (${esc(String((e && e.message) || "خطأ في القراءة").slice(0, 90))})، فالصفحة شغالة من غير بوابة الحلف.`);
+    if (String((e && e.message) || "") === NO_ALLIANCE_MSG) {
+      gateNotice(`<b>ملاحظة:</b> ${esc(NO_ALLIANCE_MSG)} فالصفحة مفتوحة من غير بوابة الحلف.`);
+    } else {
+      gateNotice(`<b>ملاحظة:</b> مقدرناش نقرا حلف مصر دلوقتي (${esc(String((e && e.message) || "خطأ في القراءة").slice(0, 90))})، فالصفحة شغالة من غير بوابة الحلف.`);
+    }
     return true;
   }
   const countryId = String((viewer && viewer.country) || "");
@@ -3167,7 +3213,7 @@ function fillCompare() {
       .concat(cmpCodes(slot).map((c) => {
         const r = rarityOf(c);
         const ar = r ? (RARITY[r] || {}).ar || r : "";
-        return `<option value="${esc(c)}">${esc(c)} · ${esc(ar)}</option>`;
+        return `<option value="${esc(c)}">${esc(itemName(c))} · ${esc(ar)}</option>`;
       }));
     return `<div style="flex:1 1 150px"><label for="cmp_${slot}">${label}</label><select id="cmp_${slot}" data-cmp="${slot}">${opts.join("")}</select></div>`;
   }).join("");
@@ -3177,8 +3223,8 @@ function fillCompare() {
     const parts = CMP_ALL.map(([slot, label]) => {
       const w = worn[slot];
       const code = w && w.code ? w.code : null;
-      const stats = w && w.skills ? Object.entries(w.skills).map(([k, v]) => `${k} ${num(v)}`).join(" · ") : "";
-      return `${label}: ${code ? esc(code) + (stats ? " (" + esc(stats) + ")" : "") : "فاضي"}`;
+      const stats = w && w.skills ? Object.entries(w.skills).map(([k, v]) => `${SKILL_LABELS[k] || k} ${num(v)}`).join(" · ") : "";
+      return `${label}: ${code ? esc(itemName(code)) + (stats ? " (" + esc(stats) + ")" : "") : "فاضي"}`;
     });
     wornLine.innerHTML = `متلبّس دلوقتي — ${parts.join(" · ")}`;
   }
@@ -3253,7 +3299,7 @@ async function runCompare() {
     ${row("ضرر الكريت", num(now.critD, 0), pair(lo.critD, hi.critD), "")}
     ${defRows.length ? `<div class="note" style="margin-top:10px">قطع دفاعية: ${defRows.join(" · ")} — دي armor/dodge، بتقلل الصحة المطلوبة لكل ضربة ومش داخلة في معادلة الضربة.</div>` : ""}
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">التكلفة من السوق</span><span class="hint">القطع اللي هتتضاف بس</span></div>
-    ${changed.length ? prices.map((p) => `<div class="r"><span>${esc(p.code)}${rarBadge(p.code)}<i>${esc(slotLabel(p.slot))}</i></span><b>${p.price == null ? "مفيش أوامر بيع" : big(p.price)}<i>${p.price == null ? "السعر مش منشور" : "أرخص عرض · " + num(p.qty) + " متاح"}</i></b></div>`).join("") : '<div class="hint">مفيش قطعة مختارة — اختار قطعة في أي خانة فوق.</div>'}
+    ${changed.length ? prices.map((p) => `<div class="r"><span>${esc(itemName(p.code))}${rarBadge(p.code)}<i>${esc(slotLabel(p.slot))}</i></span><b>${p.price == null ? "مفيش أوامر بيع" : big(p.price)}<i>${p.price == null ? "السعر مش منشور" : "أرخص عرض · " + num(p.qty) + " متاح"}</i></b></div>`).join("") : '<div class="hint">مفيش قطعة مختارة — اختار قطعة في أي خانة فوق.</div>'}
     ${known.length ? `<div class="r"><span>إجمالي اللي هتدفعه<i>أرخص عرض لكل قطعة</i></span><b>${big(cost)}<i>${missing.length ? `ناقص ${num(missing.length)} بدون سعر` : "كل القطع مسعّرة"}</i></b></div>` : ""}
     ${known.length && !missing.length && dmgLo > 0 ? `<div class="r"><span>ضرر إضافي لكل ١٠٠٠ فلوس<i>${exact ? "من فرق الضربة" : "من منتصف النطاق"}</i></span><b>${num((((dmgLo + dmgHi) / 2) / cost) * 1000, 1)}</b></div>` : ""}
     <div class="note" style="margin-top:12px">الضرر بنفس معادلة buildopt زي باقي الأداة، بإعدادات المحاكاة الحالية: ${esc(pillTxt)} · بونص معركة ${num(sim.battle || 0)}%. جير اللاعب المتلبّس مقروء من الـ API، والقطعة اللي مش متلبّسة رولها مش منشور فبناخد نطاقها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>. وسوق الـ API مفيهوش جير أصلًا: <bdi dir="ltr">itemTrading.getPrices</bdi> بيرجع ٢٤ منتج ومفيش فيهم أي قطعة، و<bdi dir="ltr">tradingOrder.getTopOrders</bdi> بيرجع صفر أوامر لكل كود جير، و<bdi dir="ltr">itemTrading.getItemTrading</bdi> بيرجع NOT_FOUND للجير — فلو مفيش أوامر بيع بنقولها صريحة ومش بنخترع سعر.</div>`;
@@ -3266,7 +3312,7 @@ function fillFoodSelect(cfg) {
   if (!sel) return;
   const list = foods(cfg);
   if (!list.some((f) => f.code === sim.food)) sim.food = list[0] ? list[0].code : "steak";
-  sel.innerHTML = list.map((f) => `<option value="${esc(f.code)}" ${f.code === sim.food ? "selected" : ""}>${esc(f.code)} · ${num(f.pct)}% صحة</option>`).join("");
+  sel.innerHTML = list.map((f) => `<option value="${esc(f.code)}" ${f.code === sim.food ? "selected" : ""}>${esc(itemName(f.code))} · ${num(f.pct)}% صحة</option>`).join("");
 }
 
 async function runSim() {
@@ -3320,13 +3366,13 @@ async function runSim() {
         </div>
         <div class="kpis">
           <div class="kpi"><small>النقط المستخدمة</small><b>${num(cur.pts)} / ${num(b.total)}</b><div class="sub">${b.free > 0 ? "فاضل " + num(b.free) + " نقطة من الـ API" : "كل النقط مستخدمة"}</div></div>
-          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); return r && r.cost > 0 ? num(r.cost, 2) : "—"; })()}</b><div class="sub">${esc(sim.food)} · ${num((foodList.find((f) => f.code === sim.food) || {}).pct || 0)}% صحة</div></div>
+          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); return r && r.cost > 0 ? num(r.cost, 2) : "مش محسوبة"; })()}</b><div class="sub">${esc(itemName(sim.food))} · ${num((foodList.find((f) => f.code === sim.food) || {}).pct || 0)}% صحة</div></div>
           <div class="kpi"><small>ضربات النافذة</small><b>${num(sess.hits)}</b><div class="sub">${num(sess.hpPerHit, 2)} صحة لكل ضربة</div></div>
         </div>
       </div>
       <div class="rows" style="margin-top:12px">
         ${row("أقوى توزيع لقّيته", best ? `${big(best.perHit)} ضرر ضربة · ${num(best.pts)} نقطة من ${num(b.total)}` : "مش متاح")}
-        ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo || "متلبّسة")} · +${num(ammoPct)}% هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(ammo[0].code)} +${num(ammo[0].pct)}%` : ""}`)}
+        ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo ? itemName(wornAmmo) : "متلبّسة")} · +${num(ammoPct)}% هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}`)}
       </div>
       <div class="hint" style="margin:12px 0 4px">توزيع النقط: كل مهارة بمستواها دلوقتي، ومستواها في الخطة، ونقطها من جدول السيرفر</div>
       <div class="skillgrid">
@@ -3335,7 +3381,7 @@ async function runSim() {
         <div class="tot nm">المجموع</div><div class="tot vl">${num(cur.pts)}</div><div class="tot vl">${best ? num(best.pts) : "—"}</div><div class="tot pt">${best ? num(best.pts) : "—"}</div>
       </div>
       <div class="hint" style="margin:12px 0 4px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
-      ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(r.code)} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
+      ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(itemName(r.code))} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
       <div class="note" style="margin-top:10px"><b>الرقم ده نموذج مش قياس:</b> ضرر الضربة ${big(cur.perHit)} محسوب من مهاراتك، واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم — فخده للمقارنة بين الخطط، مش كوعد ضرر. الحساب: هجوم ${num(cur.attackTotal)} (قيمة المهارة من جدول السيرفر + فرق الجير من الـ API) × رتبة ${num((attackParts(u).rank) * 100)}% × ذخيرة ${num((attackParts(u).ammo) * 100)}% × حبة ${num(sim.pill)}%، والدقة ${num(cur.precision)}% والكريت ${num(cur.crit)}% وضرر الكريت ${num(cur.critD)}%. عدد الضربات من ${num(sess.hpPerHit, 2)} صحة لكل ضربة، وبدايتها ${num(sess.healthCost)} من إعدادات المعركة في السيرفر.</div>`;
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (sbody) {
@@ -3604,7 +3650,7 @@ async function loadRound() {
         </div>
       </div>
       <div class="note" style="margin-top:10px"><b>فحص الأرقام:</b> النقط والضرر والتكت من قراءة الجولة الحية للـ API، وهدف الجولة ${num(need)} نقطة من إعدادات المعركة. الـ API مش بينشر إزاي الضرر بيتحول لنقط، فالضرر المطلوب محسوب بمعدل الجولة نفسها (${num(perPoint, 0)} ضرر لكل نقطة) ومكتوب جنبه إنه تقدير.</div>`;
-    if (hint) hint.textContent = `${esc(b.type || "battle")} · ${num((live && live.round && live.round.actualTickPoints) || 0)} نقطة/تكت`;
+    if (hint) hint.textContent = `${esc(battleTypeAr(b.type))} · ${num((live && live.round && live.round.actualTickPoints) || 0)} نقطة/تكت`;
     renderFlip(cfg, r, side, gapToWin, perPoint);
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
