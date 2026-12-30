@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261230-1439";
+const BUILD = "20261230-1442";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -806,8 +806,12 @@ const econ = { prices: null, hist: {}, at: 0 };
 
 async function marketPrices() {
   if (econ.prices && Date.now() - econ.at < 120000) return econ.prices;
-  const p = await tryTrpc("itemTrading.getPrices");
-  if (p && typeof p === "object") { econ.prices = p; econ.at = Date.now(); }
+  let p = await tryTrpc("itemTrading.getPrices");
+  /* the price read is the first thing a fresh sim does and it is the one that
+     gets throttled when the player document just used the window, so one short
+     retry instead of painting «مفيش سعر» over a table that has prices */
+  if (!p || !Object.keys(p).length) { await sleep(1500); p = await tryTrpc("itemTrading.getPrices"); }
+  if (p && typeof p === "object" && Object.keys(p).length) { econ.prices = p; econ.at = Date.now(); }
   return econ.prices;
 }
 async function itemHistory(code) {
