@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261230-1442";
+const BUILD = "20261230-1444";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -3389,7 +3389,7 @@ async function runSim() {
         </div>
         <div class="kpis">
           <div class="kpi"><small>النقط المستخدمة</small><b>${num(cur.pts)} / ${num(b.total)}</b><div class="sub">${b.free > 0 ? "فاضل " + num(b.free) + " نقطة من الـ API" : "كل النقط مستخدمة"}</div></div>
-          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); return r && r.cost > 0 ? num(r.cost, 2) : "مش محسوبة"; })()}</b><div class="sub">${esc(itemName(sim.food))} · ${num((foodList.find((f) => f.code === sim.food) || {}).pct || 0)}% صحة</div></div>
+          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); if (!r) return "—"; if (r.cost > 0) return num(r.cost, 2); return r.price > 0 ? "مفيش جوع" : "مفيش سعر"; })()}</b><div class="sub">${(() => { const r = race.find((x) => x.code === sim.food); const pct = num((foodList.find((f) => f.code === sim.food) || {}).pct || 0); if (!r || r.cost > 0) return `${esc(itemName(sim.food))} · ${pct}% صحة`; return r.price > 0 ? `سعر السوق <bdi dir="ltr">${num(r.price, 4)}</bdi> · مفيش جوع يتعوّض في النافذة` : `${esc(itemName(sim.food))} · ${pct}% صحة · السوق مش راجع سعر`; })()}</div></div>
           <div class="kpi"><small>ضربات النافذة</small><b>${num(sess.hits)}</b><div class="sub">${num(sess.hpPerHit, 2)} صحة لكل ضربة</div></div>
         </div>
       </div>
@@ -3404,7 +3404,7 @@ async function runSim() {
         <div class="tot nm">المجموع</div><div class="tot vl">${num(cur.pts)}</div><div class="tot vl">${best ? num(best.pts) : "—"}</div><div class="tot pt">${best ? num(best.pts) : "—"}</div>
       </div>
       <div class="hint" style="margin:12px 0 4px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
-      ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(itemName(r.code))} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
+      ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(itemName(r.code))} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : r.price > 0 ? "سعر <bdi dir=\"ltr\">" + num(r.price, 4) + "</bdi> · مفيش جوع" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
       <div class="note" style="margin-top:10px"><b>الرقم ده نموذج مش قياس:</b> ضرر الضربة ${big(cur.perHit)} محسوب من مهاراتك، واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم — فخده للمقارنة بين الخطط، مش كوعد ضرر. الحساب: هجوم ${num(cur.attackTotal)} (قيمة المهارة من جدول السيرفر + فرق الجير من الـ API) × رتبة ${num((attackParts(u).rank) * 100)}% × ذخيرة ${num((attackParts(u).ammo) * 100)}% × حبة ${num(sim.pill)}%، والدقة ${num(cur.precision)}% والكريت ${num(cur.crit)}% وضرر الكريت ${num(cur.critD)}%. عدد الضربات من ${num(sess.hpPerHit, 2)} صحة لكل ضربة، وبدايتها ${num(sess.healthCost)} من إعدادات المعركة في السيرفر.</div>`;
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (sbody) {
