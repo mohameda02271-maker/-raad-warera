@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261230-1434";
+const BUILD = "20261230-1436";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -742,12 +742,12 @@ function renderPlayer() {
 
     <div class="card">
       <div class="card-title"><span class="t">الحالة</span><span class="hint">دلوقتي / الأقصى</span></div>
-      ${rows([
+      ${[
         ["الصحة", `<bdi dir="ltr">${num(health.cur, 1)} / ${num(health.max)}</bdi>`, bar(health.max ? (health.cur / health.max) * 100 : 0, "linear-gradient(90deg,#ef4444,#f97316)")],
         ["الأكل", `<bdi dir="ltr">${num(hunger.cur, 1)} / ${num(hunger.max)}</bdi>`, bar(hunger.max ? (hunger.cur / hunger.max) * 100 : 0, "linear-gradient(90deg,#22c55e,#84cc16)")],
         ["الطاقة", `<bdi dir="ltr">${num(energy.cur)} / ${num(energy.max)}</bdi>`, bar(energy.max ? (energy.cur / energy.max) * 100 : 0, "linear-gradient(90deg,#3b82f6,#22d3ee)")],
         ["الستامينا", `<bdi dir="ltr">${num(stamina.cur)} / ${num(stamina.max)}</bdi>`, bar(stamina.max ? (stamina.cur / stamina.max) * 100 : 0, "linear-gradient(90deg,#a855f7,#6366f1)")],
-      ].map(([k, v, b]) => `<div class="r"><span>${k}</span><b>${v}${b}</b></div>`).join(""))}
+      ].map(([k, v, b]) => `<div class="r"><span>${k}</span><b>${v}${b}</b></div>`).join("")}
     </div>
 
     ${skillsCard(u)}
