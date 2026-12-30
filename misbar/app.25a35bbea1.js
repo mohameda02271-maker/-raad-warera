@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261229-2201";
+const BUILD = "20261230-1248";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -1588,13 +1588,15 @@ async function loadIntelCountry(q) {
       money: Number((u.stats && u.stats.wealth && u.stats.wealth.money) || 0),
       gear: gearById[u._id] || null,
     }));
+    const feed = await liveHits();
+    const calInfo = applyExpected(rows, feed);
     const muIds = [...new Set(rows.map((r) => r.muId).filter(Boolean))].slice(0, 12);
     const [mus, actIds] = await Promise.all([
       Promise.all(muIds.map((m) => tryTrpc("mu.getById", { muId: m }))),
       tryTrpc("battle.getActiveBattlesByCountry", { countryId: id }),
     ]);
     const acts = await Promise.all(((actIds || [])).slice(0, 8).map((bid) => tryTrpc("battle.getById", { battleId: bid })));
-    renderIntelCountry({ c, pop: Number(c.currentPopulation || 0), read: docs.length, total: ids.length, rows, mus: mus.filter(Boolean), acts: acts.filter(Boolean) });
+    renderIntelCountry({ c, pop: Number(c.currentPopulation || 0), read: docs.length, total: ids.length, rows, mus: mus.filter(Boolean), acts: acts.filter(Boolean), calInfo });
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { intel.busy = false; }
@@ -1604,13 +1606,13 @@ function renderIntelCountry(d) {
   const body = $("intelBody");
   const hint = $("intelPickHint");
   if (!body) return;
-  const { c, pop, read, total, rows, mus, acts } = d;
+  const { c, pop, read, total, rows, mus, acts, calInfo } = d;
   if (!rows.length) { body.innerHTML = '<div class="hint">مفيش لاعبين مقروءين للدولة دي دلوقتي.</div>'; return; }
   const ready = rows.reduce((t, r) => t + r.ready, 0);
   const hits = rows.reduce((t, r) => t + r.hits, 0);
   const buff = rows.filter((r) => r.pill.txt === "باف").length;
   const idle = rows.filter((r) => r.last === null || (r.idleDays !== null && r.idleDays >= 3)).length;
-  const top = [...rows].sort((a, b) => b.ready - a.ready).slice(0, 10);
+  const top = [...rows].sort((a, b) => (b.exp == null ? b.ready : b.exp) - (a.exp == null ? a.ready : a.exp)).slice(0, 10);
   rows.forEach((r) => intelRemember(r.id, { name: r.name, level: r.level, money: r.money, gear: r.gear, hpPct: r.hpPct, country: c._id }));
   const muRows = mus.map((m) => {
     const rk = (m.rankings && m.rankings.muWeeklyDamages) || {};
@@ -1643,8 +1645,8 @@ function renderIntelCountry(d) {
     ${battleRows.length ? `<div class="rows">${battleRows.map((b) => `<div class="r"><span>${cChip(b.a.country)} <span style="color:var(--dim2)">ضد</span> ${cChip(b.df.country)}<i>${num(b.ah)} ضربة مقابل ${num(b.dh)} · جولات ${num(b.ar)}–${num(b.dr)} · ${esc(battleTypeAr(b.type))}</i></span><b><bdi dir="ltr">${big(b.ad)}</bdi><i>ضرر المهاجم · ${big(b.dd)} للمدافع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش معارك شغالة للدولة دي دلوقتي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">أخطر الضاربين</span><span class="hint">مرتبين بالضرر الجاهز ${estTag("نفس الحساب")}</span></div>
-    <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${num(r.hits)}<i>ضربة متاحة · هجوم ${num(r.attack)}</i></b></div>`).join("")}</div>
-    <div class="note" style="margin-top:12px"><b>إزاي الرقم ده محسوب:</b> ضربات متاحة = صحة اللاعب ÷ تكلفة الضربة من إعدادات المعركة، وقوة الهجوم من الـAPI. الترتيب بعدد الضربات المتاحة، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
+    <div class="rows">${top.map((r) => `<div class="r" data-econ="${esc(r.id)}" data-econ-name="${esc(r.name)}" style="cursor:pointer"><span>${esc(r.name)} <span class="badge ${r.pill.cls}">${r.pill.txt}</span>${gearBadge(r.gear)}<i>L${num(r.level)} · صحة ${num(r.hpPct)}% · فلوس ${big(r.money)} · ضرر الأسبوع ${big(r.weekly)}</i></span><b>${big(r.exp == null ? r.ready : r.exp)}<i>${num(r.hits)} ضربة متاحة · هجوم ${num(r.attack)}</i></b></div>`).join("")}</div>
+    <div class="note" style="margin-top:12px"><b>الضرر المتوقع = الضربات المتاحة × ضرر الضربة</b>، وكل لاعب جنبه ضرره لوحده. اللعبة مش بتنشر ضرر الضربة الواحدة، فمحسوب من قوة الهجوم والدقة والكريت × معامل ${calInfo && calInfo.feedHits ? `مقاس على ${num(calInfo.feedHits)} ضربة حقيقية من ${num(calInfo.feedBattles)} معركة شغالة` : "مقاس على ضربات حقيقية يوم ٢٩ ديسمبر"} — تقدير، مش وعد ضرر. <b>إزاي الرقم ده محسوب:</b> ضربات متاحة = صحة اللاعب ÷ تكلفة الضربة من إعدادات المعركة، وقوة الهجوم من الـAPI. الترتيب بالضرر المتوقع، مش بالضرر التاريخي. قرينا ${num(read)} من ${num(total)} لاعب رجّعهم السيرفر${pop && pop > total ? ` (سكان الدولة ${num(pop)}، والسيرفر بيرجّع 100 في الصفحة)` : ""} — اللي برّه القراءة مش داخل في المجموع.</div>`;
   if (hint) hint.textContent = `${esc(c.name || "")} · ${num(read)} لاعب`;
 }
 
@@ -1692,9 +1694,13 @@ async function loadIntelBattle(id) {
         gear: gearById[e.user] || null,
       };
     }).filter(Boolean);
+    /* same expected-damage method as the الحلف card: real hits where we have
+       them, the model × a factor measured from the live hit feed otherwise */
+    const feed = await liveHits();
+    const calInfo = applyExpected(rows, feed);
     const muIds = [...new Set([...((b.attacker && b.attacker.muOrders) || []), ...((b.defender && b.defender.muOrders) || [])])].slice(0, 12);
     const mus = await Promise.all(muIds.map((m) => tryTrpc("mu.getById", { muId: m })));
-    renderIntelBattle({ b, live, rows, mySide, enemySide, mus: mus.filter(Boolean), atkC, defC, cfg, inBattle });
+    renderIntelBattle({ b, live, rows, mySide, enemySide, mus: mus.filter(Boolean), atkC, defC, cfg, inBattle, calInfo });
   } catch (e) {
     body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
   } finally { intel.busy = false; }
@@ -1704,7 +1710,7 @@ function renderIntelBattle(d) {
   const body = $("intelBody");
   const hint = $("intelPickHint");
   if (!body) return;
-  const { b, live, rows, mySide, enemySide, mus, atkC, defC, cfg, inBattle } = d;
+  const { b, live, rows, mySide, enemySide, mus, atkC, defC, cfg, inBattle, calInfo } = d;
   const r = (live && live.round) || {};
   const atkPts = Number(r.attackerPoints || 0);
   const defPts = Number(r.defenderPoints || 0);
@@ -1714,6 +1720,7 @@ function renderIntelBattle(d) {
   const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
   const lead = atkPts - defPts;
   const readyOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.ready, 0);
+  const dmgOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + (x.exp == null ? x.ready : x.exp), 0);
   const hitsOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.hits, 0);
   const atkOf = (side) => rows.filter((x) => x.side === side).reduce((t, x) => t + x.attack, 0);
   const enemyRows = enemySide ? rows.filter((x) => x.side === enemySide) : rows;
@@ -1748,8 +1755,8 @@ function renderIntelBattle(d) {
         <div class="segleg"><span><i class="seg-b"></i>مهاجم · ${num(atkPts)} نقطة · ${big(atkDmg)} ضرر</span><span><i class="seg-d"></i>مدافع · ${num(defPts)} نقطة · ${big(defDmg)} ضرر</span></div>
       </div>
       <div class="kpis">
-        <div class="kpi"><small>ضربات متاحة · المهاجم</small><b>${num(hitsOf("attacker"))}</b><div class="sub">قوة هجوم ${big(atkOf("attacker"))} · ${num(rows.filter((x) => x.side === "attacker").length)} لاعب</div></div>
-        <div class="kpi"><small>ضربات متاحة · المدافع</small><b>${num(hitsOf("defender"))}</b><div class="sub">قوة هجوم ${big(atkOf("defender"))} · ${num(rows.filter((x) => x.side === "defender").length)} لاعب</div></div>
+        <div class="kpi"><small>ضرر متوقع · المهاجم</small><b>${big(dmgOf("attacker"))}</b><div class="sub">${num(hitsOf("attacker"))} ضربة · هجوم ${big(atkOf("attacker"))} · ${num(rows.filter((x) => x.side === "attacker").length)} لاعب</div></div>
+        <div class="kpi"><small>ضرر متوقع · المدافع</small><b>${big(dmgOf("defender"))}</b><div class="sub">${num(hitsOf("defender"))} ضربة · هجوم ${big(atkOf("defender"))} · ${num(rows.filter((x) => x.side === "defender").length)} لاعب</div></div>
         <div class="kpi"><small>ضرباتك للقلب</small><b>${flip ? (flip.hits ? num(flip.hits) : "—") : "—"}</b><div class="sub">${flip ? estTag("الضربة محسوبة من مهاراتك") + (flip.gap ? " ناقص " + num(flip.gap) + " نقطة" : " الجولة معانا") : (inBattle ? "محتاج بيلد محمّل" : "لاعبك مش في المعركة")}</div></div>
       </div>
     </div>
@@ -1760,8 +1767,8 @@ function renderIntelBattle(d) {
     ${muRows.length ? `<div class="rows">${muRows.map((m) => `<div class="r"><span>${esc(m.name)} <span class="badge">${sideTag(m.side)}</span><i>${num(m.members)} عضو</i></span><b>${big(m.weekly)}<i>ضرر الأسبوع</i></b></div>`).join("")}</div>` : '<div class="hint">مفيش وحدات معلنة على المعركة دي.</div>'}
 
     <div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">${enemySide ? "ورقة العدو" : "الطرفين"} · مرتبين بالضربات المتاحة</span><span class="hint">${num(enemyRows.length)} لاعب · أعلى 50 في الترتيب ${estTag("ضربة محسوبة من مهاراتك")}</span></div>
-    <div class="rows">${targets.map((x, i) => `<div class="r" data-econ="${esc(x.id)}" data-econ-name="${esc(x.name)}" style="cursor:pointer"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${num(x.hits)}<i>ضربة · هجوم ${num(x.attack)}</i></b></div>`).join("")}</div>
-    <div class="note" style="margin-top:12px"><b>إزاي الترتيب:</b> الترتيب بعدد الضربات المتاحة من الصحة الحالية (صحة ÷ تكلفة الضربة)، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز. <b>علامة «تقدير»</b> معناها إن الـ API مش بينشر بونص المعركة/الدولة ولا الذخيرة اللي كانت وقت القتال، فالرقم محسوب من حالة اللاعب الحالية بالفورمولا الرسمية من غير البونص ده.</div>`;
+    <div class="rows">${targets.map((x, i) => `<div class="r" data-econ="${esc(x.id)}" data-econ-name="${esc(x.name)}" style="cursor:pointer"><span>${i + 1}. ${esc(x.name)} <span class="badge ${x.pill.cls}">${x.pill.txt}</span>${gearBadge(x.gear)}${enemySide ? "" : ` <span class="badge">${sideTag(x.side)}</span>`}<i>L${num(x.level)} · صحة ${num(x.hpPct)}% · فلوس ${big(x.money)} · ضرر المعركة ${big(x.battleDmg)} · ${num(x.hits)} ضربة</i></span><b>${big(x.exp == null ? x.ready : x.exp)}<i>${num(x.hits)} ضربة · هجوم ${num(x.attack)}</i></b></div>`).join("")}</div>
+    <div class="note" style="margin-top:12px"><b>الضرر المتوقع = الضربات المتاحة × ضرر الضربة</b>، وكل صف بيحمل ضرره لوحده. اللعبة مش بتنشر ضرر الضربة الواحدة، فمحسوب من قوة الهجوم والدقة والكريت × معامل ${calInfo && calInfo.feedHits ? `مقاس على ${num(calInfo.feedHits)} ضربة حقيقية من ${num(calInfo.feedBattles)} معركة شغالة` : "مقاس على ضربات حقيقية يوم ٢٩ ديسمبر"} — تقدير، مش وعد ضرر. <b>إزاي الترتيب:</b> الترتيب بعدد الضربات المتاحة من الصحة الحالية (صحة ÷ تكلفة الضربة)، ومش ترتيب تاريخي. الضرر اللي جنبه من ترتيب المعركة نفسه. ${enemySide ? `الورقة دي للطرف ${sideTag(enemySide)} لأن لاعبك مع ${sideTag(mySide)}.` : "مفيش لاعب محمّل في المعركة، فالقايمة فيها الطرفين وعليها وسم كل طرف."} لو لاعب مش في ترتيب المعركة (تحت أعلى 50) مش ظاهر هنا ومش داخل في مجموع الضرر الجاهز. <b>علامة «تقدير»</b> معناها إن الـ API مش بينشر بونص المعركة/الدولة ولا الذخيرة اللي كانت وقت القتال، فالرقم محسوب من حالة اللاعب الحالية بالفورمولا الرسمية من غير البونص ده.</div>`;
   if (hint) hint.textContent = `${esc(cName(atkC))} ضد ${esc(cName(defC))}`;
 }
 
@@ -3450,6 +3457,23 @@ async function liveHits() {
   });
   return out;
 }
+/* one place computes the expected damage for every card that shows hits, so the
+   الحلف card and the intel cards can never drift into two methods. */
+function applyExpected(rows, feed) {
+  const ratios = [];
+  rows.forEach((r) => {
+    const m = feed.byUser.get(String(r.id));
+    r.measured = null;
+    r.nMeasured = 0;
+    if (m && m.n >= 3 && r.formula > 0) { r.measured = m.dmg / m.n; r.nMeasured = m.n; ratios.push(r.measured / r.formula); }
+  });
+  const cal = ratios.length >= 3 ? Math.min(3, Math.max(0.5, medianOf(ratios))) : HIT_CAL;
+  rows.forEach((r) => {
+    const base = r.formula * cal;
+    r.exp = r.hits * (r.measured == null ? base : (r.nMeasured * r.measured + SHRINK_HITS * base) / (r.nMeasured + SHRINK_HITS));
+  });
+  return { cal, calMeasured: ratios.length, feedHits: feed.hits, feedBattles: feed.battles };
+}
 
 function hpPerHitOf(cfg, u) {
   const sk = u.skills || {};
@@ -3528,21 +3552,11 @@ async function loadWar() {
     /* expected damage: a player's own measured hits when he is in the live feed,
        otherwise the model × the factor measured from that same feed */
     const feed = await liveHits();
-    const ratios = [];
-    war.rows.forEach((r) => {
-      const m = feed.byUser.get(String(r.id));
-      if (m && m.n >= 3 && r.formula > 0) { r.measured = m.dmg / m.n; r.nMeasured = m.n; ratios.push(r.measured / r.formula); }
-    });
-    war.cal = ratios.length >= 3 ? Math.min(3, Math.max(0.5, medianOf(ratios))) : HIT_CAL;
-    war.calMeasured = ratios.length;
-    war.feedHits = feed.hits;
-    war.feedBattles = feed.battles;
-    /* a measured player keeps his own real per-hit, but a handful of hits is a
-       thin sample, so it is shrunk toward the model until there are more of them */
-    war.rows.forEach((r) => {
-      const base = r.formula * war.cal;
-      r.exp = r.hits * (r.measured == null ? base : (r.nMeasured * r.measured + SHRINK_HITS * base) / (r.nMeasured + SHRINK_HITS));
-    });
+    const ci = applyExpected(war.rows, feed);
+    war.cal = ci.cal;
+    war.calMeasured = ci.calMeasured;
+    war.feedHits = ci.feedHits;
+    war.feedBattles = ci.feedBattles;
     war.rows.sort((a, b) => b.exp - a.exp);
     renderWar();
     if (hint) hint.textContent = `${num(war.rows.length)} لاعب · ${esc(c.name || "")}`;
