@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261230-1248";
+const BUILD = "20261230-1434";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -714,7 +714,7 @@ function renderPlayer() {
   const pill = pillState(u);
   const hm = hitModel(u, 0);
   const rows = (list) => list.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("");
-  const bar = (pct, cls) => `<span class="mbar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
+  const bar = (pct, cls) => `<span class="mbar" style="display:block;margin:6px 0 0 auto"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
 
   const dmgTotal = Number((u.rankings && u.rankings.userDamages && u.rankings.userDamages.value) || (u.stats && u.stats.damagesCount) || 0);
   const dmgWeek = Number((u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value) || 0);
@@ -747,7 +747,7 @@ function renderPlayer() {
         ["الأكل", `<bdi dir="ltr">${num(hunger.cur, 1)} / ${num(hunger.max)}</bdi>`, bar(hunger.max ? (hunger.cur / hunger.max) * 100 : 0, "linear-gradient(90deg,#22c55e,#84cc16)")],
         ["الطاقة", `<bdi dir="ltr">${num(energy.cur)} / ${num(energy.max)}</bdi>`, bar(energy.max ? (energy.cur / energy.max) * 100 : 0, "linear-gradient(90deg,#3b82f6,#22d3ee)")],
         ["الستامينا", `<bdi dir="ltr">${num(stamina.cur)} / ${num(stamina.max)}</bdi>`, bar(stamina.max ? (stamina.cur / stamina.max) * 100 : 0, "linear-gradient(90deg,#a855f7,#6366f1)")],
-      ])}
+      ].map(([k, v, b]) => `<div class="r"><span>${k}</span><b>${v}${b}</b></div>`).join(""))}
     </div>
 
     ${skillsCard(u)}
@@ -1054,14 +1054,14 @@ function skillsCard(u) {
     if (!o) return "";
     const total = Number(o.total || 0);
     const parts = [`أساسي ${num(o.value, 1)}`];
-    if (Number(o.equipment || 0)) parts.push(`جير +${num(o.equipment, 1)}`);
-    if (Number(o.overflow || 0)) parts.push(`زيادة +${num(o.overflow, 1)}`);
-    if (Number(o.limited || 0)) parts.push(`محدود ${Number(o.limited) > 0 ? "+" : "−"}${num(Math.abs(o.limited), 1)}`);
+    if (Number(o.equipment || 0)) parts.push(`جير <bdi dir="ltr">+${num(o.equipment, 1)}</bdi>`);
+    if (Number(o.overflow || 0)) parts.push(`زيادة <bdi dir="ltr">+${num(o.overflow, 1)}</bdi>`);
+    if (Number(o.limited || 0)) parts.push(`محدود <bdi dir="ltr">${Number(o.limited) > 0 ? "+" : "−"}${num(Math.abs(o.limited), 1)}</bdi>`);
     if (Number(o.mastery || 0)) parts.push(`ماستري ${num(o.mastery)}`);
-    if (Number(o.militaryRankPercent || 0)) parts.push(`رتبة +${num(o.militaryRankPercent)}%`);
-    if (Number(o.ammoPercent || 0)) parts.push(`ذخيرة +${num(o.ammoPercent)}%`);
-    if (Number(o.buffsPercent || 0)) parts.push(`باف +${num(o.buffsPercent)}%`);
-    if (Number(o.debuffsPercent || 0)) parts.push(`ديبف −${num(o.debuffsPercent)}%`);
+    if (Number(o.militaryRankPercent || 0)) parts.push(`رتبة <bdi dir="ltr">+${num(o.militaryRankPercent)}%</bdi>`);
+    if (Number(o.ammoPercent || 0)) parts.push(`ذخيرة <bdi dir="ltr">+${num(o.ammoPercent)}%</bdi>`);
+    if (Number(o.buffsPercent || 0)) parts.push(`باف <bdi dir="ltr">+${num(o.buffsPercent)}%</bdi>`);
+    if (Number(o.debuffsPercent || 0)) parts.push(`ديبف <bdi dir="ltr">−${num(o.debuffsPercent)}%</bdi>`);
     const pct = Math.max(0, Math.min(100, (total / cap) * 100));
     return `<div class="r"><span>${esc(SKILL_LABELS[key] || key)}<i>ليفل ${num(o.level)} · ${parts.join(" · ")}</i><span class="mbar" style="width:100%;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,var(--violet),#22d3ee)"></i></span></span><b><bdi dir="ltr">${num(total, 1)}</bdi></b></div>`;
   }).join("");
@@ -1130,7 +1130,7 @@ function gearCard() {
     const it = gear[k];
     const head = (extra) => `<span class="slothd">${slotIcon(icon)}${label}${extra || ""}</span>`;
     if (!it) return `<div class="r slot-empty"><span>${head()}<i>فاضي — مفيش قطعة متلبّسة</i></span><b><i>مش ملبوس</i></b></div>`;
-    const sk = Object.entries(it.skills || {}).map(([kk, vv]) => `${SKILL_LABELS[kk] || kk} +${num(vv)}`).join(" · ") || "بدون بونص";
+    const sk = Object.entries(it.skills || {}).map(([kk, vv]) => `${SKILL_LABELS[kk] || kk} <bdi dir="ltr">+${num(vv)}</bdi>`).join(" · ") || "بدون بونص";
     const cond = it.maxState ? Math.round((Number(it.state || 0) / Number(it.maxState)) * 100) : null;
     return `<div class="r"><span>${head(" " + rarBadge(it.code))}<i>${esc(sk)}${cond != null ? " · حالة " + num(cond) + "%" : ""}</i></span><b>${esc(it.code ? itemName(it.code) : "—")}<i>${rarityOf(it.code) || "بدون جودة"}</i></b></div>`;
   }).join("");
@@ -1404,7 +1404,7 @@ function renderCountryIntel() {
       ${stat("الاضطراب", `${num((c.unrest && c.unrest.bar) || 0)} / ${num((c.unrest && c.unrest.barMax) || 0)}`, "")}
       ${stat("ضرر الدولة · الأسبوع", big(rk.weeklyCountryDamages && rk.weeklyCountryDamages.value), "")}
       ${stat("ضرر الدولة · الكلي", big(rk.countryDamages && rk.countryDamages.value), "")}
-      ${stat("الأقاليم", num(regs.length), regs.slice(0, 3).map((r) => esc(r.name)).join(" · "))}
+      ${stat("الأقاليم", num(regs.length), regs.slice(0, 3).map((r) => esc(r.name)).join(" · ") + (regs.length > 3 ? ` · <bdi dir="ltr">+${num(regs.length - 3)}</bdi>` : ""))}
       ${stat("في حرب مع", num((c.warsWith || []).length), (c.warsWith || []).map((id) => esc(cName(id))).join(" · "))}
       ${stat("معاهدات دفاعية", num((c.defensivePacts || []).length), (c.defensivePacts || []).map((id) => esc(cName(id))).join(" · "))}
     </div>
@@ -1547,11 +1547,17 @@ async function fillIntelBattles() {
     intel.battles = items;
     sel.innerHTML = items.slice(0, 40).map((b) => `<option value="${esc(b._id)}">${esc(cName(b.attacker && b.attacker.country))} ضد ${esc(cName(b.defender && b.defender.country))} · ${big(dmg(b, "attacker") + dmg(b, "defender"))}</option>`).join("")
       || '<option value="">مفيش معارك جارية</option>';
+    /* a select whose value was ever set keeps its "dirty" flag when the options
+       are replaced, and then it renders blank with 40 options in it. Set the
+       index explicitly so the first battle always shows. */
+    const shown = items.slice(0, 40);
+    let want = 0;
     const mine = state.player && state.player.country;
     if (mine) {
-      const own = items.find((b) => (b.attacker && b.attacker.country === mine) || (b.defender && b.defender.country === mine));
-      if (own) sel.value = own._id;
+      const idx = shown.findIndex((b) => (b.attacker && b.attacker.country === mine) || (b.defender && b.defender.country === mine));
+      if (idx >= 0) want = idx;
     }
+    sel.selectedIndex = shown.length ? want : -1;
   } catch (_) {
     sel.innerHTML = '<option value="">مقدرتش أقرا المعارك</option>';
   }
@@ -1750,7 +1756,7 @@ function renderIntelBattle(d) {
     <div class="hero">
       <div>
         <div class="cap">${esc(cName(atkC))} (مهاجم) ضد ${esc(cName(defC))} (مدافع) · جولة ${num(roundNo)} · التكت الجاي ${tick}</div>
-        <div class="big" style="color:${lead >= 0 ? "var(--ok)" : "var(--bad)"}">${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))}<small>نقطة للمهاجم</small></div>
+        <div class="big" style="color:${lead >= 0 ? "var(--ok)" : "var(--bad)"}"><bdi dir="ltr">${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))}</bdi><small>نقطة للمهاجم</small></div>
         <div class="segbar"><i class="seg-b" style="width:${atkPts + defPts > 0 ? (atkPts / (atkPts + defPts)) * 100 : 50}%"></i><i class="seg-d" style="width:${atkPts + defPts > 0 ? (defPts / (atkPts + defPts)) * 100 : 50}%"></i></div>
         <div class="segleg"><span><i class="seg-b"></i>مهاجم · ${num(atkPts)} نقطة · ${big(atkDmg)} ضرر</span><span><i class="seg-d"></i>مدافع · ${num(defPts)} نقطة · ${big(defDmg)} ضرر</span></div>
       </div>
@@ -2188,7 +2194,7 @@ async function loadAllianceRollup(a) {
     lists.forEach((l) => { for (const it of ((l && l.items) || [])) if (it && it._id) ids.push(String(it._id)); });
     const total = ids.length;
     ids = ids.slice(0, ALX_CAP);
-    if (hint) hint.textContent = `${a.name} · ${num(countries.length)} دولة · ${num(total)} لاعب`;
+    if (hint) hint.textContent = `\u2066${a.name}\u2069 · \u2066${num(countries.length)}\u2069 دولة · \u2066${num(total)}\u2069 لاعب`;
     const docs = await Promise.all(ids.map((id) => tryTrpc("user.getUserById", { userId: id })));
     const rows = [];
     let missDoc = 0;
@@ -2289,6 +2295,7 @@ async function loadAllianceCard(force) {
     await loadCountries();
     const al = state.alliance || (await allianceOfEgypt());
     state.alliance = al;
+    if (!al || !Array.isArray(al.members) || !al.members.length) throw new Error(NO_ALLIANCE_MSG);
     const members = (al.members || []).slice();
     const blist = await tryTrpc("battle.getBattles", { isActive: true, limit: 100 });
     /* a null here is a failed read, not an empty battlefield */
@@ -2406,6 +2413,7 @@ async function loadAllianceCard(force) {
       alcRender();
     } else {
       const noAl = String((e && e.message) || "") === NO_ALLIANCE_MSG;
+      if (noAl && hint) hint.textContent = "مفيش حلف — اقرا حلف بالاسم فوق";
       body.innerHTML = noAl
         ? `<div class="hint">${esc(NO_ALLIANCE_MSG)} اكتب اسم أي حلف في «حلف بالاسم» فوق، واقرا كارت الحلف بتاعه من هناك.</div>`
         : `<div class="hint">قراءة كارت الحلف فشلت: ${esc(humanErr(e))}. جرّب «اقرا الحلف» تاني.</div>`;
@@ -2724,7 +2732,10 @@ async function loadRadar(q) {
     const g = gear || {};
     const wcode = (g.weapon && g.weapon.code) || null;
     const rows = [];
-    rows.push(["الحساب", `${esc(r.name)} · L${num(r.level)}`, `${esc(cName(u.country))}${u.mu ? " · وحدة" : ""}`]);
+    rows.push(["الحساب", `${esc(r.name)} · L${num(r.level)}`, esc(cName(u.country))]);
+    const muDoc = u.mu ? await tryTrpc("mu.getById", { muId: u.mu }) : null;
+    rows.push(["الوحدة", muDoc && muDoc.name ? esc(muDoc.name) : (u.mu ? "وحدة مش مقروءة" : "مفيش وحدة"),
+      muDoc ? (String(muDoc.user) === String(u._id) ? "قائد الوحدة" : "عضو") : ""]);
     const bs = buffState(u);
     const buffRow = bs.buff
       ? [`شغال <bdi dir="ltr">+${num(bs.buffPct)}%</bdi> <span class="cd" id="radarCd"></span>`, `بينتهي ${new Date(bs.buffEnd).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ${esc((((u.buffs || {}).buffCodes) || []).join(" · "))}`]
@@ -3111,16 +3122,17 @@ function ammoList(cfg) {
     .sort((a, b) => b.pct - a.pct);
 }
 async function foodPrices(cfg) {
+  /* one price source for the whole page: the same cached map the market tab
+     reads, then the item's own last traded value for anything missing from it.
+     Reading itemTrading.getPrices again here raced the cache and came back 429
+     often enough that the plan said «مفيش سعر» while the market showed a price. */
   const list = foods(cfg).map((f) => f.code);
+  const bulk = (await marketPrices()) || {};
   const out = {};
-  const bulk = await tryTrpc("itemTrading.getPrices");
-  const missing = list.filter((code) => !(bulk && bulk[code]));
-  const docs = await Promise.all(missing.map((code) => tryTrpc("itemTrading.getItemTrading", { itemCode: code })));
-  list.forEach((code) => { if (bulk && bulk[code]) out[code] = Number(bulk[code]); });
-  missing.forEach((code, i) => {
-    const vals = ((docs[i] && docs[i].values) || []).map((v) => Number(v.avgValue || 0)).filter((v) => v > 0);
-    if (vals.length) out[code] = vals[vals.length - 1];
-  });
+  list.forEach((code) => { if (bulk[code]) out[code] = Number(bulk[code]); });
+  const missing = list.filter((code) => !out[code]);
+  const hist = await Promise.all(missing.map((code) => itemHistory(code)));
+  missing.forEach((code, i) => { const h = hist[i]; if (h && h.last > 0) out[code] = h.last; });
   return out;
 }
 /* exhaustive allocation search under the real cost table */
@@ -3272,8 +3284,8 @@ async function runCompare() {
   const pctLo = now.perHit > 0 ? (dmgLo / now.perHit) * 100 : 0;
   const pctHi = now.perHit > 0 ? (dmgHi / now.perHit) * 100 : 0;
   const pctTxt = exact ? `${pctLo >= 0 ? "+" : "−"}${num(Math.abs(pctLo), 1)}%` : `${pctLo >= 0 ? "+" : "−"}${num(Math.abs(pctLo), 1)}%–${num(Math.abs(pctHi), 1)}%`;
-  const pillTxt = Number(sim.pill) === 0 ? "بدون حبة" : Number(sim.pill) > 0 ? `حبة +${num(sim.pill)}%` : `ديبف ${num(sim.pill)}%`;
-  const pair = (a, b) => (Math.abs(a - b) < 1e-9 ? num(a, 0) : `${num(a, 0)}–${num(b, 0)}`);
+  const pillTxt = Number(sim.pill) === 0 ? "بدون حبة" : Number(sim.pill) > 0 ? `حبة <bdi dir="ltr">+${num(sim.pill)}%</bdi>` : `ديبف <bdi dir="ltr">${num(sim.pill)}%</bdi>`;
+  const pair = (a, b) => (Math.abs(a - b) < 1e-9 ? num(a, 0) : `<bdi dir="ltr">${num(a, 0)}–${num(b, 0)}</bdi>`);
   const row = (k, a, b, sub) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b><bdi dir="ltr">${a}${b !== a ? " → " + b : ""}</bdi></b></div>`;
 
   /* the market price of what he would add, and only that: worn pieces cost nothing */
@@ -3295,7 +3307,7 @@ async function runCompare() {
     <div class="hero" style="padding:0">
       <div>
         <div class="cap">ضرر الضربة ${changed.length ? "بعد التغيير" : "زي ما هو"} ${changed.length && !exact ? estTag("رول القطعة الجديدة مش منشور — النطاق من gameConfig") : ""}</div>
-        <div class="big">${changed.length ? (exact ? big(lo.perHit) : `${big(lo.perHit)}–${big(hi.perHit)}`) : big(now.perHit)}<small>ضرر الضربة · تقدير</small></div>
+        <div class="big">${changed.length ? (exact ? big(lo.perHit) : `<bdi dir="ltr">${big(lo.perHit)}–${big(hi.perHit)}</bdi>`) : big(now.perHit)}<small>ضرر الضربة · تقدير</small></div>
         <div class="hint" style="margin-top:8px">دلوقتي ${big(now.perHit)}${changed.length ? ` · الفرق <bdi dir="ltr">${dmgTxt}</bdi> (<bdi dir="ltr">${pctTxt}</bdi>)` : " · مفيش تغيير مختار"}</div>
       </div>
     </div>
@@ -3379,7 +3391,7 @@ async function runSim() {
       </div>
       <div class="rows" style="margin-top:12px">
         ${row("أقوى توزيع لقّيته", best ? `${big(best.perHit)} ضرر ضربة · ${num(best.pts)} نقطة من ${num(b.total)}` : "مش متاح")}
-        ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo ? itemName(wornAmmo) : "متلبّسة")} · +${num(ammoPct)}% هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}`)}
+        ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo ? itemName(wornAmmo) : "متلبّسة")} · <bdi dir="ltr">+${num(ammoPct)}%</bdi> هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}`)}
       </div>
       <div class="hint" style="margin:12px 0 4px">توزيع النقط: كل مهارة بمستواها دلوقتي، ومستواها في الخطة، ونقطها من جدول السيرفر</div>
       <div class="skillgrid">
@@ -3676,7 +3688,7 @@ function roundSummary() {
   const tick = r.nextTickAt ? new Date(r.nextTickAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
   const read = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return `${cName((b.attacker && b.attacker.country) || "")} ضد ${cName((b.defender && b.defender.country) || "")} · جولة ${num((b.currentRound && b.currentRound.number) || 1)}: `
-    + `${lead >= 0 ? "إحنا متقدمين" : "إحنا متأخرين"} ${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))} نقطة `
+    + `${lead >= 0 ? "إحنا متقدمين" : "إحنا متأخرين"} \u2066${lead >= 0 ? "+" : "−"}${num(Math.abs(lead))}\u2069 نقطة `
     + `(${num(mine)} مقابل ${num(theirs)}) · التكت الجاي ${tick} · قراءة ${read}`;
 }
 
@@ -3833,20 +3845,21 @@ on("btnCmp", "click", () => { runCompare(); });
 if ($("btnMu2")) on("btnMu2", "click", () => { loadMu2(true); });
 if ($("btnAlliance")) on("btnAlliance", "click", () => { loadAllianceCard(true); });
 if ($("btnPinCountry")) on("btnPinCountry", "click", async () => {
+  const hintEl = $("alcHint");
   const q = String(($("qPinCountry") || {}).value || "").trim();
-  if (!q) return;
+  if (!q) { if (hintEl) hintEl.textContent = "اكتب كود الدولة الأول (مثلاً SR)"; return; }
   await loadCountries();
   const list = Object.values(countryMap || {});
   const hit = list.find((c) => String(c.code || "").toLowerCase() === q.toLowerCase())
     || list.find((c) => String(c.name || "").toLowerCase() === q.toLowerCase())
     || list.find((c) => String(c.name || "").toLowerCase().indexOf(q.toLowerCase()) === 0);
-  const hintEl = $("alcHint");
   if (!hit) { if (hintEl) hintEl.textContent = `مفيش دولة اسمها "${q}"`; return; }
   const p = alcPins();
   p.countries = Array.isArray(p.countries) ? p.countries : [];
   if (p.countries.indexOf(hit._id) < 0) p.countries.push(hit._id);
   alcPinsSave(p);
   $("qPinCountry").value = "";
+  if (hintEl) hintEl.textContent = `ثبّتنا ${hit.name}`;
   await loadAllianceCard(true);
 });
 if ($("btnAlcSort")) on("btnAlcSort", "click", () => {
