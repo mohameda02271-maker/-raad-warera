@@ -153,6 +153,7 @@ for d in days:
 # who belongs to which country: the roster files are the truth we just refreshed, so a row
 # left behind by a player who moved away is not counted for his old country any more
 _idsc={}
+_idslen={}
 _idsdir=os.path.join(STATE,'ids')
 if os.path.isdir(_idsdir):
     for fn in os.listdir(_idsdir):
@@ -161,6 +162,7 @@ if os.path.isdir(_idsdir):
         try: lst=json.load(open(os.path.join(_idsdir,fn)))
         except Exception: continue
         for pid in lst: _idsc[pid]=cid
+        _idslen[cid]=len(lst)
 _have={fn[:-5] for fn in os.listdir(_idsdir) if fn.endswith('.json')} if os.path.isdir(_idsdir) else set()
 by_country={}; _orphans=0
 for u in users:
@@ -316,7 +318,11 @@ for c in countries:
             if _ss is None or _ss[1]==0: _eff=max(_eff,PREV_ELAPSED)
             else: _eff=max((now.timestamp()-_ss[0])/3600.0,0.25)
             print('DBG',_u.get('name'),'est6 %.0f'%_v,'weekly %.0f'%_w,'wr %.0f'%(_w/_eff if _eff else 0),'meas %.0f'%(measured.get(_u.get('id')) or 0),'eff %.2f'%_eff,'seg',_ss,'state',user_state(_u))
-    cov=(len(us)/c['pop']) if c.get('pop') else 0
+    # coverage of our own roster, not of the country's population: the game's member list
+    # can be shorter than the pop figure, so pop would cap us below 100% for reasons that
+    # have nothing to do with the crawl
+    _roster=_idslen.get(c['id'], len(us)) or len(us)
+    cov=(len(us)/_roster) if _roster else 0
     est6=raw6 if us else (api_weekly/elapsed_h)*6.0
     # a counter that restarted minutes ago cannot support a six-hour projection: the number
     # would be built from a sliver of a week (or from last week's rows), so we keep the last
@@ -350,7 +356,7 @@ for c in countries:
     avg_player = (crawled_w/len(us)) if us else (weekly_country/c['pop'] if c['pop'] else 0)
     rows.append({'id':c['id'],'name':c['name'],'code':c['code'],'pop':c['pop'],
         'weekly':weekly_country,'apiWeekly':api_weekly,'crawledWeekly':crawled_w,'covDamage':cov_damage,'weeklyRank':c['weeklyRank'],'alliance':c['alliance'],
-        'wars':len(c['wars']),'crawled':len(us),'coverage':round(min(cov,1.0)*100,1),
+        'wars':len(c['wars']),'crawled':len(us),'roster':_roster,'coverage':round(min(cov,1.0)*100,1),
         'avgPlayer':round(avg_player),'buffed':len(buffed),'debuffed':len(debuffed),'neutral':neutral,'unknown':unknown,
         'buffShare':round(sum(u.get('weekly') or 0 for u in buffed)/crawled_w*100,1) if crawled_w else None,
         'est6':(round(est6) if est6 is not None else None),'adj':round(adj,2),'peakHour':peak,'peakShare':peakShare,

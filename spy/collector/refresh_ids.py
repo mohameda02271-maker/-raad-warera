@@ -12,7 +12,7 @@ env:
   MAX_C      how many countries to touch in one run (default 1)
   BUDGET     seconds before stopping (default 60)
 """
-import json, os, time
+import datetime, json, os, time
 
 from api import call
 
@@ -47,6 +47,31 @@ def members(cid, budget_end):
     return out if time.time() < budget_end else None
 
 
+def _recent_ids(hours=6.0):
+    """ids we have actually read recently, from the crawl state."""
+    path = os.path.join(STATE, 'users.jsonl')
+    cut = time.time() - hours * 3600
+    out = set()
+    try:
+        for line in open(path):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            ts = r.get('fetchedAt')
+            if not ts:
+                continue
+            try:
+                t = datetime.datetime.fromisoformat(str(ts).replace('Z', '+00:00')).timestamp()
+            except Exception:
+                continue
+            if t >= cut:
+                out.add(r['id'])
+    except Exception:
+        pass
+    return out
+
+
 def main():
     budget = float(os.environ.get('BUDGET', '60'))
     max_c = int(os.environ.get('MAX_C', '1'))
@@ -78,8 +103,15 @@ def main():
             continue
         # the endpoint pages to the end, so a complete list IS the roster: replacing it is
         # what drops players who moved away. Unioning kept them for ever, which is how a
-        # country ends up crediting damage to fighters who left weeks ago.
+        # country ends up crediting damage to fighters who left weeks ago. A player we read
+        # in the last six hours is kept even when the list omits him, because that list can
+        # lag behind a join and we would rather carry a live player than drop him.
         merged = list(dict.fromkeys(list(got)))
+        recent = _recent_ids()
+        keep = [pid for pid in old if pid in recent and pid not in set(merged)]
+        if keep:
+            merged += keep
+            print(f"{c.get('code') or c['id']}: kept {len(keep)} recently read players the list left out", flush=True)
         if len(merged) != len(old):
             json.dump(merged, open(path, 'w'))
         print(f"{c.get('code') or c['id']}: members {len(got)}, was {len(old)}, now {len(merged)} (+{len(merged) - len(old)})", flush=True)
