@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261230-1436";
+const BUILD = "20261230-1439";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -714,7 +714,7 @@ function renderPlayer() {
   const pill = pillState(u);
   const hm = hitModel(u, 0);
   const rows = (list) => list.map(([k, v, sub]) => `<div class="r"><span>${k}${sub ? `<i>${sub}</i>` : ""}</span><b>${v}</b></div>`).join("");
-  const bar = (pct, cls) => `<span class="mbar" style="display:block;margin:6px 0 0 auto"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
+  const bar = (pct, cls) => `<span class="mbar" style="display:block;width:100%;margin-top:6px"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${cls}"></i></span>`;
 
   const dmgTotal = Number((u.rankings && u.rankings.userDamages && u.rankings.userDamages.value) || (u.stats && u.stats.damagesCount) || 0);
   const dmgWeek = Number((u.rankings && u.rankings.weeklyUserDamages && u.rankings.weeklyUserDamages.value) || 0);
