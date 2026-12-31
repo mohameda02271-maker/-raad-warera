@@ -29,8 +29,17 @@ window.FundayRelay = (function () {
       if (good && good !== RELAY_URL) out.sort((a, b) => (b.url === good ? 1 : 0) - (a.url === good ? 1 : 0));
       else if (good === RELAY_URL) localStorage.removeItem('fundayBrokerGood');
     } catch (_) {}
-    out.push({ url: RELAY_URL });
-    return out;
+    // one relay, tried once: the dead private host is not in the list at all, and the
+    // same url never appears twice, so nothing can wait behind a broker that is gone
+    const DEAD = ['wss://funday-broker-production.up.railway.app/'];
+    const seen = new Set();
+    const clean = [];
+    for (const b of out) {
+      if (!b || !b.url || DEAD.indexOf(b.url) >= 0 || seen.has(b.url)) continue;
+      seen.add(b.url); clean.push(b);
+    }
+    if (!seen.has(RELAY_URL)) clean.push({ url: RELAY_URL });
+    return clean;
   }
   const BROKERS = brokerList();
   let brokerIdx = 0;
