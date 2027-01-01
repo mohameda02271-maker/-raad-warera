@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20270101-2025";
+const BUILD = "20270101-2040";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -2930,6 +2930,7 @@ function autoLoad(tab) {
   if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); fillCompare(); }
   if (tab === "intel" && typeof loadIntel === "function") {
     autoloaded[tab] = 1;
+    if (typeof loadPillTable === "function") loadPillTable();
     fillIntelBattles();
     const mine = state.player && state.player.country;
     if (mine) { loadCountries().then(() => { if ($("qIntel")) $("qIntel").value = cName(mine); loadIntelCountry(cName(mine)); }); }
@@ -3796,10 +3797,92 @@ function renderLastRun() {
   return true;
 }
 
+on("btnPill", "click", () => loadPillTable());
 on("btnSim", "click", () => { clearApiCache("itemTrading"); runSim(); });
 on("cFood", "change", () => { sim.food = $("cFood").value; saveSimSettings(); if (state.player) runSim(); });
 on("cPill", "change", () => { sim.pill = Number($("cPill").value); saveSimSettings(); if (state.player) runSim(); });
 on("cBattle", "change", () => { sim.battle = Number($("cBattle").value) || 0; saveSimSettings(); if (state.player) runSim(); });
+
+/* ---------- جدول الحبات: من السجل، مش من قراءة لايف ----------------------
+   The API publishes no pill history, so Misbar records it: collect/players.mjs
+   reads every player on the server and keeps what it saw in
+   data/<world>/pills.json, keyed by the world's own start date. This card is
+   built on that file alone — it does not touch the game — so it still reads when
+   the API is slow or throttled, and a player who has logged off keeps his
+   yesterday. A day with no entry means "not seen buffed at a read", never "no
+   pill taken": the reads are six hours apart and an 8-hour buff taken between
+   two of them can be missed. */
+const PILL_WINDOW_MS = 90 * 60 * 1000;
+function pillAgo(ms) {
+  const s2 = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s2 / 3600), m = Math.round((s2 % 3600) / 60);
+  if (h >= 24) return num(Math.round(h / 24)) + " يوم";
+  if (h > 0) return `${num(h)} س ${num(m)} د`;
+  return num(m) + " د";
+}
+async function loadPillTable() {
+  const body = $("pillBody");
+  if (!body) return;
+  body.innerHTML = '<div class="hint"><span class="loader"></span> بقرا سجل الحبات…</div>';
+  try {
+    const idxRes = await fetch("data/index.json", { cache: "no-store" });
+    if (!idxRes.ok) throw new Error("السجل مش منشور لسه");
+    const idx = await idxRes.json();
+    const w = (idx.worlds || [])[0];
+    if (!w || !w.id) { body.innerHTML = '<div class="hint">مفيش سجل لسه — أول قراءة بتكتب أول يوم.</div>'; return; }
+    const res = await fetch(`data/${w.id}/pills.json`, { cache: "no-store" });
+    if (!res.ok) throw new Error("ملف الحبات مش موجود");
+    const pills = await res.json();
+    const cmap = await loadCountries().catch(() => null);
+    renderPillTable(body, pills, w);
+  } catch (e) {
+    body.innerHTML = `<div class="hint">مقدرتش أقرا سجل الحبات (${esc((e && e.message) || e)}) — ده ملف على الموقع نفسه، فجرّب تحديث الصفحة.</div>`;
+  }
+}
+function renderPillTable(body, pills, world) {
+  const now = Date.now();
+  const rows = Object.entries(pills.players || {}).map(([id, p]) => {
+    const h = (p.h || []).slice().sort((a, b) => Date.parse(b[0]) - Date.parse(a[0]));
+    const last = h[0] || null;
+    return {
+      id, name: p.n || id.slice(-6), country: p.c || "", mu: p.mu || "",
+      pct: last ? Number(last[1]) || 0 : 0,
+      end: last ? Date.parse(last[2]) || 0 : 0,
+      seen: last ? Date.parse(last[0]) || 0 : 0,
+      n: h.length,
+    };
+  });
+  const total = rows.length;
+  const on = rows.filter((r) => r.end > now).sort((a, b) => a.end - b.end);
+  const ending = on.filter((r) => r.end - now <= PILL_WINDOW_MS);
+  const rest = on.filter((r) => r.end - now > PILL_WINDOW_MS);
+  const recent = rows.filter((r) => r.end > 0 && r.end <= now).sort((a, b) => b.end - a.end);
+  const when = new Date(pills.at || world.at || 0);
+  const stamp = isFinite(when.getTime()) ? when.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  const ctry = (id) => (id ? `<span style="color:var(--dim2)"> · ${esc(cName(id))}</span>` : "");
+  const row = (r, right, sub) => `<div class="r"><span>${esc(r.name)}${ctry(r.country)}<i>${sub}</i></span><b>${right}</b></div>`;
+  const group = (title, list, right, sub, cap) => {
+    if (!list.length) return "";
+    const shown = list.slice(0, cap || 12);
+    return `<div class="card-title" style="margin-top:12px"><span class="t" style="font-size:12px">${title}</span><span class="hint">${num(list.length)}</span></div>
+      <div class="rows">${shown.map((r) => row(r, right(r), sub(r))).join("")}</div>
+      ${list.length > shown.length ? `<div class="hint">و${num(list.length - shown.length)} غيرهم في السجل.</div>` : ""}`;
+  };
+  body.innerHTML = `
+    <div class="hero" style="padding:0">
+      <div>
+        <div class="cap">على حبة دلوقتي</div>
+        <div class="big">${num(on.length)}<small>من ${num(total)} لاعب مسجل</small></div>
+        <div class="hint" style="margin-top:6px">آخر قراءة ${esc(stamp)} · ${num(ending.length)} قربت تخلص · السجل بيمسك اللي كان شغال وقت القراءة</div>
+      </div>
+    </div>
+    ${group("قربت تخلص (أقل من ساعة ونص)", ending, (r) => `باقي ${pillAgo(r.end - now)}`, (r) => `${num(r.pct)}% باف · مسجل ${num(r.n)} حبة`, 8)}
+    ${group("على الحبة", rest, (r) => `باقي ${pillAgo(r.end - now)}`, (r) => `${num(r.pct)}% باف · مسجل ${num(r.n)} حبة`)}
+    ${group("حبته خلصت آخر مرة", recent, (r) => `من ${pillAgo(now - r.end)}`, (r) => `${num(r.pct)}% كانت · مسجل ${num(r.n)} حبة`)}
+    <div class="note" style="margin-top:12px">اللعبة مش بتنشر سجل حبات، فالسجل ده من عندنا: <bdi dir="ltr">collect/players.mjs</bdi> بيقرا كل لاعب على سيرفر المطورين كل ٦ ساعات ويكتب اللي شافه. يعني يوم من غير سطر معناها «مشفناه بحبة في القرادة دي» — مش «مخدش حبة»: الحبة ٨ ساعات والقراءات كل ٦، فممكن تفوت بين قراءتين. ومفتاح السجل هو تاريخ بداية العالم (<bdi dir="ltr">${esc(world.startedAt || "")}</bdi>) فلو السيرفر اترستر تاني، بيانات العالم ده تفضل مقروءة لوحدها ومش بتتخلط بالجديد.</div>`;
+  const hint = $("pillHint");
+  if (hint) hint.textContent = `${num(on.length)} على حبة · ${num(total)} مسجل`;
+}
 
 /* ---------- الدولة: war room --------------------------------------------- */
 const war = { rows: [], country: null, busy: false, cal: 0, calMeasured: 0, feedHits: 0, feedBattles: 0 };
