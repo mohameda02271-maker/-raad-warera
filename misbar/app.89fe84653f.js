@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20270101-1615";
+const BUILD = "20270101-1840";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -2998,15 +2998,19 @@ function evaluate(cfg, u, out, lv) {
 /* the window: health bar + hunger bars refilled with the chosen food, hits until the bar runs out */
 function session(cfg, u, foodPct) {
   const sk = u.skills || {};
-  const hp = Number((sk.health && sk.health.currentBarValue) || 0);
-  const hg = Number((sk.hunger && sk.hunger.currentBarValue) || 0);
+  /* a session starts from full bars (RAAD's model): the plan must not depend on
+     how full the bars happened to be when the page was opened */
+  const hp = Number((sk.health && (sk.health.total || sk.health.value)) || 0);
+  const hg = Number((sk.hunger && (sk.hunger.total || sk.hunger.value)) || 0);
   const hours = Number(sim.pill) > 0 ? 8 : 14;
   const hpBar = hp + (hp / 10) * hours;
   const hgN = Math.floor(hg + (hg / 10) * hours);
   const pool = hpBar + hgN * ((foodPct / 100) * hp);
   const healthCost = Number((cfg && cfg.battle && cfg.battle.healthCost) || 10);
-  const armor = Number((sk.armor && (sk.armor.totalAfterSoftCap ?? sk.armor.total)) || 0);
-  const dodge = Number((sk.dodge && (sk.dodge.totalAfterSoftCap ?? sk.dodge.total)) || 0);
+  /* raw totals: totalAfterSoftCap is already armor/(armor+40)*100, so using it
+     here and then applying the same curve again double-counted the reduction */
+  const armor = Number((sk.armor && sk.armor.total) || 0);
+  const dodge = Number((sk.dodge && sk.dodge.total) || 0);
   const hpPerHit = Math.max(0.1, healthCost * (1 - armor / (armor + 40)) * (1 - dodge / (dodge + 40)));
   const hits = hpPerHit > 0 ? Math.floor(pool / hpPerHit) : 0;
   return { hp, hg, hours, hpBar, hgN, pool, hpPerHit, hits, healthCost, armor, dodge };
@@ -3062,6 +3066,192 @@ function bestAllocation(cfg, u, out, playerLevel) {
     }
   }
   return best;
+}
+
+/* ---------- planner: the skill split, on RAAD's method --------------------
+   He named RAAD's method as the reference, and RAAD's optimizer is the buildopt
+   session model: it searches every split of the player's real skill points over
+   the combat skills and scores a split by the damage of a whole session —
+   hits × damage per hit — not by damage per hit alone. Health, hunger, armor and
+   dodge buy hits, so a plan that leaves them at zero is not a plan. What the old
+   planner did instead: it searched four skills, scored damage per hit only, and
+   took its budget from those four skills plus the unspent points, so every point
+   already sitting in health, hunger, armor, dodge or loot was invisible and the
+   plan could never spend it.
+
+   Budget  = leveling.totalSkillPoints − the points already in the economy skills
+             (production, energy, companies, entrepreneurship, management), which
+             the plan leaves alone.
+   Values, costs and unlock levels come from the server's own skill table
+   (gameConfig.skills[n].levels). Caps and the overflow rules are buildopt's:
+   attack/precision/crit chance/crit damage stop at 8, armor and health at 6,
+   dodge at 7, loot at 6; precision over 100 adds 4 attack per point, crit chance
+   over 100 adds 4 crit damage per point.
+
+   Two plans come out of it:
+   - أقوى ضرر: most damage in the session.
+   - أكبر عدد صناديق: most expected cases. Cases are bought by hits and by the
+     loot-chance skill, and by nothing else in the tree — measured on the Dev
+     server, not assumed: across 31 players in 3 finished battles the loot
+     summary's own case counts (96 cases over 779 hits) matched hits ×
+     lootChance% to within one case, and a damage or per-hit model missed by
+     three times as much. So this plan buys hits and loot, then spends whatever
+     is left on damage. */
+const PLAN_COMBAT = ["attack", "precision", "criticalChance", "criticalDamages", "armor", "dodge", "health", "hunger"];
+const PLAN_ALL = PLAN_COMBAT.concat(["lootChance"]);
+const PLAN_CAPS = { attack: 8, precision: 8, criticalChance: 8, criticalDamages: 8, armor: 6, dodge: 7, health: 6, hunger: 6, lootChance: 6 };
+const PLAN_AR = { attack: "الهجوم", precision: "الدقة", criticalChance: "فرصة الكريت", criticalDamages: "ضرر الكريت", armor: "الدرع", dodge: "المراوغة", health: "الصحة", hunger: "الجوع", lootChance: "فرصة الغنائم" };
+const ECO_SKILLS = ["production", "energy", "companies", "entrepreneurship", "management", "stamina"];
+const triCost = (l) => (l * (l + 1)) / 2;
+
+function planBudget(cfg, u) {
+  const lv = u.leveling || {};
+  const eco = ECO_SKILLS.reduce((t, n) => t + triCost(curLevel(u, n)), 0);
+  const inPlan = PLAN_ALL.reduce((t, n) => t + Number(lvl(cfg, n, curLevel(u, n)).totalCost || 0), 0);
+  let total = Number(lv.totalSkillPoints || 0);
+  if (!(total > 0)) total = inPlan + eco + Number(lv.availableSkillPoints || 0);
+  return { total, eco, inPlan, budget: Math.max(0, total - eco), level: Number(lv.level || 1) };
+}
+/* everything that is not the skill table, per skill, read off the API totals */
+function planOut(cfg, u) {
+  const ap = attackParts(u);
+  const mult = (1 + ap.rank) * (1 + ap.ammo) * (1 + ap.buffs + ap.debuffs) || 1;
+  const out = { attack: ap.apiTotal / mult - Number(lvl(cfg, "attack", curLevel(u, "attack")).value || 0) };
+  PLAN_ALL.forEach((n) => {
+    if (n === "attack") return;
+    const sk = (u.skills && u.skills[n]) || {};
+    out[n] = Number(sk.total || 0) - Number(lvl(cfg, n, curLevel(u, n)).value || 0);
+  });
+  return out;
+}
+function planCtx(cfg, u) {
+  const ap = attackParts(u);
+  const pill = Number(sim.pill) / 100;
+  const food = foods(cfg).find((f) => f.code === sim.food) || { pct: 15 };
+  return {
+    out: planOut(cfg, u),
+    atkMult: (1 + ap.rank) * (1 + ap.ammo) * (1 + pill),
+    battle: 1 + Number(sim.battle || 0) / 100,
+    hours: Number(sim.pill) > 0 ? 8 : 14,
+    foodPct: Number(food.pct || 15),
+    healthCost: Number((cfg && cfg.battle && cfg.battle.healthCost) || 10),
+  };
+}
+function planPerHit(ctx, lv) {
+  let atk = Number(lvl(ctx.cfg, "attack", lv.attack).value || 0) + ctx.out.attack;
+  const prcRaw = Number(lvl(ctx.cfg, "precision", lv.precision).value || 0) + ctx.out.precision;
+  atk += Math.max(0, prcRaw - 100) * 4;
+  const precision = Math.min(100, prcRaw);
+  const ccRaw = Number(lvl(ctx.cfg, "criticalChance", lv.criticalChance).value || 0) + ctx.out.criticalChance;
+  const crit = Math.min(100, ccRaw);
+  const critD = Number(lvl(ctx.cfg, "criticalDamages", lv.criticalDamages).value || 0) + ctx.out.criticalDamages + Math.max(0, ccRaw - 100) * 4;
+  const attackTotal = atk * ctx.atkMult;
+  const landed = Math.max(0, Math.min(1, precision / 100));
+  return { perHit: attackTotal * (0.5 + 0.5 * landed + landed * (crit / 100) * (critD / 100)) * ctx.battle, attackTotal, precision, crit, critD };
+}
+function planHits(ctx, lv) {
+  const hp = Number(lvl(ctx.cfg, "health", lv.health).value || 0) + ctx.out.health;
+  const hg = Number(lvl(ctx.cfg, "hunger", lv.hunger).value || 0) + ctx.out.hunger;
+  const hpBar = hp + (hp / 10) * ctx.hours;
+  const hgN = Math.floor(hg + (hg / 10) * ctx.hours);
+  const pool = hpBar + hgN * ((ctx.foodPct / 100) * hp);
+  const armor = Number(lvl(ctx.cfg, "armor", lv.armor).value || 0) + ctx.out.armor;
+  const dodge = Number(lvl(ctx.cfg, "dodge", lv.dodge).value || 0) + ctx.out.dodge;
+  const hpPerHit = Math.max(0.1, ctx.healthCost * (1 - armor / (armor + 40)) * (1 - dodge / (dodge + 40)));
+  return { hits: hpPerHit > 0 ? Math.floor(pool / hpPerHit) : 0, hpPerHit, pool, hp, hg, hpBar, hgN, armor, dodge };
+}
+function planScore(ctx, lv) {
+  const ph = planPerHit(ctx, lv);
+  const hs = planHits(ctx, lv);
+  const lootPct = Number(lvl(ctx.cfg, "lootChance", lv.lootChance || 0).value || 0) + ctx.out.lootChance;
+  return { ...ph, ...hs, lootPct, dmg: hs.hits * ph.perHit, cases: hs.hits * (lootPct / 100) };
+}
+function planCost(cfg, lv) { return PLAN_ALL.reduce((t, n) => t + Number(lvl(cfg, n, lv[n] || 0).totalCost || 0), 0); }
+
+function planAlloc(cfg, u) {
+  const ctx = planCtx(cfg, u);
+  ctx.cfg = cfg;
+  const b = planBudget(cfg, u);
+  const nowLv = {};
+  PLAN_ALL.forEach((n) => { nowLv[n] = curLevel(u, n); });
+  const now = { ...planScore(ctx, nowLv), lv: nowLv, pts: planCost(cfg, nowLv) };
+  const open = (n, l) => l === 0 || Number(lvl(cfg, n, l).unlockAtLevel || 1) <= b.level;
+  const cost = (n, l) => Number(lvl(cfg, n, l).totalCost || 0);
+  const budget = b.budget;
+
+  /* damage per hit for every point cost, then the best up to each cost: the hit
+     side of the model and the damage side are independent, so they can be
+     searched apart and joined on the budget */
+  const phByCost = [];
+  for (let a = 0; a <= PLAN_CAPS.attack; a++) {
+    if (!open("attack", a)) continue;
+    for (let p = 0; p <= PLAN_CAPS.precision; p++) {
+      if (!open("precision", p)) continue;
+      for (let c = 0; c <= PLAN_CAPS.criticalChance; c++) {
+        if (!open("criticalChance", c)) continue;
+        for (let d = 0; d <= PLAN_CAPS.criticalDamages; d++) {
+          if (!open("criticalDamages", d)) continue;
+          const pts = cost("attack", a) + cost("precision", p) + cost("criticalChance", c) + cost("criticalDamages", d);
+          if (pts > 400) continue;
+          const v = planPerHit(ctx, { attack: a, precision: p, criticalChance: c, criticalDamages: d });
+          const seen = phByCost[pts];
+          if (!seen || v.perHit > seen.perHit) phByCost[pts] = { perHit: v.perHit, lv: { attack: a, precision: p, criticalChance: c, criticalDamages: d } };
+        }
+      }
+    }
+  }
+  let run = null;
+  const phUpTo = [];
+  for (let k = 0; k <= 400; k++) {
+    const e = phByCost[k];
+    if (e && (!run || e.perHit > run.perHit)) run = e;
+    phUpTo[k] = run;
+  }
+  const phAt = (pts) => phUpTo[Math.max(0, Math.min(400, pts))];
+
+  /* the hits side: armor, dodge, health, hunger */
+  const hitSplits = [];
+  for (let ar = 0; ar <= PLAN_CAPS.armor; ar++) {
+    if (!open("armor", ar)) continue;
+    for (let dd = 0; dd <= PLAN_CAPS.dodge; dd++) {
+      if (!open("dodge", dd)) continue;
+      for (let h = 0; h <= PLAN_CAPS.health; h++) {
+        if (!open("health", h)) continue;
+        for (let hg = 0; hg <= PLAN_CAPS.hunger; hg++) {
+          if (!open("hunger", hg)) continue;
+          const pts = cost("armor", ar) + cost("dodge", dd) + cost("health", h) + cost("hunger", hg);
+          if (pts > budget) continue;
+          const hs = planHits(ctx, { armor: ar, dodge: dd, health: h, hunger: hg });
+          hitSplits.push({ armor: ar, dodge: dd, health: h, hunger: hg, pts, hits: hs.hits });
+        }
+      }
+    }
+  }
+
+  let dmgPlan = null, lootPlan = null;
+  hitSplits.forEach((hs) => {
+    const ph = phAt(budget - hs.pts);
+    if (!ph) return;
+    const lv = { ...ph.lv, armor: hs.armor, dodge: hs.dodge, health: hs.health, hunger: hs.hunger, lootChance: 0 };
+    const score = planScore(ctx, lv);
+    const pts = planCost(cfg, lv);
+    if (!dmgPlan || score.dmg > dmgPlan.dmg) dmgPlan = { ...score, lv, pts };
+    for (let lo = 0; lo <= PLAN_CAPS.lootChance; lo++) {
+      if (!open("lootChance", lo)) continue;
+      const pts2 = hs.pts + cost("lootChance", lo);
+      if (pts2 > budget) continue;
+      const lootPct = Number(lvl(cfg, "lootChance", lo).value || 0) + ctx.out.lootChance;
+      const cases = hs.hits * (lootPct / 100);
+      if (lootPlan && cases < lootPlan.cases - 1e-9) continue;
+      const rest = phAt(budget - pts2);
+      const lv2 = { ...(rest ? rest.lv : { attack: 0, precision: 0, criticalChance: 0, criticalDamages: 0 }), armor: hs.armor, dodge: hs.dodge, health: hs.health, hunger: hs.hunger, lootChance: lo };
+      const s2 = planScore(ctx, lv2);
+      if (!lootPlan || cases > lootPlan.cases + 1e-9 || (Math.abs(cases - lootPlan.cases) < 1e-9 && s2.dmg > lootPlan.dmg)) {
+        lootPlan = { ...s2, lv: lv2, pts: planCost(cfg, lv2) };
+      }
+    }
+  });
+  return { now, dmgPlan, lootPlan, budget: b, ctx };
 }
 
 /* ---------- حاسبة المقارنة: gear set مقابل اللي متلبّس ----------------------
@@ -3258,15 +3448,17 @@ async function runSim() {
     const b = budget(cfg, u);
     const prices = await foodPrices(cfg);
     const foodList = foods(cfg);
-    const current = { attack: curLevel(u, "attack"), precision: curLevel(u, "precision"), criticalChance: curLevel(u, "criticalChance"), criticalDamages: curLevel(u, "criticalDamages") };
-    const cur = evaluate(cfg, u, out, current);
-    const best = bestAllocation(cfg, u, out, Number((u.leveling && u.leveling.level) || 1));
-    sim.alloc = best;
+    const plan = planAlloc(cfg, u);
+    sim.alloc = plan;
+    const now = plan.now;
+    const dmgPlan = plan.dmgPlan;
+    const lootPlan = plan.lootPlan;
+    if (!dmgPlan || !lootPlan) throw new Error("مفيش توزيع ينفع بالنقط المتاحة.");
 
     /* food race */
     const race = foodList.map((f) => {
       const s = session(cfg, u, f.pct);
-      const dmg = s.hits * cur.perHit;
+      const dmg = s.hits * now.perHit;
       const price = Number(prices[f.code] || 0);
       const cost = price > 0 ? price * Math.max(0, s.hgN) : 0;
       return { ...f, hits: s.hits, dmg, price, cost, perCost: cost > 0 ? dmg / cost : 0 };
@@ -3274,7 +3466,7 @@ async function runSim() {
     const priced = race.filter((r) => r.cost > 0);
     const pick = priced.length ? priced.reduce((a, x) => (x.perCost > a.perCost ? x : a)) : race.reduce((a, x) => (x.dmg > a.dmg ? x : a));
     const sess = session(cfg, u, (foodList.find((f) => f.code === sim.food) || foodList[0] || { pct: 15 }).pct);
-    const windowDmg = sess.hits * cur.perHit;
+    const windowDmg = sess.hits * now.perHit;
     const ammo = ammoList(cfg);
     const wornAmmo = (state.gear && state.gear.ammo) || null;
     const ammoPct = Number((u.skills.attack && u.skills.attack.ammoPercent) || 0);
@@ -3282,32 +3474,51 @@ async function runSim() {
        label to one letter per line, so they stack instead */
     const row = (k, v) => `<div class="r stack"><span>${k}</span><b>${v}</b></div>`;
 
+    /* one card per plan, same table, so the only thing that changes between
+       them is where the points went */
+    const planCard = (title, tag, p, accent) => {
+      const rows = PLAN_ALL.filter((n) => now.lv[n] > 0 || p.lv[n] > 0);
+      const lvNow = rows.reduce((t, n) => t + now.lv[n], 0);
+      const lvPlan = rows.reduce((t, n) => t + p.lv[n], 0);
+      const ptsNow = rows.reduce((t, n) => t + Number(lvl(cfg, n, now.lv[n]).totalCost || 0), 0);
+      return `<div style="border:1px solid ${accent}55;border-radius:12px;padding:10px;margin-top:12px;background:${accent}0d">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:13px">${title}</b><span class="hint" style="margin:0">${tag}</span></div>
+        <div class="rows" style="margin-top:8px">
+          <div class="r"><span>ضرر الجلسة<i>${num(p.hits)} ضربة × ${num(p.perHit, 0)} ضرر ضربة</i></span><b><bdi dir="ltr">${big(p.dmg)}</bdi><i>دلوقتي ${big(now.dmg)}</i></b></div>
+          <div class="r"><span>صناديق متوقعة<i>${num(p.lootPct)}% فرصة غنائم × ${num(p.hits)} ضربة</i></span><b><bdi dir="ltr">${num(p.cases, 1)}</bdi><i>دلوقتي ${num(now.cases, 1)}</i></b></div>
+        </div>
+        <div class="skillgrid" style="margin-top:10px">
+          <div class="hd">المهارة</div><div class="hd" style="text-align:center">دلوقتي</div><div class="hd" style="text-align:center">الخطة</div><div class="hd" style="text-align:center">نقط الخطة</div>
+          ${rows.map((n) => `<div class="nm">${PLAN_AR[n]}</div><div class="vl">${num(now.lv[n])}</div><div class="vl" style="color:${p.lv[n] > now.lv[n] ? "var(--ok)" : p.lv[n] < now.lv[n] ? "var(--bad)" : "var(--ink)"}">${num(p.lv[n])}</div><div class="pt">${num(lvl(cfg, n, p.lv[n]).totalCost)}</div>`).join("")}
+          <div class="tot nm">مجموع المستويات</div><div class="tot vl">${num(lvNow)}</div><div class="tot vl">${num(lvPlan)}</div><div class="tot pt"></div>
+          <div class="tot nm">النقط</div><div class="tot vl">${num(ptsNow)}</div><div class="tot vl">${num(p.pts)}</div><div class="tot pt">${num(p.pts)}</div>
+        </div>
+      </div>`;
+    };
+
     body.innerHTML = `
       <div class="hero">
         <div>
-          <div class="cap">الضرر في النافذة بعد الخطة · ${esc(sim.pill > 0 ? "باف 8 ساعات" : sim.pill < 0 ? "ديبف 14 ساعة" : "بدون حبة 14 ساعة")}</div>
-          <div class="big">${big(best ? sess.hits * best.perHit : windowDmg)}<small>ضرر</small></div>
-          <div class="hint" style="margin-top:6px">${num(sess.hits)} ضربة × ${big(best ? best.perHit : cur.perHit)} ضرر ضربة (تقدير)${best ? ` · دلوقتي ${big(windowDmg)} بنفس النافذة` : ""}</div>
+          <div class="cap">أقوى ضرر في الجلسة · ${esc(sim.pill > 0 ? "باف 8 ساعات" : sim.pill < 0 ? "ديبف 14 ساعة" : "بدون حبة 14 ساعة")}</div>
+          <div class="big">${big(dmgPlan.dmg)}<small>ضرر</small></div>
+          <div class="hint" style="margin-top:6px">${num(dmgPlan.hits)} ضربة × ${big(dmgPlan.perHit)} ضرر ضربة (تقدير) · دلوقتي ${big(now.dmg)} بنفس الجلسة</div>
         </div>
         <div class="kpis">
-          <div class="kpi"><small>النقط المستخدمة</small><b>${num(cur.pts)} / ${num(b.total)}</b><div class="sub">${b.free > 0 ? "فاضل " + num(b.free) + " نقطة من الـ API" : "كل النقط مستخدمة"}</div></div>
-          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); if (!r) return "—"; if (r.cost > 0) return num(r.cost, 2); return r.price > 0 ? "مفيش جوع" : "مفيش سعر"; })()}</b><div class="sub">${(() => { const r = race.find((x) => x.code === sim.food); const pct = num((foodList.find((f) => f.code === sim.food) || {}).pct || 0); if (!r || r.cost > 0) return `${esc(itemName(sim.food))} · ${pct}% صحة`; return r.price > 0 ? `سعر السوق <bdi dir="ltr">${num(r.price, 4)}</bdi> · مفيش جوع يتعوّض في النافذة` : `${esc(itemName(sim.food))} · ${pct}% صحة · السوق مش راجع سعر`; })()}</div></div>
-          <div class="kpi"><small>ضربات النافذة</small><b>${num(sess.hits)}</b><div class="sub">${num(sess.hpPerHit, 2)} صحة لكل ضربة</div></div>
+          <div class="kpi"><small>نقط القتال</small><b>${num(now.pts)} / ${num(plan.budget.budget)}</b><div class="sub">${plan.budget.eco > 0 ? num(plan.budget.eco) + " نقطة في الشركات/الإنتاج برّه الخطة" : "كل نقطك في القتال"}</div></div>
+          <div class="kpi"><small>تكلفة الأكل</small><b>${(() => { const r = race.find((x) => x.code === sim.food); if (!r) return "—"; if (r.cost > 0) return num(r.cost, 2); return r.price > 0 ? "مفيش جوع" : "مفيش سعر"; })()}</b><div class="sub">${(() => { const r = race.find((x) => x.code === sim.food); const pct = num((foodList.find((f) => f.code === sim.food) || {}).pct || 0); if (!r || r.cost > 0) return `${esc(itemName(sim.food))} · ${pct}% صحة`; return r.price > 0 ? `سعر السوق <bdi dir="ltr">${num(r.price, 4)}</bdi> · مفيش جوع يتعوّض في الجلسة` : `${esc(itemName(sim.food))} · ${pct}% صحة · السوق مش راجع سعر`; })()}</div></div>
+          <div class="kpi"><small>ضربات الجلسة</small><b>${num(sess.hits)}</b><div class="sub">${num(sess.hpPerHit, 2)} صحة لكل ضربة</div></div>
         </div>
       </div>
       <div class="rows" style="margin-top:12px">
-        ${row("أقوى توزيع لقّيته", best ? `${big(best.perHit)} ضرر ضربة · ${num(best.pts)} نقطة من ${num(b.total)}` : "مش متاح")}
         ${row("الذخيرة", ammoPct > 0 ? `${esc(wornAmmo ? itemName(wornAmmo) : "متلبّسة")} · <bdi dir="ltr">+${num(ammoPct)}%</bdi> هجوم (داخل قيم الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}` : `مفيش ذخيرة متلبّسة (0% من الـ API)${ammo.length ? ` · أعلى ${esc(itemName(ammo[0].code))} +${num(ammo[0].pct)}%` : ""}`)}
       </div>
-      <div class="hint" style="margin:12px 0 4px">توزيع النقط: كل مهارة بمستواها دلوقتي، ومستواها في الخطة، ونقطها من جدول السيرفر</div>
-      <div class="skillgrid">
-        <div class="hd">المهارة</div><div class="hd" style="text-align:center">دلوقتي</div><div class="hd" style="text-align:center">الخطة</div><div class="hd" style="text-align:center">نقط الخطة</div>
-        ${DMG.map((n) => `<div class="nm">${SKILL_AR[n]}</div><div class="vl">${num(current[n])}</div><div class="vl">${best ? num(best.lv[n]) : "—"}</div><div class="pt">${best ? num(lvl(cfg, n, best.lv[n]).totalCost) : "—"}</div>`).join("")}
-        <div class="tot nm">المجموع</div><div class="tot vl">${num(cur.pts)}</div><div class="tot vl">${best ? num(best.pts) : "—"}</div><div class="tot pt">${best ? num(best.pts) : "—"}</div>
-      </div>
-      <div class="hint" style="margin:12px 0 4px">الأكل: ضرر النافذة وتكلفته، والأحسن على الضرر لكل فلوس</div>
+      <div class="hint" style="margin:14px 0 0">خطتين على نفس نقطك: واحدة لأعلى ضرر، وواحدة لأكبر عدد صناديق. الجدول تحت كل خطة بيقول كل مهارة رايحة فين.</div>
+      ${planCard("أقوى ضرر", "القتال كله للضرر", dmgPlan, "#8b5cf6")}
+      ${planCard("أكبر عدد صناديق", "الضربات والغنائم الأول", lootPlan, "#22d3ee")}
+      <div class="hint" style="margin:8px 0 4px">المجموع الأول لمستويات المهارات، والتاني للنقط اللي بياخدها جدول السيرفر — عشان كده مجموع المستويات مش زي مجموع النقط.</div>
+      <div class="hint" style="margin:12px 0 4px">الأكل: ضرر الجلسة وتكلفته، والأحسن على الضرر لكل فلوس</div>
       ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(itemName(r.code))} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : r.price > 0 ? "سعر <bdi dir=\"ltr\">" + num(r.price, 4) + "</bdi> · مفيش جوع" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
-      <div class="note" style="margin-top:10px"><b>الرقم ده نموذج مش قياس:</b> ضرر الضربة ${big(cur.perHit)} محسوب من مهاراتك، واللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم — فخده للمقارنة بين الخطط، مش كوعد ضرر. الحساب: هجوم ${num(cur.attackTotal)} (قيمة المهارة من جدول السيرفر + فرق الجير من الـ API) × رتبة ${num((attackParts(u).rank) * 100)}% × ذخيرة ${num((attackParts(u).ammo) * 100)}% × حبة ${num(sim.pill)}%، والدقة ${num(cur.precision)}% والكريت ${num(cur.crit)}% وضرر الكريت ${num(cur.critD)}%. عدد الضربات من ${num(sess.hpPerHit, 2)} صحة لكل ضربة، وبدايتها ${num(sess.healthCost)} من إعدادات المعركة في السيرفر.</div>`;
+      <div class="note" style="margin-top:10px"><b>إزاي التوزيع بيتحسب:</b> زي رعد بالحرف — بحث على كل تقسيمة لنقطك الحقيقية (${num(plan.budget.total)} نقطة، منها ${num(plan.budget.eco)} في الشركات/الإنتاج مش بتتلمس) على ٨ مهارات قتال، وكل تقسيمة بتتقيّم بضرر الجلسة = الضربات × ضرر الضربة، مش بضرر الضربة لوحده. الصحة والجوع والدرع والمراوغة بيشتروا ضربات، فخطة بتسيبهم صفر مش خطة. القيم والتكلفة وفتح المهارات من جدول السيرفر نفسه، والسقوف من buildopt (هجوم/دقة/كريت ٨، درع وصحة ٦، مراوغة ٧، غنائم ٦)، والدقة فوق ١٠٠ بتتحول ٤ هجوم لكل نقطة والكريت فوق ١٠٠ بيتحول ٤ ضرر كريت — زي رعد. <b>والصناديق:</b> الضربة هي اللي بتلف على نسبة فرصة الغنائم — متقاس على السيرفر: ٩٦ صندوق على ٧٧٩ ضربة عند ٣١ لاعب في ٣ معارك، وطابق الضربات × النسبة لحد صندوق واحد، ونموذج الضرر بعد عنها تلات أضعاف. عشان كده خطة الصناديق بتشتري ضربات وفرصة غنائم، والضرر بعد كده. الجلسة = شريط صحة وجوع كامل + تجدد ${num(sess.hours)} ساعة، والأكل ${num((foodList.find((f) => f.code === sim.food) || {}).pct || 0)}% صحة للبار، و${num(sess.healthCost)} صحة لكل ضربة من إعدادات المعركة. الرقم ده نموذج مش قياس: اللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم.</div>`;
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (sbody) {
       sbody.innerHTML = `<div class="rows">
@@ -3395,8 +3606,10 @@ function applyExpected(rows, feed) {
 
 function hpPerHitOf(cfg, u) {
   const sk = u.skills || {};
-  const armor = Number((sk.armor && (sk.armor.totalAfterSoftCap ?? sk.armor.total)) || 0);
-  const dodge = Number((sk.dodge && (sk.dodge.totalAfterSoftCap ?? sk.dodge.total)) || 0);
+  /* raw totals: totalAfterSoftCap is already armor/(armor+40)*100, so using it
+     here and then applying the same curve again double-counted the reduction */
+  const armor = Number((sk.armor && sk.armor.total) || 0);
+  const dodge = Number((sk.dodge && sk.dodge.total) || 0);
   const base = Number((cfg && cfg.battle && cfg.battle.healthCost) || 10);
   return Math.max(0.1, base * (1 - armor / (armor + 40)) * (1 - dodge / (dodge + 40)));
 }
