@@ -35,6 +35,14 @@ Verified against the live Dev API (`https://apidev.warera.io/trpc`) and the live
 - The saved run is shown when there is no live one (no player yet, or a failed read) by `renderLastRun()`, with its player, its time and a line saying it is not a live read. A fresh run replaces it and re-saves.
 - Verified in a headless Chrome session driven over CDP: run one load with `?player=`, then load the bare address — the player comes back, the address is rewritten to `?player=…`, and the simulation re-runs by itself; then load a dead id — the key is dropped and the saved run is drawn with its stamp.
 
+## 1 Jan 2027 (late, second pass): the gear optimizer
+- He asked for the simulation to try every suitable gear piece («هليه بقا يعمل محاكه و يجرب كل قطع الجير المناسبه»). New card «أفضل طقم جير» under the plan on the sim page.
+- Built the way RAAD's Builds optimizer is built: a candidate list per slot read from `gameConfig.items` (6 codes a slot, 36 in all), every combination scored by the whole session (46,656 sets), and a piece he already wears keeps its real roll while a piece he does not wear is scored at the middle of its `dynamicStats` range.
+- Two things the Dev server settles for it: **no level gate** — nothing in `gameConfig.items` limits a piece by player level, so every tier of every slot is wearable and "suitable" is the slot itself; and **no gear price** — `gameStat.getEquipmentAvgByCode` answers 0 and the order book has no gear (two-day-old market), so the card never quotes a cost, only what each change buys.
+- Output: best set for damage, best set for cases, both against what he wears, then a one-slot-at-a-time shopping list with the damage and case gain of each swap (the plan is re-run for each swap, so both numbers are that set's own best).
+- With no cost to trade against, the best set for both plans is the top tier in every slot; the useful part is the shopping list and the per-slot gain. The card says this rather than pretending the two sets differ.
+- Fixed on the way: `ITEM_AR.jet` was «فحم» (coal) — `jet` is the mythic weapon in `gameConfig.items`, so it now reads «طائرة».
+
 ## Dev-server resets (this one: world created 2026-12-31 13:32 UTC)
 - A reset re-creates every country, so **country `createdAt` is the world start**. `noteWorld()` keeps that stamp (`localStorage misbar.world.v1`) and, when it changes, drops the local caches that describe the old world: the scanned name index (`misbar.nameIndex.v1`) and the pins (`misbar.pins.v1`, which hold country and battle ids that no longer exist). Player ids survive a reset (accounts persist), so the pill calendar and the watch list stay valid.
 - `freshNote()` prints the reset time under the cumulative numbers on the player card and the الحلف card while the world is younger than 14 days. Those counters (damage, bounty, country wealth) are counted from the reset, not from account age.

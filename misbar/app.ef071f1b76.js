@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20270101-2015";
+const BUILD = "20270101-2025";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -1132,7 +1132,7 @@ const ITEM_AR = {
   grain: "قمح", iron: "حديد", steel: "صلب", wood: "خشب", concrete: "أسمنت",
   limestone: "حجر جيري", livestock: "مواشي", oil: "زيت", petroleum: "بترول",
   coca: "كوكا", cocain: "حبة كوكايين", paper: "ورق", scraps: "خردة",
-  lead: "رصاص", jet: "فحم", toolScraps: "خردة أدوات", toolbox: "صندوق أدوات",
+  lead: "رصاص", jet: "طائرة", toolScraps: "خردة أدوات", toolbox: "صندوق أدوات",
   woodenCase: "صندوق خشب", case1: "صندوق عادي", case2: "صندوق مميز",
 };
 const ITEM_TIERS = {
@@ -3216,9 +3216,10 @@ function planScore(ctx, lv) {
 }
 function planCost(cfg, lv) { return PLAN_ALL.reduce((t, n) => t + Number(lvl(cfg, n, lv[n] || 0).totalCost || 0), 0); }
 
-function planAlloc(cfg, u) {
+function planAlloc(cfg, u, outOverride) {
   const ctx = planCtx(cfg, u);
   ctx.cfg = cfg;
+  if (outOverride) ctx.out = outOverride;
   const b = planBudget(cfg, u);
   const nowLv = {};
   PLAN_ALL.forEach((n) => { nowLv[n] = curLevel(u, n); });
@@ -3300,6 +3301,120 @@ function planAlloc(cfg, u) {
     }
   });
   return { now, dmgPlan, lootPlan, budget: b, ctx };
+}
+
+/* ---------- gear: try every piece he could wear ---------------------------
+   Same shape as RAAD's Builds optimizer: a candidate list per slot, the whole
+   session as the score, and the piece he already wears keeps its real roll when
+   it is the candidate (a piece he does not wear has no published roll, so it is
+   scored at the middle of its range from gameConfig.items[code].dynamicStats).
+   Two things the Dev server forces on this: nothing in the config gates a piece
+   by player level, so every tier of every slot is wearable and "suitable" is the
+   slot itself; and there is no gear price to trade against — gameStat.
+   getEquipmentAvgByCode answers 0 and the order book has no gear at all — so the
+   answer is which piece to change and what it buys, never what it costs. */
+const GEAR_SLOTS = [["weapon", "السلاح"], ["helmet", "الخوذة"], ["chest", "الصدر"], ["pants", "البنطالون"], ["gloves", "الجوانتي"], ["boots", "الجزمة"]];
+const SLOT_STATS = { weapon: ["attack", "criticalChance"], helmet: ["criticalDamages"], chest: ["armor"], pants: ["armor"], gloves: ["precision"], boots: ["dodge"] };
+
+function gearCandidates(cfg) {
+  const items = (cfg && cfg.items) || {};
+  const out = {};
+  GEAR_SLOTS.forEach(([slot]) => {
+    out[slot] = Object.entries(items)
+      .filter(([, it]) => it && (it.type === "weapon" || it.type === "equipment") && it.usage === slot)
+      .map(([code, it]) => {
+        const stats = {};
+        SLOT_STATS[slot].forEach((k) => {
+          const r = (it.dynamicStats || {})[k];
+          stats[k] = Array.isArray(r) ? (Number(r[0]) + Number(r[1])) / 2 : 0;
+        });
+        return { code, rarity: it.rarity || "", stats };
+      })
+      .sort((a, b) => (b.stats[SLOT_STATS[slot][0]] || 0) - (a.stats[SLOT_STATS[slot][0]] || 0));
+  });
+  return out;
+}
+function wornSet() {
+  const g = state.gear || {};
+  const out = {};
+  GEAR_SLOTS.forEach(([slot]) => {
+    const it = g[slot];
+    if (it && it.code) out[slot] = { code: it.code, stats: { ...(it.skills || {}) } };
+  });
+  return out;
+}
+/* the outside contribution (everything that is not the skill table) for a set:
+   his worn piece comes out, the candidate goes in, stat by stat */
+function outForSet(baseOut, set, worn) {
+  const out = { ...baseOut };
+  GEAR_SLOTS.forEach(([slot]) => {
+    const w = (worn[slot] && worn[slot].stats) || {};
+    const n = (set[slot] && set[slot].stats) || {};
+    const keys = new Set(Object.keys(w).concat(Object.keys(n)));
+    keys.forEach((k) => { if (k in out) out[k] = Number(out[k] || 0) - Number(w[k] || 0) + Number(n[k] || 0); });
+  });
+  return out;
+}
+function gearSetFromIndex(lists, worn, n) {
+  const set = {};
+  let rem = n;
+  for (let i = 0; i < lists.length; i++) {
+    const list = lists[i];
+    const pick = list[rem % list.length];
+    rem = Math.floor(rem / list.length);
+    const slot = GEAR_SLOTS[i][0];
+    const w = worn[slot];
+    set[slot] = { code: pick.code, rarity: pick.rarity, stats: w && w.code === pick.code ? { ...w.stats } : { ...pick.stats } };
+  }
+  return set;
+}
+function gearSearch(cfg, u, plan) {
+  const baseOut = planOut(cfg, u);
+  const worn = wornSet();
+  const cand = gearCandidates(cfg);
+  const lists = GEAR_SLOTS.map(([slot]) => cand[slot] || []);
+  if (lists.some((l) => !l.length)) return null;
+  const ctx0 = planCtx(cfg, u);
+  ctx0.cfg = cfg;
+  const lvDmg = (plan.dmgPlan || plan.now).lv;
+  const lvLoot = (plan.lootPlan || plan.now).lv;
+  const total = lists.reduce((t, l) => t * l.length, 1);
+  let bestDmg = null, bestLoot = null;
+  for (let n = 0; n < total; n++) {
+    const set = gearSetFromIndex(lists, worn, n);
+    const ctx = { ...ctx0, out: outForSet(baseOut, set, worn) };
+    const sd = planScore(ctx, lvDmg).dmg;
+    if (!bestDmg || sd > bestDmg.score) bestDmg = { score: sd, set };
+    const sc = planScore(ctx, lvLoot).cases;
+    if (!bestLoot || sc > bestLoot.score) bestLoot = { score: sc, set };
+  }
+  return { baseOut, worn, cand, dmgSet: bestDmg.set, lootSet: bestLoot.set, combos: total };
+}
+/* the shopping list: one slot at a time, best piece in that slot, plan re-run so
+   both numbers are the plan's own best for that set */
+function gearSwaps(cfg, u, base, baseOut) {
+  const rows = [];
+  GEAR_SLOTS.forEach(([slot, label]) => {
+    const worn = base.worn[slot];
+    const list = base.cand[slot] || [];
+    if (!list.length) return;
+    const top = list[0];
+    if (worn && worn.code === top.code) return;
+    const set = { ...base.worn };
+    set[slot] = { code: top.code, rarity: top.rarity, stats: { ...top.stats } };
+    const p = planAlloc(cfg, u, outForSet(baseOut, set, base.worn));
+    if (!p || !p.dmgPlan || !p.lootPlan) return;
+    rows.push({
+      slot, label, from: worn ? worn.code : "", to: top.code, rarity: top.rarity,
+      dDmg: p.dmgPlan.dmg - base.plan.dmgPlan.dmg,
+      dCases: p.lootPlan.cases - base.plan.lootPlan.cases,
+      dmg: p.dmgPlan.dmg, cases: p.lootPlan.cases,
+    });
+  });
+  return rows;
+}
+function gearNames(set) {
+  return GEAR_SLOTS.filter(([slot]) => set[slot]).map(([slot, label]) => `${label}: ${itemName(set[slot].code)}`);
 }
 
 /* ---------- حاسبة المقارنة: gear set مقابل اللي متلبّس ----------------------
@@ -3582,6 +3697,15 @@ async function runSim() {
     } catch (_) {}
     saveSimSettings();
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    /* gear runs after the plan is on screen: 46,656 sets is fast but not free */
+    const gbody = $("gearBody");
+    if (gbody) {
+      gbody.innerHTML = '<div class="hint"><span class="loader"></span> بجرب كل قطعة جير تقدر تلبسها…</div>';
+      setTimeout(() => {
+        try { renderGear(cfg, u, plan, gbody); }
+        catch (e) { gbody.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`; }
+      }, 30);
+    }
     if (sbody) {
       sbody.innerHTML = `<div class="rows">
         ${row("سعر الأكل المستخدم", prices[sim.food] ? num(prices[sim.food], 4) + " (السوق)" : "مفيش سعر راجع")}
@@ -3597,6 +3721,53 @@ async function runSim() {
     if (!renderLastRun()) body.innerHTML = `<div class="hint">${esc(msg)}</div>`;
     else if (hint) hint.textContent = "القراءة فشلت — دي آخر محاكاة محفوظة";
   }
+}
+
+/* the gear card: the best set for each plan, the difference against what he wears,
+   and the pieces worth changing. Nothing here is priced: the Dev server publishes
+   no gear price, so the card says that instead of guessing one. */
+function renderGear(cfg, u, plan, box) {
+  const base = gearSearch(cfg, u, plan);
+  if (!base) { box.innerHTML = '<div class="hint">إعدادات السيرفر مش راجعة قطع الجير، فمش قادر أجربها.</div>'; return; }
+  base.plan = plan;
+  const dmgSet = base.dmgSet, lootSet = base.lootSet;
+  const pDmg = planAlloc(cfg, u, outForSet(base.baseOut, dmgSet, base.worn));
+  const pLoot = planAlloc(cfg, u, outForSet(base.baseOut, lootSet, base.worn));
+  if (!pDmg || !pLoot || !pDmg.dmgPlan || !pLoot.lootPlan) { box.innerHTML = '<div class="hint">مفيش طقم ينفع بالنقط المتاحة.</div>'; return; }
+  const swaps = gearSwaps(cfg, u, base, base.baseOut);
+  const sameSet = GEAR_SLOTS.every(([slot]) => (dmgSet[slot] || {}).code === (lootSet[slot] || {}).code);
+  const dPct = plan.dmgPlan.dmg > 0 ? (pDmg.dmgPlan.dmg / plan.dmgPlan.dmg - 1) * 100 : 0;
+  const cPct = plan.lootPlan.cases > 0 ? (pLoot.lootPlan.cases / plan.lootPlan.cases - 1) * 100 : 0;
+  const setLine = (set) => GEAR_SLOTS.map(([slot, label]) => {
+    const it = set[slot];
+    if (!it) return "";
+    const worn = base.worn[slot];
+    const same = worn && worn.code === it.code;
+    return `<div class="r"><span>${label}${same ? "<i>زي ما هو</i>" : ""}</span><b>${itemIcon(it.code, "")} ${esc(itemName(it.code))} ${rarBadge(it.code)}</b></div>`;
+  }).join("");
+  const swapRow = (r) => {
+    const bits = [];
+    if (Math.abs(r.dDmg) > 0.5) bits.push(`${r.dDmg > 0 ? "+" : "−"}${big(Math.abs(r.dDmg))} ضرر`);
+    if (Math.abs(r.dCases) > 0.05) bits.push(`${r.dCases > 0 ? "+" : "−"}${num(Math.abs(r.dCases), 1)} صندوق`);
+    return `<div class="r"><span>${r.label}<i>${r.from ? esc(itemName(r.from)) : "فاضي"} ← ${esc(itemName(r.to))}</i></span><b>${bits.length ? bits.join(" · ") : "مفيش فرق"}</b></div>`;
+  };
+  box.innerHTML = `
+    <div class="hero" style="padding:0">
+      <div>
+        <div class="cap">أحسن طقم للضرر</div>
+        <div class="big">${big(pDmg.dmgPlan.dmg)}<small>ضرر في الجلسة</small></div>
+        <div class="hint" style="margin-top:6px">دلوقتي ${big(plan.dmgPlan.dmg)} · الفرق <bdi dir="ltr">${dPct >= 0 ? "+" : "−"}${num(Math.abs(dPct), 1)}%</bdi> · ${num(pDmg.dmgPlan.hits)} ضربة × ${num(pDmg.dmgPlan.perHit, 0)}</div>
+      </div>
+    </div>
+    <div class="rows" style="margin-top:10px">${setLine(dmgSet)}</div>
+    <div class="card-title" style="margin-top:14px"><span class="t" style="font-size:12px">أحسن طقم للصناديق</span><span class="hint">الضربات × فرصة الغنائم</span></div>
+    <div class="rows">
+      <div class="r"><span>صناديق في الجلسة</span><b><bdi dir="ltr">${num(pLoot.lootPlan.cases, 1)}</bdi><i>دلوقتي ${num(plan.lootPlan.cases, 1)} · <bdi dir="ltr">${cPct >= 0 ? "+" : "−"}${num(Math.abs(cPct), 1)}%</bdi></i></b></div>
+      ${sameSet ? '<div class="r"><span>الطقم<i>نفس الطقم للضرر وللصناديق</i></span><b>زي اللي فوق</b></div>' : `<div class="rows" style="margin-top:4px">${setLine(lootSet)}</div>`}
+    </div>
+    <div class="card-title" style="margin-top:14px"><span class="t" style="font-size:12px">القطع اللي تستاهل تغيير</span><span class="hint">كل سطر لوحده من اللي لابسه</span></div>
+    ${swaps.length ? swaps.map(swapRow).join("") : '<div class="hint">مفيش قطعة تستاهل التغيير — اللي لابسه هو الأحسن في كل خانة.</div>'}
+    <div class="note" style="margin-top:10px">القطع اللي مش لابسها مش منشور رولها، فبحسبها بمنتصف مداها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>، والقطعة اللي لابسها بترولها الحقيقي. السيرفر مفتوح لكل الطوابق: إعدادات اللعبة مفيها شرط ليفل على أي قطعة، فكل الست طوابق في كل خانة قابلة للبس. <b>ومفيش سعر:</b> سوق سيرفر المطورين من يومين وفيهش أي صفقة جير — <bdi dir="ltr">gameStat.getEquipmentAvgByCode</bdi> بيرجع 0 ودفتر الأوامر فاضي — فمش بقولك الطقم بكام، بقولك بس إيه اللي يستاهل تغييره وإيه اللي هيكسبه. الأرقام من ${num(base.combos)} توليفة جير اتجربت.</div>`;
 }
 
 /* the last run, drawn from what was saved: same cards, stamped with its time and
