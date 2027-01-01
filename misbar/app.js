@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20270101-2040";
+const BUILD = "20270101-2055";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -633,7 +633,16 @@ async function loadPlayer(q) {
     if (state.player && state.player._id === id) renderPlayer();
     const cur = document.querySelector("section.view.on");
     if (cur) autoLoad(cur.id.replace("view-", ""));
-    if (document.getElementById("view-sim") && document.getElementById("view-sim").classList.contains("on")) runSim();
+    /* loading a player is not an order to simulate: the plan card waits for the
+       button, so a phone never pays for the search on page load */
+    if (document.getElementById("view-sim") && document.getElementById("view-sim").classList.contains("on")) {
+      const pb = $("planBody");
+      if (pb) pb.innerHTML = '<div class="hint">اضغط «محاكاة» تحسب الخطة: النقط والأكل والضرر، وخطتين على نفس نقطك.</div>';
+      const gb = $("gearBody");
+      if (gb) gb.innerHTML = '<div class="hint">شغّل المحاكاة الأول، وبعدها «جرّب قطع الجير».</div>';
+      const gh = $("gearHint");
+      if (gh) gh.textContent = "";
+    }
   } catch (e) {
     const raw = (e && e.message) || "";
     const missing = /not found|404/i.test(raw);
@@ -2927,7 +2936,13 @@ function autoLoad(tab) {
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); loadLootCeiling(); }
   if (tab === "country" && typeof loadAllianceCard === "function") loadAllianceCard();
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
-  if (tab === "sim" && typeof runSim === "function") { autoloaded[tab] = 1; runSim(); fillCompare(); }
+  if (tab === "sim" && typeof runSim === "function") {
+    autoloaded[tab] = 1;
+    fillCompare();
+    /* opening the tab is not an order to recompute: show what was saved, and let
+       the محاكاة button do the work */
+    if (!(typeof renderLastRun === "function" && renderLastRun())) runSim();
+  }
   if (tab === "intel" && typeof loadIntel === "function") {
     autoloaded[tab] = 1;
     if (typeof loadPillTable === "function") loadPillTable();
@@ -3373,7 +3388,21 @@ function gearSearch(cfg, u, plan) {
   const baseOut = planOut(cfg, u);
   const worn = wornSet();
   const cand = gearCandidates(cfg);
-  const lists = GEAR_SLOTS.map(([slot]) => cand[slot] || []);
+  /* Pruning, not a shortcut: every gear stat only ever adds, so the best piece in
+     a slot is the one with the highest stat, and a piece below the top two cannot
+     beat it. Keeping the top two per slot (and whatever he already wears, so "no
+     change" is always in the space) takes 46,656 sets down to a few hundred and
+     leaves the answer identical. */
+  const lists = GEAR_SLOTS.map(([slot]) => {
+    const all = cand[slot] || [];
+    const keep = all.slice(0, 2);
+    const mine = worn[slot] && worn[slot].code;
+    if (mine && !keep.some((k) => k.code === mine)) {
+      const w = all.find((k) => k.code === mine);
+      if (w) keep.push(w);
+    }
+    return keep;
+  });
   if (lists.some((l) => !l.length)) return null;
   const ctx0 = planCtx(cfg, u);
   ctx0.cfg = cfg;
@@ -3698,14 +3727,14 @@ async function runSim() {
     } catch (_) {}
     saveSimSettings();
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    /* gear runs after the plan is on screen: 46,656 sets is fast but not free */
+    /* the gear search is his to ask for: it is the only heavy thing on the page
+       and a phone should not pay for it on every load */
     const gbody = $("gearBody");
     if (gbody) {
-      gbody.innerHTML = '<div class="hint"><span class="loader"></span> بجرب كل قطعة جير تقدر تلبسها…</div>';
-      setTimeout(() => {
-        try { renderGear(cfg, u, plan, gbody); }
-        catch (e) { gbody.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`; }
-      }, 30);
+      gbody.innerHTML = `<div class="hint">بجرب كل قطعة جير تقدر تلبسها وأقولك أحسن طقم للضرر وأحسن طقم للصناديق، والفرق عن اللي لابسه.</div>
+        <button class="btn" id="btnGear" type="button" style="margin-top:8px">جرّب قطع الجير</button>`;
+      const btn = $("btnGear");
+      if (btn) btn.addEventListener("click", () => runGear(cfg, u, plan));
     }
     if (sbody) {
       sbody.innerHTML = `<div class="rows">
@@ -3722,6 +3751,24 @@ async function runSim() {
     if (!renderLastRun()) body.innerHTML = `<div class="hint">${esc(msg)}</div>`;
     else if (hint) hint.textContent = "القراءة فشلت — دي آخر محاكاة محفوظة";
   }
+}
+
+/* the button's job: show a loader, let the page paint, then search and draw */
+function runGear(cfg, u, plan) {
+  const gbody = $("gearBody");
+  if (!gbody) return;
+  gbody.innerHTML = '<div class="hint"><span class="loader"></span> بجرب قطع الجير…</div>';
+  setTimeout(() => {
+    const t0 = (window.performance || Date).now();
+    try {
+      renderGear(cfg, u, plan, gbody);
+      const ms = Math.round((window.performance || Date).now() - t0);
+      const hint = $("gearHint");
+      if (hint) hint.textContent = "الاختبار خد " + num(ms) + " مللي";
+    } catch (e) {
+      gbody.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+    }
+  }, 50);
 }
 
 /* the gear card: the best set for each plan, the difference against what he wears,
@@ -3768,7 +3815,7 @@ function renderGear(cfg, u, plan, box) {
     </div>
     <div class="card-title" style="margin-top:14px"><span class="t" style="font-size:12px">القطع اللي تستاهل تغيير</span><span class="hint">كل سطر لوحده من اللي لابسه</span></div>
     ${swaps.length ? swaps.map(swapRow).join("") : '<div class="hint">مفيش قطعة تستاهل التغيير — اللي لابسه هو الأحسن في كل خانة.</div>'}
-    <div class="note" style="margin-top:10px">القطع اللي مش لابسها مش منشور رولها، فبحسبها بمنتصف مداها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>، والقطعة اللي لابسها بترولها الحقيقي. السيرفر مفتوح لكل الطوابق: إعدادات اللعبة مفيها شرط ليفل على أي قطعة، فكل الست طوابق في كل خانة قابلة للبس. <b>ومفيش سعر:</b> سوق سيرفر المطورين من يومين وفيهش أي صفقة جير — <bdi dir="ltr">gameStat.getEquipmentAvgByCode</bdi> بيرجع 0 ودفتر الأوامر فاضي — فمش بقولك الطقم بكام، بقولك بس إيه اللي يستاهل تغييره وإيه اللي هيكسبه. الأرقام من ${num(base.combos)} توليفة جير اتجربت.</div>`;
+    <div class="note" style="margin-top:10px">القطع اللي مش لابسها مش منشور رولها، فبحسبها بمنتصف مداها من <bdi dir="ltr">gameConfig.items[code].dynamicStats</bdi>، والقطعة اللي لابسها بترولها الحقيقي. السيرفر مفتوح لكل الطوابق: إعدادات اللعبة مفيها شرط ليفل على أي قطعة، فكل الست طوابق في كل خانة قابلة للبس. <b>ومفيش سعر:</b> سوق سيرفر المطورين من يومين وفيهش أي صفقة جير — <bdi dir="ltr">gameStat.getEquipmentAvgByCode</bdi> بيرجع 0 ودفتر الأوامر فاضي — فمش بقولك الطقم بكام، بقولك بس إيه اللي يستاهل تغييره وإيه اللي هيكسبه. الأرقام من ${num(base.combos)} توليفة: بنختبر أفضل قطعتين في كل خانة والقطعة اللي لابسها، لأن كل إحصائية في الجير بتزيد الضرر أو الضربات بس — فمستحيل قطعة تحت التانية تكسب، والبحث الكامل (٤٦٬٦٥٦) بيدي نفس الإجابة وبيعلّق الموبايل.</div>`;
 }
 
 /* the last run, drawn from what was saved: same cards, stamped with its time and
@@ -3778,6 +3825,7 @@ function renderLastRun() {
   let s2 = null;
   try { s2 = JSON.parse(localStorage.getItem(SIM_LAST_KEY) || "null"); } catch (_) {}
   if (!body || !s2 || !s2.dmg || !s2.loot || !s2.now) return false;
+  if (state.player && s2.id && String(state.player._id || "") !== String(s2.id)) return false;
   const when = new Date(s2.at).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const table = (p2) => `<div class="skillgrid" style="margin-top:10px">
       <div class="hd">المهارة</div><div class="hd" style="text-align:center">دلوقتي</div><div class="hd" style="text-align:center">الخطة</div><div class="hd" style="text-align:center">نقط الخطة</div>
@@ -3857,6 +3905,11 @@ function renderPillTable(body, pills, world) {
   const ending = on.filter((r) => r.end - now <= PILL_WINDOW_MS);
   const rest = on.filter((r) => r.end - now > PILL_WINDOW_MS);
   const recent = rows.filter((r) => r.end > 0 && r.end <= now).sort((a, b) => b.end - a.end);
+  /* how much the last run actually read: a thin read must not pass for a quiet day */
+  const runs = (pills.runs || []).filter((r) => Array.isArray(r) && r[0]);
+  const lastRun = runs.length ? runs[runs.length - 1] : null;
+  const bestRun = runs.reduce((m, r) => Math.max(m, Number(r[1]) || 0), 0);
+  const thin = lastRun && bestRun >= 50 && (Number(lastRun[1]) || 0) < bestRun * 0.9;
   const when = new Date(pills.at || world.at || 0);
   const stamp = isFinite(when.getTime()) ? when.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
   const ctry = (id) => (id ? `<span style="color:var(--dim2)"> · ${esc(cName(id))}</span>` : "");
@@ -3873,7 +3926,8 @@ function renderPillTable(body, pills, world) {
       <div>
         <div class="cap">على حبة دلوقتي</div>
         <div class="big">${num(on.length)}<small>من ${num(total)} لاعب مسجل</small></div>
-        <div class="hint" style="margin-top:6px">آخر قراءة ${esc(stamp)} · ${num(ending.length)} قربت تخلص · السجل بيمسك اللي كان شغال وقت القراءة</div>
+        <div class="hint" style="margin-top:6px">آخر قراءة ${esc(stamp)}${lastRun ? ` · قريت ${num(lastRun[1])} لاعب` : ""} · ${num(ending.length)} قربت تخلص · السجل بيمسك اللي كان شغال وقت القراءة</div>
+        ${thin ? `<div class="hint" style="color:var(--bad);margin-top:6px">القراءة الأخيرة جابت ${num(lastRun[1])} لاعب بس من ${num(bestRun)} — قراءة ناقصة، فالناس اللي مش باينة فيها مش معناها إنهم بطّلوا حبات.</div>` : ""}
       </div>
     </div>
     ${group("قربت تخلص (أقل من ساعة ونص)", ending, (r) => `باقي ${pillAgo(r.end - now)}`, (r) => `${num(r.pct)}% باف · مسجل ${num(r.n)} حبة`, 8)}

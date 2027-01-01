@@ -69,6 +69,7 @@ async function pace() {
   else await sleep(500);
 }
 
+function fail(line) { console.error("collector stopped: " + line); process.exit(2); }
 function isoDay(d = new Date()) { return d.toISOString().slice(0, 10); }
 function worldId(startedAt) { return "world-" + String(startedAt).replace(/[^0-9]/g, "").slice(0, 12); }
 
@@ -117,16 +118,21 @@ async function main() {
 
   /* every player id the server will list, country by country */
   const ids = new Set();
+  let listFailures = 0;
   for (let i = 0; i < countries.length; i += BATCH) {
     const chunk = countries.slice(i, i + BATCH);
     const rows = await batch(chunk.map((c) => ({ path: "user.getUsersByCountry", input: { countryId: String(c._id), limit: 100 } })));
-    rows.forEach((r) => { ((r && r.items) || []).forEach((it) => ids.add(String(it._id || it))); });
+    rows.forEach((r) => {
+      if (!r || !Array.isArray(r.items)) { listFailures += 1; return; }
+      r.items.forEach((it) => ids.add(String(it._id || it)));
+    });
     await pace();
   }
 
   /* the player documents and the worn gear, batched */
   const list = [...ids];
   const players = {};
+  let missing = 0;
   for (let i = 0; i < list.length; i += BATCH) {
     const chunk = list.slice(i, i + BATCH);
     const calls = [];
@@ -139,13 +145,36 @@ async function main() {
       const u = rows[k * 2];
       const eq = rows[k * 2 + 1];
       if (u && u.username) players[id] = record(u, eq);
+      else missing += 1;
     });
     await pace();
   }
 
   const dir = path.join(DATA, world);
   fs.mkdirSync(dir, { recursive: true });
-  const snapshot = { world, startedAt, at: new Date().toISOString(), count: Object.keys(players).length, players };
+  const count = Object.keys(players).length;
+
+  /* A thin run must not look like a real day. Three ways a run comes back thin:
+     the server reset under us, the player list only half came back, or the player
+     documents only half came back. Any of them stops here with one line and a
+     non-zero exit, and nothing is written — no day file, no pill log — so a bad
+     read can never be mistaken for "735 players stopped taking pills". */
+  const worldAfter = await one("country.getAllCountries");
+  const startsAfter = (Array.isArray(worldAfter) ? worldAfter : []).map((c) => c.createdAt).filter(Boolean).sort();
+  const worldAfterId = worldId(startsAfter[0] || startedAt);
+  if (worldAfterId !== world) fail(`world changed during the run (${world} -> ${worldAfterId}); nothing written`);
+  const prevDays = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).map((f) => f.slice(0, 10)).sort();
+  const prevDay = prevDays.filter((d) => d < day).pop();
+  let baseline = 0;
+  const readCount = (file) => { try { return Number(JSON.parse(fs.readFileSync(file, "utf8")).count) || 0; } catch (_) { return 0; } };
+  if (prevDay) baseline = readCount(path.join(dir, `${prevDay}.json`));
+  const todayFile = path.join(dir, `${day}.json`);
+  if (fs.existsSync(todayFile)) baseline = Math.max(baseline, readCount(todayFile));
+  if (listFailures > Math.ceil(countries.length * 0.1)) fail(`player list failed for ${listFailures} of ${countries.length} countries; nothing written`);
+  if (missing > Math.max(5, Math.ceil(list.length * 0.1))) fail(`${missing} of ${list.length} player reads came back empty; nothing written`);
+  if (baseline >= 50 && count < baseline * 0.6) fail(`only ${count} players read against ${baseline} last time; nothing written`);
+
+  const snapshot = { world, startedAt, at: new Date().toISOString(), count, players };
   fs.writeFileSync(path.join(dir, `${day}.json`), JSON.stringify(snapshot));
 
   /* the pill log: append what this run saw, keep the last PILL_KEEP looks */
@@ -165,6 +194,9 @@ async function main() {
     pills.players[id] = cur;
   });
   pills.at = at;
+  /* one line per run so a thin read is visible on the page instead of passing
+     for a quiet day */
+  pills.runs = (pills.runs || []).concat([[at, count, list.length]]).slice(-60);
   fs.writeFileSync(pillsPath, JSON.stringify(pills));
 
   /* the index the page reads first */
