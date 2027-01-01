@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20270101-1610";
+const BUILD = "20270101-1615";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -2834,6 +2834,10 @@ async function loadRadar(q) {
    الحلف محتاجها: قايمة الدول بتتقرا من اللعبة - country.getCountryById(...)
    .allianceId بعدين alliance.getById(...).memberCountries - مش مكتوبة باليد،
    عشان تتحدث لو الحلف اتغير أو السيرفر اترستر. */
+/* two different facts, said differently: Egypt has no alliance at all, or Egypt
+   has none and the loaded player's country has none either. The second half is
+   only said when the viewer's country was actually read. */
+const NO_ALLIANCE_EGYPT = "مصر مش في حلف على سيرفر المطورين دلوقتي.";
 const NO_ALLIANCE_MSG = "مصر مش في حلف على سيرفر المطورين دلوقتي، ودولتك كمان مش في حلف.";
 async function allianceOfEgypt() {
   const list = await trpc("country.getAllCountries");
@@ -2855,12 +2859,14 @@ async function allianceOfEgypt() {
      when neither has one instead of failing with a raw error. */
   let allianceId = doc.allianceId ? String(doc.allianceId) : "";
   let basis = "مصر";
+  let viewerRead = false;
   if (!allianceId && state.viewerCountry && String(state.viewerCountry) !== String(eg._id)) {
+    viewerRead = true;
     const vd = await trpc("country.getCountryById", { countryId: state.viewerCountry });
     const vdoc = (vd && (vd.country || vd)) || {};
     if (vdoc.allianceId) { allianceId = String(vdoc.allianceId); basis = "دولتك"; }
   }
-  if (!allianceId) throw new Error(NO_ALLIANCE_MSG);
+  if (!allianceId) throw new Error(viewerRead ? NO_ALLIANCE_MSG : NO_ALLIANCE_EGYPT);
   const a = await trpc("alliance.getById", { allianceId });
   const members = ((a && a.memberCountries) || []).map((m) => String(m.country || m));
   if (!members.length) throw new Error("قايمة الحلف فاضية.");
