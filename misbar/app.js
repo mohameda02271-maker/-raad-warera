@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20270101-1840";
+const BUILD = "20270101-2015";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -312,6 +312,23 @@ function hitModel(u, battlePct) {
    - the whole server only when that misses, capped at NAME_INDEX_CAP names;
    - the result lives in localStorage for six hours, so the second search of a
      session is instant, and the page says how many names it actually read. */
+/* The tool remembers the player and the simulation he ran last, so a bare link,
+   another tab or a reload does not start from an empty page. One place stores it,
+   one place reads it: the player id rides in ?player= as before, and this is the
+   fallback when the address does not carry it. */
+const PLAYER_KEY = "misbar.player.v1";
+const SIM_KEY = "misbar.sim.v1";
+const SIM_LAST_KEY = "misbar.simLast.v1";
+function savedPlayer() {
+  try { const j = JSON.parse(localStorage.getItem(PLAYER_KEY) || "null"); return j && j.id ? j : null; } catch (_) { return null; }
+}
+function savePlayer(id, name) {
+  try { if (id) localStorage.setItem(PLAYER_KEY, JSON.stringify({ id: String(id), name: name || "", at: Date.now() })); } catch (_) {}
+}
+function forgetPlayer() { try { localStorage.removeItem(PLAYER_KEY); } catch (_) {} }
+function saveSimSettings() {
+  try { localStorage.setItem(SIM_KEY, JSON.stringify({ food: sim.food, pill: sim.pill, battle: sim.battle })); } catch (_) {}
+}
 const NAME_INDEX_KEY = "misbar.nameIndex.v1";
 const NAME_INDEX_TTL = 6 * 3600 * 1000;
 const NAME_INDEX_CAP = 2500;
@@ -604,6 +621,7 @@ async function loadPlayer(q) {
     ]);
     if (cfg) state.config = cfg;
     state.player = u;
+    savePlayer(u && u._id, u && u.username);
     state.viewerCountry = String((u && u.country) || "");
     state.gear = gear || {};
     pillRecord(u);
@@ -622,6 +640,7 @@ async function loadPlayer(q) {
     /* a saved link from before a reset points at an id that no longer exists:
        drop it from the address so a refresh does not repeat the same dead read */
     if (missing) {
+      forgetPlayer();
       try {
         const url = new URL(location.href);
         if (url.searchParams.get("player")) { url.searchParams.delete("player"); history.replaceState(null, "", url); }
@@ -2881,7 +2900,7 @@ function go(tab) {
   if (window.MULTIPAGE) {
     if (tab === window.PAGE) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const u = new URL(location.href);
-    const q = u.searchParams.get("player");
+    const q = u.searchParams.get("player") || ((savedPlayer() || {}).id || "");
     location.href = tab + ".html" + (q ? "?player=" + encodeURIComponent(q) : "");
     return;
   }
@@ -2899,7 +2918,12 @@ const autoloaded = {};
 function autoLoad(tab) {
   if (autoloaded[tab]) return;
   if (tab === "market") { autoloaded[tab] = 1; loadMarket(); loadBest(); return; }
-  if (!state.player) return;
+  if (!state.player) {
+    /* no player yet (first visit, or the saved one died with a server reset):
+       the simulate tab still shows the run that was kept */
+    if (tab === "sim" && typeof renderLastRun === "function") renderLastRun();
+    return;
+  }
   if (tab === "battles" && typeof loadRound === "function") { autoloaded[tab] = 1; loadRound(); loadLiveBattles(); loadLootCeiling(); }
   if (tab === "country" && typeof loadAllianceCard === "function") loadAllianceCard();
   if (tab === "country" && typeof loadWar === "function") { autoloaded[tab] = 1; loadWar().then(async () => { await loadRegions(); renderCountryIntel(); }); loadLeague(); loadWars(); loadTopMus(); }
@@ -2924,12 +2948,18 @@ document.addEventListener("click", (e) => { if (!(e.target && e.target.closest &
 /* ---------- boot --------------------------------------------------------- */
 (async function boot() {
   const p = new URLSearchParams(location.search);
-  const who = p.get("player");
+  const fromUrl = p.get("player");
+  const savedP = savedPlayer();
+  const who = fromUrl || (savedP && savedP.id) || "";
   const tab = p.get("tab");
   if (tab && !window.MULTIPAGE) go(tab);
+  if (!fromUrl && who) {
+    /* put the remembered player back in the address so tab links keep carrying it */
+    try { const u2 = new URL(location.href); u2.searchParams.set("player", who); history.replaceState(null, "", u2); } catch (_) {}
+  }
   if (who) {
     const qEl = $("q");
-    if (qEl) qEl.value = who;
+    if (qEl) qEl.value = fromUrl ? who : ((savedP && savedP.name) || who);
     /* the page's own card waits for the player, otherwise it renders "load a
        player first" a beat before the player arrives */
     const p2 = loadPlayer(who);
@@ -2939,12 +2969,30 @@ document.addEventListener("click", (e) => { if (!(e.target && e.target.closest &
   setTimeout(warmNameIndex, 1500);
   if (window.MULTIPAGE && !who) autoLoad(window.PAGE);
   else { const cur = document.querySelector("section.view.on"); if (cur && cur.id === "view-market") autoLoad("market"); }
+  setTimeout(() => { try { syncSimControls(); } catch (_) {} }, 0);
 })();
 
 /* ---------- sim engine: config, skills, window, food, allocator ---------- */
 const DMG = ["attack", "precision", "criticalChance", "criticalDamages"];
 const SKILL_AR = { attack: "الهجوم", precision: "الدقة", criticalChance: "فرصة الكريت", criticalDamages: "ضرر الكريت" };
-const sim = { food: "steak", pill: 60, battle: 0, prices: null, alloc: null };
+const sim = (() => {
+  const base = { food: "steak", pill: 60, battle: 0, prices: null, alloc: null };
+  try {
+    const s2 = JSON.parse(localStorage.getItem(SIM_KEY) || "null");
+    if (s2) {
+      if (s2.food) base.food = String(s2.food);
+      if (isFinite(s2.pill)) base.pill = Number(s2.pill);
+      if (isFinite(s2.battle)) base.battle = Number(s2.battle);
+    }
+  } catch (_) {}
+  return base;
+})();
+function syncSimControls() {
+  const cP = $("cPill"), cB = $("cBattle"), cF = $("cFood");
+  if (cP) cP.value = String(sim.pill);
+  if (cB) cB.value = String(sim.battle);
+  if (cF && sim.food) cF.value = sim.food;
+}
 
 async function loadConfig() {
   if (state.config) return state.config;
@@ -3437,7 +3485,8 @@ async function runSim() {
   const shint = $("simHint");
   const u = state.player;
   if (!body) return;
-  if (!u) { body.innerHTML = '<div class="hint">حمّل لاعب من تاب لاعبك الأول.</div>'; return; }
+  syncSimControls();
+  if (!u) { if (!renderLastRun()) body.innerHTML = '<div class="hint">حمّل لاعب من تاب لاعبك الأول.</div>'; return; }
   body.innerHTML = '<div class="hint"><span class="loader"></span> بحسب الخطة…</div>';
   if (sbody) sbody.innerHTML = '<div class="hint"><span class="loader"></span> بسحب الأسعار…</div>';
   try {
@@ -3474,6 +3523,7 @@ async function runSim() {
        label to one letter per line, so they stack instead */
     const row = (k, v) => `<div class="r stack"><span>${k}</span><b>${v}</b></div>`;
 
+    const planRows = (p2) => PLAN_ALL.filter((n) => now.lv[n] > 0 || p2.lv[n] > 0).map((n) => ({ n, now: now.lv[n], plan: p2.lv[n], pts: Number(lvl(cfg, n, p2.lv[n]).totalCost || 0) }));
     /* one card per plan, same table, so the only thing that changes between
        them is where the points went */
     const planCard = (title, tag, p, accent) => {
@@ -3519,6 +3569,18 @@ async function runSim() {
       <div class="hint" style="margin:12px 0 4px">الأكل: ضرر الجلسة وتكلفته، والأحسن على الضرر لكل فلوس</div>
       ${race.map((r) => `<div class="r"><span>${pick.code === r.code ? "★ " : ""}${esc(itemName(r.code))} · ${num(r.pct)}% صحة</span><b>${big(r.dmg)} ضرر · ${r.cost > 0 ? num(r.cost, 2) + " تكلفة" : r.price > 0 ? "سعر <bdi dir=\"ltr\">" + num(r.price, 4) + "</bdi> · مفيش جوع" : "مفيش سعر"}${r.perCost > 0 ? " · " + big(r.perCost) + " لكل فلوس" : ""}</b></div>`).join("")}
       <div class="note" style="margin-top:10px"><b>إزاي التوزيع بيتحسب:</b> زي رعد بالحرف — بحث على كل تقسيمة لنقطك الحقيقية (${num(plan.budget.total)} نقطة، منها ${num(plan.budget.eco)} في الشركات/الإنتاج مش بتتلمس) على ٨ مهارات قتال، وكل تقسيمة بتتقيّم بضرر الجلسة = الضربات × ضرر الضربة، مش بضرر الضربة لوحده. الصحة والجوع والدرع والمراوغة بيشتروا ضربات، فخطة بتسيبهم صفر مش خطة. القيم والتكلفة وفتح المهارات من جدول السيرفر نفسه، والسقوف من buildopt (هجوم/دقة/كريت ٨، درع وصحة ٦، مراوغة ٧، غنائم ٦)، والدقة فوق ١٠٠ بتتحول ٤ هجوم لكل نقطة والكريت فوق ١٠٠ بيتحول ٤ ضرر كريت — زي رعد. <b>والصناديق:</b> الضربة هي اللي بتلف على نسبة فرصة الغنائم — متقاس على السيرفر: ٩٦ صندوق على ٧٧٩ ضربة عند ٣١ لاعب في ٣ معارك، وطابق الضربات × النسبة لحد صندوق واحد، ونموذج الضرر بعد عنها تلات أضعاف. عشان كده خطة الصناديق بتشتري ضربات وفرصة غنائم، والضرر بعد كده. الجلسة = شريط صحة وجوع كامل + تجدد ${num(sess.hours)} ساعة، والأكل ${num((foodList.find((f) => f.code === sim.food) || {}).pct || 0)}% صحة للبار، و${num(sess.healthCost)} صحة لكل ضربة من إعدادات المعركة. الرقم ده نموذج مش قياس: اللعبة مش بتنشر ضرر الضربة الواحدة ولا دفاع الخصم.</div>`;
+    /* keep the run so the next visit opens on it instead of an empty card */
+    try {
+      localStorage.setItem(SIM_LAST_KEY, JSON.stringify({
+        at: Date.now(), id: String(u._id || ""), name: u.username || "",
+        food: sim.food, pill: sim.pill, battle: sim.battle,
+        budget: { total: plan.budget.total, eco: plan.budget.eco, budget: plan.budget.budget, level: plan.budget.level },
+        now: { dmg: now.dmg, hits: now.hits, perHit: now.perHit, cases: now.cases, lootPct: now.lootPct, pts: now.pts },
+        dmg: { dmg: dmgPlan.dmg, hits: dmgPlan.hits, perHit: dmgPlan.perHit, cases: dmgPlan.cases, lootPct: dmgPlan.lootPct, pts: dmgPlan.pts, rows: planRows(dmgPlan) },
+        loot: { dmg: lootPlan.dmg, hits: lootPlan.hits, perHit: lootPlan.perHit, cases: lootPlan.cases, lootPct: lootPlan.lootPct, pts: lootPlan.pts, rows: planRows(lootPlan) },
+      }));
+    } catch (_) {}
+    saveSimSettings();
     if (hint) hint.textContent = "قراءة " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (sbody) {
       sbody.innerHTML = `<div class="rows">
@@ -3531,14 +3593,42 @@ async function runSim() {
     }
     if (shint) shint.textContent = "جاهز";
   } catch (e) {
-    body.innerHTML = `<div class="hint">${esc(humanErr(e))}</div>`;
+    const msg = humanErr(e);
+    if (!renderLastRun()) body.innerHTML = `<div class="hint">${esc(msg)}</div>`;
+    else if (hint) hint.textContent = "القراءة فشلت — دي آخر محاكاة محفوظة";
   }
 }
 
+/* the last run, drawn from what was saved: same cards, stamped with its time and
+   player, and never dressed up as a live read */
+function renderLastRun() {
+  const body = $("planBody");
+  let s2 = null;
+  try { s2 = JSON.parse(localStorage.getItem(SIM_LAST_KEY) || "null"); } catch (_) {}
+  if (!body || !s2 || !s2.dmg || !s2.loot || !s2.now) return false;
+  const when = new Date(s2.at).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const table = (p2) => `<div class="skillgrid" style="margin-top:10px">
+      <div class="hd">المهارة</div><div class="hd" style="text-align:center">دلوقتي</div><div class="hd" style="text-align:center">الخطة</div><div class="hd" style="text-align:center">نقط الخطة</div>
+      ${(p2.rows || []).map((r) => `<div class="nm">${PLAN_AR[r.n] || r.n}</div><div class="vl">${num(r.now)}</div><div class="vl" style="color:${r.plan > r.now ? "var(--ok)" : r.plan < r.now ? "var(--bad)" : "var(--ink)"}">${num(r.plan)}</div><div class="pt">${num(r.pts)}</div>`).join("")}
+      <div class="tot nm">النقط</div><div class="tot vl">${num(s2.now.pts)}</div><div class="tot vl">${num(p2.pts)}</div><div class="tot pt">${num(p2.pts)}</div>
+    </div>`;
+  const card = (title, p2, accent) => `<div style="border:1px solid ${accent}55;border-radius:12px;padding:10px;margin-top:10px;background:${accent}0d">
+      <b style="font-size:13px">${title}</b>
+      <div class="rows" style="margin-top:8px">
+        <div class="r"><span>ضرر الجلسة<i>${num(p2.hits)} ضربة × ${num(p2.perHit, 0)}</i></span><b><bdi dir="ltr">${big(p2.dmg)}</bdi><i>دلوقتي ${big(s2.now.dmg)}</i></b></div>
+        <div class="r"><span>صناديق متوقعة<i>${num(p2.lootPct)}% فرصة غنائم</i></span><b><bdi dir="ltr">${num(p2.cases, 1)}</bdi><i>دلوقتي ${num(s2.now.cases, 1)}</i></b></div>
+      </div>${table(p2)}</div>`;
+  body.innerHTML = `<div class="note" style="margin:0 0 4px"><b>دي آخر محاكاة اتحفظت</b> — ${esc(s2.name || "لاعب")} · ${esc(when)} · ${esc(itemName(s2.food || "steak"))} · ${Number(s2.pill) > 0 ? "باف 8 ساعات" : Number(s2.pill) < 0 ? "ديبف 14 ساعة" : "بدون حبة"}. مش قراءة لايف — حمّل اللاعب واضغط «محاكاة» تتحسب من جديد بالأرقام الحالية.</div>
+    ${card("أقوى ضرر", s2.dmg, "#8b5cf6")}${card("أكبر عدد صناديق", s2.loot, "#22d3ee")}`;
+  const hint = $("planHint");
+  if (hint) hint.textContent = "محفوظة " + when;
+  return true;
+}
+
 on("btnSim", "click", () => { clearApiCache("itemTrading"); runSim(); });
-on("cFood", "change", () => { sim.food = $("cFood").value; if (state.player) runSim(); });
-on("cPill", "change", () => { sim.pill = Number($("cPill").value); if (state.player) runSim(); });
-on("cBattle", "change", () => { sim.battle = Number($("cBattle").value) || 0; if (state.player) runSim(); });
+on("cFood", "change", () => { sim.food = $("cFood").value; saveSimSettings(); if (state.player) runSim(); });
+on("cPill", "change", () => { sim.pill = Number($("cPill").value); saveSimSettings(); if (state.player) runSim(); });
+on("cBattle", "change", () => { sim.battle = Number($("cBattle").value) || 0; saveSimSettings(); if (state.player) runSim(); });
 
 /* ---------- الدولة: war room --------------------------------------------- */
 const war = { rows: [], country: null, busy: false, cal: 0, calMeasured: 0, feedHits: 0, feedBattles: 0 };

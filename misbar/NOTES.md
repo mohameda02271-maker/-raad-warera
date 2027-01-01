@@ -26,6 +26,15 @@ Verified against the live Dev API (`https://apidev.warera.io/trpc`) and the live
 - **Two number bugs fixed in `session()`**: it fed `totalAfterSoftCap` (already armor/(armor+40)*100) back into the same curve, double-counting the reduction (hits were ~47% too high); and it started from `currentBarValue`, so the plan depended on how full the bars happened to be when the page was opened. It now uses the raw `total` and a full bar, which is RAAD's session.
 - **The table**: it now lists every skill that has points, shows levels and points in separate rows («مجموع المستويات» vs «النقط»), and the totals add up to their own columns. The old one printed a levels column with a points total (7 levels under a 13), which is what he spotted.
 
+## 1 Jan 2027 (late): the player and the last simulation are kept
+- He said the simulate tab does not remember the player («بعمل محاكه مش بيحفظ تسجل اللاعب»). Until now the only carrier of the player was `?player=` in the address: a bare link, another tab or a reload started from an empty page.
+- One store, three keys, no second mechanism:
+  - `misbar.player.v1` `{id, name, at}` — written on every successful `loadPlayer`, read by `boot()` when the address has no `?player=`, and then written back into the address so tab links keep carrying it. `go()` falls back to it too. A 404 (server reset) calls `forgetPlayer()` so a dead id is not retried on every reload.
+  - `misbar.sim.v1` `{food, pill, battle}` — the simulation settings, restored into `sim` and into the three controls (`syncSimControls`) so the page opens on the same window and food he last used.
+  - `misbar.simLast.v1` — the last finished run: player name and id, time, food/pill/battle, the budget, and both plans' numbers with their per-skill rows.
+- The saved run is shown when there is no live one (no player yet, or a failed read) by `renderLastRun()`, with its player, its time and a line saying it is not a live read. A fresh run replaces it and re-saves.
+- Verified in a headless Chrome session driven over CDP: run one load with `?player=`, then load the bare address — the player comes back, the address is rewritten to `?player=…`, and the simulation re-runs by itself; then load a dead id — the key is dropped and the saved run is drawn with its stamp.
+
 ## Dev-server resets (this one: world created 2026-12-31 13:32 UTC)
 - A reset re-creates every country, so **country `createdAt` is the world start**. `noteWorld()` keeps that stamp (`localStorage misbar.world.v1`) and, when it changes, drops the local caches that describe the old world: the scanned name index (`misbar.nameIndex.v1`) and the pins (`misbar.pins.v1`, which hold country and battle ids that no longer exist). Player ids survive a reset (accounts persist), so the pill calendar and the watch list stay valid.
 - `freshNote()` prints the reset time under the cumulative numbers on the player card and the الحلف card while the world is younger than 14 days. Those counters (damage, bounty, country wealth) are counted from the reset, not from account age.
