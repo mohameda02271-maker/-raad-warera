@@ -1,7 +1,7 @@
 /* build stamp + stale-tab guard: a phone browser that kept an old app.js would
    keep showing old bugs, so every load checks a tiny uncached file and, if the
    deployed build is newer, reloads once with a cache-busting parameter. */
-const BUILD = "20261230-1444";
+const BUILD = "20270101-1610";
 (async () => {
   try {
     const r = await fetch("ver.txt", { cache: "no-store" });
@@ -600,9 +600,11 @@ async function loadPlayer(q) {
       trpc("user.getUserById", { userId: id }),
       tryTrpc("inventory.fetchCurrentEquipment", { userId: id }),
       tryTrpc("gameConfig.getGameConfig"),
+      loadCountries(),
     ]);
     if (cfg) state.config = cfg;
     state.player = u;
+    state.viewerCountry = String((u && u.country) || "");
     state.gear = gear || {};
     pillRecord(u);
     renderPlayer();
@@ -616,7 +618,18 @@ async function loadPlayer(q) {
     if (document.getElementById("view-sim") && document.getElementById("view-sim").classList.contains("on")) runSim();
   } catch (e) {
     const raw = (e && e.message) || "";
-    const msg = /not found|404/i.test(raw) ? "مفيش لاعب بالـ ID ده على سيرفر المطورين." : (raw || "القراءة فشلت.");
+    const missing = /not found|404/i.test(raw);
+    /* a saved link from before a reset points at an id that no longer exists:
+       drop it from the address so a refresh does not repeat the same dead read */
+    if (missing) {
+      try {
+        const url = new URL(location.href);
+        if (url.searchParams.get("player")) { url.searchParams.delete("player"); history.replaceState(null, "", url); }
+      } catch (_) {}
+    }
+    const msg = missing
+      ? "اللاعب اللي في اللينك مش موجود على سيرفر المطورين دلوقتي — يا إما السيرفر اترستر والحساب اتمسح، يا إما الـID اتغير. اكتب اسم اللاعب أو الـID الجديد فوق."
+      : (raw || "القراءة فشلت.");
     body.innerHTML = `<div class="hint">${esc(msg)}</div>`;
   }
 }
@@ -739,6 +752,7 @@ function renderPlayer() {
         <div class="hint" style="margin-top:6px">${measuredHitsLine(ex.myHits)}</div>
       </div>
     </div>
+    ${freshNote()}
 
     <div class="card">
       <div class="card-title"><span class="t">الحالة</span><span class="hint">دلوقتي / الأقصى</span></div>
@@ -904,7 +918,7 @@ async function loadBest() {
         </div>
       </div>
       <div class="kpis" style="margin-top:14px">
-        <div class="kpi"><small>قيمة النقطة</small><b><bdi dir="ltr">${num(ppVal, 4)}</bdi></b><div class="sub">من السيرفر</div></div>
+        <div class="kpi"><small>قيمة النقطة</small><b><bdi dir="ltr">${ppVal > 0 ? num(ppVal, 4) : "—"}</bdi></b><div class="sub">${ppVal > 0 ? "من السيرفر" : "السيرفر لسه مطلعش قيمة"}</div></div>
         <div class="kpi"><small>منتجات مقارنة</small><b>${num(rows.length)}</b><div class="sub">بسعر ووصفة</div></div>
         <div class="kpi"><small>صافي الوحدة</small><b><bdi dir="ltr">${num(best.net, 3)}</bdi></b><div class="sub">سعر − مواد</div></div>
       </div>
@@ -1278,12 +1292,55 @@ async function loadWatch() {
 
 /* ---------- دول + حروب + أقوى وحدات -------------------------------------- */
 let countryMap = null;
+/* ---------- عمر السيرفر --------------------------------------------------
+   ريست السيرفر بيعمل العالم من الأول: الدول بتتعمل من جديد، فتاريخ إنشاء
+   الدولة هو تاريخ بداية العالم الحالي. بنستخدمه في حاجتين:
+   ١) نطبع تحت الأرقام التراكمية إنها بتتحسب من الريست، مش من عمر الحساب.
+   ٢) نمسح الكاش المحلي اللي بقى بيتكلم عن عالم قديم — فهرس الأسماء المبني
+      بالمسح، والدبابيس اللي على دول ومعارك مش موجودة بعد الريست. */
+const WORLD_KEY = "misbar.world.v1";
+let worldStart = 0;
+function worldStartOf(list) {
+  let t = 0;
+  for (const c of Array.isArray(list) ? list : []) {
+    const d = c && c.createdAt ? Date.parse(c.createdAt) : 0;
+    if (d && (!t || d < t)) t = d;
+  }
+  return t;
+}
+function noteWorld(list) {
+  const t = worldStartOf(list);
+  if (!t) return;
+  worldStart = t;
+  try {
+    const prev = localStorage.getItem(WORLD_KEY);
+    if (prev !== String(t)) {
+      localStorage.removeItem(NAME_INDEX_KEY);
+      localStorage.removeItem(ALC_PIN_KEY);
+      localStorage.setItem(WORLD_KEY, String(t));
+      nameIndex = new Map();
+      nameScanned = new Set();
+      nameIndexAt = 0;
+    }
+  } catch (_) {}
+}
+function freshNote() {
+  if (!worldStart) return "";
+  const days = (Date.now() - worldStart) / 86400000;
+  if (!(days >= 0) || days > 14) return "";
+  const d = new Date(worldStart);
+  const day = d.toLocaleDateString("ar-EG", { day: "2-digit", month: "long" });
+  const time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  return `<div class="note" style="margin:10px 0 0">السيرفر اترستر <bdi>${esc(day)} · ${esc(time)}</bdi> — الأرقام التراكمية (الضرر، الغنيمة، ثروة الدولة) بتتحسب من الريست، مش من عمر الحساب.</div>`;
+}
+
 async function loadCountries() {
   if (countryMap) return countryMap;
   const list = await tryTrpc("country.getAllCountries");
   const map = {};
   for (const c of Array.isArray(list) ? list : []) if (c && c._id) map[c._id] = c;
   countryMap = map;
+  noteWorld(list);
   return map;
 }
 function cName(id) {
@@ -2582,6 +2639,7 @@ function alcRender() {
         </div>
       </div>
     </div>` : `<div class="hint">${d.battlesFailed ? "مقدرتش أقرا قايمة المعارك دلوقتي — دي قراءة فشلت، مش إن مفيش معارك. جرّب «اقرا الحلف» تاني." : "مفيش معارك شغالة فيها دولة من الحلف دلوقتي."}</div>`}
+    ${freshNote()}
     ${(pinnedC.length ? `<div class="card-title" style="margin-top:16px"><span class="t" style="font-size:12px">دول مثبّتة</span><span class="hint">${num(pinnedC.length)}</span></div>
       ${pinnedC.map((id) => {
         const live = d.battles.filter((r) => r.aC === id || r.dC === id);
@@ -2770,22 +2828,17 @@ async function loadRadar(q) {
   } finally { radar.busy = false; }
 }
 
-/* ---------- بوابة حلف مصر --------------------------------------------------
-   بصراحة: ده مش تحكم حقيقي في الوصول. الموقع static علني والريبو علني، فأي حد
-   يقرا الكود بيشوف البوابة ويعديها. هي بتوقف الزائر العادي بس. المنع الحقيقي
-   محتاج سيرفر (مثلاً Cloudflare Worker) يتأكد من الدولة قبل ما يبعت الصفحة
-   أصلاً، والريبو يتحول خاص.
-   قايمة الحلف بتتقرا من اللعبة نفسها - country.getCountryById(...).allianceId
-   بعدين alliance.getById(...).memberCountries - مش مكتوبة هنا باليد، عشان
-   تتحدث لو الحلف اتغير.
-   ولو قراءة الحلف نفسها فشلت (شبكة أو خطأ من السيرفر) البوابة بتفتح ومحدش
-   بيتقفل برّه: بنقول إن الحلف مقدرناش نقراه والصفحة شغالة. */
-const GATE_TRY = { eg: null, alliance: null };
-
+/* ---------- حلف مصر -------------------------------------------------------
+   الأداة مفتوحة لأي حد من أي دولة (قراره ١ يناير ٢٠٢٧، بدل بوابة حلف مصر اللي
+   كانت شغالة من ١٤ ديسمبر). اللي فضل من البوابة هو قراءة الحلف نفسها، لأن كارت
+   الحلف محتاجها: قايمة الدول بتتقرا من اللعبة - country.getCountryById(...)
+   .allianceId بعدين alliance.getById(...).memberCountries - مش مكتوبة باليد،
+   عشان تتحدث لو الحلف اتغير أو السيرفر اترستر. */
 const NO_ALLIANCE_MSG = "مصر مش في حلف على سيرفر المطورين دلوقتي، ودولتك كمان مش في حلف.";
 async function allianceOfEgypt() {
   const list = await trpc("country.getAllCountries");
   const arr = Array.isArray(list) ? list : [];
+  noteWorld(arr);
   /* the country map is filled here too, so the gate can name a country before
      the rest of the page has loaded anything */
   if (!countryMap && arr.length) {
@@ -2812,160 +2865,6 @@ async function allianceOfEgypt() {
   const members = ((a && a.memberCountries) || []).map((m) => String(m.country || m));
   if (!members.length) throw new Error("قايمة الحلف فاضية.");
   return { id: allianceId, name: (a && a.name) || "", members, egypt: eg._id, basis };
-}
-
-function gateShow(html) {
-  const card = $("gateCard");
-  const body = $("gateBody");
-  if (card) card.style.display = "";
-  if (body) body.innerHTML = html;
-  document.querySelectorAll("section.view, nav.tabs, nav.bottom").forEach((el) => { el.style.display = "none"; });
-  const main = document.querySelector("main");
-  if (main) main.scrollTop = 0;
-  window.scrollTo(0, 0);
-}
-function gateAllow() {
-  const card = $("gateCard");
-  if (card) card.style.display = "none";
-  document.querySelectorAll("section.view, nav.tabs, nav.bottom").forEach((el) => { el.style.display = ""; });
-}
-function gateNotice(msg) {
-  const n = $("gateNotice");
-  if (!n) return;
-  n.style.display = "";
-  n.innerHTML = msg;
-}
-
-/* a name typed at the gate goes through the same server search the tool's own
-   lookup uses. WarEra names are often wrapped in underscores, so the bare form
-   and the wrapped form are both tried before giving up. */
-function gateVariants(v) {
-  const raw = String(v || "").trim();
-  const bare = raw.replace(/^[^0-9A-Za-z\u0600-\u06FF]+|[^0-9A-Za-z\u0600-\u06FF]+$/g, "");
-  const out = [raw];
-  if (bare && bare !== raw) out.push(bare);
-  if (bare) out.push("_" + bare + "_");
-  return [...new Set(out.filter(Boolean))];
-}
-async function gateResolveName(text) {
-  for (const q of gateVariants(text)) {
-    let found;
-    try { found = await trpc("search.searchUsers", { searchText: q }); }
-    catch (e) { if (isNetErr(e)) return { failed: true }; continue; }
-    const ids = (Array.isArray(found) ? found : ((found && (found.items || found.users)) || []))
-      .map((x) => (typeof x === "string" ? x : x && (x._id || x.id || x.userId))).filter(Boolean);
-    if (ids.length === 1) return { id: ids[0] };
-    if (ids.length > 1) return { ids: ids.slice(0, 8) };
-  }
-  if (netRecent()) return { failed: true };
-  return { none: true };
-}
-function gateAskPlayer(reason) {
-  gateShow(`
-    <div class="hint" style="margin-bottom:10px">${esc(reason || "مسبار مفتوح لحلف مصر. اكتب اسم اللاعب بتاعك أو الـ ID عشان أتأكد إنك من الحلف.")}</div>
-    <div class="row">
-      <div style="flex:1 1 200px"><label for="gateId">اسم اللاعب أو الـ ID</label>
-        <input id="gateId" placeholder="مثلاً _Ayyubi_ أو 6ae3527a5768d306032ed9dd" autocomplete="off" spellcheck="false" dir="auto" /></div>
-      <button class="btn" id="gateGo" type="button">دخول</button>
-    </div>
-    <div class="hint" id="gateErr" style="display:none;color:var(--bad);margin-top:8px"></div>
-    <div id="gatePick"></div>
-    <div class="note" style="margin-top:12px">الاسم بيدور عليه في سيرفر المطورين زي خانة البحث بالظبط. لو الاسم مش لقيط، الصق الـ ID من رابط بروفايلك في وار ايرا.</div>`);
-  const btn = $("gateGo");
-  const input = $("gateId");
-  const err = $("gateErr");
-  const pick = $("gatePick");
-  const setErr = (msg) => { if (err) { err.textContent = msg || ""; err.style.display = msg ? "" : "none"; } };
-  const busy = (on) => { if (btn) { btn.disabled = !!on; btn.textContent = on ? "بيدور…" : "دخول"; } };
-  const openId = (id) => {
-    const url = new URL(location.href);
-    url.searchParams.set("player", id);
-    location.href = url.toString();
-  };
-  const pickList = async (ids) => {
-    if (!pick) return;
-    pick.innerHTML = '<div class="hint"><span class="loader"></span> بيقرا أسامي اللي طلعوا…</div>';
-    const rows = await Promise.all(ids.map(async (id) => {
-      const u = await tryTrpc("user.getUserLite", { userId: id });
-      return { id, name: (u && u.username) || String(id).slice(-6) };
-    }));
-    pick.innerHTML = `<div class="hint" style="margin-top:10px">أكتر من لاعب بالاسم ده — اختار واحد:</div>
-      <div class="rows">${rows.map((r) => `<div class="r stack"><span>${esc(r.name)}</span><b><button class="btn-sec" data-gatepick="${esc(r.id)}" type="button">افتح ده</button></b></div>`).join("")}</div>`;
-    pick.querySelectorAll("[data-gatepick]").forEach((b) => b.addEventListener("click", () => openId(b.dataset.gatepick)));
-  };
-  const go = async () => {
-    const v = String((input && input.value) || "").trim();
-    setErr("");
-    if (pick) pick.innerHTML = "";
-    if (!v) { setErr("اكتب اسم اللاعب أو الـ ID بتاعه الأول."); if (input) input.focus(); return; }
-    if (/^[a-f0-9]{24}$/i.test(v)) { openId(v); return; }
-    busy(true);
-    const r = await gateResolveName(v);
-    busy(false);
-    if (r.id) { openId(r.id); return; }
-    if (r.ids) { pickList(r.ids); return; }
-    if (r.failed) { setErr("مش قادر أوصل للسيرفر، فالقراءة ما تمتش — مش إن مفيش لاعب بالاسم ده. جرّب تاني."); return; }
-    setErr("مفيش لاعب بالاسم ده — جرّب جزء من الاسم أو الصق الـID.");
-  };
-  if (btn) btn.addEventListener("click", go);
-  if (input) {
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-    input.focus();
-  }
-}
-
-async function gate(who) {
-  if (!who) { gateAskPlayer(); return false; }
-  if (!/^[a-f0-9]{24}$/i.test(String(who))) {
-    const r = await gateResolveName(who);
-    if (r.id) who = r.id;
-    else {
-      gateAskPlayer(r.failed
-        ? "مش قادر أوصل للسيرفر دلوقتي، فالقراءة ما تمتش. جرّب تاني."
-        : `مفيش لاعب بالاسم "${String(who).slice(0, 30)}" على سيرفر المطورين — جرّب جزء من الاسم أو الصق الـID.`);
-      return false;
-    }
-  }
-  let viewer = null;
-  try {
-    viewer = await trpc("user.getUserById", { userId: who });
-  } catch (e) {
-    gateAskPlayer(isNetErr(e)
-      ? "مش قادر أوصل للسيرفر، فالقراءة ما تمتش — مش إن مفيش لاعب بالـ ID ده. جرّب تاني."
-      : "مفيش لاعب بالـ ID ده على سيرفر المطورين. اتأكد من الـ ID أو اكتب اسمه.");
-    return false;
-  }
-  state.viewerCountry = String((viewer && viewer.country) || "");
-  let al = null;
-  try {
-    al = await allianceOfEgypt();
-    state.alliance = al;
-  } catch (e) {
-    /* fail safe: a failed alliance read must never lock the owner out */
-    gateAllow();
-    if (String((e && e.message) || "") === NO_ALLIANCE_MSG) {
-      gateNotice(`<b>ملاحظة:</b> ${esc(NO_ALLIANCE_MSG)} فالصفحة مفتوحة من غير بوابة الحلف.`);
-    } else {
-      gateNotice(`<b>ملاحظة:</b> مقدرناش نقرا حلف مصر دلوقتي (${esc(String((e && e.message) || "خطأ في القراءة").slice(0, 90))})، فالصفحة شغالة من غير بوابة الحلف.`);
-    }
-    return true;
-  }
-  const countryId = String((viewer && viewer.country) || "");
-  if (al.members.includes(countryId)) return true;
-  gateShow(`
-    <div class="hint" style="margin-bottom:10px">مسبار مفتوح لدول حلف مصر بس.</div>
-    <div class="hero" style="padding:0">
-      <div>
-        <div class="cap">الحساب اللي بتحاول تفتح بيه</div>
-        <div class="big" style="font-size:clamp(20px,5vw,28px)">${esc((viewer && viewer.username) || String(who).slice(-6))}</div>
-        <div class="hint" style="margin-top:8px">دولتك: ${esc(cName(countryId))} · مش من دول حلف ${esc(al.name || "مصر")}</div>
-      </div>
-    </div>
-    <div class="note" style="margin-top:14px">الأداة دي بتاعة حلف مصر (${esc(al.name || "")}) — ${num(al.members.length)} دولة. لو انت من الحلف ومش قادر تدخل، اتأكد إن الـ ID اللي فتحت بيه هو حسابك.</div>
-    <div class="row" style="margin-top:12px"><button class="btn-sec" id="gateRetry" type="button">جرّب بـ ID تاني</button></div>`);
-  const r = $("gateRetry");
-  if (r) r.addEventListener("click", () => { const url = new URL(location.href); url.searchParams.delete("player"); location.href = url.toString(); });
-  return false;
 }
 
 /* ---------- nav ---------------------------------------------------------- */
@@ -3020,9 +2919,6 @@ document.addEventListener("click", (e) => { if (!(e.target && e.target.closest &
 (async function boot() {
   const p = new URLSearchParams(location.search);
   const who = p.get("player");
-  /* the gate runs before anything loads: no data behind a closed door */
-  const open = await gate(who);
-  if (!open) return;
   const tab = p.get("tab");
   if (tab && !window.MULTIPAGE) go(tab);
   if (who) {

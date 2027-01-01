@@ -3,9 +3,20 @@
 Verified against the live Dev API (`https://apidev.warera.io/trpc`) and the live page. Nothing here is inferred from RAAD.
 
 ## Build
-- Live: `/misbar/` (root link) and `/misbar/v2/` (identical build, kept in sync).
-- Source of truth for the build lives outside the repo; both paths are deployed from the same two files (`index.html`, `app.js`).
-- `/misbar/v1/` is the previous full build and stays untouched as the rollback.
+- Live: `/misbar/` (root link, six pages: `index/player/intel/country/battles/market/sim.html`).
+- Source of truth for the build lives outside the repo; the deployed files are the seven pages + `app.js` (copied to `app.<md5-10>.js`) + `ver.txt`.
+- Frozen historical copies, not the live build and not kept in sync: `/misbar/v1/` (rollback), `/misbar/v2/` (Dec 14 single page), `/misbar/next/` (Dec 17), `/misbar/classic/` (pre-split). They still carry the old alliance gate; nobody links to them.
+
+## 1 Jan 2027: the alliance gate is gone
+- He withdrew it in the app chat: «و عايز افتحه ل اي دوله عادي مش لازم دول حلف مصر». Removed from the page entirely: no viewer country check, no alliance read on boot, no blocked state, no gate card in any of the seven pages. `allianceOfEgypt()` stays because the الحلف card needs the alliance's country list; it no longer gates anything.
+- Anything that used the gate's `state.viewerCountry` now takes it from the loaded player (`loadPlayer`).
+
+## Dev-server resets (this one: world created 2026-12-31 13:32 UTC)
+- A reset re-creates every country, so **country `createdAt` is the world start**. `noteWorld()` keeps that stamp (`localStorage misbar.world.v1`) and, when it changes, drops the local caches that describe the old world: the scanned name index (`misbar.nameIndex.v1`) and the pins (`misbar.pins.v1`, which hold country and battle ids that no longer exist). Player ids survive a reset (accounts persist), so the pill calendar and the watch list stay valid.
+- `freshNote()` prints the reset time under the cumulative numbers on the player card and the الحلف card while the world is younger than 14 days. Those counters (damage, bounty, country wealth) are counted from the reset, not from account age.
+- A `?player=` id from before a reset 404s: the card now says so in words and drops the parameter from the URL instead of repeating a dead read.
+- `gameStat.getPpMoneyValue` answers **0** on a fresh server (nothing traded yet). The market card shows «—» with «السيرفر لسه مطلعش قيمة» instead of a 0 that looks like a price.
+- Other numbers that look broken but are honest on a fresh world: weekly damage ≈ lifetime damage, 30-day price history with one or two rows, empty `rankingSnapshot.getHistory`, no MU league history, few live hits for the measured-hit line.
 - No secrets, no account use, no game actions. Read-only public API calls.
 
 ## tRPC endpoints the page calls
