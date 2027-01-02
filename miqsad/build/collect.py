@@ -208,6 +208,12 @@ def main():
     def top(m, n=12):
         return {k: dict(sorted(v.items(), key=lambda kv: -kv[1])[:n]) for k, v in m.items()}
 
+    # carry yesterday's measured rates forward rather than a hardcoded snapshot;
+    # build/evaluate_forecast.py recomputes them right after this script runs
+    try:
+        _prev_fc = json.load(open("relations.json")).get("forecast")
+    except Exception:
+        _prev_fc = None
     relations = {
         "computedAt": iso(NOW),
         "source": "battle.getBattles (public API), newest first",
@@ -221,7 +227,7 @@ def main():
         "battlesBy": {k: {"n": v, "n7": battles_by7.get(k, 0)} for k, v in battles_by.items()},
         "lastOpp": last_opp,
         # measured by build/backtest.py (run 2026-12-20); re-run it to refresh these numbers
-        "forecast": {
+        "forecast": _prev_fc or {
             "evaluatedAt": "2026-12-20",
             "n": 245,
             "methods": [
