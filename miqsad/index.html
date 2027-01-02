@@ -602,14 +602,14 @@ footer b{color:var(--dim);font-weight:500}
           fc.methods.forEach(function (m) {
             var nm = names3[m.key] || "";
             if (m.key === "last" && cold) {
-              html += '<div class="row"><span class="l">' + esc(m.ar) + '</span><span class="v" style="color:var(--dim2);font-size:12px">مفيش رقم — آخر معركة قبل ' + nb(coldDays) + ' يوم</span></div>';
+              html += '<div class="row"><span class="l">' + esc(m.ar) + '</span><span class="v" style="color:var(--dim2);font-size:12px">مفيش رقم — آخر معركة قبل ' + coldDays + ' يوم</span></div>';
               return;
             }
             html += '<div class="row"><span class="l">' + esc(m.ar) + '</span><span class="v">' +
               (nm ? '<span style="font-family:var(--sans);font-weight:600">' + esc(MIQSAD.arName(nm)) + '</span><i class="est">دقة ' + m.rate + '%</i>' : '—') + '</span></div>';
           });
           if (cold) {
-            html += '<p class="ceil" style="margin-top:6px">سطر «آخر معركة» واقف هنا لأن رقمه متقاس على دول كانت بتضرب في نفس الأسبوع، والدولة دي آخر معركة ليها قبل ' + nb(coldDays) + ' يوم.</p>';
+            html += '<p class="ceil" style="margin-top:6px">سطر «آخر معركة» واقف هنا لأن رقمه متقاس على دول كانت بتضرب في نفس الأسبوع، والدولة دي آخر معركة ليها قبل ' + coldDays + ' يوم.</p>';
           }
           var uniq = {};
           fc.methods.forEach(function (m) { if (names3[m.key]) uniq[names3[m.key]] = 1; });
