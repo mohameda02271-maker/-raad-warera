@@ -605,8 +605,10 @@ footer b{color:var(--dim);font-weight:500}
               html += '<div class="row"><span class="l">' + esc(m.ar) + '</span><span class="v" style="color:var(--dim2);font-size:12px">مفيش رقم — آخر معركة قبل ' + coldDays + ' يوم</span></div>';
               return;
             }
+            var empty = m.key === "recent" ? 'مفيش معارك في آخر ٧ أيام' : m.key === "window" ? 'مفيش خصم في آخر ٣٠ يوم' : 'مفيش معركة مسجلة';
             html += '<div class="row"><span class="l">' + esc(m.ar) + '</span><span class="v">' +
-              (nm ? '<span style="font-family:var(--sans);font-weight:600">' + esc(MIQSAD.arName(nm)) + '</span><i class="est">دقة ' + m.rate + '%</i>' : '—') + '</span></div>';
+              (nm ? '<span style="font-family:var(--sans);font-weight:600">' + esc(MIQSAD.arName(nm)) + '</span><i class="est">دقة ' + m.rate + '%</i>'
+                  : '<span style="color:var(--dim2);font-size:12px">' + empty + '</span>') + '</span></div>';
           });
           if (cold) {
             html += '<p class="ceil" style="margin-top:6px">سطر «آخر معركة» واقف هنا لأن رقمه متقاس على دول كانت بتضرب في نفس الأسبوع، والدولة دي آخر معركة ليها قبل ' + coldDays + ' يوم.</p>';
