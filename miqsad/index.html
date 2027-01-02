@@ -567,10 +567,23 @@ footer b{color:var(--dim);font-weight:500}
       var ag = Object.keys(rel.against[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.against[cid][k], ra[k] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4);
       var sa = Object.keys((rel.same || {})[cid] || {}).map(function (k) { return [rel.names[k] || k, rel.same[cid][k], rs[k] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
       var wk = function (n) { return n > 0 ? '<i style="font-style:normal;color:var(--dim2);font-size:11px;margin-inline-start:6px">' + n + ' في آخر ٧ أيام</i>' : ''; };
+      var mkRows = function (m, rm, n) {
+        if (!m) return null;
+        return Object.keys(m).map(function (k) { return [rel.names[k] || k, m[k], rm[k] || 0]; })
+          .sort(function (a, b) { return b[1] - a[1]; }).slice(0, n);
+      };
+      var agA = mkRows((rel.atk || {})[cid], (rel.recentAtk || {})[cid] || {}, 3);
+      var agD = mkRows((rel["def"] || {})[cid], (rel.recentDef || {})[cid] || {}, 3);
+      var row = function (label, x) { return '<div class="row"><span class="l">' + label + ' ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + nb(x[1]) + wk(x[2]) + '</span></div>'; };
       var html = '<div class="rows">';
       html += '<div class="row"><span class="l">معارك ظهرت فيها الدولة</span><span class="v">' + nb(mine) + wk(mine7) + '</span></div>';
-      ag.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب ضد ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + nb(x[1]) + wk(x[2]) + '</span></div>'; });
-      sa.forEach(function (x) { html += '<div class="row"><span class="l">بيضرب مع ' + esc(MIQSAD.arName(x[0])) + '</span><span class="v">' + nb(x[1]) + wk(x[2]) + '</span></div>'; });
+      if (agA) {
+        agA.forEach(function (x) { html += row('بيضرب ضد', x); });
+        agD.forEach(function (x) { html += row('بيتضرب من', x); });
+      } else {
+        ag.forEach(function (x) { html += row('بيضرب ضد', x); });
+      }
+      sa.forEach(function (x) { html += row('بيضرب مع', x); });
       var fc = rel.forecast;
       if (fc && fc.methods) {
         var raKeys = Object.keys(ra).map(function (k) { return [rel.names[k] || k, ra[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
@@ -597,7 +610,7 @@ footer b{color:var(--dim);font-weight:500}
       }
       html += '</div>';
       if (fc && fc.methods) {
-        html += '<p class="ceil" style="margin-top:8px">الأرقام دي نسبة إصابة لكل طريقة (الخصم اللي قالته كان من اللي الدولة ضربتهم فعلًا) — مش احتمال إن حرب معينة تحصل.</p>';
+        html += '<p class="ceil" style="margin-top:8px">الأرقام دي نسبة إصابة لكل طريقة. الاسم في كل سطر هو أكتر خصم متوقع تقابله في الأسبوع (هجوم أو دفاع)، والرقم مش احتمال إن حرب معينة تحصل.</p>';
         html += '<p class="ceil" style="margin-top:6px">الحساب على ' + fc.n + ' حالة، آخر حساب ' + evWhen(fc.evaluatedAt) + ' ' + evTime(fc.evaluatedAt) + ' — بيتحسب مع كل تحديث، وكلها لدول عندها معركة واحدة على الأقل في الأسبوع اللي بعدها — يعني الدول اللي مبتضربش مش داخلة في النسبة. أول ٣ خصوم في ' + fc.top3Rate + '%. الأداة مساعدة للقرار، مش القرار.</p>';
       }
       var lastB = (rel.lastAt || {})[cid];

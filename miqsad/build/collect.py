@@ -164,6 +164,9 @@ def main():
     week_cut = NOW - datetime.timedelta(days=7)
     same, against = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(int))
     rsame, ragainst = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(int))
+    # direction-split engagement: atk[x][y] = x was on the attacking side, dfd[x][y] = x was attacked by y
+    atk, dfd = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(int))
+    ratk, rdfd = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(int))
     last_at, evidence, last_opp = {}, defaultdict(list), {}
     battles_by, battles_by7 = defaultdict(int), defaultdict(int)
 
@@ -189,9 +192,13 @@ def main():
             for y in d:
                 against[x][y] += 1
                 against[y][x] += 1
+                atk[x][y] += 1
+                dfd[y][x] += 1
                 if recent:
                     ragainst[x][y] += 1
                     ragainst[y][x] += 1
+                    ratk[x][y] += 1
+                    rdfd[y][x] += 1
         for x in a + d:
             if x not in last_opp:
                 other = d if x in a else a
@@ -223,6 +230,7 @@ def main():
         "names": names,
         "same": top(same), "against": top(against),
         "recentSame": top(rsame), "recentAgainst": top(ragainst),
+        "atk": top(atk), "def": top(dfd), "recentAtk": top(ratk), "recentDef": top(rdfd),
         "lastAt": last_at,
         "battlesBy": {k: {"n": v, "n7": battles_by7.get(k, 0)} for k, v in battles_by.items()},
         "lastOpp": last_opp,
